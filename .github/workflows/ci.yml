@@ -1,0 +1,72 @@
+name: CI
+
+# Controlli di qualità sul codice sorgente: type-check + lint UI + test unitari
+# dei motori + verifica che hub e tool compilino dai sorgenti (build:web).
+# Gira a ogni push su main e su ogni pull request. Nessun deploy: Quadra
+# è offline/self-hosted, non c'è un servizio esterno da aggiornare.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Lint UI (design system — pulsanti/identità condivisi)
+        run: npm run lint:css
+
+      - name: Test
+        run: npm test
+
+      # I bundle .html sono artefatti, non sorgenti (gitignored): qui non si
+      # confrontano con nulla di committato, si verifica che hub e tool
+      # compilino davvero dai sorgenti. Gli installer li produce release.yml.
+      - name: Build (web) — hub + tool dai sorgenti
+        run: npm run build:web
+
+  # La prova end-to-end sull'app vera, su WINDOWS: installazione delle dipendenze,
+  # hub e Lavoro, import XPWE, struttura, stampe in anteprima, contratto, SAL e
+  # certificato, documenti in Word, copia di recupero e ripristino dopo un crash.
+  # Lo sviluppo avviene su Mac: qui si vede subito se su Windows qualcosa non va.
+  e2e-windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prova end-to-end (app vera, Windows)
+        env:
+          E2E_VOCI: '500'
+          E2E_FOTO: ${{ runner.temp }}
+        run: npm run test:e2e
+
+      - name: Schermata della prova
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: quadra-windows-schermata
+          path: ${{ runner.temp }}/*.png
+          if-no-files-found: ignore
