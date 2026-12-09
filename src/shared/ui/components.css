@@ -1,0 +1,847 @@
+/*
+ * Libreria componenti Quadra — identità "Calmo editoriale" (STEP 8).
+ * Basata su tokens.css. Classi prefisso `ehb-`. Pensata per essere condivisa
+ * da hub e da tutti i tool (ha sostituito il vecchio primitives.css).
+ * Profondità con ombre morbide, raggi generosi, accento con parsimonia.
+ */
+
+/* ── Tipografia base ─────────────────────────────────────────────────────── */
+.ehb-h1 { font: 600 var(--fs-xl)/var(--lh-tight) var(--sans); letter-spacing: -.02em; color: var(--text); margin: 0; }
+.ehb-h2 { font: 600 var(--fs-lg)/var(--lh-tight) var(--sans); letter-spacing: -.01em; color: var(--text); margin: 0; }
+.ehb-label { font: 500 var(--fs-sm)/1.3 var(--sans); color: var(--muted); }
+.ehb-muted { color: var(--muted); }
+
+/* ── Logo (glyph-only) — Monospace: NIENTE piastrella/sfondo, sola
+      lettera colorata nell'accento del tool, dritta e mono. La sagoma quadrata
+      resta SOLO come box di centratura (invisibile), per non alterare layout
+      e allineamenti dei punti d'uso (header tool, nav hub, welcome). */
+.ehb-logo {
+  --logo-size: 42px;
+  width: var(--logo-size);
+  height: var(--logo-size);
+  flex: 0 0 var(--logo-size);
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  transition: var(--tr);
+}
+.ehb-logo > * { line-height: 1; }
+.ehb-logo__glyph {
+  color: var(--accent);
+  font-family: var(--mono);
+  font-style: normal;             /* dritto: niente italic/serif */
+  font-size: calc(var(--logo-size) * .72);
+  font-weight: 800;               /* peso deciso: leggibile senza il riquadro */
+  display: block;
+  /* centratura ottica indipendente dalle metriche del glifo */
+  transform: translateY(.01em);
+}
+/* Glifo VETTORIALE (golden set). L'SVG scala su --logo-size (non sul
+   font-size): resa identica su ogni OS/output e mutuamente coerente (Computo incluso).
+   height ~.9 riporta la cap-height alla stessa dimensione ottica del vecchio
+   carattere; width:auto preserva l'advance monospace. Il <span> resta per il
+   fallback-carattere dei tool non mappati (es. hub ◇). */
+.ehb-logo__glyph svg {
+  height: calc(var(--logo-size) * .9);
+  width: auto;
+  display: block;
+  fill: currentColor;
+}
+/* Taglie (sola scala di --logo-size, niente più sfondo/raggi). */
+.ehb-logo--sm { --logo-size: 30px; }
+.ehb-logo--lg { --logo-size: 54px; }
+
+/* ── Marker / pallini di stato ───────────────────────────────────────────── */
+.ehb-dot { width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--accent); flex: 0 0 8px; }
+.ehb-dot--pulse { position: relative; }
+.ehb-dot--pulse::after { content: ''; position: absolute; inset: -3px; border-radius: inherit; background: inherit; opacity: .5; animation: ehb-pulse 1.8s ease-out infinite; }
+@keyframes ehb-pulse { to { transform: scale(2.4); opacity: 0; } }
+
+/* ── Icone funzionali (convenzione glifi) ────────────────────────────────────
+   I glifi-icona (Unicode monocromatici, currentColor) si avvolgono in .ic così
+   restano LEGGIBILI (non microscopici) e ben allineati al testo del bottone.
+   Identità dei tool = le loro icone vettoriali; le icone funzionali NON usano emoji. */
+.ic {
+  font-size: 1.5em;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── Bottoni ─────────────────────────────────────────────────────────────── */
+.ehb-btn {
+  display: inline-flex; align-items: center; gap: var(--sp-2);
+  font: 550 var(--fs-base)/1 var(--sans);
+  color: var(--text);
+  background: var(--panel2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 9px 15px;
+  cursor: pointer;
+  transition: var(--tr);
+  box-shadow: var(--shadow-1);
+}
+.ehb-btn:hover { background: var(--panel3); transform: translateY(-1px); box-shadow: var(--shadow-2); }
+.ehb-btn:active { transform: translateY(0) scale(.97); box-shadow: var(--shadow-1); }
+.ehb-btn--accent { background: var(--accent); color: var(--on-accent); }
+.ehb-btn--accent:hover { background: var(--accent-h); }
+/* Standard suite per i pulsanti-AZIONE accentati (rilievo utente: alcuni tool
+   avevano fill pieno — "sembrano software diversi"): bordo/testo colore
+   accento, sfondo dello STESSO accento ma trasparente. .p-btn--go confluisce
+   qui per eliminare la duplicazione letterale tra i due CSS locali. */
+.ehb-btn--accent-soft {
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ehb-btn--accent-soft:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.ehb-btn--ghost { background: transparent; box-shadow: none; color: var(--muted); }
+.ehb-btn--ghost:hover { background: var(--panel2); color: var(--text); box-shadow: none; transform: none; }
+/* un interruttore acceso (la colonna dei prezzi aperta): il tono dell'accento, senza segni in più */
+.ehb-btn[aria-pressed="true"] { background: var(--accent-soft, var(--panel2)); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.ehb-btn--sm { font-size: var(--fs-sm); padding: 6px 10px; min-height: 30px; }
+.ehb-btn--icon { padding: 8px; min-width: 32px; min-height: 32px; justify-content: center; }
+/* Accessibilità: garantisce un'area cliccabile adeguata sui bottoni standard. */
+.ehb-btn { min-height: 32px; }
+/* Distruttivo: neutro a riposo, si "arma" in hover. */
+.ehb-btn--danger:hover { border-color: color-mix(in srgb, var(--bad) 55%, transparent); color: var(--bad); background: var(--panel2); }
+/* Bottone-icona accentato (assorbe .p-icon-btn di Amministrazione): pastiglia in accento
+   trasparente, lato fisso — è un componente a sé, non un modificatore di .ehb-btn. */
+.ehb-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; font: inherit; font-size: 14px;
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  color: var(--accent); border-radius: var(--radius-pill);
+  cursor: pointer; transition: var(--tr);
+}
+.ehb-icon-btn:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.ehb-icon-btn:active { transform: scale(.94); }
+.ehb-icon-btn:disabled { opacity: .45; cursor: not-allowed; }
+/* Import che si "arma" quando la sorgente ha pubblicato, con badge conteggio. */
+.ehb-btn.is-ready { border-color: color-mix(in srgb, var(--accent) 50%, transparent); color: var(--accent); }
+.ehb-btn__count {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px;
+  padding: 0 4px; border-radius: var(--radius-pill); font-size: 10px; line-height: 16px;
+  background: var(--accent-soft); color: var(--accent);
+}
+/* .ehb-btn/.ehb-icon-btn usano display:inline-flex, che vince sul default UA
+   [hidden]{display:none}: ripristina il nascondimento via attributo hidden. */
+.ehb-btn[hidden], .ehb-icon-btn[hidden] { display: none; }
+/* Stato disabilitato (assorbe .btn:disabled e .p-btn:disabled). */
+.ehb-btn:disabled, .ehb-btn.disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+.ehb-btn:disabled:hover, .ehb-btn.disabled:hover { transform: none; background: var(--panel2); box-shadow: none; }
+
+/* ── Tab di vista (navigazione a schede — assorbe .p-tab/.p-tabs di Amministrazione) ──
+   Pillole neutre; la scheda attiva prende l'accento del tool (var(--accent)). */
+.ehb-tabs { display: inline-flex; gap: 4px; margin-left: 18px; }
+.ehb-tab {
+  font: inherit; font-size: 12px; padding: 6px 14px; cursor: pointer;
+  background: transparent; color: var(--muted); border: 1px solid transparent;
+  border-radius: var(--radius-pill); transition: var(--tr);
+}
+.ehb-tab:hover { color: var(--text); }
+.ehb-tab.is-active { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+
+/* ── Sistema dei pulsanti a 5 famiglie (✨ Livia) — colori in tokens.css.
+   1 Naviga/Filtra: grigio neutro, reversibile, non deve competere con le
+     altre famiglie. 2 Componi/Crea: pieno, l'accento del tool ATTIVO
+     (var(--accent)) — genera qualcosa di nuovo, forma squadrata (mai
+     pill). 3 Assegna/Smart: --fam-assign, pillola tratteggiata quando
+     vuota — COLLEGA un dato esistente, non lo crea. 4 Distruttivo: due
+     pesi, ghost silenzioso per la micro-azione, outline che si "arma" in
+     hover per l'azione ad ampio raggio. 5 Esporta/Interscambio:
+     --fam-export, outline con glifo direzionale (.arrow) — il dato ESCE
+     dal tool. Prima applicazione: src/tools/computo/. ── */
+.ehb-btn-fam-nav { background: var(--panel2); border: 1px solid var(--line2); color: var(--muted); border-radius: var(--radius-sm); transition: var(--tr); }
+.ehb-btn-fam-nav:hover { background: var(--panel3); border-color: var(--line2); color: var(--text); }
+.ehb-btn-fam-create { background: var(--accent); border: 1px solid var(--accent); color: var(--on-accent, #fff); border-radius: var(--radius-sm); font-weight: 700; transition: var(--tr); }
+.ehb-btn-fam-create:hover { background: var(--accent-h); }
+.ehb-btn-fam-create-ghost { background: transparent; border: 1px dashed var(--accent); color: var(--accent); border-radius: var(--radius-sm); font-weight: 600; transition: var(--tr); }
+.ehb-btn-fam-create-ghost:hover { background: var(--accent-soft); }
+.ehb-btn-fam-assign { background: color-mix(in srgb, var(--fam-assign) 14%, var(--panel)); border: 1px solid color-mix(in srgb, var(--fam-assign) 55%, transparent); color: var(--fam-assign); border-radius: 999px; font-weight: 600; transition: var(--tr); }
+.ehb-btn-fam-assign:hover { background: color-mix(in srgb, var(--fam-assign) 26%, var(--panel)); }
+.ehb-btn-fam-danger-ghost { background: transparent; border: 1px solid transparent; color: var(--muted); border-radius: var(--radius-sm); transition: var(--tr); }
+.ehb-btn-fam-danger-ghost:hover { background: color-mix(in srgb, var(--bad) 16%, var(--panel)); border-color: color-mix(in srgb, var(--bad) 45%, transparent); color: var(--bad); }
+.ehb-btn-fam-danger-outline { background: transparent; border: 1px solid color-mix(in srgb, var(--bad) 55%, transparent); color: var(--bad); border-radius: var(--radius-sm); font-weight: 600; transition: var(--tr); }
+.ehb-btn-fam-danger-outline:hover { background: var(--bad); border-color: var(--bad); color: #fff; }
+.ehb-btn-fam-export { background: transparent; border: 1px solid color-mix(in srgb, var(--fam-export) 55%, transparent); color: var(--fam-export); border-radius: var(--radius-sm); font-weight: 600; transition: var(--tr); }
+.ehb-btn-fam-export:hover { background: color-mix(in srgb, var(--fam-export) 14%, var(--panel)); border-color: var(--fam-export); }
+.ehb-btn-fam-export .arrow { opacity: .75; transition: transform .15s; }
+.ehb-btn-fam-export:hover .arrow { transform: translateX(2px); opacity: 1; }
+.ehb-btn-fam-export:disabled { opacity: .45; cursor: not-allowed; }
+.ehb-btn-fam-export:disabled:hover { background: transparent; border-color: color-mix(in srgb, var(--fam-export) 55%, transparent); }
+
+/* Binario di flusso — Cerca · Componi · Misura · Categorizza · Esporta (i nomi
+   delle tappe sono indicativi: ogni tool marca solo le fasi che gli servono).
+   Presente in testa alle schermate chiave: il workflow si legge PRIMA di ogni
+   singola azione, come una mappa del metro — sempre uguale, tinto secondo la
+   famiglia dominante della fase attiva via [data-fam] sullo step. */
+.ehb-rail {
+  display: flex; align-items: center; gap: 0; flex-wrap: nowrap;
+  padding: 7px 16px; margin: 0;
+  background: var(--surface, var(--panel)); border-bottom: 1px solid var(--line2);
+  position: relative; z-index: 30;
+}
+.ehb-rail-step {
+  display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 600; color: var(--faint); transition: var(--tr);
+  cursor: pointer; user-select: none; white-space: nowrap; flex: none;
+}
+/* Il binario non va mai a capo: su uno schermo stretto si stringe. Prima cede
+   il riepilogo a destra (lo stesso totale sta nel piede), poi i trattini fra le
+   aree e il loro spazio; se ancora non basta, scorre di lato. */
+.ehb-rail { container-type: inline-size; container-name: binario; overflow-x: auto; scrollbar-width: none; }
+.ehb-rail::-webkit-scrollbar { display: none; }
+@container binario (max-width: 1000px) {
+  .ehb-rail-sep { width: 8px; }
+}
+@container binario (max-width: 680px) {
+  .ehb-rail-step { padding: 6px 8px; }
+  .ehb-rail-sep { display: none; }
+}
+.ehb-rail-step:hover { color: var(--text2); background: var(--panel2); }
+.ehb-rail-step .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--line2); flex: none; }
+.ehb-rail-step.active { color: var(--text); background: var(--panel2); }
+.ehb-rail-step.active[data-fam="create"] { color: var(--accent-h); }
+.ehb-rail-step.active[data-fam="create"] .dot { background: var(--accent); }
+.ehb-rail-step.active[data-fam="assign"] { color: var(--fam-assign); }
+.ehb-rail-step.active[data-fam="assign"] .dot { background: var(--fam-assign); }
+.ehb-rail-step.active[data-fam="export"] { color: var(--fam-export); }
+.ehb-rail-step.active[data-fam="export"] .dot { background: var(--fam-export); }
+.ehb-rail-step.active[data-fam="nav"] { color: var(--text); background: var(--panel2); }
+.ehb-rail-step.active[data-fam="nav"] .dot { background: var(--text3, var(--faint)); }
+.ehb-rail-sep { width: 16px; height: 1px; background: var(--line2); flex: none; }
+
+/* ── Motion / feedback ──────────────────────────────────
+   Micro-interazioni condivise: ogni azione utente ha una risposta visiva.
+   Applicate via src/shared/ui/components/feedback.ts (flashElement/viewEnter).
+   Gatate gratis dalla regola ombrello data-motion="reduced" in tokens.css (che
+   azzera animation-duration ovunque) + dal blocco prefers-reduced-motion qui
+   sotto — nessuna animazione qui usa fill pieno (rispetta lo standard CTA). */
+
+/* ── Campi (input / select / textarea) ───────────────────────────────────── */
+.ehb-input, .ehb-select {
+  width: 100%;
+  font: 450 var(--fs-base)/1.3 var(--sans);
+  color: var(--text);
+  background: var(--panel2);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  transition: var(--tr);
+}
+.ehb-input::placeholder { color: var(--faint); }
+.ehb-input:focus, .ehb-select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-dim);
+}
+.ehb-select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 16px) center, calc(100% - 11px) center; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; padding-right: 30px; }
+.ehb-field { display: flex; flex-direction: column; gap: var(--sp-1); }
+
+/* ── Superfici: panel / card ─────────────────────────────────────────────── */
+.ehb-panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+}
+.ehb-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: var(--sp-5);
+  box-shadow: var(--shadow-1);
+  transition: var(--tr);
+}
+
+/* ── Header / brand ──────────────────────────────────────────────────────── */
+.ehb-brand { display: flex; align-items: center; gap: var(--sp-3); }
+.ehb-brand__text { display: flex; flex-direction: column; gap: 1px; }
+.ehb-brand__name { font: 600 var(--fs-md)/1.15 var(--sans); letter-spacing: -.01em; color: var(--text); }
+.ehb-brand__sub { font: 400 var(--fs-xs)/1.2 var(--sans); color: var(--muted); white-space: nowrap; }
+.ehb-spacer { flex: 1 1 auto; }
+
+/* ── Header condiviso .ehb-hdr ──────────────────────────────────────
+   Anatomia UNICA delle intestazioni dei tool: brand a sinistra, azioni a destra.
+   Riusa il primitivo .ehb-logo (+ accento via data-tool) e i token di scala.
+   Adottata da tutti i tool. Convergono qui le vecchie classi ad hoc
+   divergenti per-tool (.logo, .lc-brand, .t-brand). */
+.ehb-hdr {
+  display: flex; align-items: center; gap: var(--sp-3);
+  height: 48px; padding: 0 var(--sp-4); flex-shrink: 0;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.ehb-hdr__brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ehb-hdr__brand .ehb-logo { --logo-size: 34px; }
+.ehb-hdr__brand-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ehb-hdr__brand-name { font: 700 14px/1.2 var(--sans); letter-spacing: -.01em; color: var(--text); white-space: nowrap; }
+.ehb-hdr__brand-sub { font: 400 10px/1.2 var(--sans); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ehb-hdr__spacer { flex: 1 1 auto; }
+.ehb-hdr__actions { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; }
+
+/* Responsive: sotto --bp-sm l'header non deve collidere.
+   Passa da altezza fissa a min-height + wrap; il brand cede il sottotitolo e le
+   azioni possono andare a capo e scorrere orizzontalmente se ancora troppe. */
+@media (max-width: 768px) {
+  .ehb-hdr {
+    height: auto; min-height: 48px;
+    flex-wrap: wrap; row-gap: var(--sp-2);
+    padding: var(--sp-2) var(--sp-3);
+  }
+  .ehb-hdr__brand-sub { display: none; }
+  .ehb-hdr__actions {
+    flex-wrap: wrap; justify-content: flex-end;
+    max-width: 100%; gap: var(--sp-1);
+  }
+}
+
+/* ── Tabelle ─────────────────────────────────────────────────────────────── */
+.ehb-table { width: 100%; border-collapse: collapse; font: 450 var(--fs-sm)/1.4 var(--sans); }
+.ehb-table th { text-align: left; font-weight: 600; color: var(--muted); padding: 8px 12px; border-bottom: 1px solid var(--line2); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; }
+.ehb-table td { padding: 9px 12px; border-bottom: 1px solid var(--line); color: var(--text); }
+.ehb-table td.ehb-num, .ehb-table th.ehb-num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.ehb-table tbody tr:hover { background: var(--panel2); }
+.ehb-table tbody tr:last-child td { border-bottom: none; }
+
+/* ── Badge / pill ────────────────────────────────────────────────────────── */
+.ehb-badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  font: 600 var(--fs-xs)/1 var(--sans);
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+.ehb-badge--ok { color: var(--ok); background: var(--ok-soft); }
+.ehb-badge--warn { color: var(--warn); background: var(--warn-soft); }
+.ehb-badge--bad { color: var(--bad); background: var(--bad-soft); }
+.ehb-badge--soft { color: var(--muted); background: var(--panel3); }
+
+/* ── Modal ───────────────────────────────────────────────────────────────── */
+.ehb-modal-backdrop {
+  position: fixed; inset: 0; z-index: 1000;
+  display: grid; place-items: center;
+  background: color-mix(in srgb, #000 55%, transparent);
+  backdrop-filter: blur(3px);
+  padding: var(--sp-5);
+}
+.ehb-modal {
+  width: min(540px, 100%);
+  max-height: min(88vh, 900px);
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
+  padding: var(--sp-6);
+  animation: ehb-pop .2s cubic-bezier(.2, .8, .3, 1);
+}
+@keyframes ehb-pop { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+
+/* ── Guida unica condivisa (visore F1 a capitoli) ────────────────────────── */
+/* Pannello dentro .ehb-modal-backdrop: indice a sinistra, contenuto a destra. */
+.ehb-guide {
+  width: min(1040px, 96vw);
+  height: min(86vh, 820px);
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
+  overflow: hidden;
+  animation: ehb-pop .2s cubic-bezier(.2, .8, .3, 1);
+}
+.ehb-guide__toc { display: flex; flex-direction: column; min-height: 0; background: var(--panel2); border-right: 1px solid var(--line2); }
+.ehb-guide__toc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--line2); }
+.ehb-guide__title { font: 650 var(--fs-sm)/1.2 var(--sans); color: var(--text); }
+.ehb-guide__search { margin: 0 var(--sp-3); padding: 7px 10px; border: 1px solid var(--line2); border-radius: var(--radius-sm); background: var(--panel); color: var(--text); font: inherit; font-size: var(--fs-sm); }
+.ehb-guide__search::placeholder { color: var(--faint); }
+.ehb-guide__search:focus { outline: none; border-color: var(--accent); }
+.ehb-guide__nav { overflow-y: auto; min-height: 0; flex: 1; padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); }
+.ehb-guide__full-link { flex: none; margin: 0 var(--sp-3) var(--sp-3); padding: 8px 10px; border: 1px dashed var(--line2); border-radius: var(--radius-sm); background: transparent; color: var(--accent); font: 600 var(--fs-sm)/1.2 var(--sans); text-align: left; cursor: pointer; }
+.ehb-guide__full-link:hover { background: var(--accent-soft); border-style: solid; }
+
+/* Gruppo per sezione (tool): header collassabile + capitoli indentati sotto.
+   Bordo a sinistra nell'accento del tool (data-tool sul gruppo ridefinisce
+   --accent, vedi tokens.css) — identifica la sezione a colpo d'occhio anche
+   collassata, senza dover leggere il glifo. */
+.ehb-guide__section-group { border-bottom: 1px solid var(--line); padding-bottom: var(--sp-2); border-left: 3px solid var(--accent, transparent); padding-left: 8px; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.ehb-guide__section-group:last-child { border-bottom: none; padding-bottom: 0; }
+.ehb-guide__section-group.is-hidden { display: none; }
+.ehb-guide__section-toggle {
+  width: 100%; display: flex; align-items: center; gap: 8px; padding: 7px 8px;
+  background: transparent; border: none; border-radius: var(--radius-sm); cursor: pointer;
+  font: 700 var(--fs-sm)/1.2 var(--sans); color: var(--text); text-align: left;
+}
+.ehb-guide__section-toggle:hover { background: var(--panel3); }
+.ehb-guide__section-glyph { width: 15px; height: 15px; flex: none; color: var(--accent); }
+.ehb-guide__section-title { flex: 1; min-width: 0; }
+.ehb-guide__section-count {
+  flex: none; font: 600 var(--fs-xs)/1 var(--mono, monospace); color: var(--faint);
+  background: var(--panel2); border-radius: var(--radius-pill); padding: 2px 7px;
+}
+.ehb-guide__section-caret { flex: none; font-size: 10px; color: var(--faint); transition: var(--tr); }
+.ehb-guide__section-group.is-collapsed .ehb-guide__section-caret { transform: rotate(-90deg); }
+.ehb-guide__section-group.is-collapsed .ehb-guide__section-items { display: none; }
+.ehb-guide__section-items { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; }
+.ehb-guide__nav-item { width: 100%; text-align: left; padding: 6px 8px 6px 30px; border-radius: var(--radius-sm); border: 1px solid transparent; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.ehb-guide__nav-item.is-hidden { display: none; }
+.ehb-guide__nav-item:hover { background: var(--panel3); }
+.ehb-guide__nav-item.is-active { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--accent); font-weight: 600; }
+.ehb-guide__content { overflow-y: auto; min-height: 0; padding: var(--sp-5) var(--sp-6); }
+.ehb-guide__section { margin: 0 0 var(--sp-6); }
+/* Accento del tool anche nel pannello contenuti (data-tool su .ehb-guide__section
+   ridefinisce --accent, stesso meccanismo del TOC): il bordo del titolo di
+   sezione e il marcatore dei capitoli prendono il colore del tool corrente. */
+.ehb-guide__section > h2 { font: 650 var(--fs-lg)/1.2 var(--sans); color: var(--text); margin: 0 0 var(--sp-3); padding-bottom: var(--sp-2); border-bottom: 2px solid var(--accent, var(--line2)); }
+.ehb-guide__chapter { margin: 0 0 var(--sp-5); scroll-margin-top: var(--sp-4); border-left: 3px solid var(--accent, transparent); padding-left: var(--sp-3); }
+.ehb-guide__chapter > h3 { font: 600 var(--fs-md)/1.25 var(--sans); color: var(--text); margin: 0 0 var(--sp-2); }
+.ehb-guide__chapter h4 { font: 600 var(--fs-base)/1.25 var(--sans); color: var(--text); margin: var(--sp-3) 0 var(--sp-2); }
+.ehb-guide__chapter p { font-size: var(--fs-sm); line-height: 1.55; margin: 0 0 var(--sp-2); color: var(--text); }
+.ehb-guide__chapter ul, .ehb-guide__chapter ol { margin: var(--sp-2) 0 var(--sp-3); padding-left: 20px; }
+.ehb-guide__chapter li { font-size: var(--fs-sm); line-height: 1.5; margin: 0 0 6px; color: var(--text); }
+.ehb-guide__chapter code { font-family: var(--mono, ui-monospace, monospace); font-size: var(--fs-xs); background: var(--panel2); border: 1px solid var(--line2); border-radius: var(--radius-sm); padding: 1px 5px; }
+/* Immagini/screenshot nei capitoli: bodyHtml è HTML raw, qui solo la resa. */
+.ehb-guide__chapter img { max-width: 100%; height: auto; display: block; border: 1px solid var(--line2); border-radius: var(--radius-sm); margin: var(--sp-3) 0; }
+.ehb-guide__chapter figure { margin: var(--sp-3) 0; }
+.ehb-guide__chapter figcaption { font-size: var(--fs-xs); color: var(--muted); text-align: center; margin-top: 6px; font-style: italic; }
+/* Callout/nota: box evidenziato per suggerimenti e riquadri di collegamento. */
+.ehb-guide__lead { font-size: var(--fs-base); color: var(--text); }
+.ehb-guide__foot .ehb-btn { margin-top: var(--sp-2); }
+.ehb-guide__chapter details { border: 1px solid var(--line2); border-radius: var(--radius); padding: 8px 12px; margin: 0 0 6px; }
+.ehb-guide__chapter summary { cursor: pointer; font: 600 var(--fs-sm)/1.4 var(--sans); list-style: none; }
+.ehb-guide__chapter summary::-webkit-details-marker { display: none; }
+.ehb-guide__chapter summary::before { content: '＋'; color: var(--accent); font-weight: 700; margin-right: 8px; }
+.ehb-guide__chapter details[open] summary::before { content: '−'; }
+.ehb-guide__foot { margin-top: var(--sp-4); color: var(--muted); font-size: var(--fs-xs); font-style: italic; }
+@media (max-width: 720px) {
+  .ehb-guide { grid-template-columns: 1fr; }
+  .ehb-guide__toc { display: none; }
+}
+
+.ehb-guide__section-date:empty { display: none; }
+
+/* ── Toast ───────────────────────────────────────────────────────────────── */
+.ehb-toast {
+  position: fixed; bottom: var(--sp-5); left: 50%; transform: translateX(-50%);
+  font: 500 var(--fs-base)/1.3 var(--sans);
+  color: var(--text);
+  background: var(--panel3);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-3);
+  padding: 12px 18px;
+  z-index: 9999;
+}
+
+/* ── Tour guidato ────────────────────────────────────────────────────────── */
+.ehb-tour-dim {
+  position: fixed; z-index: 1000;
+  background: color-mix(in srgb, #000 55%, transparent);
+  pointer-events: auto;
+  transition: none;
+}
+.ehb-tour-highlight {
+  position: fixed; z-index: 1001;
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 3px var(--accent), 0 0 0 8px color-mix(in srgb, var(--accent) 25%, transparent);
+  pointer-events: none;
+}
+.ehb-tour-card {
+  position: fixed; z-index: 1002;
+  width: min(320px, calc(100vw - var(--sp-5) * 2));
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
+  padding: var(--sp-5);
+  animation: ehb-pop .2s cubic-bezier(.2, .8, .3, 1);
+}
+.ehb-tour-card__title { font: 600 var(--fs-base)/1.3 var(--sans); color: var(--text); margin: 0 0 var(--sp-2); }
+.ehb-tour-card__text { font: 450 var(--fs-sm)/1.5 var(--sans); color: var(--muted); margin: 0 0 var(--sp-4); }
+.ehb-tour-card__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.ehb-tour-card__step { font: 500 var(--fs-xs)/1 var(--sans); color: var(--muted); }
+.ehb-tour-card__actions { display: flex; gap: var(--sp-2); }
+
+/* ── Drop-zone ───────────────────────────────────────────────────────────── */
+.ehb-dropzone {
+  display: grid; place-items: center; gap: var(--sp-2);
+  text-align: center;
+  padding: var(--sp-6) var(--sp-5);
+  color: var(--muted);
+  background: var(--panel2);
+  border: 1.5px dashed var(--line2);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: var(--tr);
+}
+.ehb-dropzone:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* ── Scrollbar ───────────────────────────────────────────────────────────── */
+.ehb-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+.ehb-scroll::-webkit-scrollbar-thumb { background: var(--line2); border-radius: var(--radius-pill); border: 2px solid transparent; background-clip: padding-box; }
+.ehb-scroll::-webkit-scrollbar-thumb:hover { background: var(--faint); background-clip: padding-box; }
+.ehb-scroll::-webkit-scrollbar-track { background: transparent; }
+
+/* ── I campi delle misure (shared/compositore/misure-tabella.ts) ──────────────
+   Nel foglio della griglia (più sotto) prendono l'aspetto di celle. */
+.ehb-mis-titolo { font-size: var(--fs-2xs, 10px); text-transform: uppercase; letter-spacing: .06em; color: var(--muted, var(--text3)); }
+.ehb-mis-in {
+  width: 100%; min-width: 0; text-align: right; padding: 2px 5px;
+  font-family: var(--mono); font-size: var(--fs-xs);
+  border: 1px solid var(--line2, var(--border)); border-radius: var(--radius-sm, 4px);
+  background: var(--panel2, var(--surface2)); color: var(--text);
+}
+.ehb-mis-in--desc { text-align: left; font-family: var(--sans); }
+.ehb-mis-in:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
+.ehb-mis-in.is-formula { font-style: italic; text-decoration: underline dotted; }
+.ehb-mis-in.is-richiamo { background: color-mix(in srgb, var(--accent) 12%, transparent); font-weight: 600; }
+.ehb-mis-in[readonly] { opacity: .75; }
+.ehb-mis-vv { font-size: var(--fs-2xs, 9.5px); color: var(--accent); white-space: nowrap; }
+/* colonne: la designazione prende lo spazio, i fattori restano stretti */
+
+/* ── La barra delle voci ──────────────────────────────────────────────────
+   Una sola barra per tutte le schermate che sono un computo: computo di
+   progetto, libretto delle misure, perizia di variante. Stessi comandi, stesse
+   posizioni. Vedi src/shared/ui/barra-voci.ts per l'ordine degli slot. */
+.ehb-barra { position: sticky; top: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin: -4px calc(-1 * var(--sp-5)) 10px; padding: 8px var(--sp-5); border-bottom: 1px solid var(--line); background: var(--panel); }
+.ehb-barra__q { flex: 0 1 240px; font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
+.ehb-barra__g { display: inline-flex; align-items: center; gap: 6px; }
+.ehb-barra__g + .ehb-barra__g { padding-left: 8px; border-left: 1px solid var(--line); }
+/* i comandi della barra sono tanti e la barra è una: pulsanti compatti, perché
+   su uno schermo da portatile non vada su tre righe */
+.ehb-barra .ehb-btn--sm { padding: 4px 9px; font-size: var(--fs-xs); }
+.ehb-barra__g { gap: 4px; }
+/* LA BARRA: DUE RIGHE, E I COMANDI SU UNA SOLA. L'azione principale (in accento)
+   tiene sempre il nome. Sopra come si guarda (cerca,
+   vista, ordine), sotto che cosa si fa. La riga dei comandi non va mai a capo:
+   quando lo spazio manca (un portatile con albero e colonna dei prezzi aperti)
+   si compatta per gradi — prima scambio dati e strumenti mostrano solo il
+   segno, poi anche fase e contratto; il nome resta nel title. Se ancora non
+   basta, scorre di lato invece di andare su una terza riga. */
+.ehb-barra { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 6px; container-type: inline-size; container-name: barra; }
+.ehb-barra__r1 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* nella prima riga cede la ricerca, non i comandi di vista e ordine */
+.ehb-barra__r1 > .ehb-barra__q { flex: 1 1 240px; min-width: 110px; }
+.ehb-barra__r1 > :not(.ehb-barra__q) { flex: none; }
+.ehb-barra__r2 { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; white-space: nowrap;
+  container-type: inline-size; container-name: azioni; overflow-x: auto; scrollbar-width: none; }
+.ehb-barra__r2::-webkit-scrollbar { display: none; }
+.ehb-barra__r2 > .ehb-btn, .ehb-barra__r2 > .ehb-barra__g { flex: none; }
+@container barra (max-width: 900px) {
+  .ehb-seg__lab, .ehb-barra__r1 .ehb-btn .ehb-barra__t { display: none; }
+}
+@container azioni (max-width: 1120px) {
+  .ehb-barra__g--dati .ehb-barra__t, .ehb-barra__g--strumenti .ehb-barra__t { display: none; }
+}
+@container azioni (max-width: 900px) {
+  /* «＋ Dal prezzario» e «＋ Voce libera» tengono sempre il nome: due «＋» uguali non dicono niente */
+  .ehb-barra__g--extra .ehb-btn:not(.ehb-btn--accent-soft) .ehb-barra__t { display: none; }
+  .ehb-barra__r2 .ehb-btn--sm { padding: 4px 7px; }
+}
+/* i campi propri della pagina (la data del libretto) nella riga dei comandi: stretti */
+.ehb-barra__r2 input:not([type="checkbox"]) { width: 104px; min-width: 0; padding: 3px 6px; font-size: var(--fs-xs); }
+@container azioni (max-width: 760px) {
+  .ehb-barra__r2 { gap: 4px; }
+  .ehb-barra__r2 .ehb-barra__g { gap: 2px; }
+  .ehb-barra__r2 .ehb-barra__g + .ehb-barra__g { padding-left: 4px; }
+  .ehb-barra__r2 .ehb-btn--sm { padding: 3px 5px; }
+}
+@container azioni (max-width: 700px) {
+  /* il primo del gruppo è «≡ Prezzi» (apre e chiude la colonna dei prezzi): il segno basta */
+  .ehb-barra__g--aggiungi > .ehb-btn:first-child .ehb-barra__t { display: none; }
+  }
+.ehb-seg { display: inline-flex; align-items: center; gap: 4px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel2); }
+.ehb-seg__lab { font-size: var(--fs-xs); letter-spacing: .08em; color: var(--muted); padding: 0 6px; }
+.ehb-seg__b { font: inherit; font-size: var(--fs-xs); color: var(--muted); background: none; border: 0; border-radius: 999px; padding: 4px 10px; cursor: pointer; }
+.ehb-seg__b.is-on { background: var(--accent); color: var(--on-accent); }
+
+/* ── La griglia delle voci ────────────────────────────────────────────────
+   Una sola tabella per computo, libretto e perizia (src/shared/griglia/): le
+   colonne le decide la fase, l'aspetto lo decide questo blocco. Densità da
+   computo — righe da 30 px, codici in monospazio, numeri tabulari a destra — e
+   una regola sola per i campi: ha l'aspetto di un campo SOLO la colonna che in
+   questa fase si scrive; gli altri numeri sono testo finché non ci si passa sopra. */
+.ehb-gr { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.ehb-gr > thead th { position: sticky; top: 0; z-index: 2; background: var(--panel); text-align: left;
+  font: 600 var(--fs-xs)/1.2 var(--sans); letter-spacing: .04em; text-transform: uppercase; color: var(--muted);
+  padding: 8px; border-bottom: 1px solid var(--line2); vertical-align: bottom; }
+/* le intestazioni vanno a capo: «ESEGUITO A TUTTO IL SAL» su una riga sola
+   dettava da sé la larghezza della colonna, e i numeri uscivano dalla pagina */
+.ehb-gr > thead th.ehb-gr-num { text-align: right; }
+.ehb-gr > thead th.ehb-gr-h--scrive { color: var(--accent); }
+.ehb-gr > tbody > tr > td { padding: 5px 8px; height: 30px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.ehb-gr > tbody > tr.ehb-gr-voce:hover > td { background: color-mix(in srgb, var(--accent) 4%, transparent); }
+.ehb-gr > tbody > tr.ehb-gr-voce:focus-within > td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.ehb-gr td.ehb-gr-num { text-align: right; font-family: var(--mono); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ehb-gr td.ehb-gr-c--codice { font-family: var(--mono); font-size: var(--fs-xs); white-space: nowrap; color: var(--accent-text, var(--accent)); }
+.ehb-gr td.ehb-gr-c--designazione { width: 100%; min-width: 160px; }
+.ehb-gr td.ehb-gr-c--confronto { color: var(--muted); }
+.ehb-gr td.ehb-gr-c--importo, .ehb-gr td.ehb-gr-c--differenza { font-weight: 600; color: var(--text); }
+.ehb-gr td.ehb-gr-c--sel, .ehb-gr th.ehb-gr-h--sel { width: 1%; white-space: nowrap; }
+.ehb-gr input[type="checkbox"] { width: 15px; height: 15px; min-width: 0; padding: 0; margin: 0 6px 0 0; vertical-align: middle; accent-color: var(--accent); }
+/* i campi: quello della fase si vede, gli altri sono testo */
+.ehb-gr td input:not([type="checkbox"]), .ehb-gr td select {
+  font: inherit; font-family: var(--mono); font-size: var(--fs-xs); color: var(--text);
+  padding: 3px 6px; border: 1px solid transparent; border-radius: var(--radius-sm, 4px); background: transparent; }
+.ehb-gr td.ehb-gr-c--scrive input:not([type="checkbox"]) { border-color: var(--line2); background: var(--panel2); }
+.ehb-gr td input:not([type="checkbox"]):hover { border-color: var(--line2); }
+.ehb-gr td input:not([type="checkbox"]):focus, .ehb-gr td select:focus { outline: 2px solid var(--accent); border-color: var(--accent); background: var(--panel2); }
+/* le celle (src/shared/griglia/celle.ts): fatte allo stesso modo in ogni fase */
+.ehb-gr .ehb-gr-campo { width: 84px; text-align: right; }
+/* fuori dalla colonna della fase il campo è testo: largo quanto il numero,
+   attaccato al suo «€» (non un riquadro fisso con il numero spinto a destra) */
+.ehb-gr td:not(.ehb-gr-c--scrive) .ehb-gr-campo:not(.ehb-gr-campo--um) { width: auto; min-width: 4ch; max-width: 12ch; field-sizing: content; }
+.ehb-gr .ehb-gr-campo--pct { width: 64px; }
+.ehb-gr .ehb-gr-campo--um { width: 48px; text-align: center; font-size: 10px; }
+.ehb-gr .ehb-gr-um, .ehb-gr .ehb-gr-da { font-family: var(--sans); font-size: var(--fs-xs); color: var(--muted); }
+/* «(da 3 misure)» va sotto il numero: sulla stessa riga allargava la colonna
+   della quantità e la designazione restava troncata a metà */
+.ehb-gr .ehb-gr-da { display: block; font-size: var(--fs-2xs, 10px); line-height: 1.2; }
+/* i comandi accanto a un campo (▸ dettaglia, ＋ sotto-computo, il ritorno al
+   prezzo di contratto) vanno SOTTO il campo: accanto allargavano la colonna fino
+   a spingere quantità, prezzo e importo fuori dalla pagina */
+.ehb-gr .ehb-gr-dopo { display: block; margin-top: 2px; }
+.ehb-gr .ehb-gr-dopo .ehb-btn { padding: 1px 6px; font-size: var(--fs-2xs, 10px); min-width: 0; }
+/* i comandi di riga uno sopra l'altro: due pulsanti affiancati costavano una colonna */
+.ehb-gr .ehb-gr-misurata { color: var(--text); }
+.ehb-gr .ehb-gr-muto { color: var(--muted); }
+.ehb-gr .ehb-gr-cod { display: block; }
+.ehb-gr .ehb-gr-etic { display: inline-block; margin-top: 2px; padding: 0 3px; border: 1px solid currentColor; border-radius: 4px; font-size: 9px; font-weight: 700; color: var(--warn, var(--accent)); }
+.ehb-gr .ehb-gr-des { color: var(--text); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ehb-gr .ehb-gr-des.is-vuota { color: var(--muted); font-style: italic; }
+.ehb-gr .ehb-gr-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 3px; }
+.ehb-gr .ehb-gr-meta__nota { font-size: var(--fs-xs); color: var(--muted); }
+/* voce piegata su una riga: la designazione si tronca, i dati si nascondono */
+.ehb-gr > tbody > tr.is-compatta > td { padding-top: 3px; padding-bottom: 3px; }
+.ehb-gr tr.is-compatta .ehb-gr-des { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ehb-gr tr.is-compatta td.ehb-gr-c--designazione { max-width: 0; }
+.ehb-gr tr.is-compatta .ehb-gr-meta { display: none; }
+/* righe di servizio: gruppi, sezioni, totali, dettaglio */
+.ehb-gr > tbody > tr.ehb-gr-gruppo > td { height: auto; padding: 10px 8px 4px; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: transparent; }
+.ehb-gr > tbody > tr.ehb-gr-gruppo--lv1 > td { padding-left: 20px; letter-spacing: .04em; }
+.ehb-gr > tbody > tr.ehb-gr-gruppo--lv2 > td { padding-left: 32px; letter-spacing: 0; text-transform: none; font-weight: 600; }
+.ehb-gr-nota { font-weight: 400; letter-spacing: 0; text-transform: none; margin-left: 4px; }
+.ehb-gr > tbody > tr.ehb-gr-sezione > td { height: auto; padding: 12px 8px 4px; border-top: 2px solid var(--line2); font-size: var(--fs-xs); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.ehb-gr > tbody > tr.ehb-gr-sezione--sicurezza > td { color: var(--warn, var(--accent)); }
+.ehb-gr > tbody > tr.ehb-gr-totale > td { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
+.ehb-gr > tbody > tr.ehb-gr-dett > td { height: auto; padding: 0 10px 8px 24px; background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.ehb-gr > tbody > tr.ehb-gr-vuoto > td { color: var(--muted); padding: 14px 8px; }
+
+/* ── La testata di fase ─────────────────────────────────────────────────
+   Dove sono · a che prezzi lavoro · a che punto è, uguale in Computo e in
+   Contabilità (src/shared/griglia/testata.ts). A destra un solo «⎙ Stampa…». */
+.ehb-testata { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; padding: 11px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
+/* Il comando di stampa resta in alto a destra, sempre nello stesso posto: se
+   nome e pastiglie non ci stanno, vanno a capo LORO, a sinistra. Prima «Stampa…»
+   finiva da solo su una seconda riga, sotto le pastiglie. */
+.ehb-testata:has(> .ehb-testata__act) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+.ehb-testata__tit { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; margin-right: auto; min-width: 0; }
+.ehb-testata__act { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ehb-testata__t { font: 650 19px/1.25 var(--sans); letter-spacing: -0.35px; color: var(--text);
+  max-width: 62ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ehb-testata__n { font-family: var(--mono); font-size: var(--fs-sm); color: var(--faint, var(--muted)); }
+.ehb-testata__s { font-size: var(--fs-sm); color: var(--muted); }
+.ehb-pastiglia { font-size: var(--fs-xs); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line2); color: var(--muted); white-space: nowrap; }
+.ehb-pastiglia.is-bozza { border-color: transparent; background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--warn); }
+
+/* ── Il piede: i valori di controllo, in calce e sempre visibili ─────────── */
+.ehb-piede { position: sticky; bottom: 0; z-index: 4; display: flex; align-items: center; gap: 16px; padding: 10px 20px; border-top: 1px solid var(--line); background: var(--panel); }
+.ehb-piede__az { display: flex; gap: 8px; align-items: center; }
+.ehb-piede__sx { font-size: var(--fs-xs); color: var(--muted); }
+.ehb-piede__muto { color: var(--muted); }
+.ehb-piede__dx { margin-left: auto; text-align: right; }
+.ehb-piede__lab { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.ehb-piede__n { font: 700 var(--fs-lg)/1.1 var(--mono); color: var(--accent); font-variant-numeric: tabular-nums; }
+.ehb-piede__n.is-allarme { color: var(--bad); }
+.ehb-piede__sub { font-size: var(--fs-xs); color: var(--muted); }
+
+/* ── Anteprima di stampa (PDF) ────────────────────────────────────────────
+   Stesso percorso degli atti della contabilità: prima si guarda, poi si
+   stampa o si salva. Vedi src/shared/ui/anteprima-pdf.ts. */
+.ehb-anteprima { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; background: var(--bg, #fff); }
+.ehb-anteprima__hd { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.ehb-anteprima__t { display: flex; flex-direction: column; line-height: 1.25; }
+.ehb-anteprima__t small { color: var(--muted); font-size: var(--fs-xs); }
+.ehb-anteprima__sp { flex: 1 1 auto; }
+.ehb-anteprima__v { flex: 1 1 auto; width: 100%; border: 0; background: var(--panel2); }
+/* il documento a sinistra, il pannello «Aspetto» a destra: si cambia guardando */
+.ehb-anteprima__corpo { flex: 1 1 auto; display: flex; min-height: 0; }
+.ehb-anteprima__corpo > .ehb-anteprima__v { flex: 1 1 auto; height: auto; }
+.ehb-anteprima.is-rifa .ehb-anteprima__v { opacity: .55; transition: opacity .15s; }
+/* le pagine del PDF disegnate da pdf.js (anteprima-pdf.ts): una colonna di fogli */
+.ehb-anteprima__pagine { overflow: auto; display: flex; flex-direction: column; align-items: safe center; gap: 16px; padding: 24px; outline: none; }
+.ehb-anteprima__pagina { flex: 0 0 auto; max-width: 100%; height: auto; background: #fff; box-shadow: var(--shadow-md); }
+.ehb-anteprima__pdfa { margin-left: 4px; }
+.ehb-anteprima__aspetto { flex: 0 0 280px; overflow: auto; padding: 12px 14px 20px; border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; gap: 8px; }
+.ehb-anteprima__aspetto[hidden] { display: none; }
+.ehb-aspetto__contenuto { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.ehb-aspetto__h { display: flex; align-items: center; gap: 8px; font: 650 var(--fs-sm)/1.3 var(--sans); color: var(--text); }
+.ehb-aspetto__nota { margin: 0; font-size: var(--fs-xs); color: var(--muted); line-height: 1.4; }
+.ehb-aspetto__f { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--fs-xs); color: var(--muted); }
+.ehb-aspetto__f > select, .ehb-aspetto__f > input { width: 150px; padding: 4px 6px; border: 1px solid var(--line2); border-radius: var(--radius-sm); background: var(--panel2); color: var(--text); font-size: var(--fs-xs); }
+.ehb-aspetto__m { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+.ehb-aspetto__m > .ehb-aspetto__f > input { width: 56px; text-align: right; font-family: var(--mono); }
+.ehb-anteprima__no { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; padding: 24px; text-align: center; color: var(--muted); background: var(--panel2); }
+
+/* ── Il menu del tasto destro (components/menu.ts) ─────────────────────────
+   Uno solo per la suite: pagina dei tool e sidebar dell'hub. */
+.ehb-menu { position: fixed; z-index: 1000; min-width: 220px; max-width: min(360px, calc(100vw - 8px)); max-height: calc(100vh - 8px); overflow: auto; padding: 4px; background: var(--panel); border: 1px solid var(--line2); border-radius: var(--radius-sm); box-shadow: var(--shadow-md); display: flex; flex-direction: column; }
+.ehb-menu__t { padding: 6px 10px 4px; font-size: var(--fs-2xs, 10px); font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ehb-menu__v { text-align: left; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); padding: 6px 10px; border-radius: var(--radius-sm); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ehb-menu__v:hover, .ehb-menu__v:focus-visible { background: var(--panel2); outline: none; }
+.ehb-menu__v.is-pericolo { color: var(--bad, var(--danger)); }
+.ehb-menu__v:disabled { color: var(--faint, var(--muted)); cursor: default; background: none; }
+.ehb-menu__sep { height: 1px; margin: 4px 6px; background: var(--line); }
+
+/* ── Leggibilità delle voci: ognuna separata dalla successiva ──────────── */
+.ehb-gr > tbody > tr.ehb-gr-voce > td { border-top: 1px solid color-mix(in srgb, var(--text) 16%, transparent); }
+.ehb-gr > tbody > tr.ehb-gr-voce .ehb-gr-cod { font-weight: 700; }
+.ehb-gr > tbody > tr.ehb-gr-dett > td { box-shadow: inset 3px 0 0 var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--panel)); }
+.ehb-gr > tbody > tr.ehb-gr-dett + tr.ehb-gr-voce > td { border-top: 2px solid color-mix(in srgb, var(--text) 22%, transparent); }
+
+/* ── Il foglio di computo (griglia.ts: righeFoglioHtml) ────────────────────
+   Come nei programmi di contabilità (PriMus): la voce in testa, sotto le sue
+   misure nelle stesse colonne (par.ug. × lung. × larg. × H/peso = quantità),
+   e la riga SOMMANO con il totale, il prezzo e l'importo. Le misure si
+   scrivono come in un foglio di calcolo: celle senza riquadro, che si
+   accendono al fuoco; Invio va al campo accanto (come Tab), le frecce su e giù alla riga sotto. */
+.ehb-gr { font-size: 13px; }
+.ehb-gr > thead th { font-size: 11px; letter-spacing: .02em; }
+.ehb-gr td.ehb-gr-num, .ehb-gr td.ehb-gr-c--codice, .ehb-gr td input:not([type="checkbox"]) { font-size: 13px; }
+.ehb-gr .ehb-gr-des { line-height: 1.4; }
+/* le colonne delle misure: strette e fisse, i numeri a destra */
+.ehb-gr th.ehb-gr-h--parti, .ehb-gr td.ehb-gr-c--parti,
+.ehb-gr th.ehb-gr-h--lung, .ehb-gr td.ehb-gr-c--lung,
+.ehb-gr th.ehb-gr-h--larg, .ehb-gr td.ehb-gr-c--larg,
+.ehb-gr th.ehb-gr-h--alt, .ehb-gr td.ehb-gr-c--alt { width: 56px; }
+.ehb-gr > thead th.ehb-gr-h--parti, .ehb-gr > thead th.ehb-gr-h--lung, .ehb-gr > thead th.ehb-gr-h--larg, .ehb-gr > thead th.ehb-gr-h--alt { padding-left: 2px; padding-right: 8px; }
+.ehb-gr > tbody > tr > td.ehb-gr-c--parti, .ehb-gr > tbody > tr > td.ehb-gr-c--lung, .ehb-gr > tbody > tr > td.ehb-gr-c--larg, .ehb-gr > tbody > tr > td.ehb-gr-c--alt { padding-left: 1px; padding-right: 1px; }
+.ehb-gr td.ehb-gr-c--designazione { min-width: 200px; }
+.ehb-gr td.ehb-gr-c--quantita, .ehb-gr td.ehb-gr-c--prezzo, .ehb-gr td.ehb-gr-c--importo { padding-left: 4px; padding-right: 6px; }
+
+/* la voce aperta: la sua testa non ha bordo sotto, le misure la seguono */
+.ehb-gr > tbody > tr.ehb-gr-voce.is-foglio > td { border-bottom: 0; padding-bottom: 2px; }
+
+/* una riga di misura: bassa, senza riquadri, la descrizione rientrata */
+.ehb-gr > tbody > tr.ehb-gr-mis > td { height: 24px; padding: 0 2px; border-bottom: 1px dotted color-mix(in srgb, var(--text) 12%, transparent); vertical-align: middle; }
+.ehb-gr > tbody > tr.ehb-gr-mis > td.ehb-gr-c--sel { text-align: right; }
+.ehb-gr tr.ehb-gr-mis input.ehb-mis-in { width: 100%; box-sizing: border-box; height: 22px; padding: 0 6px; border: 1px solid transparent; border-radius: 3px; background: transparent; color: var(--text); font: inherit; font-size: 13px; }
+.ehb-gr tr.ehb-gr-mis td.ehb-gr-num input.ehb-mis-in { text-align: right; }
+.ehb-gr tr.ehb-gr-mis input.ehb-mis-in--desc { padding-left: 18px; color: var(--text2, var(--text)); font-style: italic; }
+.ehb-gr tr.ehb-gr-mis input.ehb-mis-in::placeholder { color: var(--faint); font-style: italic; }
+.ehb-gr tr.ehb-gr-mis input.ehb-mis-in:hover { border-color: var(--line2); background: var(--panel2); }
+.ehb-gr tr.ehb-gr-mis input.ehb-mis-in:focus { outline: none; border-color: var(--accent); background: var(--panel); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent); font-style: normal; }
+.ehb-gr tr.ehb-gr-mis input.ehb-mis-in.is-formula { color: var(--accent-text, var(--accent)); }
+.ehb-gr tr.ehb-gr-mis input.ehb-mis-in.is-richiamo { color: var(--muted); }
+.ehb-gr tr.ehb-gr-mis:hover > td { background: color-mix(in srgb, var(--accent) 4%, transparent); }
+.ehb-gr tr.ehb-gr-mis:focus-within > td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.ehb-gr tr.ehb-gr-mis td.ehb-gr-mis-qt { padding-right: 8px; color: var(--muted); }
+.ehb-gr tr.ehb-gr-mis.is-neg td.ehb-gr-mis-qt, .ehb-gr tr.ehb-gr-mis.is-neg input.ehb-mis-in:not(.ehb-mis-in--desc) { color: var(--bad, var(--danger)); }
+.ehb-gr tr.ehb-gr-mis .ehb-mis-vv { margin-left: 18px; margin-right: 4px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.ehb-gr tr.ehb-gr-mis td.ehb-gr-c--designazione { white-space: nowrap; }
+.ehb-gr tr.ehb-gr-mis .ehb-mis-vv + input.ehb-mis-in--desc { width: auto; padding-left: 4px; }
+/* i comandi di una riga compaiono passandoci sopra: la tabella resta pulita */
+.ehb-gr tr.ehb-gr-mis td.ehb-gr-c--designazione { position: relative; }
+.ehb-gr .ehb-gr-mis-cmd { position: absolute; right: 2px; top: 1px; display: inline-flex; gap: 2px; padding-left: 6px; background: var(--panel); visibility: hidden; }
+.ehb-gr tr.ehb-gr-mis:hover .ehb-gr-mis-cmd, .ehb-gr tr.ehb-gr-mis:focus-within .ehb-gr-mis-cmd { visibility: visible; }
+.ehb-gr .ehb-gr-mis-cmd .ehb-icon-btn { width: 22px; height: 22px; min-width: 0; padding: 0; font-size: 12px; }
+.ehb-gr .ehb-gr-mis-cmd .ehb-icon-btn.is-pericolo:hover { color: var(--bad, var(--danger)); }
+.ehb-gr .ehb-gr-mis-drag { cursor: grab; color: var(--faint); padding: 0 4px; visibility: hidden; }
+.ehb-gr tr.ehb-gr-mis:hover .ehb-gr-mis-drag { visibility: visible; }
+
+/* la riga SOMMANO: chiude la voce, porta quantità, prezzo e importo */
+.ehb-gr > tbody > tr.ehb-gr-sommano > td { height: 28px; padding-top: 3px; padding-bottom: 5px; border-bottom: 1px solid color-mix(in srgb, var(--text) 22%, transparent); vertical-align: middle; }
+.ehb-gr > tbody > tr.ehb-gr-sommano > td.ehb-gr-num { font-weight: 600; color: var(--text); }
+.ehb-gr td.ehb-gr-som-des { white-space: nowrap; }
+.ehb-gr .ehb-gr-som-az { display: inline-flex; gap: 4px; }
+.ehb-gr .ehb-gr-som-lab { float: right; padding-right: 6px; font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--muted); line-height: 22px; }
+.ehb-gr .ehb-gr-som-n { font-weight: 400; letter-spacing: 0; }
+.ehb-gr .ehb-gr-som-b { border: 0; background: none; padding: 2px 6px; border-radius: 4px; font: inherit; font-size: 12px; color: var(--accent-text, var(--accent)); cursor: pointer; opacity: .75; }
+.ehb-gr .ehb-gr-som-b:hover { opacity: 1; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.ehb-gr .ehb-gr-som-b.is-neg { color: var(--bad, var(--danger)); }
+/* Colonne fisse, come in un foglio: i numeri hanno la loro larghezza, la
+   designazione prende tutto il resto e va a capo (non spinge più i numeri
+   fuori dalla pagina). */
+.ehb-gr { table-layout: fixed; }
+.ehb-gr > thead th, .ehb-gr > tbody > tr > td { padding-left: 4px; padding-right: 4px; }
+.ehb-gr > thead th.ehb-gr-h--sel { width: 40px; }
+.ehb-gr > thead th.ehb-gr-h--codice { width: var(--gr-w-codice, 104px); }
+.ehb-gr > thead th.ehb-gr-h--designazione { width: auto; }
+.ehb-gr > thead th.ehb-gr-h--confronto { width: var(--gr-w-confronto, 84px); }
+.ehb-gr > thead th.ehb-gr-h--quantita { width: var(--gr-w-quantita, 80px); }
+.ehb-gr > thead th.ehb-gr-h--prezzo { width: var(--gr-w-prezzo, 76px); }
+.ehb-gr > thead th.ehb-gr-h--importo { width: var(--gr-w-importo, 88px); }
+.ehb-gr > thead th.ehb-gr-h--differenza { width: var(--gr-w-differenza, 88px); }
+.ehb-gr > thead th.ehb-gr-h--parti { width: var(--gr-w-parti, 56px); }
+.ehb-gr > thead th.ehb-gr-h--lung { width: var(--gr-w-lung, 56px); }
+.ehb-gr > thead th.ehb-gr-h--larg { width: var(--gr-w-larg, 56px); }
+.ehb-gr > thead th.ehb-gr-h--alt { width: var(--gr-w-alt, 56px); }
+
+/* ── Larghezze a misura (ridimensiona.ts): la maniglia sul bordo, si trascina ── */
+.ehb-ridim { position: absolute; top: 0; bottom: 0; width: 7px; z-index: 5; cursor: col-resize; touch-action: none; }
+.ehb-ridim--destra { right: -3px; }
+.ehb-ridim--sinistra { left: -3px; }
+.ehb-ridim::after { content: ''; position: absolute; top: 20%; bottom: 20%; left: 3px; width: 1px; background: transparent; transition: background .12s; }
+.ehb-ridim:hover::after { top: 0; bottom: 0; background: var(--accent); }
+body.is-ridimensiona, body.is-ridimensiona * { cursor: col-resize !important; user-select: none !important; }
+.ehb-gr td.ehb-gr-c--prezzo .ehb-gr-campo { width: 100%; box-sizing: border-box; max-width: none; text-align: right; }
+.ehb-gr td.ehb-gr-c--quantita .ehb-gr-campo { width: calc(100% - 4px); box-sizing: border-box; }
+/* il codice si legge sempre intero: se è più lungo della colonna va a capo (dopo un punto, di solito), non si taglia */
+.ehb-gr td.ehb-gr-c--codice { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+.ehb-gr td.ehb-gr-c--designazione { min-width: 0; }
+.ehb-gr .ehb-gr-meta { min-width: 0; }
+.ehb-gr .ehb-gr-som-tasti { padding: 2px 6px; font-size: 12px; color: var(--faint); cursor: help; }
+.ehb-gr .ehb-gr-som-tasti:hover { color: var(--muted); }
+
+/* ── Foglio compatto e leggibile ───────────────────────────────────────────
+   Più righe nello schermo (corpo 12 px, righe basse) e misure che si
+   distinguono a colpo d'occhio: il blocco delle misure sta su una fascia
+   del colore della fase con la barra a sinistra, le righe si alternano
+   (come in un foglio di calcolo), i separatori sono pieni e il testo è a
+   pieno contrasto. Le celle numeriche hanno il loro filetto verticale. */
+.ehb-gr { font-size: 12px; }
+.ehb-gr > thead th { font-size: 10.5px; padding-top: 6px; padding-bottom: 6px; }
+.ehb-gr td.ehb-gr-num, .ehb-gr td.ehb-gr-c--codice, .ehb-gr td input:not([type="checkbox"]) { font-size: 12px; }
+.ehb-gr > tbody > tr > td { height: 26px; padding-top: 4px; padding-bottom: 4px; }
+.ehb-gr .ehb-gr-des { line-height: 1.35; }
+
+.ehb-gr > tbody > tr.ehb-gr-mis > td {
+  height: 22px; padding-top: 0; padding-bottom: 0;
+  background: color-mix(in srgb, var(--accent) 5%, var(--panel));
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+}
+.ehb-gr > tbody > tr.ehb-gr-mis:nth-child(even) > td { background: color-mix(in srgb, var(--accent) 11%, var(--panel)); }
+.ehb-gr > tbody > tr.ehb-gr-mis > td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.ehb-gr > tbody > tr.ehb-gr-mis > td.ehb-gr-num { border-left: 1px solid color-mix(in srgb, var(--text) 10%, transparent); }
+.ehb-gr tr.ehb-gr-mis input.ehb-mis-in { height: 20px; font-size: 12px; }
+.ehb-gr tr.ehb-gr-mis input.ehb-mis-in--desc { color: var(--text); font-style: normal; }
+.ehb-gr tr.ehb-gr-mis input.ehb-mis-in::placeholder { color: var(--muted); }
+.ehb-gr tr.ehb-gr-mis td.ehb-gr-mis-qt { color: var(--text); font-weight: 600; }
+.ehb-gr tr.ehb-gr-mis:hover > td { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); }
+.ehb-gr tr.ehb-gr-mis:focus-within > td { background: color-mix(in srgb, var(--accent) 20%, var(--panel)); }
+.ehb-gr .ehb-gr-mis-cmd { background: transparent; }
+
+/* SOMMANO: chiude la fascia, ben staccato dalla voce dopo */
+.ehb-gr > tbody > tr.ehb-gr-sommano > td {
+  height: 24px; padding-top: 2px; padding-bottom: 3px;
+  background: color-mix(in srgb, var(--accent) 5%, var(--panel));
+  border-top: 1px solid color-mix(in srgb, var(--text) 30%, transparent);
+  border-bottom: 2px solid color-mix(in srgb, var(--text) 28%, transparent);
+}
+.ehb-gr > tbody > tr.ehb-gr-sommano > td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.ehb-gr .ehb-gr-som-lab { font-size: 10.5px; color: var(--text); }
+.ehb-gr .ehb-gr-som-b { font-size: 11.5px; }

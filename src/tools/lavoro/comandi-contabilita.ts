@@ -1,0 +1,185 @@
+/**
+ * COMANDI — i dati della contabilità, il registro in bianco e degli atti, la contabilità senza computo.
+ * (Diviso da main.ts: vedi l'intestazione di main.ts.)
+ */
+import { loadPdfLib } from '../../shared'
+import { leggiNumeroTesto } from '../../shared/campo-numero'
+import { type DatiContabilita, aggiungiFattura, aggiungiProroga, aggiungiSospensione, contratto, datiContabilita, impostaContabilita, modificaFattura, modificaProroga, modificaSospensione, numeroProposto, nuovaContabilitaLibera, nuovoSal, togliFattura, togliProroga, togliSospensione } from '../../shared/lavoro'
+import { anteprimaPdf } from '../../shared/ui/anteprima-pdf'
+import { type Verifica, calcolaSals, registroAttiHTML, registroInBiancoPdf, verificaSal, vistoFatturaHTML } from '../contabilita/engine'
+import { motoreOAvviso, stampaHtml } from './comandi-cantiere'
+import { lvPzApri } from './comandi-pannello'
+import { lvImportaXpweSal } from './comandi-xpwe'
+import { campo, finestra, spunta } from './finestre'
+import { apri } from './main'
+import { contabilitaMotore } from './motore-contabilita'
+import { fmt } from './schermata'
+import { L, aggiorna, oggi, render, rev, toast, vista } from './stato'
+
+/* ── I dati della contabilità ─────────────────────────────────────────── */
+
+export const DATE_CT = new Set(['dataStipula', 'dataConsegna', 'dataUltimazione', 'dataInizioLavori'])
+export const NUMERI_CT = new Set(['giorniUtili', 'anticipazionePct', 'penalePerMille', 'ivaPct', 'importoMinimoSal', 'arrotondamentoCertificato', 'indiceBase', 'ritenutaPct', 'importoOfferta', 'giorniCompletamento'])
+export const SPUNTE_CT = new Set(['durcRegolare', 'semplificata', 'revisioneAttiva', 'privato', 'giornoConsegnaIncluso'])
+export const dataValida = (t: string): boolean => /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(t)
+
+/** Un campo della pagina: date gg/mm/aaaa, numeri con la virgola, testo. Vuoto lo toglie. */
+export function lvCt(chiave: string, testo: string): void {
+  const t = String(testo).trim()
+  let v: unknown = t || undefined
+  if (t && (DATE_CT.has(chiave) || chiave === 'durcData') && !dataValida(t)) { toast('Data non valida: gg/mm/aaaa'); render(); return }
+  if (SPUNTE_CT.has(chiave)) v = !!t || undefined
+  if (NUMERI_CT.has(chiave)) {
+    const n = t ? leggiNumeroTesto(t) : null
+    if (n != null && !Number.isFinite(n)) { toast('Numero non valido'); render(); return }
+    v = n ?? undefined
+  }
+  aggiorna((l) => impostaContabilita(l, { [chiave]: v } as Partial<DatiContabilita>))
+}
+export function lvCtCF(chiave: string, testo: string): void {
+  const t = String(testo).trim()
+  if (t && chiave.startsWith('data') && !dataValida(t)) { toast('Data non valida: gg/mm/aaaa'); render(); return }
+  let v: unknown = t || undefined
+  if (chiave === 'giorniTermine') { const n = t ? Math.round(Number(t)) : null; if (n != null && !(n > 0 && n <= 30)) { toast('Il termine va da 1 a 30 giorni'); render(); return } v = n ?? undefined }
+  aggiorna((l) => impostaContabilita(l, { contoFinale: { ...(datiContabilita(l).contoFinale || {}), [chiave]: v } }))
+}
+/* L'accordo quadro */
+export type AQ = NonNullable<ReturnType<typeof datiContabilita>['accordoQuadro']>
+export const aqDi = (): AQ => JSON.parse(JSON.stringify(datiContabilita(L).accordoQuadro || { importoMassimo: null, applicativi: [] }))
+export function lvAq(si: boolean): void { aggiorna((l) => impostaContabilita(l, { accordoQuadro: si ? aqDi() : undefined })) }
+export function lvAqMax(testo: string): void {
+  const t = String(testo).trim(); const n = t ? leggiNumeroTesto(t) : null
+  if (n != null && !Number.isFinite(n)) { toast('Importo non valido'); render(); return }
+  aggiorna((l) => impostaContabilita(l, { accordoQuadro: { ...aqDi(), importoMassimo: n } }))
+}
+export function lvAqNuovo(): void { const aq = aqDi(); aq.applicativi.push({ numero: aq.applicativi.reduce((m, x) => Math.max(m, x.numero), 0) + 1, data: oggi(), importo: 0 }); aggiorna((l) => impostaContabilita(l, { accordoQuadro: aq })) }
+export function lvAqApp(i: number, k: string, testo: string): void {
+  const aq = aqDi(); const x = aq.applicativi[i]; if (!x) return
+  const t = String(testo).trim()
+  if (k === 'importo') { const n = leggiNumeroTesto(t || '0'); if (n == null || !Number.isFinite(n)) { toast('Importo non valido'); render(); return } x.importo = n }
+  else if (k === 'data' && t && !dataValida(t)) { toast('Data non valida: gg/mm/aaaa'); render(); return }
+  else (x as unknown as Record<string, string>)[k] = t
+  aggiorna((l) => impostaContabilita(l, { accordoQuadro: aq }))
+}
+export function lvAqTogli(i: number): void { const aq = aqDi(); aq.applicativi.splice(i, 1); aggiorna((l) => impostaContabilita(l, { accordoQuadro: aq })) }
+
+export function lvFattNuova(): void { aggiorna((l) => aggiungiFattura(l, { data: oggi() })) }
+export function lvFatt(id: string, k: string, testo: string): void {
+  const t = String(testo).trim()
+  if ((k === 'data' || k === 'vistoData') && t && !dataValida(t)) { toast('Data non valida: gg/mm/aaaa'); render(); return }
+  let v: unknown = t || undefined
+  if (k === 'importo') { const n = t ? leggiNumeroTesto(t) : null; if (n != null && !Number.isFinite(n)) { toast('Importo non valido'); render(); return } v = n ?? undefined }
+  aggiorna((l) => modificaFattura(l, id, { [k]: v }))
+}
+export function lvFattTogli(id: string): void { aggiorna((l) => togliFattura(l, id)) }
+export function lvFattStampa(id: string): void {
+  const m = motoreOAvviso(); if (!m) return
+  const f = (datiContabilita(L).fatture || []).find((x) => x.id === id); if (!f) return
+  stampaHtml(`Visto sulla fattura ${f.numero || ''}`.trim(), vistoFatturaHTML(m.appalto, f, m.partite, m.sals, datiContabilita(L).fatture, m.liste))
+}
+export function lvSospNuova(): void { aggiorna((l) => aggiungiSospensione(l, { dal: oggi() })) }
+export function lvSosp(id: string, campo: string, testo: string): void {
+  const t = String(testo).trim()
+  if ((campo === 'dal' || (campo === 'al' && t)) && !dataValida(t)) { toast('Data non valida: gg/mm/aaaa'); render(); return }
+  // la sospensione parziale è una spunta: vale vero o niente
+  aggiorna((l) => modificaSospensione(l, id, { [campo]: campo === 'parziale' ? (t ? true : undefined) : t || undefined }))
+}
+export function lvSospTogli(id: string): void { aggiorna((l) => togliSospensione(l, id)) }
+export function lvProrogaNuova(): void { aggiorna((l) => aggiungiProroga(l, { data: oggi(), giorni: 0 })) }
+export function lvProroga(id: string, campo: string, testo: string): void {
+  const t = String(testo).trim()
+  if (campo === 'giorni') {
+    const n = Math.round(Number(t.replace(',', '.')) || 0)
+    aggiorna((l) => modificaProroga(l, id, { giorni: Math.max(0, n) })); return
+  }
+  if (campo === 'data' && t && !dataValida(t)) { toast('Data non valida: gg/mm/aaaa'); render(); return }
+  aggiorna((l) => modificaProroga(l, id, { [campo]: t || undefined }))
+}
+export function lvProrogaTogli(id: string): void { aggiorna((l) => togliProroga(l, id)) }
+
+/* ── Registro in bianco e registro degli atti ─────────────────────────── */
+
+export async function stampaRegistroBianco(): Promise<void> {
+  const m = contabilitaMotore(L); if (!m) { toast('Il registro si prepara dal contratto in poi'); return }
+  const v = await finestra('Registro di contabilità in bianco', `
+    <p class="lv-nota">I fogli numerati e vuoti del registro, da bollare e vidimare prima dell'inizio dei lavori.</p>
+    ${campo('fogli', 'Fogli', 50, 'inputmode="numeric" style="width:100px"')}`, 'Anteprima')
+  if (!v) return
+  await loadPdfLib()
+  const out = await registroInBiancoPdf((window as unknown as { PDFLib: unknown }).PDFLib, m.appalto, Number(v.fogli) || 50)
+  anteprimaPdf(out.bytes, { titolo: 'Registro di contabilità in bianco', nomeFile: 'registro-in-bianco', nota: `${out.pagine} pagine` })
+}
+
+/** Le verifiche delle impronte dei SAL firmati: si calcolano aprendo la pagina. */
+export let _verifiche: Verifica[] = []
+export async function verificaImpronte(): Promise<void> {
+  const m = contabilitaMotore(L); if (!m) { _verifiche = []; return }
+  _verifiche = await Promise.all(m.sals.filter((s) => s.firmato).map((s) => verificaSal(m.appalto, m.partite, m.sals, s.numero, m.liste)))
+}
+export function lvRegistroAttiStampa(): void {
+  const m = motoreOAvviso(); if (!m) return
+  stampaHtml('Registro degli atti prodotti', registroAttiHTML(m.appalto, m.consegne, m.sals, _verifiche))
+}
+
+/** Il prospetto della revisione prezzi, SAL per SAL, per la pagina del contratto (vuoto se la clausola è spenta). */
+export function prospettoRevisione(): { numero: number; data: string; indice: number | null; variazionePct: number | null; base: number; importo: number }[] {
+  if (!datiContabilita(L).revisioneAttiva) return []
+  const m = contabilitaMotore(L); if (!m) return []
+  try {
+    return calcolaSals(m.appalto, m.partite, m.sals, m.liste).map((r) => ({
+      numero: r.numero, data: r.data || "", indice: m.sals.find((s) => s.numero === r.numero)?.indiceRevisione ?? null,
+      variazionePct: r.variazioneIndicePct, base: r.baseRevisione, importo: r.revisioneSal,
+    }))
+  } catch { return [] }
+}
+
+
+/* ── La contabilità senza computo (lavori privati) ─────────────────────── */
+
+export async function lvContabilitaLibera(): Promise<string | null> {
+  if (contratto(L)) { toast("Il contratto c'è già"); return null }
+  const v = await finestra('Contabilità senza computo', `
+    <p class="lv-nota">Per un lavoro privato, o un lavoro senza computo: un contratto <b>a misura</b> in vigore da subito. Nel SAL si misura quello che si fa: ogni articolo preso dal prezzario, da un altro progetto o scritto a mano entra nell'elenco del contratto. Il computo consuntivo si stampa da ogni SAL.</p>
+    <div class="lv-righe">
+      ${campo('data', 'Data', oggi())}
+      ${campo('ribasso', 'Sconto o ribasso %', '', 'inputmode="decimal" placeholder="nessuno" style="width:140px"')}
+      ${campo('pattuito', 'Importo pattuito €', '', 'inputmode="decimal" placeholder="se c\'è" style="width:150px"')}
+      ${campo('numero', 'Revisione n.', numeroProposto(L), 'inputmode="numeric" style="width:80px"')}
+    </div>
+    ${spunta('privato', 'Committente privato: atti essenziali, senza RUP, DURC e ritenuta di legge (si cambia nei dati del contratto)', true)}
+    ${spunta('sal', 'Apri subito il SAL n. 1', true)}`, 'Crea')
+  if (!v) return null
+  const rib = v.ribasso.trim() ? leggiNumeroTesto(v.ribasso) : 0
+  const patt = v.pattuito.trim() ? leggiNumeroTesto(v.pattuito) : null
+  if (rib == null || !Number.isFinite(rib) || (patt != null && !Number.isFinite(patt))) { toast('Numero non valido'); return null }
+  let id = '', sal = ''
+  aggiorna((l) => {
+    const c0 = nuovaContabilitaLibera(l, { data: v.data || oggi(), numero: Number(v.numero), ribassoPct: rib, importoPattuito: patt }); id = c0.id
+    const c = { ...c0, lavoro: v.privato ? impostaContabilita(c0.lavoro, { privato: true }) : c0.lavoro }
+    if (!v.sal) return c.lavoro
+    const s = nuovoSal(c.lavoro, v.data || oggi()); sal = s.id; return s.lavoro
+  }, 'Contabilità senza computo: in vigore')
+  if (sal) { vista.mostra = 'misurate'; apri(sal); lvPzApri('prezzario') } else if (id) apri(id)
+  return id || null
+}
+/** Un lavoro avviato con un altro programma, senza il computo: il contratto nasce dall'elenco della contabilità XPWE. */
+export async function lvContabilitaXpwe(): Promise<void> {
+  if (!contratto(L)) {
+    const v = await finestra('Contabilità da un file XPWE', `
+      <p class="lv-nota">Il contratto nasce a misura dall'elenco prezzi della contabilità; le misure datate diventano i SAL (prima si vede come si raggruppano).</p>
+      <div class="lv-righe">${campo('data', 'Data del contratto', oggi())}${campo('ribasso', 'Ribasso %', '', 'inputmode="decimal" placeholder="nessuno" style="width:130px"')}</div>`, 'Scegli il file')
+    if (!v) return
+    const rib = v.ribasso.trim() ? leggiNumeroTesto(v.ribasso) : 0
+    if (rib == null || !Number.isFinite(rib)) { toast('Ribasso non valido'); return }
+    if (!aggiorna((l) => nuovaContabilitaLibera(l, { data: v.data || oggi(), ribassoPct: rib }).lavoro)) return
+  }
+  lvImportaXpweSal()
+}
+export async function lvImportoPattuito(): Promise<void> {
+  const r = rev(); if (!r?.contratto?.libero) return
+  const v = await finestra('Importo pattuito', `${campo('importo', 'Importo €', r.contratto.importoPattuito ? fmt(r.contratto.importoPattuito) : '', 'inputmode="decimal" style="width:160px"')}<p class="lv-nota">L'importo concordato col committente, se c'è: è il riferimento del lavoro. Vuoto = solo a misura.</p>`, 'Salva')
+  if (!v) return
+  const n = v.importo.trim() ? leggiNumeroTesto(v.importo) : null
+  if (n != null && !Number.isFinite(n)) { toast('Importo non valido'); return }
+  aggiorna((l) => ({ ...l, revisioni: l.revisioni.map((x) => (x.id === r.id ? { ...x, contratto: { ...x.contratto!, importoPattuito: n } } : x)) }))
+}

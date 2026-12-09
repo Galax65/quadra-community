@@ -1,0 +1,195 @@
+/**
+ * LA PAGINA DEI DATI DELLA CONTABILITÀ — sotto DATI DEL LAVORO nella sidebar:
+ * il contratto come atto, i tempi (consegna, giorni utili, sospensioni,
+ * proroghe, ultimazione) con il quadro che ne esce, i pagamenti.
+ *
+ * Modulo PURO: riceve il lavoro e la data di lettura, restituisce HTML. Ogni
+ * campo salva da solo (lvCt, lvSosp, lvProroga in main.ts).
+ */
+import { testataHtml } from '../../shared/griglia'
+import {
+  contratto, datiContabilita, importiContratto, offertaModificabile, sigla, tempiLavoro,
+  type Lavoro,
+} from '../../shared/lavoro'
+import { eur, fmt } from './schermata'
+
+const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
+const q = (s: string): string => `'${String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
+const num = (n: number | null | undefined): string => (n == null ? '' : String(n).replace('.', ','))
+const giorni = (n: number): string => `${n} ${n === 1 ? 'giorno' : 'giorni'}`
+
+/** Un campo che salva da solo: chiave del dato, etichetta, valore, attributi. */
+const campo = (chiave: string, etichetta: string, valore: string, extra = ''): string =>
+  `<label class="lv-f"><span>${esc(etichetta)}</span><input value="${esc(valore)}" onchange="lvCt('${chiave}',this.value)" ${extra}></label>`
+const data = (chiave: string, etichetta: string, valore?: string): string =>
+  campo(chiave, etichetta, valore || '', 'placeholder="gg/mm/aaaa" style="width:120px"')
+const dataCF = (chiave: string, etichetta: string, valore?: string): string =>
+  `<label class="lv-f"><span>${esc(etichetta)}</span><input value="${esc(valore || '')}" placeholder="gg/mm/aaaa" style="width:120px" onchange="lvCtCF('${chiave}',this.value)"></label>`
+
+/** Una riga del prospetto della revisione prezzi (calcolata dal motore della contabilità). */
+export interface RigaRevisione { numero: number; data: string; indice: number | null; variazionePct: number | null; base: number; importo: number }
+
+export function paginaContabilita(l: Lavoro, oggi: string, revisioni: RigaRevisione[] = []): string {
+  const d = datiContabilita(l)
+  const t = tempiLavoro(l, oggi)
+  const c = contratto(l)
+  const ic = c ? importiContratto(c) : null
+
+  const offerta = c && ic ? `<p class="lv-nota">Contratto ${esc(sigla(c.numero))} del ${esc(c.data)}: ${ic.ribassoPct != null ? `ribasso <b>${fmt(ic.ribassoPct, 4)}%</b>` : '<b>offerta a prezzi unitari</b>'} · importo contrattuale <b>${eur(ic.contrattuale)}</b> (sicurezza ${eur(ic.sicurezza)}).
+      <button class="lv-pz-link" onclick="lvApri('${c.id}')">${offertaModificabile(l) ? "Apri il contratto: l'offerta si corregge finché nessun SAL è emesso" : 'Apri il contratto'}</button></p>`
+    : '<p class="lv-nota">Il contratto nasce da un computo consegnato («→ Contratto…»); qui si scrivono i suoi estremi.</p>'
+
+  const sosp = t.sospensioni.map((s) => `<tr>
+      <td><input value="${esc(s.dal)}" placeholder="gg/mm/aaaa" onchange="lvSosp(${q(s.id)},'dal',this.value)"></td>
+      <td><input value="${esc(s.al || '')}" placeholder="in corso" onchange="lvSosp(${q(s.id)},'al',this.value)"></td>
+      <td><input value="${esc(s.motivo || '')}" placeholder="motivo (es. condizioni meteo)" onchange="lvSosp(${q(s.id)},'motivo',this.value)"></td>
+      <td class="lv-ct-n">${s.giorni == null ? '<i>in corso</i>' : giorni(s.giorni)}</td>
+      <td><button class="ehb-icon-btn" title="Elimina" onclick="lvSospTogli(${q(s.id)})">✕</button></td>
+    </tr>`).join('')
+  const prg = d.proroghe.map((p) => `<tr>
+      <td><input value="${esc(p.data || '')}" placeholder="gg/mm/aaaa" onchange="lvProroga(${q(p.id)},'data',this.value)"></td>
+      <td><input value="${num(p.giorni)}" inputmode="numeric" onchange="lvProroga(${q(p.id)},'giorni',this.value)"></td>
+      <td><input value="${esc(p.motivo || '')}" placeholder="motivo" onchange="lvProroga(${q(p.id)},'motivo',this.value)"></td>
+      <td class="lv-ct-n">${giorni(Math.max(0, Math.round(p.giorni || 0)))}</td>
+      <td><button class="ehb-icon-btn" title="Elimina" onclick="lvProrogaTogli(${q(p.id)})">✕</button></td>
+    </tr>`).join('')
+
+  const quadro = `<table class="lv-cfr lv-ct-quadro"><tbody>
+      <tr><th>Consegna dei lavori</th><td>${esc(d.dataConsegna || '—')}</td></tr>
+      <tr><th>Termine contrattuale${d.giorniUtili ? ` (${giorni(d.giorniUtili)})` : ''}</th><td>${esc(t.termineContrattuale || '—')}</td></tr>
+      ${t.giorniSospensione ? `<tr><th>+ sospensioni</th><td>${giorni(t.giorniSospensione)}</td></tr>` : ''}
+      ${t.giorniProroga ? `<tr><th>+ proroghe</th><td>${giorni(t.giorniProroga)}</td></tr>` : ''}
+      <tr class="is-ok"><th>Termine vigente per l'ultimazione</th><td>${t.termineVigente ? esc(t.termineVigente) : `<i>non calcolabile${t.nonCalcolabile ? `: ${esc(t.nonCalcolabile)}` : ''}</i>`}</td></tr>
+      ${t.residuo != null ? `<tr class="${t.ritardo ? 'is-diff' : ''}"><th>${d.dataUltimazione ? `Ultimazione il ${esc(d.dataUltimazione)}` : `Al ${esc(oggi)}`}</th><td>${t.ritardo ? `ritardo ${giorni(t.ritardo)}` : `${d.dataUltimazione ? 'nei termini, ' : ''}${giorni(t.residuo)} al termine`}</td></tr>` : ''}
+    </tbody></table>
+    ${t.sospensioneAperta ? '<p class="lv-nota"><b>Lavori sospesi</b>: il termine vigente si calcola con la data di ripresa.</p>' : ''}
+    ${t.ritardo && d.penalePerMille && ic ? `<p class="lv-nota">Penale: ${fmt(d.penalePerMille, 2)}‰ × ${giorni(t.ritardo)} × ${eur(ic.contrattuale)} = <b>${eur(Math.min(ic.contrattuale * d.penalePerMille / 1000 * t.ritardo, ic.contrattuale * 0.1))}</b>${ic.contrattuale * d.penalePerMille / 1000 * t.ritardo > ic.contrattuale * 0.1 ? ' (al massimo il 10% del contratto)' : ''}.</p>` : ''}`
+
+  return `<section class="lv-page lv-dati">
+    ${testataHtml({ titolo: 'Contratto, tempi e pagamenti', sottotitolo: 'i dati della contabilità: si salvano da soli', pastiglie: [{ testo: 'contabilità', tono: 'fase' }] })}
+    <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">
+     <div class="lv-colonne">
+      <div class="lv-colonna">
+      <section class="lv-ct">
+        <h2>Il contratto</h2>
+        <p class="lv-nota">${d.privato ? '<b>Opera privata</b>' : '<b>Opera pubblica</b>'}: si sceglie nei <a href="#" onclick="lvApri('dati');return false">Dati del lavoro</a>, con l'anagrafica delle parti.</p>
+        ${offerta}
+        <div class="lv-righe">
+          ${campo('numeroContratto', 'Numero / repertorio', d.numeroContratto || '', 'style="width:160px"')}
+          ${data('dataStipula', 'Data di stipula', d.dataStipula)}
+          ${campo('registrazione', 'Registrazione (luogo, data, numero)', d.registrazione || '')}
+        </div>
+        ${c && ic && ic.ribassoPct != null ? `<div class="lv-righe">
+          ${campo('importoOfferta', 'Importo dei lavori offerto, come da contratto €', num(d.importoOfferta), `inputmode="decimal" placeholder="${fmt(ic.contrattuale - ic.sicurezza)}" style="width:220px"`)}
+        </div>
+        <p class="lv-nota">Se il contratto scrive un importo dei lavori diverso dal calcolato (${eur(ic.contrattuale - ic.sicurezza)}), di solito per un centesimo di arrotondamento, scrivilo qui: gli atti citano quello del contratto. Il ribasso dei SAL resta il ${fmt(ic.ribassoPct, 4)}%.${d.importoOfferta != null && Math.abs(d.importoOfferta - (ic.contrattuale - ic.sicurezza)) >= 0.005 ? ` <b>Differenza dal calcolato: ${((x) => (x < 0 ? '− ' : '+ ') + eur(Math.abs(x)))(Math.round((d.importoOfferta - (ic.contrattuale - ic.sicurezza)) * 100) / 100)}</b>.` : ''}</p>` : ''}
+      </section>
+
+      <section class="lv-ct">
+        <h2>I tempi</h2>
+        <div class="lv-righe">
+          ${data('dataConsegna', 'Consegna dei lavori', d.dataConsegna)}
+          ${campo('giorniUtili', 'Giorni utili', num(d.giorniUtili), 'inputmode="numeric" style="width:100px"')}
+          ${data('dataUltimazione', 'Ultimazione (certificato)', d.dataUltimazione)}
+        </div>
+        <div class="lv-righe">
+          ${data('dataInizioLavori', 'Inizio dei lavori, se non alla consegna (facoltativo)', d.dataInizioLavori)}
+          ${campo('giorniCompletamento', 'Giorni per piccole lavorazioni dopo l\'ultimazione (facoltativo, max 60)', num(d.giorniCompletamento), 'inputmode="numeric" style="width:120px"')}
+        </div>
+        <label class="lv-f lv-f--spunta"><input type="checkbox"${d.giornoConsegnaIncluso ? ' checked' : ''} onchange="lvCt('giornoConsegnaIncluso',this.checked?'1':'')"><span>Il giorno della consegna è il primo dei giorni utili (termine = consegna + giorni − 1). Senza: il giorno iniziale non si conta (art. 2963 c.c.).</span></label>
+        <h3>Sospensioni</h3>
+        ${sosp ? `<table class="lv-ct-tab"><thead><tr><th>Sospesi il</th><th>Ripresi il</th><th>Motivo</th><th></th><th></th></tr></thead><tbody>${sosp}</tbody></table>` : '<p class="lv-nota">Nessuna sospensione.</p>'}
+        <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvSospNuova()"${t.sospensioneAperta ? ' disabled title="Prima la ripresa della sospensione in corso"' : ''}>＋ Sospensione</button>
+        <h3>Proroghe</h3>
+        ${prg ? `<table class="lv-ct-tab"><thead><tr><th>Concessa il</th><th>Giorni</th><th>Motivo</th><th></th><th></th></tr></thead><tbody>${prg}</tbody></table>` : '<p class="lv-nota">Nessuna proroga.</p>'}
+        <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvProrogaNuova()">＋ Proroga</button>
+        <h3>Il quadro</h3>
+        ${quadro}
+      </section>
+      </div>
+      <div class="lv-colonna">
+      <section class="lv-ct">
+        <h2>I pagamenti</h2>
+        <div class="lv-righe">
+          ${campo('ritenutaPct', 'Ritenuta di garanzia %', num(d.ritenutaPct), `inputmode="decimal" placeholder="${d.privato ? 'nessuna' : '0,50 di legge'}" style="width:150px"`)}
+          ${campo('anticipazionePct', 'Anticipazione %', num(d.anticipazionePct), 'inputmode="decimal" placeholder="es. 20" style="width:110px"')}
+          ${campo('penalePerMille', 'Penale ‰ al giorno', num(d.penalePerMille), 'inputmode="decimal" placeholder="0,3 – 1" style="width:120px"')}
+          ${campo('ivaPct', 'IVA %', num(d.ivaPct), 'inputmode="decimal" placeholder="es. 10" style="width:90px"')}
+          ${campo('importoMinimoSal', 'Importo minimo di un SAL €', num(d.importoMinimoSal), 'inputmode="decimal" style="width:160px"')}
+          ${campo('arrotondamentoCertificato', 'Arrotondamento del certificato €', num(d.arrotondamentoCertificato), 'inputmode="decimal" placeholder="es. 100" style="width:180px"')}
+          ${campo('articoloCapitolato', 'Articolo del capitolato', d.articoloCapitolato || '', 'placeholder="art. 27 CSA" style="width:160px"')}
+        </div>
+        <p class="lv-nota">${d.privato ? 'Anticipazione e penale (come da contratto)' : 'Anticipazione (art. 125 c. 1 D.Lgs. 36/2023) e penale (fra 0,3 e 1 per mille al giorno, al massimo il 10%)'} entrano nel certificato di pagamento e nel conto finale. ${d.privato ? 'La ritenuta di garanzia è quella del contratto (vuota = nessuna).' : 'La ritenuta a garanzia è quella di legge, lo 0,50% su ogni certificato (art. 11 c. 6): si svincola con il collaudo o il CRE approvato e il DURC regolare.'} L'arrotondamento è per difetto: il resto matura nel certificato dopo.</p>
+      </section>
+
+      ${d.privato ? '' : `<section class="lv-ct">
+        <h2>La revisione dei prezzi (art. 60)</h2>
+        <label class="lv-f lv-f--spunta"><input type="checkbox"${d.revisioneAttiva ? ' checked' : ''} onchange="lvCt('revisioneAttiva',this.checked?'1':'')"><span>Il contratto ha la clausola di revisione dei prezzi (obbligatoria negli appalti pubblici: art. 60 c. 1)</span></label>
+        ${d.revisioneAttiva ? `
+        <div class="lv-righe">
+          ${campo('indiceBase', 'Indice del mese di aggiudicazione (ISmo)', num(d.indiceBase), 'inputmode="decimal" style="width:150px"')}
+          ${campo('meseAggiudicazione', 'Mese di aggiudicazione', d.meseAggiudicazione || '', 'placeholder="mm/aaaa" style="width:120px"')}
+          ${campo('indiceDescrizione', 'Indice usato', d.indiceDescrizione || '', 'placeholder="indice sintetico revisionale (TOL, Tab. A)" style="width:300px"')}
+        </div>
+        <p class="lv-nota">Lavori: se la variazione (ISpx − ISmo) / ISmo supera il <b>3%</b>, il SAL revisionale è <b>SALc × 0,9 × (variazione − 3%)</b>, in aumento o in diminuzione (art. 60 c. 2 lett. a; All. II.2-bis, Tab. B). SALc è l'importo maturato nel periodo del SAL ai prezzi contrattuali, compresa la sicurezza; la variazione si arrotonda alla quarta cifra decimale. L'indice di ogni SAL si scrive nei suoi dati («Dati del SAL»); il SAL revisionale entra nel SAL e nel certificato di pagamento.</p>
+        ${revisioni.length ? `<table class="lv-ct-tab"><thead><tr><th>SAL</th><th>Data</th><th class="lv-ct-n">Indice ISpx</th><th class="lv-ct-n">Variazione</th><th class="lv-ct-n">Maturato nel periodo (SALc)</th><th class="lv-ct-n">SAL revisionale</th></tr></thead><tbody>
+          ${revisioni.map((r) => `<tr><td>n. ${r.numero}</td><td>${esc(r.data)}</td><td class="lv-ct-n">${r.indice != null ? num(r.indice) : '<i>da scrivere</i>'}</td><td class="lv-ct-n">${r.variazionePct != null ? `${fmt(r.variazionePct)}%` : '—'}</td><td class="lv-ct-n">${eur(r.base)}</td><td class="lv-ct-n">${r.importo ? `<b>${eur(r.importo)}</b>` : (r.variazionePct != null ? 'sotto soglia' : '—')}</td></tr>`).join('')}
+          <tr><td colspan="5"><b>Totale revisione prezzi</b></td><td class="lv-ct-n"><b>${eur(revisioni.reduce((t, r) => t + r.importo, 0))}</b></td></tr>
+        </tbody></table>` : '<p class="lv-nota">Nessun SAL ancora.</p>'}` : ''}
+      </section>`}
+      </div>
+     </div>
+
+      <section class="lv-ct">
+        <h2>La chiusura</h2>
+        <h3>Il conto finale</h3>
+        <div class="lv-righe">
+          ${dataCF('dataCompilazione', 'Compilato dal DL il', d.contoFinale?.dataCompilazione)}
+          ${dataCF('dataInvito', d.privato ? "Inviato all'impresa il" : "Invito del RUP all'esecutore", d.contoFinale?.dataInvito)}
+          <label class="lv-f"><span>Termine per firmare (giorni, max 30)</span><input value="${num(d.contoFinale?.giorniTermine)}" inputmode="numeric" style="width:110px" onchange="lvCtCF('giorniTermine',this.value)"></label>
+          ${dataCF('dataFirma', 'Firmato il (o termine scaduto)', d.contoFinale?.dataFirma)}
+          ${d.privato ? '' : `<label class="lv-f"><span>Esito</span><select onchange="lvCtCF('esito',this.value)">${[['', '—'], ['firmatoConConferma', 'firmato, riserve confermate'], ['firmatoSenzaConferma', 'firmato senza confermarle (accettato)'], ['nonFirmato', 'non firmato nel termine (accettato)']].map(([v, t]) => `<option value="${v}"${(d.contoFinale?.esito || '') === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`}
+        </div>
+        <h3>Dichiarazioni di chiusura <span class="lv-nota">— facoltative: vanno nel CRE e nella relazione sul conto finale; vuote, l'atto le lascia da completare</span></h3>
+        <div class="lv-righe">
+          ${campo('infortuni', 'Infortuni durante i lavori', d.infortuni || '', 'placeholder="nessuno"')}
+          ${campo('occupazioniDanni', 'Occupazioni permanenti e danni', d.occupazioniDanni || '', 'placeholder="nessuno"')}
+          ${d.privato ? '' : `${campo('cessioniCredito', 'Cessioni di credito', d.cessioniCredito || '', 'placeholder="nessuna"')}
+          ${campo('avvisiCreditori', 'Avvisi ai creditori', d.avvisiCreditori || '', 'placeholder="pubblicati il …, nessuna richiesta"')}`}
+        </div>
+        ${d.privato ? '' : `<h3>DURC</h3>
+        <div class="lv-righe">
+          <label class="lv-f lv-f--spunta"><input type="checkbox"${d.durcRegolare ? ' checked' : ''} onchange="lvCt('durcRegolare',this.checked?'1':'')"><span>Regolarità contributiva verificata</span></label>
+          ${data('durcData', 'DURC del', d.durcData)}
+        </div>`}
+        ${d.privato ? '' : `<h3>Accordo quadro (art. 59)</h3>
+        <label class="lv-f lv-f--spunta"><input type="checkbox"${d.accordoQuadro ? ' checked' : ''} onchange="lvAq(this.checked)"><span>L'appalto è un accordo quadro: un importo massimo, e i contratti applicativi che lo impegnano</span></label>
+        ${d.accordoQuadro ? (() => {
+          const aq = d.accordoQuadro
+          const impegnato = aq.applicativi.reduce((t, x) => t + (x.importo || 0), 0)
+          const max = aq.importoMassimo || 0
+          return `<div class="lv-righe"><label class="lv-f"><span>Importo massimo €</span><input value="${num(aq.importoMassimo)}" inputmode="decimal" style="width:160px" onchange="lvAqMax(this.value)"></label></div>
+            ${aq.applicativi.length ? `<table class="lv-ct-tab"><thead><tr><th>N.</th><th>Data</th><th>Oggetto</th><th>Importo €</th><th></th></tr></thead><tbody>
+              ${aq.applicativi.map((x, i) => `<tr><td>${x.numero}</td><td><input value="${esc(x.data || '')}" placeholder="gg/mm/aaaa" class="lv-ct-data" onchange="lvAqApp(${i},'data',this.value)"></td><td><input value="${esc(x.oggetto || '')}" onchange="lvAqApp(${i},'oggetto',this.value)"></td><td><input value="${num(x.importo)}" inputmode="decimal" style="width:120px" onchange="lvAqApp(${i},'importo',this.value)"></td><td><button class="ehb-icon-btn" title="Elimina" onclick="lvAqTogli(${i})">✕</button></td></tr>`).join('')}
+            </tbody></table>` : '<p class="lv-nota">Nessun contratto applicativo.</p>'}
+            <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvAqNuovo()">＋ Contratto applicativo</button>
+            <p class="lv-nota${max && impegnato > max ? ' lv-eccede' : ''}">Impegnato ${eur(impegnato)}${max ? ` su ${eur(max)} (${fmt(impegnato / max * 100)}%) · residuo ${eur(max - impegnato)}${impegnato > max ? ' — <b>oltre l\'importo massimo</b>' : ''}` : ''}</p>`
+        })() : ''}
+        <h3>Contabilità semplificata</h3>
+        <label class="lv-f lv-f--spunta"><input type="checkbox"${d.semplificata ? ' checked' : ''} onchange="lvCt('semplificata',this.checked?'1':'')"><span>Lavori sotto 40.000 €: la contabilità si tiene in forma semplificata, con il visto del DL sulle fatture (art. 12 c. 11-bis All. II.14)</span></label>
+        ${d.semplificata ? `
+          ${(d.fatture || []).length ? `<table class="lv-ct-tab"><thead><tr><th>N.</th><th>Data</th><th>Oggetto</th><th>Importo €</th><th>Visto il</th><th>Rilievi</th><th></th></tr></thead><tbody>
+            ${(d.fatture || []).map((f) => `<tr>
+              <td><input value="${esc(f.numero || '')}" onchange="lvFatt(${q(f.id)},'numero',this.value)" style="width:70px"></td>
+              <td><input value="${esc(f.data || '')}" placeholder="gg/mm/aaaa" class="lv-ct-data" onchange="lvFatt(${q(f.id)},'data',this.value)"></td>
+              <td><input value="${esc(f.oggetto || '')}" onchange="lvFatt(${q(f.id)},'oggetto',this.value)"></td>
+              <td><input value="${num(f.importo)}" inputmode="decimal" style="width:100px" onchange="lvFatt(${q(f.id)},'importo',this.value)"></td>
+              <td><input value="${esc(f.vistoData || '')}" placeholder="non vistata" class="lv-ct-data" onchange="lvFatt(${q(f.id)},'vistoData',this.value)"></td>
+              <td><input value="${esc(f.rilievi || '')}" onchange="lvFatt(${q(f.id)},'rilievi',this.value)"></td>
+              <td><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" title="Il visto sulla fattura" onclick="lvFattStampa(${q(f.id)})">⎙</button><button class="ehb-icon-btn" title="Elimina" onclick="lvFattTogli(${q(f.id)})">✕</button></td>
+            </tr>`).join('')}</tbody></table>` : '<p class="lv-nota">Nessuna fattura.</p>'}
+          <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvFattNuova()">＋ Fattura</button>` : ''}`}
+      </section>
+    </div>
+  </section>`
+}

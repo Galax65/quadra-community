@@ -1,0 +1,225 @@
+/**
+ * I DATI DELLA CONTABILITÀ di un lavoro: il contratto come atto, i tempi, i
+ * pagamenti. L'anagrafica (oggetto, CUP, CIG, committente, impresa, RUP,
+ * direttore dei lavori) sta nei dati generali: qui non si ripete.
+ *
+ * I TEMPI si contano dagli atti, non si presumono: dalla consegna e dai giorni
+ * utili il termine contrattuale; con le sospensioni (chiuse dalla ripresa) e le
+ * proroghe il termine vigente; con l'ultimazione il ritardo. Una sospensione
+ * senza ripresa resta aperta e lo si dice; un termine che non si può calcolare
+ * si dichiara tale, con il dato che manca (art. 121 D.Lgs. 36/2023).
+ */
+import { addDaysIt, giorniTraIt } from '../date-it'
+import { FASI, nuovoId, type Fase, type Lavoro } from './modello'
+
+export interface Sospensione {
+  id: string
+  /** Verbale di sospensione (gg/mm/aaaa). */
+  dal: string
+  /** Verbale di ripresa; assente = ancora sospesi. */
+  al?: string
+  motivo?: string
+  /** Sospensione parziale (art. 121 c. 7): solo le lavorazioni indicate. */
+  parziale?: boolean
+  lavorazioniSospese?: string
+  /** Per il verbale (art. 8 c. 1 All. II.14): stato dei lavori al momento e cautele adottate. */
+  statoLavori?: string
+  cautele?: string
+}
+
+export interface Proroga {
+  id: string
+  data?: string
+  giorni: number
+  motivo?: string
+  /** L'atto che la concede («nota del RUP prot. 1234»): nei verbali che seguono. */
+  atto?: string
+}
+
+export interface DatiContabilita {
+  /**
+   * LAVORO PRIVATO: il Codice dei contratti pubblici non si applica. Gli atti
+   * si riducono all'essenziale (libretto, SAL, certificato, consuntivo, conto
+   * finale), senza RUP, DURC, ritenuta di legge e riferimenti normativi.
+   */
+  privato?: boolean
+  /** Ritenuta di garanzia % sul progressivo: vuota = 0,50 di legge nel pubblico, nessuna nel privato. */
+  ritenutaPct?: number | null
+  /** Importo dei LAVORI offerto, netto, come scritto nel contratto (es. 154.083,59): gli atti
+   *  citano questo invece del calcolato, che può differire di un centesimo per arrotondamento. */
+  importoOfferta?: number | null
+  /** Il giorno della consegna è il primo dei giorni utili (termine = consegna + giorni − 1).
+   *  Senza: il giorno iniziale non si conta (art. 2963 c.c.), termine = consegna + giorni. */
+  giornoConsegnaIncluso?: boolean
+  /* Le parti e gli atti a monte, per i verbali e gli atti di perizia. */
+  /** Sede e codice fiscale dell'impresa. */
+  impresaSede?: string
+  impresaCF?: string
+  /** Chi rappresenta l'impresa negli atti, in che veste, luogo e data di nascita. */
+  rappresentante?: string
+  rappresentanteQualita?: string
+  rappresentanteNascita?: string
+  /** Ufficio o veste del RUP («Responsabile del Servizio Tecnico Manutentivo e OO.PP.»). */
+  ufficioRup?: string
+  /** Approvazione del progetto («delibera della Giunta Comunale n. 64 del 24/04/2025»). */
+  approvazioneProgetto?: string
+  /** Aggiudicazione («determinazione n. 909 del 10/06/2025»). */
+  aggiudicazione?: string
+  /** Inizio dei lavori, se non è il giorno della consegna: ha un suo verbale. */
+  dataInizioLavori?: string
+  /** Giorni concessi con il certificato di ultimazione per lavorazioni di piccola entità. */
+  giorniCompletamento?: number | null
+  /* Le dichiarazioni di chiusura: fatti che la contabilità non registra. Vuote,
+     CRE e relazione sul conto finale le lasciano da completare, tutte e due. */
+  infortuni?: string
+  occupazioniDanni?: string
+  cessioniCredito?: string
+  avvisiCreditori?: string
+  /* Il contratto come atto. */
+  numeroContratto?: string
+  dataStipula?: string
+  registrazione?: string
+  /* I tempi. */
+  dataConsegna?: string
+  giorniUtili?: number | null
+  sospensioni: Sospensione[]
+  proroghe: Proroga[]
+  dataUltimazione?: string
+  /* I pagamenti. */
+  /** Anticipazione del prezzo, % del contratto (art. 125 c. 1: di norma 20). */
+  anticipazionePct?: number | null
+  /** Penale per ritardo, per mille al giorno del netto contrattuale (0,3–1). */
+  penalePerMille?: number | null
+  ivaPct?: number | null
+  /** Importo minimo di un SAL, se il capitolato lo fissa. */
+  importoMinimoSal?: number | null
+  /** Arrotondamento per difetto del credito del certificato (es. 100 €): il resto matura dopo. */
+  arrotondamentoCertificato?: number | null
+  /** Articolo del capitolato richiamato nel certificato di pagamento. */
+  articoloCapitolato?: string
+  /* La revisione dei prezzi (art. 60 e All. II.2-bis D.Lgs. 36/2023). */
+  /** Clausola attiva: il DL associa a ogni SAL l'indice sintetico del suo periodo. */
+  revisioneAttiva?: boolean
+  /** ISmo: indice sintetico revisionale del mese di aggiudicazione. */
+  indiceBase?: number | null
+  /** Mese di aggiudicazione (mm/aaaa) e indice usato (es. «indice sintetico TOL, Tab. A»). */
+  meseAggiudicazione?: string
+  indiceDescrizione?: string
+  /* La chiusura. */
+  /** Iter del conto finale (art. 7 c. 3 e art. 12 c. 1 lett. e) All. II.14). */
+  contoFinale?: { dataCompilazione?: string; dataInvito?: string; giorniTermine?: number | null; dataFirma?: string; esito?: 'firmatoConConferma' | 'firmatoSenzaConferma' | 'nonFirmato' }
+  /** DURC: lo svincolo della ritenuta è subordinato alla regolarità contributiva. */
+  durcRegolare?: boolean
+  durcData?: string
+  /** Contabilità semplificata (lavori sotto 40.000 €, art. 12 c. 11-bis All. II.14): fatture col visto del DL. */
+  semplificata?: boolean
+  fatture?: Fattura[]
+  /** Accordo quadro (art. 59): importo massimo e contratti applicativi. */
+  accordoQuadro?: { importoMassimo: number | null; applicativi: { numero: number; data?: string; oggetto?: string; importo: number }[] }
+}
+
+export interface Fattura {
+  id: string
+  numero?: string
+  data?: string
+  importo?: number | null
+  oggetto?: string
+  /** Data del visto del DL; assente = non ancora vistata. */
+  vistoData?: string
+  rilievi?: string
+  /** Il visto sostituisce il certificato di regolare esecuzione. */
+  sostituisceCre?: boolean
+}
+
+export const nuoviDatiContabilita = (): DatiContabilita => ({ sospensioni: [], proroghe: [] })
+
+/** I dati della contabilità di un lavoro (vuoti, coi default, se non ancora scritti). */
+export const datiContabilita = (l: Lavoro): DatiContabilita => ({ ...nuoviDatiContabilita(), ...(l.contabilita || {}) })
+
+/**
+ * Le fasi di progetto che si offrono per un computo. Nel lavoro pubblico il
+ * D.Lgs. 36/2023 (art. 41) ha due livelli, PFTE ed esecutivo: il definitivo
+ * non c'è più. Resta nel privato, dove può essere la fase dei titoli
+ * abilitativi. Un lavoro pubblico che ha già un computo «definitivo» (un
+ * progetto partito col D.Lgs. 50/2016) lo tiene: non si nasconde ciò che c'è.
+ * `anche`: la fase del computo che si sta correggendo, che resta fra le scelte.
+ */
+export function fasiProgetto(l: Lavoro, anche?: Fase): Fase[] {
+  if (datiContabilita(l).privato) return [...FASI]
+  const usate = new Set(l.revisioni.filter((r) => r.tipo === 'computo').map((r) => r.fase))
+  return FASI.filter((f) => f !== 'definitivo' || usate.has(f) || anche === f)
+}
+
+/** Cambia uno o più campi. */
+export function impostaContabilita(l: Lavoro, patch: Partial<DatiContabilita>): Lavoro {
+  return { ...l, contabilita: { ...datiContabilita(l), ...patch } }
+}
+
+export function aggiungiSospensione(l: Lavoro, s: Omit<Sospensione, 'id'>): Lavoro {
+  const d = datiContabilita(l)
+  if (d.sospensioni.some((x) => !x.al)) throw new Error("C'è già una sospensione senza ripresa: prima la ripresa")
+  return impostaContabilita(l, { sospensioni: [...d.sospensioni, { ...s, id: nuovoId('sosp') }] })
+}
+export function modificaSospensione(l: Lavoro, id: string, patch: Partial<Omit<Sospensione, 'id'>>): Lavoro {
+  const d = datiContabilita(l)
+  return impostaContabilita(l, { sospensioni: d.sospensioni.map((x) => (x.id === id ? { ...x, ...patch } : x)) })
+}
+export function togliSospensione(l: Lavoro, id: string): Lavoro {
+  return impostaContabilita(l, { sospensioni: datiContabilita(l).sospensioni.filter((x) => x.id !== id) })
+}
+export function aggiungiProroga(l: Lavoro, p: Omit<Proroga, 'id'>): Lavoro {
+  return impostaContabilita(l, { proroghe: [...datiContabilita(l).proroghe, { ...p, id: nuovoId('prg') }] })
+}
+export function modificaProroga(l: Lavoro, id: string, patch: Partial<Omit<Proroga, 'id'>>): Lavoro {
+  return impostaContabilita(l, { proroghe: datiContabilita(l).proroghe.map((x) => (x.id === id ? { ...x, ...patch } : x)) })
+}
+export function togliProroga(l: Lavoro, id: string): Lavoro {
+  return impostaContabilita(l, { proroghe: datiContabilita(l).proroghe.filter((x) => x.id !== id) })
+}
+
+export interface TempiLavoro {
+  termineContrattuale?: string
+  /** Giorni di ogni sospensione (null se ancora aperta). */
+  sospensioni: (Sospensione & { giorni: number | null })[]
+  giorniSospensione: number
+  sospensioneAperta: boolean
+  giorniProroga: number
+  termineVigente?: string
+  /** Giorni che restano al termine vigente, alla data di lettura o all'ultimazione (negativi = ritardo). */
+  residuo: number | null
+  ritardo: number
+  /** Che cosa manca per calcolare il termine, quando non si può. */
+  nonCalcolabile?: string
+}
+
+/** Il quadro dei tempi alla data indicata (gg/mm/aaaa). */
+export function tempiLavoro(l: Lavoro, oggi?: string): TempiLavoro {
+  const d = datiContabilita(l)
+  const termineContrattuale = d.dataConsegna && d.giorniUtili ? addDaysIt(d.dataConsegna, d.giorniUtili - (d.giornoConsegnaIncluso ? 1 : 0)) || undefined : undefined
+  const sospensioni = d.sospensioni
+    .map((s) => ({ ...s, giorni: s.al ? giorniTraIt(s.dal, s.al) : null }))
+    .map((s) => ({ ...s, giorni: s.giorni != null && s.giorni < 0 ? null : s.giorni }))
+  const giorniSospensione = sospensioni.reduce((n, s) => n + (s.giorni ?? 0), 0)
+  const sospensioneAperta = sospensioni.some((s) => !s.al)
+  const giorniProroga = d.proroghe.reduce((n, p) => n + Math.max(0, Math.round(p.giorni || 0)), 0)
+  const termineVigente = termineContrattuale ? addDaysIt(termineContrattuale, giorniSospensione + giorniProroga) || undefined : undefined
+  const rif = d.dataUltimazione || oggi
+  const residuo = termineVigente && rif ? -(giorniTraIt(termineVigente, rif) ?? 0) : null
+  return {
+    termineContrattuale, sospensioni, giorniSospensione, sospensioneAperta, giorniProroga, termineVigente,
+    residuo, ritardo: residuo != null && residuo < 0 ? -residuo : 0,
+    nonCalcolabile: termineVigente ? undefined : !d.dataConsegna ? 'manca la data di consegna dei lavori' : !d.giorniUtili ? "mancano i giorni utili per l'ultimazione" : undefined,
+  }
+}
+
+/* ── Le fatture (contabilità semplificata) ───────────────────────────── */
+
+export function aggiungiFattura(l: Lavoro, f: Omit<Fattura, 'id'>): Lavoro {
+  return impostaContabilita(l, { fatture: [...(datiContabilita(l).fatture || []), { ...f, id: nuovoId('fatt') }] })
+}
+export function modificaFattura(l: Lavoro, id: string, patch: Partial<Omit<Fattura, 'id'>>): Lavoro {
+  return impostaContabilita(l, { fatture: (datiContabilita(l).fatture || []).map((x) => (x.id === id ? { ...x, ...patch } : x)) })
+}
+export function togliFattura(l: Lavoro, id: string): Lavoro {
+  return impostaContabilita(l, { fatture: (datiContabilita(l).fatture || []).filter((x) => x.id !== id) })
+}

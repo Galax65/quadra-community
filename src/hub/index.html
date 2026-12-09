@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="it" data-theme="dark" data-palette="ardesia" data-tool="hub">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- CSP — nessuno schema http:/https: compare in questa policy: la suite non può
+     caricare nulla dalla rete né spedire nulla fuori, e non è più solo una promessa
+     del codice. 'unsafe-inline'/'unsafe-eval' servono perché i bundle sono file
+     unici (tutto inlinato) e pdf.js/JSZip usano eval al proprio interno; la via
+     d'esecuzione JS dei PDF ostili è chiusa alla fonte con isEvalSupported:false. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' file: blob: 'unsafe-inline' 'unsafe-eval'; style-src 'self' file: data: 'unsafe-inline'; img-src 'self' file: data: blob:; font-src 'self' file: data:; connect-src 'self' file: data: blob:; worker-src 'self' file: blob:; frame-src 'self' file: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Quadra</title>
+<link href="vendor/fonts.css" rel="stylesheet">
+<!-- Design system condiviso (STEP 8): token + libreria componenti, poi gli stili propri dell'hub. -->
+<link rel="stylesheet" href="../shared/ui/tokens.css">
+<link rel="stylesheet" href="../shared/ui/components.css">
+<link rel="stylesheet" href="./styles/hub.css">
+</head>
+<body>
+<div id="shell">
+  <!-- ── SIDEBAR ── -->
+  <div id="sidebar">
+    <span class="ehb-ridim ehb-ridim--destra" data-ridimensiona="--sidebar-w" data-lato="destra" data-min="200" data-max="520" title="Trascina per stringere o allargare · doppio clic: larghezza di partenza" aria-hidden="true"></span>
+    <div id="brand">
+      <div id="brand-left">
+        <div id="brand-mark" onclick="goHome()" title="Home"><svg class="ehb-mark-svg" viewBox="40 40 920 920" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M230 80H650A150 150 0 0 1 800 230V650A150 150 0 0 1 650 800H230A150 150 0 0 1 80 650V230A150 150 0 0 1 230 80ZM240 185A55 55 0 0 0 185 240V640A55 55 0 0 0 240 695H640A55 55 0 0 0 695 640V240A55 55 0 0 0 640 185ZM424 185H456V695H424ZM185 424H695V456H185ZM692.4 607.6L892.4 807.6L807.6 892.4L607.6 692.4Z" fill="currentColor"/><circle cx="862" cy="862" r="88" fill="#e5484d"/></svg></div>
+        <div id="brand-txt" onclick="goHome()" title="Home">
+          <div id="brand-name">Quadra</div>
+          <div id="brand-sub">Computo e contabilità</div>
+        </div>
+      </div>
+      <button id="brand-toggle" onclick="toggleSidebar()" title="Apri / chiudi menu (B)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+    </div>
+
+    <div id="search-wrap">
+      <input id="search" type="text" placeholder="Cerca…  ( / )" oninput="filterList()" autocomplete="off" spellcheck="false">
+    </div>
+
+    <!-- LA LISTA DEI TOOL NON C'È PIÙ. Non si sceglie uno «strumento» e poi
+         dentro la fase: si sceglie la FASE, nell'albero qui sotto, e Quadra
+         apre lo strumento che la tiene. Erano due navigazioni sovrapposte, e
+         quella di sopra chiedeva una decisione che non riguarda il lavoro. -->
+    <div id="app-list" hidden></div>
+    <div id="list-empty" hidden>Nessun risultato</div>
+
+    <!-- LA CATENA DELLE REVISIONI: la cronologia del lavoro in un colpo
+         d'occhio — PFTE, esecutivo, contratto, SAL, perizie — divisa per
+         capitoli. Compare quando un lavoro c'è; vedi src/shared/revisioni.ts -->
+    <div class="nav-label" id="rev-label" hidden><span>Lavoro</span>
+      <span class="rev-tools"><button type="button" onclick="espandiRami(true)" title="Apri tutto: le sezioni e i documenti di ogni tappa">⊞</button><button type="button" onclick="espandiRami(false)" title="Chiudi: prima i documenti, poi le sezioni">⊟</button></span>
+      <span class="count" id="rev-count">0</span></div>
+    <div id="rev-list"></div>
+
+    <div id="sidebar-footer">
+      <!-- Pannello Impostazioni (palette spostata dalla home + densità UI).
+           Apre verso l'alto (è in fondo alla sidebar). -->
+      <div id="side-settings">
+        <button id="settingsTrigger" class="side-set-trigger" onclick="toggleSettings()"
+                aria-haspopup="true" aria-expanded="false" aria-controls="settingsPanel" title="Impostazioni">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span class="side-set-lbl">Impostazioni</span>
+          <span class="side-set-caret" aria-hidden="true">▴</span>
+        </button>
+        <div id="settingsPanel" class="side-set-panel" role="group" aria-label="Impostazioni" hidden>
+          <button type="button" class="side-set-appearance" onclick="openAppearance()" title="Impostazioni grafiche (palette, font, dimensione testo…)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".8"/><circle cx="17.5" cy="10.5" r=".8"/><circle cx="8.5" cy="7.5" r=".8"/><circle cx="6.5" cy="12.5" r=".8"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996C18.928 15.271 22 12.199 22 8.5 22 4.5 17.5 2 12 2z"/></svg>
+            <span class="side-set-lbl">Aspetto</span>
+            <span class="side-set-caret" aria-hidden="true">→</span>
+          </button>
+          <!-- LA MEMORIA DELLO STUDIO — quello che Quadra ha imparato lavorando (cos'è ogni
+               blocco, come si computa, le Analisi Prezzi già fatte). Vive nel browser di
+               QUESTA macchina: finché non c'è il server aziendale, esportarla è l'unico modo
+               per darla al collega, portarla sul PC nuovo e non perderla se il disco muore. -->
+          <button type="button" class="side-set-appearance" onclick="openBackup()" title="Backup dei dati dello studio: libreria voci con le Analisi Prezzi, modelli di struttura, dati dello studio, prezzari importati">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h7M9 11h5"/></svg>
+            <span class="side-set-lbl">Backup dati</span>
+            <span class="side-set-caret" aria-hidden="true">→</span>
+          </button>
+          <div class="side-set-legal">
+            <button type="button" onclick="openCredits()">Crediti</button>
+            <span aria-hidden="true">·</span>
+            <button type="button" onclick="openLegal()">Note legali</button>
+          </div>
+          <div class="set-row" id="set-profile" hidden>
+            <div class="set-row__lbl">Profilo</div>
+            <div class="set-prof" id="set-prof-who"><!-- icona utente + azienda (via JS) --></div>
+            <div class="set-prof-actions">
+              <button type="button" class="set-prof-btn" id="set-prof-admin" onclick="launchApp('amministrazione')" hidden>Amministrazione Centro di controllo</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- I comandi del file in una riga sola di icone: erano cinque righe di
+           testo che rubavano spazio all'albero, cioè al lavoro. -->
+      <div id="side-proj">
+        <button class="side-proj-btn" onclick="newProgettoQuadra()" title="Nuovo progetto">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M12 11v6M9 14h6"/></svg>
+          <span class="side-proj-lbl">Nuovo</span>
+        </button>
+        <button class="side-proj-btn" onclick="openProgettoQuadra()" title="Apri un progetto Quadra (.quadra)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          <span class="side-proj-lbl">Apri</span>
+        </button>
+        <button class="side-proj-btn js-save-project" onclick="saveProgettoQuadra()" title="Salva l'intero stato del programma in un file .quadra">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
+          <span class="side-proj-lbl">Salva</span>
+        </button>
+        <button class="side-proj-btn" onclick="saveProgettoQuadraAs()" title="Salva con nome: scegli nome e cartella">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/><path d="M12 3v4"/></svg>
+          <span class="side-proj-lbl">Con nome</span>
+        </button>
+        <button class="side-proj-btn side-proj-btn--guide" onclick="openGuide()" title="Guida rapida a Quadra">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+          <span class="side-proj-lbl">Guida</span>
+        </button>
+      </div>
+      <!-- Logo azienda DISCRETO (solo profilo aziendale; admin → nascosto). -->
+      <div id="side-company" hidden></div>
+      <div id="stat-row">
+        <div class="stat-item" title="Versione di Quadra"><div class="stat-lbl">versione</div><div class="stat-val" id="stat-hubver">—</div></div>
+        <button id="theme-btn" onclick="toggleTheme()" title="Tema chiaro/scuro (T)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── CONTENT ── -->
+  <div id="content">
+    <!-- App bar (visible when app is open) -->
+    <div id="app-bar">
+      <button id="bar-toggle" onclick="toggleSidebar()" title="Sidebar (B)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+      </button>
+      <div id="bar-title"></div>
+      <!-- Niente comandi qui: Nuovo/Apri/Salva stanno nel piede della sidebar, e
+           questa barra resta sotto la pagina del tool (che occupa tutto lo spazio). -->
+      <input type="file" id="ehub-file" accept=".quadra,.ehub,.json,application/json" style="display:none" onchange="onEhubFile(this)">
+    </div>
+
+    <!-- Schermata di ripiego: non si mostra più all'avvio (si apre subito
+         Lavoro, l'unico strumento). Compare solo se Lavoro non si può caricare,
+         per dire che cosa manca e da dove ripartire. -->
+    <div id="welcome" class="hidden">
+      <div class="wlc-inner">
+        <div class="wlc-hero">
+          <div class="wlc-mark"><svg class="ehb-mark-svg" viewBox="40 40 920 920" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M230 80H650A150 150 0 0 1 800 230V650A150 150 0 0 1 650 800H230A150 150 0 0 1 80 650V230A150 150 0 0 1 230 80ZM240 185A55 55 0 0 0 185 240V640A55 55 0 0 0 240 695H640A55 55 0 0 0 695 640V240A55 55 0 0 0 640 185ZM424 185H456V695H424ZM185 424H695V456H185ZM692.4 607.6L892.4 807.6L807.6 892.4L607.6 692.4Z" fill="currentColor"/><circle cx="862" cy="862" r="88" fill="#e5484d"/></svg></div>
+          <div class="wlc-titles">
+            <div class="wlc-h1">Quadra</div>
+            <div class="wlc-h2">Computo e contabilità lavori</div>
+          </div>
+        </div>
+
+        <!-- Avvio rapido: il progetto vuoto è già attivo; da qui se ne apre uno salvato. -->
+        <div class="wlc-start">
+          <button type="button" class="wlc-start-btn wlc-start-btn--main" onclick="newProgettoQuadra()">Nuovo progetto</button>
+          <button type="button" class="wlc-start-btn" onclick="openProgettoQuadra()">Apri progetto…</button>
+        </div>
+
+        <!-- Tool launch tiles -->
+        <div id="welcome-cards"></div>
+
+        <!-- Le azioni Nuovo/Apri/Salva progetto e il toggle tema chiaro/scuro
+             vivono SOLO in sidebar (#side-proj, #theme-btn): erano duplicati
+             qui, comprimendo lo spazio verticale per #welcome-cards. -->
+        <div class="wlc-hints">↑ ↓ naviga · Enter apri · T tema · B sidebar · R ricarica</div>
+
+        <!-- Suggerimento + crediti -->
+        <div class="wlc-footer">
+          <div class="protip" id="hub-protip"></div>
+          <div class="hub-legal-link">
+            <button type="button" onclick="openCredits()">Crediti</button>
+            <span class="hub-legal-sep">·</span>
+            <button type="button" onclick="openLegal()">Note legali</button>
+          </div>
+          <!-- Edition: badge/logo secondo il profilo al login (admin / azienda) -->
+          <div class="hub-edition" id="hub-edition"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast hub (es. avviso uso interno all'avvio) -->
+    <div id="hub-toast" class="hub-toast" role="status" aria-live="polite"></div>
+
+    <!-- Guida Quadra: ora manuale unico condiviso (visore F1) che aggrega la
+         panoramica hub + la guida di ogni tool. Contenuti in main.js (registerGuide). -->
+
+    <!-- BACKUP DATI: esporta/importa ciò che Quadra ha imparato lavorando. -->
+    <div id="backup-overlay" class="cl-overlay" onclick="if(event.target===this)closeBackup()">
+      <div class="cl-box" role="dialog" aria-label="Backup dati">
+        <div class="cl-head">
+          <span class="cl-title">Backup dati</span>
+          <button class="cl-close" onclick="closeBackup()" title="Chiudi (Esc)">✕</button>
+        </div>
+        <div class="cl-body">
+          <p>Qui salvi quello che lo studio ha costruito mentre lavorava e che non sta dentro un singolo progetto: le voci composte con le loro <b>Analisi Prezzi</b>, i modelli di struttura (categorie e WBS), i <b>dati dello studio</b> per le intestazioni e i <b>prezzari importati</b>. I lavori no: stanno nei loro file <code>.quadra</code>, che si copiano come qualunque file.</p>
+          <p class="bk-warn" id="bk-warn">Questi dati stanno <b>solo su questo computer</b>, perché per ora non c'è un server aziendale che li tenga insieme per tutti. Finché non ci sarà, il backup è il modo per passarli a un collega, spostarli su un altro PC o non perderli.</p>
+          <div id="bk-list" class="bk-list"><!-- inventario, via JS --></div>
+          <div class="bk-acts">
+            <button class="ehb-btn ehb-btn--accent" onclick="backupEsporta()">↓ Esporta backup</button>
+            <span class="ehb-hdr__spacer"></span>
+            <button class="ehb-btn" onclick="document.getElementById('bk-file').click()" title="Importa una memoria: UNISCE al tuo lavoro, non lo cancella">↑ Importa…</button>
+            <input type="file" id="bk-file" accept=".json" hidden onchange="backupImporta(this)">
+          </div>
+          <p class="hub-guide-note">Importare <b>unisce</b>: le tue decisioni restano, arrivano solo quelle che qui non c'erano. Prima di scrivere qualcosa ti viene detto cosa contiene il file.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Aspetto: impostazioni grafiche di suite (palette, font, dimensione testo, densità, ombre, animazioni) -->
+    <div id="appearance-overlay" class="cl-overlay" onclick="if(event.target===this)closeAppearance()">
+      <div class="cl-box" role="dialog" aria-label="Aspetto Quadra">
+        <div class="cl-head">
+          <span class="cl-title">Aspetto · Quadra</span>
+          <button class="cl-close" onclick="closeAppearance()" title="Chiudi (Esc)">✕</button>
+        </div>
+        <div class="cl-body">
+          <div class="set-grid">
+            <div class="set-row">
+              <div class="set-row__lbl">Palette</div>
+              <details class="set-disclosure" id="paletteDisclosure">
+                <summary class="set-disclosure__summary">
+                  <span class="wlc-swatch" id="paletteTriggerSwatch" aria-hidden="true"><span class="wlc-swatch__surf"></span><span class="wlc-swatch__panel"></span><span class="wlc-swatch__text"></span><span class="wlc-swatch__acc"></span></span>
+                  <span class="set-disclosure__val" id="paletteTriggerLabel">Palette</span>
+                  <svg class="set-disclosure__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                </summary>
+                <div class="set-palette" role="group" aria-label="Palette colori">
+                  <button type="button" class="set-sw wlc-theme-opt" role="menuitemradio" data-palette-opt="ardesia" data-desc="grigio-blu slate" onclick="setPalette('ardesia')"><span class="wlc-swatch wlc-swatch--ardesia" aria-hidden="true"><span class="wlc-swatch__surf"></span><span class="wlc-swatch__panel"></span><span class="wlc-swatch__text"></span><span class="wlc-swatch__acc"></span></span><span class="set-sw__name">Ardesia</span></button>
+                  <button type="button" class="set-sw wlc-theme-opt" role="menuitemradio" data-palette-opt="carbonio" data-desc="grafite neutro" onclick="setPalette('carbonio')"><span class="wlc-swatch wlc-swatch--carbonio" aria-hidden="true"><span class="wlc-swatch__surf"></span><span class="wlc-swatch__panel"></span><span class="wlc-swatch__text"></span><span class="wlc-swatch__acc"></span></span><span class="set-sw__name">Carbonio</span></button>
+                  <button type="button" class="set-sw wlc-theme-opt" role="menuitemradio" data-palette-opt="pergamena" data-desc="seppia/avorio caldo" onclick="setPalette('pergamena')"><span class="wlc-swatch wlc-swatch--pergamena" aria-hidden="true"><span class="wlc-swatch__surf"></span><span class="wlc-swatch__panel"></span><span class="wlc-swatch__text"></span><span class="wlc-swatch__acc"></span></span><span class="set-sw__name">Pergamena</span></button>
+                  <button type="button" class="set-sw wlc-theme-opt" role="menuitemradio" data-palette-opt="notturno" data-desc="blu-verde freddo, low-blue-light" onclick="setPalette('notturno')"><span class="wlc-swatch wlc-swatch--notturno" aria-hidden="true"><span class="wlc-swatch__surf"></span><span class="wlc-swatch__panel"></span><span class="wlc-swatch__text"></span><span class="wlc-swatch__acc"></span></span><span class="set-sw__name">Notturno</span></button>
+                  <button type="button" class="set-sw wlc-theme-opt" role="menuitemradio" data-palette-opt="inchiostro" data-desc="contrasto massimo, accessibilità" onclick="setPalette('inchiostro')"><span class="wlc-swatch wlc-swatch--inchiostro" aria-hidden="true"><span class="wlc-swatch__surf"></span><span class="wlc-swatch__panel"></span><span class="wlc-swatch__text"></span><span class="wlc-swatch__acc"></span></span><span class="set-sw__name">Inchiostro</span></button>
+                </div>
+              </details>
+            </div>
+            <div class="set-row">
+              <div class="set-row__lbl">Font</div>
+              <details class="set-disclosure" id="fontDisclosure">
+                <summary class="set-disclosure__summary">
+                  <span class="set-disclosure__val" id="fontTriggerLabel">Sistema</span>
+                  <svg class="set-disclosure__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                </summary>
+                <div class="set-font" role="group" aria-label="Font di sistema">
+                  <button type="button" class="set-font-opt" data-font-opt="sistema" style="font-family:-apple-system,'Segoe UI',system-ui,sans-serif" onclick="setFont('sistema')" title="Default: il più leggibile">Sistema</button>
+                  <button type="button" class="set-font-opt" data-font-opt="jetbrains-mono" style="font-family:'JetBrains Mono'" onclick="setFont('jetbrains-mono')">JetBrains Mono</button>
+                  <button type="button" class="set-font-opt" data-font-opt="cormorant" style="font-family:'Cormorant'" onclick="setFont('cormorant')">Cormorant</button>
+                  <button type="button" class="set-font-opt" data-font-opt="pixelify" style="font-family:'Pixelify Sans'" onclick="setFont('pixelify')">Pixelify Sans</button>
+                  <button type="button" class="set-font-opt" data-font-opt="fredoka" style="font-family:'Fredoka'" onclick="setFont('fredoka')">Fredoka</button>
+                </div>
+              </details>
+            </div>
+            <div class="set-row">
+              <div class="set-row__lbl">Dimensione testo</div>
+              <!-- Slider CONTINUO (US-text-scale-slider): pilota --ui-scale in modo
+                   graduale invece dei 4 preset S/M/L/XL. Lo zoom di pagina resta il
+                   meccanismo (Chromium scala testo+spaziature+icone). -->
+              <div class="set-scale" role="group" aria-label="Dimensione testo">
+                <button type="button" class="set-scale__mini" onclick="nudgeUiScale(-0.05)" aria-label="Riduci">A−</button>
+                <input type="range" id="ui-scale-range" class="set-scale__range" min="0.8" max="1.4" step="0.01" value="1"
+                       aria-label="Dimensione testo" oninput="setUiScale(this.valueAsNumber)">
+                <button type="button" class="set-scale__mini" onclick="nudgeUiScale(0.05)" aria-label="Aumenta">A+</button>
+                <!-- Casella numerica: valore in % digitabile (80–140), sincronizzata con lo slider. -->
+                <span class="set-scale__num" role="group">
+                  <input type="number" id="ui-scale-num" class="set-scale__numin" min="80" max="140" step="1" value="100"
+                         aria-label="Dimensione testo in percentuale" onchange="setUiScalePct(this.valueAsNumber)"
+                         onkeydown="if(event.key==='Enter'){setUiScalePct(this.valueAsNumber);this.blur();}">%
+                </span>
+              </div>
+            </div>
+            <div class="set-row">
+              <div class="set-row__lbl">Densità</div>
+              <div class="set-seg" role="group" aria-label="Densità UI">
+                <button type="button" class="set-seg__opt" data-density-opt="comfortable" onclick="setDensity('comfortable')">Normale</button>
+                <button type="button" class="set-seg__opt" data-density-opt="compact" onclick="setDensity('compact')">Compatta</button>
+              </div>
+            </div>
+            <div class="set-row">
+              <div class="set-row__lbl">Ombre</div>
+              <div class="set-seg set-seg--wrap" role="group" aria-label="Intensità ombre">
+                <button type="button" class="set-seg__opt" data-shadow-opt="flat" onclick="setShadow('flat')">Piatte</button>
+                <button type="button" class="set-seg__opt" data-shadow-opt="soft" onclick="setShadow('soft')">Soft</button>
+                <button type="button" class="set-seg__opt" data-shadow-opt="normal" onclick="setShadow('normal')">Normale</button>
+                <button type="button" class="set-seg__opt" data-shadow-opt="deep" onclick="setShadow('deep')">Profonde</button>
+              </div>
+            </div>
+            <div class="set-row">
+              <div class="set-row__lbl">Animazioni</div>
+              <div class="set-seg" role="group" aria-label="Animazioni">
+                <button type="button" class="set-seg__opt" data-motion-opt="normal" onclick="setMotion('normal')">Normali</button>
+                <button type="button" class="set-seg__opt" data-motion-opt="reduced" onclick="setMotion('reduced')">Ridotte</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Crediti (autore + sviluppo assistito da AI + proprietà intellettuale) -->
+    <div id="credits-overlay" class="cl-overlay" onclick="if(event.target===this)closeCredits()">
+      <div class="cl-box" role="dialog" aria-label="Crediti Quadra">
+        <div class="cl-head">
+          <span class="cl-title">Crediti · Quadra</span>
+          <button class="cl-close" onclick="closeCredits()" title="Chiudi (Esc)">✕</button>
+        </div>
+        <div id="credits-body" class="cl-body"></div>
+      </div>
+    </div>
+
+    <!-- Note legali (strumento di verifica + marchi di terzi a fini di interoperabilità) -->
+    <div id="legal-overlay" class="cl-overlay" onclick="if(event.target===this)closeLegal()">
+      <div class="cl-box" role="dialog" aria-label="Note legali Quadra">
+        <div class="cl-head">
+          <span class="cl-title">Note legali · Quadra</span>
+          <button class="cl-close" onclick="closeLegal()" title="Chiudi (Esc)">✕</button>
+        </div>
+        <div id="legal-body" class="cl-body"></div>
+      </div>
+    </div>
+
+
+    <!-- Frames container -->
+    <div id="frames"></div>
+
+    <!-- Loading overlay -->
+    <div id="loading-overlay">
+      <div class="spinner"></div>
+      <div id="loading-name">Caricamento…</div>
+    </div>
+
+    <!-- Error overlay -->
+    <div id="error-overlay">
+      <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="var(--red)" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <div id="error-msg"></div>
+      <div id="error-hint"></div>
+      <button onclick="goHome()" style="margin-top:4px;background:var(--panel2);border:1px solid var(--line2);color:var(--muted);padding:7px 16px;border-radius:var(--r);font-size:12px;cursor:pointer;font-family:var(--sans);">← Torna alla home</button>
+    </div>
+  </div>
+</div>
+
+<!-- Il login NON vive più qui: la scena di accesso (edizione server) è la
+     pagina pubblica src/web-login/index.html — così l'HTML dell'app non viene
+     consegnato a chi non è autenticato (vedi middleware.ts). In edizione
+     desktop non c'è login (profilo admin locale, vedi ui/auth.js initAuth). -->
+<!-- Il pannello admin è ora il tool Amministrazione (src/tools/amministrazione/): il bottone
+     "Admin" in Impostazioni apre Amministrazione con launchApp('amministrazione'),
+     visibile SOLO al profilo amministratore (vedi engine/visibility.ts). -->
+
+<!-- Fonte di verità versioni (resta esterno: usato anche da Node). -->
+<script src="versions.js"></script>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

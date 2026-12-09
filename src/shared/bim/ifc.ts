@@ -1,0 +1,449 @@
+/**
+ * LETTURA DI UN FILE IFC (IFC2x3 e IFC4, formato testo STEP) → ModelloBim.
+ *
+ * Universale: non dipende dal programma che ha esportato il file. Legge
+ *  - gli elementi costruttivi (muri, solai, travi, porte, zone…), con il piano;
+ *  - le QUANTITÀ: gli insiemi Qto/BaseQuantities dello standard, e in più le
+ *    quantità con nome italiano che Archicad aggiunge (facce dei muri, gronde…);
+ *  - gli STRATI: le parti dell'elemento (IfcBuildingElementPart, o elementi
+ *    dello stesso tipo aggregati, come esporta Archicad con «esplodi») con le
+ *    loro quantità; altrimenti gli strati del materiale (IfcMaterialLayerSet),
+ *    con area dell'elemento × spessore.
+ * Niente geometria: per le quantità bastano gli insiemi di quantità del file.
+ * Niente quantità inventate: se il file non le ha, l'elemento resta senza.
+ *
+ * Modulo PURO: riceve il testo del file, restituisce il modello.
+ */
+import {
+  PROPRIETA_QUADRA, chiaviStrati, codificaAssegnazioni, leggiAssegnazioni,
+  type AssegnazioneBim, type StatoComputo, type CategoriaBim, type ElementoBim, type ModelloBim, type QuantitaElemento, type StratoBim,
+} from './modello'
+
+/* ── STEP: entità e argomenti ───────────────────────────────────────────── */
+
+type Val = string | number | null | Val[] | { r: number } | { e: string } | { t: string; v: Val }
+
+interface Entita { tipo: string; grezzo: string; args?: Val[]; /** Dove sta nel testo: da «#» al «;» compreso. */ da: number; a: number }
+
+/** Decodifica le stringhe STEP: \X2\…\X0\ (UTF-16), \X\hh (latin-1), \S\ e gli apici doppi. */
+export function decodificaStep(s: string): string {
+  return s
+    .replace(/\\X2\\((?:[0-9A-F]{4})+)\\X0\\/g, (_, h: string) => String.fromCharCode(...(h.match(/.{4}/g) ?? []).map((x) => parseInt(x, 16))))
+    .replace(/\\X\\([0-9A-F]{2})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/\\S\\(.)/g, (_, c: string) => String.fromCharCode(c.charCodeAt(0) + 128))
+    .replace(/\\\\/g, '\\')
+}
+
+/** Il contrario: una stringa STEP fra apici (apici doppi, barre rovesciate raddoppiate, i caratteri non ASCII in \\X2\\…\\X0\\). */
+export function codificaStep(s: string): string {
+  const corpo = s.replace(/\\/g, '\\\\').replace(/'/g, "''")
+    .replace(/[^\x20-\x7e]+/g, (t) => `\\X2\\${t.split('').map((c) => c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')).join('')}\\X0\\`)
+  return `'${corpo}'`
+}
+
+function leggiArgomenti(s: string): Val[] {
+  let i = 0
+  const n = s.length
+  const salta = (): void => { while (i < n && /\s/.test(s[i]!)) i++ }
+  function valore(): Val {
+    salta()
+    const c = s[i]
+    if (c === "'") {
+      let out = ''; i++
+      for (;;) {
+        if (i >= n) break
+        if (s[i] === "'") { if (s[i + 1] === "'") { out += "'"; i += 2; continue } i++; break }
+        out += s[i++]
+      }
+      return decodificaStep(out)
+    }
+    if (c === '(') {
+      i++; const l: Val[] = []
+      salta()
+      while (i < n && s[i] !== ')') { l.push(valore()); salta(); if (s[i] === ',') i++; salta() }
+      i++; return l
+    }
+    if (c === '#') { const m = /^#(\d+)/.exec(s.slice(i, i + 20))!; i += m[0].length; return { r: Number(m[1]) } }
+    if (c === '$' || c === '*') { i++; return null }
+    if (c === '.') { const j = s.indexOf('.', i + 1); const e = s.slice(i + 1, j); i = j + 1; return { e } }
+    const tipo = /^[A-Z][A-Z0-9_]*(?=\s*\()/.exec(s.slice(i, i + 80))
+    if (tipo) { i += tipo[0].length; salta(); const v = valore(); return { t: tipo[0], v: Array.isArray(v) && v.length === 1 ? v[0]! : v } }
+    const num = /^[-+]?[0-9.]+(?:[Ee][-+]?\d+)?/.exec(s.slice(i, i + 40))
+    if (num) { i += num[0].length; return Number(num[0]) }
+    // valore non riconosciuto: si salta fino alla virgola
+    while (i < n && s[i] !== ',' && s[i] !== ')') i++
+    return null
+  }
+  const out = valore()
+  return Array.isArray(out) ? out : []
+}
+
+/** Le entità della sezione DATA: #id → tipo e argomenti (letti quando servono). */
+export function leggiStep(testo: string): Map<number, Entita> {
+  const ent = new Map<number, Entita>()
+  const inizio = testo.indexOf('DATA;')
+  if (inizio < 0) throw new Error('Non è un file IFC (manca la sezione DATA)')
+  const n = testo.length
+  let i = inizio + 5
+  while (i < n) {
+    const h = testo.indexOf('#', i)
+    if (h < 0) break
+    // #123 = TIPO( … );   — gli apici possono contenere ; e )
+    const m = /^#(\d+)\s*=\s*([A-Z0-9_]+)\s*\(/.exec(testo.slice(h, h + 120))
+    if (!m) { i = h + 1; continue }
+    let j = h + m[0].length - 1 // sulla parentesi aperta
+    let prof = 0, apice = false
+    for (; j < n; j++) {
+      const c = testo[j]
+      if (apice) { if (c === "'") apice = false; continue }
+      if (c === "'") apice = true
+      else if (c === '(') prof++
+      else if (c === ')') { prof--; if (prof === 0) break }
+    }
+    const pv = testo.indexOf(';', j)
+    ent.set(Number(m[1]), { tipo: m[2]!, grezzo: testo.slice(h + m[0].length - 1, j + 1), da: h, a: pv < 0 ? j + 1 : pv + 1 })
+    i = j + 1
+  }
+  return ent
+}
+
+/* ── Dal file al modello ────────────────────────────────────────────────── */
+
+const CATEGORIA: [RegExp, CategoriaBim][] = [
+  [/^IFCWALL/, 'muro'], [/^IFCSLAB$/, 'solaio'], [/^IFCROOF$/, 'copertura'], [/^IFCBEAM/, 'trave'],
+  [/^IFCCOLUMN/, 'pilastro'], [/^IFC(FOOTING|PILE)$/, 'fondazione'], [/^IFCDOOR$/, 'porta'],
+  [/^IFCWINDOW$/, 'finestra'], [/^IFC(STAIR|STAIRFLIGHT|RAMP|RAMPFLIGHT)$/, 'scala'], [/^IFCRAILING$/, 'parapetto'],
+  [/^IFCCURTAINWALL$/, 'facciata'], [/^IFCSPACE$/, 'zona'], [/^IFC(FURNISHINGELEMENT|BUILDINGELEMENTPROXY)$/, 'oggetto'],
+  [/^IFC(FLOW|DISTRIBUTION|ENERGYCONVERSION)/, 'impianto'], [/^IFC(PLATE|MEMBER|COVERING|CHIMNEY|SHADINGDEVICE)$/, 'altro'],
+]
+const categoriaDi = (tipo: string): CategoriaBim | null => CATEGORIA.find(([re]) => re.test(tipo))?.[1] ?? null
+
+/** Le quantità IFC (e quelle italiane di Archicad) → le quantità di Quadra, in ordine di preferenza. */
+const QUANTITA: [QuantitaElemento, string[]][] = [
+  ['volume', ['NetVolume', 'Volume (Netto)']],
+  ['facciaInterna', ['Area Superficie del Muro sulla Faccia Interna (Netto)']],
+  ['facciaEsterna', ['Area Superficie del Muro sulla Faccia Esterna (Netto)']],
+  ['superficie', ['NetSideArea', 'NetArea', 'NetSurfaceArea', 'TotalSurfaceArea', 'Area Superficie']],
+  ['superficieSuperiore', ['Area Superficie Superiore (Netto)']],
+  ['superficieInferiore', ['Area Superficie Inferiore (Netto)', 'Area di Superficie Inferiore Falda (Netto)']],
+  ['superficieBordi', ['Area Superficie Bordo (Netto)']],
+  ['areaPianta', ['NetFootprintArea', 'NetFloorArea']],
+  ['lunghezza', ['Length', 'Lunghezza 3D', 'Lunghezza']],
+  ['altezza', ['Height', 'Altezza']],
+  ['perimetro', ['NetPerimeter', 'Perimeter', 'GrossPerimeter', 'Perimetro di Pianta']],
+  ['pavimento', ['NetFloorArea']],
+  ['soffitto', ['NetCeilingArea']],
+  ['pareti', ['NetWallArea']],
+  ['grondaie', ['Lunghezza Gronde']],
+  ['colmi', ['Lunghezza Colmi']],
+  ['displuvi', ['Lunghezza Displuvi']],
+  ['compluvi', ['Lunghezza Compluvi']],
+]
+
+/** Lo stato di ristrutturazione, in italiano come dal collegamento con Archicad. */
+const STATO: Record<string, string> = { new: 'Nuovo', existing: 'Esistente', 'to be demolished': 'Da demolire', demolished: 'Da demolire', demolish: 'Da demolire' }
+
+const norm = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+
+const GUID_ARCHICAD = /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/i
+
+/**
+ * Per il visore 3D: l'entità del file che porta la geometria (#id) → l'elemento
+ * del modello (guid) e, per le parti di un elemento composto, lo strato.
+ * Le entità figlie che non sono strati (pezzi di un assieme, rampe di una
+ * scala…) portano all'elemento che le contiene.
+ */
+export type MappaGeometria = Map<number, { guid: string; strato?: string }>
+
+/**
+ * @param geometria se c'è, si riempie con la mappa per il visore 3D (stesse
+ *   regole della lettura: stesso GUID, stesse chiavi degli strati).
+ */
+export function leggiIfc(testo: string, nomeFile = 'modello.ifc', geometria?: MappaGeometria): ModelloBim {
+  const E = leggiStep(testo)
+  const args = (id: number): Val[] => {
+    const e = E.get(id); if (!e) return []
+    return (e.args ??= leggiArgomenti(e.grezzo))
+  }
+  const ref = (v: Val | undefined): number | null => (v && typeof v === 'object' && 'r' in v ? v.r : null)
+  const refs = (v: Val | undefined): number[] => (Array.isArray(v) ? v.map(ref).filter((x): x is number => x !== null) : [])
+  const testoDi = (v: Val | undefined): string => (typeof v === 'string' ? v : v && typeof v === 'object' && 't' in v ? testoDi(v.v) : '')
+  const numeroDi = (v: Val | undefined): number | null => {
+    if (typeof v === 'number') return v
+    if (v && typeof v === 'object' && 't' in v) return numeroDi(v.v)
+    return null
+  }
+  const perTipo = new Map<string, number[]>()
+  for (const [id, e] of E) { const l = perTipo.get(e.tipo) ?? []; l.push(id); perTipo.set(e.tipo, l) }
+  const di = (tipo: string): number[] => perTipo.get(tipo) ?? []
+
+  // piani: contenimento e aggregazione
+  const piano = new Map<number, string>()
+  const genitore = new Map<number, number>()
+  const nomePiano = (id: number): string => (E.get(id)?.tipo === 'IFCBUILDINGSTOREY' ? testoDi(args(id)[2]) || testoDi(args(id)[7]) : '')
+  for (const r of di('IFCRELCONTAINEDINSPATIALSTRUCTURE')) {
+    const a = args(r); const p = nomePiano(ref(a[5]) ?? -1)
+    for (const x of refs(a[4])) if (p) piano.set(x, p)
+  }
+  for (const r of di('IFCRELAGGREGATES')) {
+    const a = args(r); const g = ref(a[4]); if (g === null) continue
+    const p = nomePiano(g)
+    for (const x of refs(a[5])) { genitore.set(x, g); if (p) piano.set(x, p) } // le zone stanno nel piano per aggregazione
+  }
+  // le quote dei piani (Elevation), per metterli in ordine dal basso
+  const quotePiani: Record<string, number> = {}
+  for (const id of di('IFCBUILDINGSTOREY')) {
+    const n = nomePiano(id); const z = numeroDi(args(id)[9])
+    if (n && z !== null && !(n in quotePiani)) quotePiani[n] = z
+  }
+  // proprietà, quantità, tipo, materiale
+  const definizioni = new Map<number, number[]>()
+  for (const r of di('IFCRELDEFINESBYPROPERTIES')) {
+    const a = args(r); const d = ref(a[5]); if (d === null) continue
+    for (const x of refs(a[4])) { const l = definizioni.get(x) ?? []; l.push(d); definizioni.set(x, l) }
+  }
+  const tipoOggetto = new Map<number, string>()
+  for (const r of di('IFCRELDEFINESBYTYPE')) {
+    const a = args(r); const t = ref(a[5]); if (t === null) continue
+    const nome = testoDi(args(t)[2])
+    for (const x of refs(a[4])) if (nome) tipoOggetto.set(x, nome)
+  }
+  const materiale = new Map<number, number>()
+  for (const r of di('IFCRELASSOCIATESMATERIAL')) {
+    const a = args(r); const m = ref(a[5]); if (m === null) continue
+    for (const x of refs(a[4])) materiale.set(x, m)
+  }
+
+  /** Le quantità di un oggetto: nome → valore (le BaseQuantities/Qto_ vincono sulle altre). */
+  function quantita(id: number): Map<string, number> {
+    const out = new Map<string, number>()
+    const insiemi = (definizioni.get(id) ?? []).filter((d) => E.get(d)?.tipo === 'IFCELEMENTQUANTITY')
+    insiemi.sort((x, y) => Number(/^(BaseQuantities|Qto_)/.test(testoDi(args(y)[2]))) - Number(/^(BaseQuantities|Qto_)/.test(testoDi(args(x)[2]))))
+    for (const d of insiemi) {
+      for (const q of refs(args(d)[5])) {
+        const e = E.get(q); if (!e || !/^IFCQUANTITY/.test(e.tipo)) continue
+        const a = args(q); const nome = testoDi(a[0]); const v = numeroDi(a[3])
+        if (nome && v !== null && !out.has(nome)) out.set(nome, v)
+      }
+    }
+    return out
+  }
+  /** Le proprietà di un oggetto: «Insieme.Nome» e «Nome» → testo. */
+  function proprieta(id: number): Map<string, string> {
+    const out = new Map<string, string>()
+    for (const d of definizioni.get(id) ?? []) {
+      if (E.get(d)?.tipo !== 'IFCPROPERTYSET') continue
+      const insieme = testoDi(args(d)[2])
+      for (const p of refs(args(d)[4])) {
+        if (E.get(p)?.tipo !== 'IFCPROPERTYSINGLEVALUE') continue
+        const a = args(p); const nome = testoDi(a[0]); const v = a[2]
+        const t = testoDi(v) || (numeroDi(v) !== null ? String(numeroDi(v)) : '')
+        if (!nome || !t) continue
+        out.set(`${insieme}.${nome}`, t)
+        if (!out.has(nome)) out.set(nome, t)
+      }
+    }
+    return out
+  }
+  function nomeMateriale(m: number | undefined): string {
+    if (m === undefined) return ''
+    const e = E.get(m); if (!e) return ''
+    const a = args(m)
+    if (e.tipo === 'IFCMATERIAL') return testoDi(a[0])
+    if (e.tipo === 'IFCMATERIALLIST') return refs(a[0]).map((x) => nomeMateriale(x)).filter(Boolean).join(' + ')
+    if (e.tipo === 'IFCMATERIALLAYERSETUSAGE') return testoDi(args(ref(a[0]) ?? -1)[1]) || ''
+    if (e.tipo === 'IFCMATERIALLAYER') return nomeMateriale(ref(a[0]) ?? undefined)
+    return testoDi(a[0])
+  }
+  /** Gli strati del materiale (IfcMaterialLayerSet): materiale e spessore. */
+  function stratiMateriale(m: number | undefined): { materiale: string; spessore: number }[] {
+    if (m === undefined) return []
+    let id = m
+    if (E.get(id)?.tipo === 'IFCMATERIALLAYERSETUSAGE') id = ref(args(id)[0]) ?? -1
+    if (E.get(id)?.tipo !== 'IFCMATERIALLAYERSET') return []
+    return refs(args(id)[0]).map((l) => ({ materiale: nomeMateriale(ref(args(l)[0]) ?? undefined) || testoDi(args(l)[3]) || 'Strato', spessore: numeroDi(args(l)[1]) ?? 0 }))
+  }
+
+  const arrotonda = (x: number): number => Math.round(x * 1e6) / 1e6
+  const candidati = [...perTipo.keys()].filter((t) => categoriaDi(t))
+  const ids = candidati.flatMap((t) => di(t))
+  const insiemeIds = new Set(ids)
+  // figli di un elemento: le parti (strati) e i pezzi di un assieme, che non si contano a parte
+  const figli = new Map<number, number[]>()
+  for (const [x, g] of genitore) if (insiemeIds.has(g)) { const l = figli.get(g) ?? []; l.push(x); figli.set(g, l) }
+
+  const elementi: ElementoBim[] = []
+  let senzaPiano = 0
+  for (const id of ids) {
+    const g = genitore.get(id)
+    if (g !== undefined && insiemeIds.has(g)) continue // pezzo di un elemento: lo rappresenta il genitore
+    const e = E.get(id)!
+    const a = args(id)
+    const categoria0 = categoriaDi(e.tipo)!
+    const predef = a.at(-1)
+    const categoria: CategoriaBim = categoria0 === 'solaio' && predef && typeof predef === 'object' && 'e' in predef && predef.e === 'ROOF' ? 'copertura' : categoria0
+    const globalId = testoDi(a[0])
+    const nomeIfc = testoDi(a[2])
+    const tag = e.tipo === 'IFCSPACE' ? '' : testoDi(a[7])
+    const guidElemento = GUID_ARCHICAD.test(tag) ? tag.toUpperCase() : globalId
+    geometria?.set(id, { guid: guidElemento })
+    const pr = proprieta(id)
+    const qs = quantita(id)
+    const q: ElementoBim['q'] = {}
+    for (const [k, nomi] of QUANTITA) {
+      for (const n of nomi) { const v = qs.get(n); if (v !== undefined) { q[k] = arrotonda(v); break } }
+    }
+    // spessore e larghezza: Width è lo spessore di muri e solai, la larghezza degli altri
+    const w = qs.get('Width') ?? qs.get('Larghezza') ?? qs.get('Spessore')
+    if (w !== undefined) { if (['muro', 'solaio', 'copertura'].includes(categoria)) q.spessore = arrotonda(w); else q.larghezza = arrotonda(w) }
+    // serramenti: la superficie del vano (Area della Qto, o larghezza × altezza dell'elemento)
+    if (categoria === 'porta' || categoria === 'finestra') {
+      const area = qs.get('Area') ?? qs.get('GrossArea')
+      const h = numeroDi(a[8]); const l = numeroDi(a[9])
+      if (area !== undefined) q.vano = arrotonda(area)
+      else if (h && l) q.vano = arrotonda(h * l)
+      if (h && q.altezza === undefined) q.altezza = arrotonda(h)
+      if (l && q.larghezza === undefined) q.larghezza = arrotonda(l)
+      delete q.superficie
+    }
+    if (categoria === 'zona') { if (q.pavimento === undefined && q.areaPianta !== undefined) q.pavimento = q.areaPianta; delete q.areaPianta }
+    else delete q.pavimento
+    if (categoria !== 'muro') { delete q.facciaInterna; delete q.facciaEsterna }
+
+    // strati: le parti dell'elemento, o gli strati del materiale
+    let strati: StratoBim[] = []
+    const parti = (figli.get(id) ?? []).filter((x) => E.get(x)?.tipo === 'IFCBUILDINGELEMENTPART' || E.get(x)?.tipo === e.tipo)
+    if (parti.length) {
+      const mats = parti.map((x) => nomeMateriale(materiale.get(x)) || testoDi(args(x)[2]) || 'Strato')
+      const chiavi = chiaviStrati(mats)
+      strati = parti.map((x, i) => {
+        const qp = quantita(x); const sq: StratoBim['q'] = {}
+        const area = qp.get('Area Proiettata Componente (Netta)') ?? qp.get('NetArea') ?? qp.get('NetSideArea')
+        const vol = qp.get('Volume Componente (Netto)') ?? qp.get('NetVolume')
+        const sp = qp.get('Spessore Componente') ?? qp.get('Width')
+        if (area !== undefined) sq.area = arrotonda(area)
+        if (vol !== undefined) sq.volume = arrotonda(vol)
+        if (sp !== undefined) sq.spessore = arrotonda(sp)
+        geometria?.set(x, { guid: guidElemento, strato: chiavi[i]! })
+        return { chiave: chiavi[i]!, materiale: mats[i]!, q: sq }
+      })
+    } else {
+      const ls = stratiMateriale(materiale.get(id))
+      if (ls.length) {
+        const chiavi = chiaviStrati(ls.map((l) => l.materiale))
+        const area = categoria === 'muro' ? q.superficie : q.superficie ?? q.areaPianta
+        strati = ls.map((l, i) => ({
+          chiave: chiavi[i]!, materiale: l.materiale,
+          q: { spessore: arrotonda(l.spessore), ...(area !== undefined ? { area, volume: arrotonda(area * l.spessore) } : {}) },
+        }))
+      }
+    }
+
+    const nome = pr.get('Struttura Composta') || pr.get('Profilo') || tipoOggetto.get(id) || testoDi(a[4]) || (e.tipo === 'IFCSPACE' ? testoDi(a[7]) : '') || nomeMateriale(materiale.get(id)) || e.tipo.replace(/^IFC/, '').toLowerCase()
+    const p = piano.get(id) ?? (g !== undefined ? piano.get(g) : undefined) ?? ''
+    if (!p) senzaPiano++
+    // le voci assegnate, se il file le porta (Pset «Quadra»: da Archicad, o salvato da Quadra)
+    const assegnazioni = leggiAssegnazioni([...pr].find(([k]) => k.includes('.') && norm(k) === norm(`${PROPRIETA_QUADRA.gruppo}${PROPRIETA_QUADRA.assegnazioni}`))?.[1])
+    const stato0 = pr.get('Renovation Status') || pr.get('Stato Ristrutturazione') || pr.get('Status') || ''
+    const stato = STATO[stato0.toLowerCase()] ?? (stato0 || undefined)
+    elementi.push({
+      guid: guidElemento,
+      id: e.tipo === 'IFCSPACE' ? [nomeIfc, testoDi(a[7])].filter(Boolean).join(' ') : nomeIfc || globalId,
+      categoria, tipo: e.tipo, nome, piano: p, ...(stato ? { stato } : {}), q, strati, ...(assegnazioni.length ? { assegnazioni } : {}),
+    })
+  }
+  if (geometria) {
+    // le entità figlie (anche di più livelli) che non sono strati: all'elemento che le contiene
+    for (const x of genitore.keys()) {
+      if (geometria.has(x)) continue
+      let g = genitore.get(x); let passi = 0
+      while (g !== undefined && !geometria.has(g) && passi++ < 20) g = genitore.get(g)
+      const d = g !== undefined ? geometria.get(g) : undefined
+      if (d) geometria.set(x, { guid: d.guid })
+    }
+  }
+  const avvisi: string[] = []
+  if (senzaPiano) avvisi.push(`${senzaPiano} elementi senza piano`)
+  const senzaQuantita = elementi.filter((x) => !Object.keys(x.q).length && !x.strati.length).length
+  if (senzaQuantita) avvisi.push(`${senzaQuantita} elementi senza quantità nel file (esportare con le quantità IFC attive)`)
+  return { fonte: 'ifc', nome: nomeFile, letto: new Date().toISOString(), elementi, ...(avvisi.length ? { avvisi } : {}), ...(Object.keys(quotePiani).length ? { quotePiani } : {}) }
+}
+
+/* ── Le assegnazioni dentro il file IFC ─────────────────────────────────── */
+
+const B64 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$'
+/** Un GlobalId IFC nuovo (22 caratteri, 128 bit casuali). */
+function nuovoGlobalId(): string {
+  const b = new Uint8Array(16)
+  if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(b); else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256)
+  let n = 0n
+  for (const x of b) n = (n << 8n) | BigInt(x)
+  let out = ''
+  for (let i = 0; i < 22; i++) { out = B64[Number(n & 63n)]! + out; n >>= 6n }
+  return out
+}
+
+export interface DatiIfcElemento { assegnazioni: AssegnazioneBim[]; stato: StatoComputo }
+export interface EsitoIfc { testo: string; elementi: number; sostituiti: number }
+
+/**
+ * IL FILE IFC CON LE VOCI: una copia del file in cui ogni elemento dato porta
+ * un Pset «Quadra» (Assegnazioni, Voci EP, Stato computo), come lo esporta
+ * Archicad dal gruppo di proprietà con lo stesso nome. I Pset «Quadra» che il
+ * file aveva già si tolgono (con le loro relazioni): restano solo quelli nuovi.
+ * Il resto del file non si tocca. Riaprendo la copia, le assegnazioni si
+ * rileggono (leggiIfc) e il lavoro si riprende.
+ */
+export function scriviAssegnazioniIfc(testo: string, dati: Map<string, DatiIfcElemento>): EsitoIfc {
+  const E = leggiStep(testo)
+  const args = (id: number): Val[] => { const e = E.get(id)!; return (e.args ??= leggiArgomenti(e.grezzo)) }
+  const testoDi = (v: Val | undefined): string => (typeof v === 'string' ? v : '')
+  // gli elementi del file, con lo stesso GUID che dà leggiIfc
+  const idDi = new Map<string, number>()
+  for (const [id, e] of E) {
+    if (!categoriaDi(e.tipo)) continue
+    const a = args(id)
+    const tag = e.tipo === 'IFCSPACE' ? '' : testoDi(a[7])
+    idDi.set(GUID_ARCHICAD.test(tag) ? tag.toUpperCase() : testoDi(a[0]), id)
+  }
+  // i Pset «Quadra» di prima, con le loro proprietà e relazioni: via
+  const vecchi = new Set([...E].filter(([, e]) => e.tipo === 'IFCPROPERTYSET').map(([id]) => id).filter((id) => norm(testoDi(args(id)[2])) === norm(PROPRIETA_QUADRA.gruppo)))
+  const via: Entita[] = []
+  for (const id of vecchi) {
+    via.push(E.get(id)!)
+    for (const p of args(id)[4] as Val[] ?? []) { const r = p && typeof p === 'object' && 'r' in p ? E.get(p.r) : undefined; if (r) via.push(r) }
+  }
+  for (const [id, e] of E) {
+    if (e.tipo !== 'IFCRELDEFINESBYPROPERTIES') continue
+    const d = args(id)[5]
+    if (d && typeof d === 'object' && 'r' in d && vecchi.has(d.r)) via.push(e)
+  }
+  let out = testo
+  for (const e of via.sort((x, y) => y.da - x.da)) {
+    const fine = out[e.a] === '\r' ? e.a + 2 : out[e.a] === '\n' ? e.a + 1 : e.a
+    out = out.slice(0, e.da) + out.slice(fine)
+  }
+  // le righe nuove, in fondo alla sezione DATA
+  const storia = [...E].find(([, e]) => e.tipo === 'IFCOWNERHISTORY')?.[0]
+  const oh = storia !== undefined ? `#${storia}` : '$'
+  let n = Math.max(0, ...E.keys()) + 1
+  const righe: string[] = []
+  let elementi = 0
+  for (const [guid, d] of dati) {
+    const el = idDi.get(guid); if (el === undefined) continue
+    elementi++
+    const valori: [string, string][] = [
+      [PROPRIETA_QUADRA.assegnazioni, codificaAssegnazioni(d.assegnazioni)],
+      [PROPRIETA_QUADRA.voci, [...new Set(d.assegnazioni.map((a) => a.codice))].join('; ')],
+      [PROPRIETA_QUADRA.stato, d.stato],
+    ]
+    const ids = valori.map(([nome, v]) => { const id = n++; righe.push(`#${id}=IFCPROPERTYSINGLEVALUE(${codificaStep(nome)},$,IFCTEXT(${codificaStep(v)}),$);`); return id })
+    const ps = n++
+    righe.push(`#${ps}=IFCPROPERTYSET('${nuovoGlobalId()}',${oh},${codificaStep(PROPRIETA_QUADRA.gruppo)},$,(${ids.map((x) => `#${x}`).join(',')}));`)
+    righe.push(`#${n++}=IFCRELDEFINESBYPROPERTIES('${nuovoGlobalId()}',${oh},$,$,(#${el}),#${ps});`)
+  }
+  const fineDati = out.lastIndexOf('ENDSEC;')
+  if (fineDati < 0) throw new Error('Il file IFC non ha la fine della sezione DATA')
+  out = out.slice(0, fineDati) + (righe.length ? righe.join('\n') + '\n' : '') + out.slice(fineDati)
+  return { testo: out, elementi, sostituiti: vecchi.size }
+}
