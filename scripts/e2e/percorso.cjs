@@ -30,7 +30,13 @@ const esiti = []
 // ogni esito va anche in un file della cartella della prova, scritto subito: su Windows lo
 // stdout verso una pipe è asincrono e, se la fase va oltre il tempo e viene chiusa, le righe
 // in coda andrebbero perse (esegui.mjs legge il file)
+// L'edizione community non ha Documenti: i passi che lo usano si saltano (e si dice), gli altri
+// restano uguali. Quali sono lo dice il nome del passo.
+const CON_DOCUMENTI = fs.existsSync(path.join(ROOT, 'src/tools/documenti'))
+const SOLO_DOCUMENTI = /^(Documenti:|modelli dello studio:|emissione:|lavoro in più persone: (in sola lettura|«Completato»|la cartella «In lavorazione»))/
+const saltato = (nome) => !CON_DOCUMENTI && SOLO_DOCUMENTI.test(nome)
 const riporta = (e) => {
+  if (saltato(e.passo)) { console.log('E2E-SALTATO ' + e.passo + ' (senza Documenti)'); return }
   esiti.push(e); console.log('E2E ' + JSON.stringify(e))
   try { fs.appendFileSync(path.join(DATI, `esiti-${FASE}.jsonl`), JSON.stringify(e) + '\n') } catch { /* resta lo stdout */ }
 }
@@ -106,6 +112,7 @@ async function esegui(win) {
   }
   await foto('00-inizio')
   const passo = async (nome, code) => {
+    if (saltato(nome)) { console.log('E2E-SALTATO ' + nome + ' (senza Documenti)'); return }
     const t0 = Date.now()
     try {
       // un passo bloccato fallisce da solo dopo 3 minuti: gli altri passi continuano
@@ -377,7 +384,7 @@ async function esegui(win) {
         const L=lav(); const schede=L.contentDocument.querySelectorAll('.lv-schede-dati .ehb-seg__b');
         for(let k=0;k<schede.length;k++){ L.contentDocument.querySelectorAll('.lv-schede-dati .ehb-seg__b')[k].click(); await w(500); pagine++;
           errori.push(...sborda(L.contentDocument, L.contentWindow, 'dati del lavoro › scheda '+(k+1))) } }
-      for(const [app,f] of [['lavoro',lav],['documenti',doc]]){ const g=await giro(app,f); errori.push(...g.errori); pagine+=g.pagine }
+      for(const [app,f] of [['lavoro',lav]${CON_DOCUMENTI ? ",['documenti',doc]" : ''}]){ const g=await giro(app,f); errori.push(...g.errori); pagine+=g.pagine }
       launchApp('lavoro'); await w(600);
       return { errori, pagine } };
   `
@@ -385,7 +392,7 @@ async function esegui(win) {
     win.setSize(larghezza, altezza); await attendi(600)
     await passo(`nessuna casella esce dal suo riquadro, a ${larghezza} px`, `${SBORDA}
       const r=await tutte();
-      return { ok: r.pagine>20 && !r.errori.length, dettaglio: r.pagine+' pagine'+(r.errori.length ? ' · '+r.errori.length+' fuori posto: '+[...new Set(r.errori)].slice(0,12).join(' | ') : ', tutte a posto') }`)
+      return { ok: r.pagine>${CON_DOCUMENTI ? 20 : 10} && !r.errori.length, dettaglio: r.pagine+' pagine'+(r.errori.length ? ' · '+r.errori.length+' fuori posto: '+[...new Set(r.errori)].slice(0,12).join(' | ') : ', tutte a posto') }`)
   }
   win.setSize(1440, 900); await attendi(300)
   // E2E_FOTO: ogni pagina di Lavoro e di Documenti dalla sidebar, a 1440 × 900, e le schede dei dati del lavoro
@@ -396,7 +403,7 @@ async function esegui(win) {
       await win.webContents.executeJavaScript(`(async()=>{ const L=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.lvOffDaFile); L.contentDocument.querySelectorAll('.lv-schede-dati .ehb-seg__b')[${k}].click(); await new Promise(r=>setTimeout(r,600)) })()`)
       await foto(`dati-${k + 1}`)
     }
-    for (const app of ['lavoro', 'documenti']) {
+    for (const app of CON_DOCUMENTI ? ['lavoro', 'documenti'] : ['lavoro']) {
       const n = await win.webContents.executeJavaScript(`(async()=>{ launchApp('${app}'); await new Promise(r=>setTimeout(r,1200)); return document.querySelectorAll('.lv-nodo').length })()`)
       for (let i = 0; i < n; i++) {
         const nome = await win.webContents.executeJavaScript(`(async()=>{ const el=document.querySelectorAll('.lv-nodo')[${i}]; if(!el) return ''; el.click(); await new Promise(r=>setTimeout(r,900)); return (el.querySelector('.rev-name')||el).textContent.trim() })()`)
@@ -445,7 +452,7 @@ async function esegui(win) {
     const pag=DD.body.textContent;
     const elenco=await window.ehubNative.modelli('elenco');
     return { ok: /Lettera al committente/.test(pag) && /\{\{tecnico\.firma\}\}/.test(pag) && (elenco.file||[]).length>=6 && /Modelli di Quadra$/.test(elenco.percorso||''), dettaglio: (elenco.file||[]).length+' file in '+String(elenco.percorso||'').split('/').slice(-2).join('/') }`)
-  fs.writeFileSync(path.join(DATI, 'documenti', 'Modelli di Quadra', 'Lettera di prova.docx'), modelloDocx)
+  if (CON_DOCUMENTI) fs.writeFileSync(path.join(DATI, 'documenti', 'Modelli di Quadra', 'Lettera di prova.docx'), modelloDocx)
   await passo('modelli dello studio: compilati coi dati del lavoro', `
     const fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcModello);
     const DW=fd.contentWindow, DD=fd.contentDocument;
@@ -470,7 +477,7 @@ async function esegui(win) {
     const g=D.querySelector('.ehb-guide'); const t=g?g.innerText:'';
     const capitoli=g?g.querySelectorAll('.ehb-guide__nav a, .ehb-guide__nav button').length:0;
     if(g){ D.dispatchEvent(new W.KeyboardEvent('keydown',{key:'Escape',bubbles:true})); await w(200); }
-    return { ok: !!g && /Opera pubblica o privata/i.test(t) && /Gli atti sono in Documenti/i.test(t), dettaglio: g ? capitoli+' voci nell’indice' : 'la guida non si apre' }`)
+    return { ok: !!g && /Opera pubblica o privata/i.test(t) && (${!CON_DOCUMENTI} || /Gli atti sono in Documenti/i.test(t)), dettaglio: g ? capitoli+' voci nell’indice' : 'la guida non si apre' }`)
 
   // il backup dei dati dello studio: quello che NON sta nel file .quadra (dati dello
   // studio, prezzari importati) esce in un file e rientra su un computer «vuoto»
