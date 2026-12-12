@@ -72,7 +72,10 @@ export function stileStampaCSS(s?: StileStampa): string {
   const fam = FAMIGLIA[s.carattere || d.carattere]
   const righe: string[] = [
     `@page { size:${formato}${orient}; margin:${m.sopra}mm ${m.destra}mm ${m.sotto}mm ${m.sinistra}mm; }`,
-    `body { font-family:${fam}; font-size:${corpo}pt; padding:${m.sopra}mm ${m.destra}mm 0 ${m.sinistra}mm; }`,
+    `body { font-family:${fam}; font-size:${corpo}pt; }`,
+    // il foglio a schermo (anteprima) ha i margini come rientro; in stampa li fa
+    // già @page, e il rientro li raddoppierebbe
+    `@media screen { body { padding:${m.sopra}mm ${m.destra}mm 0 ${m.sinistra}mm; } }`,
     // le tabelle degli atti hanno corpi propri in millimetri: si riscalano col testo
     `.dtable, .dtable th, .dtable td { font-size:${(corpo * 0.92).toFixed(2)}pt; }`,
     `.sub { font-size:${(corpo * 0.82).toFixed(2)}pt; }`,

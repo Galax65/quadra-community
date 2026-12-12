@@ -186,6 +186,11 @@ qui sotto ne è generata, quindi non può divergere:
 | `hub:comando` | `comando` | L'albero ha chiesto di CREARE qualcosa: un SAL, una perizia, una revisione. |
 | `hub:set-company` | `company` | Intestazione azienda per le stampe (null = nessuna, es. admin). |
 | `hub:recenti` | `elenco` | I lavori aperti o salvati di recente (solo app desktop), per la pagina iniziale. |
+| `hub:condiviso` | `da`, `dati` | La fotografia che un altro tool condivide (Lavoro: il lavoro intero, per Documenti). |
+| `hub:richiesta` | `da`, `richiesta` | Un altro tool chiede a questo di cambiare i SUOI dati (Documenti → Lavoro: un dato generale, una causa di sospensione, un atto). |
+| `hub:risposta` | `da`, `id`, `dati?`, `errore?` | La risposta del tool `da` a una richiesta con `id` (Lavoro → Documenti: il PDF di una stampa per un'emissione). |
+| `hub:progetto` | `percorso`, `solaLettura?` | Dove sta il file del lavoro aperto (app desktop), o null se non è ancora salvato: Documenti ci mette accanto la cartella delle emissioni. |
+| `hub:esc` | — | Esc premuto con il fuoco sull'hub (sidebar): lo riceve il tool aperto, che chiude prima ciò che ha sopra (anteprima, finestra, menu); se non c'è niente da chiudere risponde `hub:go-home`. |
 
 **Tool → Hub**
 
@@ -196,9 +201,12 @@ qui sotto ne è generata, quindi non può divergere:
 | `app:request-state` | `want?` | Il tool chiede lo stato condiviso di un altro tool (`want` = quale). |
 | `app:project-update` | `appId`, `project` | Il tool pubblica il proprio stato corrente, così gli altri possono consumarlo. |
 | `app:full-state` | `appId`, `state` | Risposta a `hub:collect-state`: stato pieno del tool per il progetto Quadra. |
-| `hub:navigate` | `appId` | Il tool chiede all'hub di aprire un altro tool (i "ponti" fra strumenti). |
+| `hub:navigate` | `appId`, `pagina?` | Il tool chiede all'hub di aprire un altro tool (i "ponti" fra strumenti); con `pagina`, su quella pagina (per Documenti: «dati», «parti», «fase:pfte»…). |
 | `hub:go-home` | — | Il tool chiede all'hub di tornare alla schermata iniziale. |
 | `app:apri-progetto` | `percorso?` | Il tool chiede all'hub di aprire un lavoro: quel file recente, o (senza percorso) la finestra «Apri». |
+| `app:condividi` | `appId`, `dati` | Il tool condivide la sua fotografia con gli altri (vedi `hub:condiviso`). |
+| `app:richiesta` | `a`, `richiesta` | Il tool chiede al tool `a` di cambiare i dati di quello (vedi `hub:richiesta`). |
+| `app:risposta` | `a`, `id`, `dati?`, `errore?` | La risposta a una `hub:richiesta` che aveva un `id`: va al tool `a` (vedi `hub:risposta`). |
 
 <!-- AUTO:bus:messages:END -->
 

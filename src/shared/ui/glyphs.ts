@@ -18,7 +18,7 @@
  * (height 1em, width .6em) e restano mutuamente coerenti.
  */
 
-export type ToolGlyphKey = 'computo' | 'amministrazione' | 'contabilita'
+export type ToolGlyphKey = 'computo' | 'amministrazione' | 'contabilita' | 'documenti'
 
 export const TOOL_GLYPH_VIEWBOX = '0 -800 600 1000'
 
@@ -29,6 +29,8 @@ export const TOOL_GLYPH_PATHS: Record<ToolGlyphKey, string> = {
   amministrazione: 'M62 -492H538A22 22 0 0 1 560 -470V-470A22 22 0 0 1 538 -448H62A22 22 0 0 1 40 -470V-470A22 22 0 0 1 62 -492ZM120 -470A70 70 0 1 1 260 -470A70 70 0 1 1 120 -470ZM62 -322H538A22 22 0 0 1 560 -300V-300A22 22 0 0 1 538 -278H62A22 22 0 0 1 40 -300V-300A22 22 0 0 1 62 -322ZM340 -300A70 70 0 1 1 480 -300A70 70 0 1 1 340 -300ZM62 -152H538A22 22 0 0 1 560 -130V-130A22 22 0 0 1 538 -108H62A22 22 0 0 1 40 -130V-130A22 22 0 0 1 62 -152ZM190 -130A70 70 0 1 1 330 -130A70 70 0 1 1 190 -130Z',
   // Contabilità: registro di contabilità (pagina rigata con costola).
   contabilita: 'M110 -570H490A40 40 0 0 1 530 -530V-70A40 40 0 0 1 490 -30H110A40 40 0 0 1 70 -70V-530A40 40 0 0 1 110 -570ZM150 -570V-30H172V-570ZM225 -470V-440H465V-470ZM225 -390V-360H465V-390ZM225 -310V-280H465V-310ZM225 -230V-200H465V-230ZM225 -150V-120H365V-150Z',
+  // Documenti — il foglio con l'orecchia e le righe del testo
+  documenti: 'M110 -570H390L530 -430V-70A40 40 0 0 1 490 -30H110A40 40 0 0 1 70 -70V-530A40 40 0 0 1 110 -570ZM380 -545V-420H505ZM150 -350V-320H450V-350ZM150 -270V-240H450V-270ZM150 -190V-160H450V-190ZM150 -110V-80H330V-110Z',
 }
 
 /**
@@ -41,6 +43,7 @@ export const TOOL_GLYPH_KEY: Record<string, ToolGlyphKey> = {
   computo: 'computo',
   contabilita: 'contabilita',
   amministrazione: 'amministrazione',
+  documenti: 'documenti',
   miu: 'computo',
   mu: 'computo',
   alfa: 'amministrazione',

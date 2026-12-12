@@ -138,6 +138,29 @@ export type HubToTool =
   | { type: 'hub:set-company'; company: CompanyBrand | null }
   /** I lavori aperti o salvati di recente (solo app desktop), per la pagina iniziale. */
   | { type: 'hub:recenti'; elenco: LavoroRecente[] }
+  /** La fotografia che un altro tool condivide (Lavoro: il lavoro intero, per
+   *  Documenti). L'hub la tiene in memoria e la rimanda a chi si carica dopo:
+   *  non va nel localStorage, è troppo grande e si rifà a ogni modifica. */
+  | { type: 'hub:condiviso'; da: string; dati: unknown }
+  /** Un altro tool chiede a questo di cambiare i SUOI dati (Documenti → Lavoro:
+   *  un dato generale, una causa di sospensione, un atto). Chi riceve decide:
+   *  applica, ripubblica, e la nuova fotografia torna a tutti. */
+  | { type: 'hub:richiesta'; da: string; richiesta: unknown }
+  /** La risposta del tool `da` a una richiesta con `id` (Lavoro → Documenti: il
+   *  PDF di una stampa per un'emissione). `errore` se non si è potuta fare. */
+  | { type: 'hub:risposta'; da: string; id: string; dati?: unknown; errore?: string }
+  /** Dove sta il file del lavoro aperto (app desktop), o null se non è ancora
+   *  salvato: Documenti ci mette accanto la cartella delle emissioni.
+   *  `solaLettura`: il lavoro è in modifica da un collega (cartella condivisa):
+   *  chi, su quale computer, da quando. Assente o null = lo si può modificare. */
+  | { type: 'hub:progetto'; percorso: string | null; solaLettura?: SolaLettura | null }
+  /** Esc premuto con il fuoco sull'hub (sidebar): lo riceve il tool aperto, che
+   *  chiude prima ciò che ha sopra (anteprima, finestra, menu); se non c'è niente
+   *  da chiudere risponde `hub:go-home`. Vedi `escDalHub`. */
+  | { type: 'hub:esc' }
+
+/** Il lavoro aperto è in modifica da un altro (hub:progetto). */
+export interface SolaLettura { chi: string; computer?: string; da?: string }
 
 /** Messaggi dal tool verso l'hub. */
 export type ToolToHub =
@@ -151,17 +174,25 @@ export type ToolToHub =
   | { type: 'app:project-update'; appId: string; project: unknown }
   /** Risposta a `hub:collect-state`: stato pieno del tool per il progetto Quadra. */
   | { type: 'app:full-state'; appId: string; state: unknown }
-  /** Il tool chiede all'hub di aprire un altro tool (i "ponti" fra strumenti). */
-  | { type: 'hub:navigate'; appId: string }
+  /** Il tool chiede all'hub di aprire un altro tool (i "ponti" fra strumenti);
+   *  con `pagina`, su quella pagina (per Documenti: «dati», «parti», «fase:pfte»…). */
+  | { type: 'hub:navigate'; appId: string; pagina?: string }
   /** Il tool chiede all'hub di tornare alla schermata iniziale. */
   | { type: 'hub:go-home' }
   /** Il tool chiede all'hub di aprire un lavoro: quel file recente, o (senza percorso) la finestra «Apri». */
   | { type: 'app:apri-progetto'; percorso?: string }
+  /** Il tool condivide la sua fotografia con gli altri (vedi `hub:condiviso`). */
+  | { type: 'app:condividi'; appId: string; dati: unknown }
+  /** Il tool chiede al tool `a` di cambiare i dati di quello (vedi `hub:richiesta`). */
+  | { type: 'app:richiesta'; a: string; richiesta: unknown }
+  /** La risposta a una `hub:richiesta` che aveva un `id`: va al tool `a` (vedi `hub:risposta`). */
+  | { type: 'app:risposta'; a: string; id: string; dati?: unknown; errore?: string }
 
 const HUB_TYPES = new Set<HubToTool['type']>([
   'hub:set-theme', 'hub:set-palette', 'hub:set-font', 'hub:set-text-size', 'hub:set-motion', 'hub:set-shadow',
   'hub:project-state', 'hub:collect-state', 'hub:restore-state', 'hub:set-company',
   'hub:vai-a', 'hub:apri-documento', 'hub:comando', 'hub:recenti',
+  'hub:condiviso', 'hub:richiesta', 'hub:risposta', 'hub:progetto', 'hub:esc',
 ])
 
 /** Valida e tipizza un messaggio in arrivo dall'hub; null se non riconosciuto. */
@@ -189,6 +220,12 @@ export function parseHubMessage(data: unknown): HubToTool | null {
   if (m.type === 'hub:vai-a' && (typeof m.fase !== 'string' || !m.fase)) return null
   if (m.type === 'hub:apri-documento' && (typeof m.fase !== 'string' || !m.fase || typeof m.tipo !== 'string' || !m.tipo)) return null
   if (m.type === 'hub:comando' && (typeof m.comando !== 'string' || !m.comando)) return null
+  // fotografie e richieste fra tool dicono sempre da chi vengono
+  if ((m.type === 'hub:condiviso' || m.type === 'hub:richiesta') && (typeof m.da !== 'string' || !m.da)) return null
+  if (m.type === 'hub:richiesta' && (!m.richiesta || typeof m.richiesta !== 'object')) return null
+  if (m.type === 'hub:risposta' && (typeof m.da !== 'string' || !m.da || typeof m.id !== 'string' || !m.id)) return null
+  if (m.type === 'hub:progetto' && m.percorso !== null && typeof m.percorso !== 'string') return null
+  if (m.type === 'hub:progetto' && m.solaLettura != null && (typeof m.solaLettura !== 'object' || typeof (m.solaLettura as SolaLettura).chi !== 'string')) return null
   if (m.type === 'hub:recenti' && (!Array.isArray(m.elenco) || !m.elenco.every((x) =>
     x && typeof x === 'object' && typeof (x as LavoroRecente).percorso === 'string' && typeof (x as LavoroRecente).nome === 'string'))) return null
   if (m.type === 'hub:set-company') {
@@ -222,6 +259,18 @@ function isTrustedOrigin(origin: string): boolean {
  *  compresi, quindi il progetto non si salvava. Fidarsi del parent
  *  non allarga la superficie: chi può incorporarti in un iframe controlla
  *  già l'intero documento. */
+/**
+ * `hub:esc` arrivato: Esc va a ciò che il tool ha aperto sopra la pagina (le
+ * anteprime, le finestre, i menu ascoltano Esc sul documento e lo consumano con
+ * preventDefault). Se nessuno lo consuma, il tool chiede all'hub di tornare a
+ * casa, come faceva Esc sulla sidebar.
+ */
+export function escDalHub(): void {
+  const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+  document.body.dispatchEvent(ev)
+  if (!ev.defaultPrevented) sendToHub({ type: 'hub:go-home' })
+}
+
 export function onHubMessage(fn: (m: HubToTool) => void): () => void {
   const handler = (ev: MessageEvent): void => {
     if (ev.source !== window.parent && !isTrustedOrigin(ev.origin)) return

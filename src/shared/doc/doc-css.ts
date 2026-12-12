@@ -43,6 +43,8 @@ export const DOC_CSS = `
      GOLDEN STANDARD = cartiglio da tavola tecnica (ehubBrand + tag testo sull'accento,
      niente più chip/glifo su sfondo pieno). ===== */
   .dochead { display:flex; align-items:center; gap:4mm; border-bottom:.5mm solid var(--accent); padding-bottom:3mm; margin-bottom:8mm; }
+  /* Un elaborato col frontespizio si presenta da sé: la testata sopra la ripeterebbe. */
+  body:has(.fr-pagina) .dochead { display:none; }
   .dochead__tool { flex:0 0 auto; display:flex; align-items:baseline; gap:1.6mm; }
   .dochead__tool .name { font:700 3mm/1 var(--sans); color:var(--accent); letter-spacing:.01em; }
   .dochead__main { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:.6mm; }
@@ -191,7 +193,7 @@ export const DOC_CSS = `
   .doc-filigrana {
     position:fixed; inset:0; z-index:0; pointer-events:none;
     display:flex; align-items:center; justify-content:center;
-    font:700 28mm/1 var(--sans); letter-spacing:.06em; white-space:nowrap;
+    font:700 19mm/1 var(--sans); letter-spacing:.06em; white-space:nowrap;
     color:rgba(154,23,80,.10); transform:rotate(-32deg);
     -webkit-print-color-adjust:exact; print-color-adjust:exact;
   }

@@ -59,14 +59,14 @@ describe('la catena di un lavoro, dal PFTE al CRE', () => {
   const righe = (id: string): string[] => albero.find((s) => s.id === id)!.nodi.map((n) => `${n.etichetta} ${n.sigla ?? ''}`.trim())
 
   it('la sidebar è quella disegnata', () => {
-    // le sezioni disegnate da chi usa il programma, più gli atti del cantiere in coda
-    expect(albero.map((s) => s.titolo)).toEqual(['DATI DEL LAVORO', 'ANALISI PREZZI', 'ELENCO PREZZI', 'COMPUTO', 'CONTRATTO', 'CONTABILITÀ', 'CANTIERE'])
-    expect(righe('computo')).toEqual(['PFTE rev.00', 'PFTE rev.01', 'Esecutivo rev.02', 'Esecutivo rev.05', 'Modello BIM'])
+    // le sezioni disegnate da chi usa il programma, più gli atti del cantiere in coda;
+    // i dati del lavoro non sono qui: sono la voce fissa in cima alla sidebar
+    expect(albero.map((s) => s.titolo)).toEqual(['ANALISI PREZZI', 'ELENCO PREZZI', 'COMPUTO', 'CONTRATTO', 'CONTABILITÀ', 'CANTIERE'])
+    expect(righe('computo')).toEqual(['PFTE rev.00', 'PFTE rev.01', 'Esecutivo rev.02', 'Esecutivo rev.05', 'Categorie e WBS rev.07', 'Cronoprogramma', 'Riepilogo per il PSC', 'Corrispettivi professionali', 'Modello BIM', 'Misure da PDF e DXF'])
     expect(righe('contratto')).toEqual(['Contratto rev.06'])
     expect(righe('contabilita')).toEqual([
       'SAL 1 rev.06', 'SAL 2 rev.06', 'Perizia di variante rev.07', 'SAL 3 rev.07', 'SAL 4 rev.07', 'SAL finale rev.07', 'CRE rev.07',
     ])
-    expect(albero[0].nodi[0].etichetta).toBe('Scuola di via Roma')
   })
 
   it('i SAL non hanno un numero proprio: portano quello da cui leggono i prezzi', () => {

@@ -16,6 +16,7 @@ import { eur, num, pct } from '../../../shared/format'
 import { enteDi, footerFieldsDi, headMetaDi, kickerDi, firmeHTML, ilDirettore, discDi, firmaCommittente } from './doc-common'
 import { importoContrattualePartita, round2, totaleContrattuale, totaleContrattualeLavori } from './contabilita'
 import { sommaMisurazioni } from '../../../shared/compositore/misurazioni'
+import { type ControlloModifica, controlliArt120 } from '../../../shared/lavoro/limiti-modifiche'
 
 /**
  * Le perizie IN VIGORE al SAL n: approvate e con vigenza raggiunta. Una perizia
@@ -83,6 +84,8 @@ export interface QuadroComparativo {
   variazioneSuContrattoPct: number | null
   /** true se la variazione cumulata supera il 20% (quinto d'obbligo, art. 120 c.9). */
   oltreQuinto: boolean
+  /** Il contratto originario a prezzi di elenco, base dei limiti dell'art. 120. */
+  originario: number
 }
 
 /**
@@ -118,7 +121,7 @@ export function quadroComparativo(partite: Partita[], perizie: Perizia[] | undef
   const variazioneSuContrattoPct = originario ? round2((totaleDopo - originario) / originario * 100) : null
   return {
     righe, totalePrima, totaleDopo, aumenti, diminuzioni, differenza: round2(totaleDopo - totalePrima),
-    variazionePct, variazioneSuContrattoPct, oltreQuinto: variazioneSuContrattoPct != null && Math.abs(variazioneSuContrattoPct) > 20,
+    variazionePct, variazioneSuContrattoPct, oltreQuinto: variazioneSuContrattoPct != null && Math.abs(variazioneSuContrattoPct) > 20, originario,
   }
 }
 
@@ -171,6 +174,16 @@ export function allineaQuotaCorpo(quotaPct: number | null | undefined, importoPr
 
 // ── Documento: QUADRO COMPARATIVO della perizia ──────────────────────────────
 
+/** I limiti dell'art. 120 (quinto, 15%, 50%) in una tabella, con l'esito di ciascuno. */
+export function limitiArt120HTML(c: ControlloModifica[]): string {
+  if (!c.length) return ''
+  const righe = c.map(x => `<tr><td>${escHtml(x.titolo)}<span class="sub">${escHtml(x.norma)} D.Lgs. 36/2023 — ${escHtml(x.nota)}</span></td><td class="num">${pct(x.valorePct)}</td><td class="num">${pct(x.limitePct)}</td><td class="num">${x.superato ? '<b>superato</b>' : 'rispettato'}</td></tr>`).join('')
+  return `<table class="dtable" style="margin-top:4mm">
+      <thead><tr><th>Limiti delle modifiche del contratto</th><th class="num">Valore</th><th class="num">Limite</th><th class="num">Esito</th></tr></thead>
+      <tbody>${righe}</tbody></table>
+    <p class="note">Valori sul contratto originario, a prezzi di elenco. Il limite del 15% vale insieme alla soglia europea dell'art. 14, da verificare a parte.</p>`
+}
+
 export function quadroComparativoHTML(appalto: Appalto, partite: Partita[], pz: Perizia): string {
   const q = quadroComparativo(partite, appalto.perizie, pz)
   const diff = (n: number): string => (n === 0 ? '—' : (n > 0 ? '+ ' : '− ') + eur(Math.abs(n)))
@@ -204,7 +217,7 @@ export function quadroComparativoHTML(appalto: Appalto, partite: Partita[], pz: 
       <tr class="tot"><td>Variazione netta della perizia</td><td class="num">${diff(q.differenza)}${q.variazionePct != null ? ` (${pct(q.variazionePct)})` : ''}</td></tr>
       <tr><td>Variazione cumulata sul contratto originario</td><td class="num">${q.variazioneSuContrattoPct != null ? pct(q.variazioneSuContrattoPct) : '—'}</td></tr>
     </tbody></table>
-    ${q.oltreQuinto ? `<p class="note" style="border-left-color:#b02a7a">La variazione cumulata supera il quinto dell'importo del contratto (art. 120 c.9 D.Lgs. 36/2023): valutare con il RUP le condizioni e l'eventuale atto aggiuntivo.</p>` : ''}
+    ${appalto.privato ? '' : limitiArt120HTML(controlliArt120(q.originario, q.totalePrima, q.totaleDopo))}
     ${firmeHTML([{ ruolo: ilDirettore(appalto), nome: appalto.direttoreLavori }, firmaCommittente(appalto)])}`
   return renderDocPage({
     tool: 'contabilita', brand: 'none', enteHeader: enteDi(appalto),

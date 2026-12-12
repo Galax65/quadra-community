@@ -14,6 +14,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 const TOOL = process.env.TOOL ?? 'hub'
 const TOOL_INPUT: Record<string, Record<string, string>> = {
   lavoro: { Lavoro: resolve(__dirname, 'src/tools/lavoro/index.html') },
+  documenti: { Documenti: resolve(__dirname, 'src/tools/documenti/index.html') },
   amministrazione: { Amministrazione: resolve(__dirname, 'src/tools/amministrazione/index.html') },
   hub: { EHub: resolve(__dirname, 'src/hub/index.html') },
 }

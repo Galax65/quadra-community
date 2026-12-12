@@ -4,13 +4,16 @@
  */
 import { loadPdfLib } from '../../shared'
 import { leggiNumeroTesto } from '../../shared/campo-numero'
-import { type DatiContabilita, aggiungiFattura, aggiungiProroga, aggiungiSospensione, contratto, datiContabilita, impostaContabilita, modificaFattura, modificaProroga, modificaSospensione, numeroProposto, nuovaContabilitaLibera, nuovoSal, togliFattura, togliProroga, togliSospensione } from '../../shared/lavoro'
+import { type DatiContabilita, type Ruolo, PROFILI, cambiaRuolo, incaricoDi, aggiungiFattura, aggiungiProroga, aggiungiSospensione, contratto, datiContabilita, impostaContabilita, qeRevisione, sigla, modificaFattura, modificaProroga, modificaSospensione, numeroProposto, nuovaContabilitaLibera, nuovoSal, togliFattura, togliProroga, togliSospensione } from '../../shared/lavoro'
 import { anteprimaPdf } from '../../shared/ui/anteprima-pdf'
 import { type Verifica, calcolaSals, registroAttiHTML, registroInBiancoPdf, verificaSal, vistoFatturaHTML } from '../contabilita/engine'
 import { motoreOAvviso, stampaHtml } from './comandi-cantiere'
 import { lvPzApri } from './comandi-pannello'
 import { lvImportaXpweSal } from './comandi-xpwe'
 import { campo, finestra, spunta } from './finestre'
+import { risorseRevisione } from '../../shared/quadro-economico'
+import { indiciDeiSal, leggiIndici, meseInParole } from '../../shared/lavoro/indici-revisione'
+import { libXlsx, scegliFile } from './comandi-offerte'
 import { apri } from './main'
 import { contabilitaMotore } from './motore-contabilita'
 import { fmt } from './schermata'
@@ -43,6 +46,50 @@ export function lvCtCF(chiave: string, testo: string): void {
   if (chiave === 'giorniTermine') { const n = t ? Math.round(Number(t)) : null; if (n != null && !(n > 0 && n <= 30)) { toast('Il termine va da 1 a 30 giorni'); render(); return } v = n ?? undefined }
   aggiorna((l) => impostaContabilita(l, { contoFinale: { ...(datiContabilita(l).contoFinale || {}), [chiave]: v } }))
 }
+/* Gli indici della revisione dei prezzi, mese per mese: scritti (incollati) o da un file */
+function salvaIndici(testo: string, sostituisci: boolean): void {
+  const { indici, scartate } = leggiIndici(testo)
+  const n = Object.keys(indici).length
+  if (!n && String(testo).trim()) { toast('Nessun indice letto: una riga per mese, «03/2026  104,7»'); render(); return }
+  const prima = sostituisci ? {} : (datiContabilita(L).indiciMensili || {})
+  const tutti = { ...prima, ...indici }
+  aggiorna((l) => impostaContabilita(l, { indiciMensili: Object.keys(tutti).length ? tutti : undefined }))
+  if (n) toast(`${n} ${n === 1 ? 'indice' : 'indici'} mensili${scartate ? ` · ${scartate} righe non lette` : ''}`)
+}
+export function lvCtIndici(testo: string): void { salvaIndici(testo, true) }
+export async function lvCtIndiciFile(): Promise<void> {
+  const f = await scegliFile('.csv,.txt,.tsv,.xlsx,.xls,.ods')
+  if (!f) return
+  let testo = ''
+  if (/\.(xlsx|xls|ods)$/i.test(f.name)) {
+    const X = await libXlsx()
+    const wb = X.read(await f.arrayBuffer(), { type: 'array' })
+    const ws = wb.Sheets[wb.SheetNames[0]]
+    const righe = X.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' })
+    testo = righe.map((r) => r.map((c) => String(c ?? '').trim()).join('\t')).join('\n')
+  } else testo = await f.text()
+  salvaIndici(testo, false)
+}
+/** Il periodo di un SAL in parole, per il prospetto: «media di marzo 2026 – maggio 2026», o il mese. */
+export function periodoInParole(mesi: { mese: string; usato: string }[]): string {
+  if (!mesi.length) return ''
+  const non = mesi.filter((x) => x.usato !== x.mese).length
+  const dove = mesi.length === 1 ? meseInParole(mesi[0].mese) : `media di ${meseInParole(mesi[0].mese)} – ${meseInParole(mesi[mesi.length - 1].mese)}`
+  return dove + (non ? ` (${non === 1 ? 'un mese' : non + ' mesi'} non ancora pubblicat${non === 1 ? 'o' : 'i'}: vale l'ultimo uscito)` : '')
+}
+
+/**
+ * Le somme del quadro economico per la revisione (art. 60 c. 5 lett. a): dal QE
+ * dell'ultima revisione fino al contratto, come le somme a disposizione degli atti.
+ * null se nessun QE.
+ */
+export function fondoRevisione(): { accantonate: number; imprevisti: number; totale: number; fonte: string } | null {
+  const c = contratto(L); if (!c) return null
+  const revQe = [...L.revisioni].filter((r) => r.tipo !== 'perizia' && r.qe && r.ordine <= c.ordine).sort((a, b) => b.ordine - a.ordine)[0]
+  if (!revQe) return null
+  return { ...risorseRevisione(qeRevisione(L, revQe)), fonte: `${revQe.nome || 'computo'} ${sigla(revQe.numero)}` }
+}
+
 /* L'accordo quadro */
 export type AQ = NonNullable<ReturnType<typeof datiContabilita>['accordoQuadro']>
 export const aqDi = (): AQ => JSON.parse(JSON.stringify(datiContabilita(L).accordoQuadro || { importoMassimo: null, applicativi: [] }))
@@ -106,8 +153,9 @@ export async function stampaRegistroBianco(): Promise<void> {
     ${campo('fogli', 'Fogli', 50, 'inputmode="numeric" style="width:100px"')}`, 'Anteprima')
   if (!v) return
   await loadPdfLib()
-  const out = await registroInBiancoPdf((window as unknown as { PDFLib: unknown }).PDFLib, m.appalto, Number(v.fogli) || 50)
-  anteprimaPdf(out.bytes, { titolo: 'Registro di contabilità in bianco', nomeFile: 'registro-in-bianco', nota: `${out.pagine} pagine` })
+  const genera = (): ReturnType<typeof registroInBiancoPdf> => registroInBiancoPdf((window as unknown as { PDFLib: unknown }).PDFLib, m.appalto, Number(v.fogli) || 50)
+  const out = await genera()
+  anteprimaPdf(out.bytes, { titolo: 'Registro di contabilità in bianco', nomeFile: 'Registro di contabilità in bianco', nota: `${out.pagine} pagine`, rifai: async () => (await genera()).bytes })
 }
 
 /** Le verifiche delle impronte dei SAL firmati: si calcolano aprendo la pagina. */
@@ -122,12 +170,16 @@ export function lvRegistroAttiStampa(): void {
 }
 
 /** Il prospetto della revisione prezzi, SAL per SAL, per la pagina del contratto (vuoto se la clausola è spenta). */
-export function prospettoRevisione(): { numero: number; data: string; indice: number | null; variazionePct: number | null; base: number; importo: number }[] {
+export function prospettoRevisione(): { numero: number; data: string; indice: number | null; daTabella: boolean; periodo: string; variazionePct: number | null; base: number; importo: number }[] {
   if (!datiContabilita(L).revisioneAttiva) return []
   const m = contabilitaMotore(L); if (!m) return []
   try {
+    const dc = datiContabilita(L)
+    const ispx = indiciDeiSal(L.avanzamenti, dc.indiciMensili, dc.dataConsegna)
+    const perN = new Map(L.avanzamenti.filter((a) => a.tipo !== 'cre').map((a) => [a.n, ispx[a.id]]))
     return calcolaSals(m.appalto, m.partite, m.sals, m.liste).map((r) => ({
       numero: r.numero, data: r.data || "", indice: m.sals.find((s) => s.numero === r.numero)?.indiceRevisione ?? null,
+      daTabella: !!perN.get(r.numero)?.daTabella, periodo: perN.get(r.numero)?.daTabella ? periodoInParole(perN.get(r.numero)!.periodo!.mesi) : '',
       variazionePct: r.variazioneIndicePct, base: r.baseRevisione, importo: r.revisioneSal,
     }))
   } catch { return [] }
@@ -182,4 +234,16 @@ export async function lvImportoPattuito(): Promise<void> {
   const n = v.importo.trim() ? leggiNumeroTesto(v.importo) : null
   if (n != null && !Number.isFinite(n)) { toast('Importo non valido'); return }
   aggiorna((l) => ({ ...l, revisioni: l.revisioni.map((x) => (x.id === r.id ? { ...x, contratto: { ...x.contratto!, importoPattuito: n } } : x)) }))
+}
+
+/* ── L'incarico (shared/lavoro/incarico.ts): la scheda dei dati generali ── */
+export function lvIncaricoRuolo(r: Ruolo, on: boolean): void {
+  aggiorna((l) => impostaContabilita(l, { incarico: cambiaRuolo(incaricoDi(l), r, on) }))
+}
+export function lvIncaricoProfilo(id: string): void {
+  const p = PROFILI.find((x) => x.id === id); if (!p) return
+  aggiorna((l) => impostaContabilita(l, { incarico: p.id === 'completo' ? undefined : { ruoli: [...p.ruoli], ...(incaricoDi(l)?.tutte ? { tutte: true } : {}) } }))
+}
+export function lvIncaricoTutte(on: boolean): void {
+  aggiorna((l) => { const i = incaricoDi(l); return i ? impostaContabilita(l, { incarico: { ruoli: i.ruoli, ...(on ? { tutte: true } : {}) } }) : l })
 }

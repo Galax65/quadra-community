@@ -27,7 +27,8 @@ describe('i dati del lavoro a tutta pagina', () => {
     const l = { ...nuovoLavoro(), dati: { ...nuovoLavoro().dati, oggetto: 'Scuola media' } }
     const h = paginaDati(l)
     expect(h).toContain('lv-page')
-    expect(h).toContain("lvDato('oggetto',this.value)")
+    // l'onchange è un attributo: gli apici escono come entità, e il browser li rilegge uguali
+    expect(h).toContain('lvDato(&#39;oggetto&#39;,this.value)')
     expect(h).toContain('value="Scuola media"')
     for (const g of ['Opera', 'Committente', 'Tecnici', 'Impresa', 'Elaborati']) expect(h).toContain(`<h2>${g}</h2>`)
   })

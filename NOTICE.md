@@ -34,6 +34,12 @@ nessun gestore di pacchetti, le aggiorna chi mantiene il progetto.
 > a **ogni** `getDocument()` della suite — è la mitigazione indicata da Mozilla — e la CSP
 > delle pagine non consente comunque di raggiungere la rete. Vedi [SECURITY.md](SECURITY.md).
 
+## Codice preso da altri progetti
+
+| Da | Licenza | Dove | Uso |
+|---|---|---|---|
+| [Open-E.Hub](https://github.com/bbossolo/Open-E.Hub) — Copyright (c) 2026 Davide Bottura and contributors | MIT ([testo](vendor/licenses/MIT-Open-E.Hub.txt)) | [src/shared/dxf/](src/shared/dxf/) | lettore DXF (entità, blocchi, layer, unità), per le misure da DXF |
+
 ## Font (in [vendor/fonts/](vendor/fonts/) e [src/shared/ui/fonts/](src/shared/ui/fonts/))
 
 Copyright e testo della licenza stanno in [vendor/licenses/OFL-1.1.txt](vendor/licenses/OFL-1.1.txt),

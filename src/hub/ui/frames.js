@@ -7,6 +7,7 @@ import { currentCompanyBrand } from './auth.js'
 import { pushStateToFrame } from './bus.js'
 import { filterList, renderWelcomeCards, setFocusIndex } from './navigazione.js'
 import { flushPendingRestore, projectDirty } from './progetto.js'
+import { mostraSezioniDi } from './revisioni-nav.js'
 import { LOGO_MAP, logoHTML, escHtml } from './shell.js'
 import { applyContextTheme, effectivePalette, injectSuiteThemeIntoHtml, setContextTool, toolKeyOf } from './tema.js'
 
@@ -82,6 +83,8 @@ export async function launchApp(id) {
   if (!folder) await initFolder();   // difensivo: l'avvio di norma l'ha già fatto
 
   currentId = id;
+  // la sidebar mostra l'albero dello strumento che si apre (Lavoro: le tappe; Documenti: le fasi)
+  mostraSezioniDi(id);
   // Il tema è di suite: entrando in un tool resta quello corrente (la chrome
   // aggiorna solo l'ACCENTO per-tool, sotto). Nessun cambio scuro↔chiaro.
   setContextTool(toolKeyOf(id));

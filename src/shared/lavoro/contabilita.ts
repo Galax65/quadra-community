@@ -9,6 +9,7 @@
  * senza ripresa resta aperta e lo si dice; un termine che non si può calcolare
  * si dichiara tale, con il dato che manca (art. 121 D.Lgs. 36/2023).
  */
+import type { Incarico } from './incarico'
 import { addDaysIt, giorniTraIt } from '../date-it'
 import { FASI, nuovoId, type Fase, type Lavoro } from './modello'
 
@@ -43,6 +44,8 @@ export interface DatiContabilita {
    * finale), senza RUP, DURC, ritenuta di legge e riferimenti normativi.
    */
   privato?: boolean
+  /** L'incarico dello studio in questo lavoro (incarico.ts): assente = tutto. */
+  incarico?: Incarico
   /** Ritenuta di garanzia % sul progressivo: vuota = 0,50 di legge nel pubblico, nessuna nel privato. */
   ritenutaPct?: number | null
   /** Importo dei LAVORI offerto, netto, come scritto nel contratto (es. 154.083,59): gli atti
@@ -55,12 +58,20 @@ export interface DatiContabilita {
   /** Sede e codice fiscale dell'impresa. */
   impresaSede?: string
   impresaCF?: string
+  /** PEC dell'impresa: gli inviti, le contestazioni e gli ordini del CSE le arrivano lì. */
+  impresaPec?: string
+  /** Direttore tecnico di cantiere (o preposto) dell'impresa: è presente ai sopralluoghi e alle riunioni. */
+  direttoreCantiere?: string
   /** Chi rappresenta l'impresa negli atti, in che veste, luogo e data di nascita. */
   rappresentante?: string
   rappresentanteQualita?: string
   rappresentanteNascita?: string
   /** Ufficio o veste del RUP («Responsabile del Servizio Tecnico Manutentivo e OO.PP.»). */
   ufficioRup?: string
+  /** PEC della stazione appaltante o del committente: le lettere del CSE e del DL la citano. */
+  pecCommittente?: string
+  /** I comuni dove si pubblica l'avviso ai creditori, se non è solo quello dei lavori. */
+  comuniAvviso?: string
   /** Approvazione del progetto («delibera della Giunta Comunale n. 64 del 24/04/2025»). */
   approvazioneProgetto?: string
   /** Aggiudicazione («determinazione n. 909 del 10/06/2025»). */
@@ -105,6 +116,8 @@ export interface DatiContabilita {
   /** Mese di aggiudicazione (mm/aaaa) e indice usato (es. «indice sintetico TOL, Tab. A»). */
   meseAggiudicazione?: string
   indiceDescrizione?: string
+  /** Gli indici pubblicati, mese per mese («aaaa-mm»): ne escono l'ISmo e l'ISpx di ogni SAL (indici-revisione.ts). */
+  indiciMensili?: Record<string, number>
   /* La chiusura. */
   /** Iter del conto finale (art. 7 c. 3 e art. 12 c. 1 lett. e) All. II.14). */
   contoFinale?: { dataCompilazione?: string; dataInvito?: string; giorniTermine?: number | null; dataFirma?: string; esito?: 'firmatoConConferma' | 'firmatoSenzaConferma' | 'nonFirmato' }
@@ -116,6 +129,53 @@ export interface DatiContabilita {
   fatture?: Fattura[]
   /** Accordo quadro (art. 59): importo massimo e contratti applicativi. */
   accordoQuadro?: { importoMassimo: number | null; applicativi: { numero: number; data?: string; oggetto?: string; importo: number }[] }
+  /** La stima scritta a mano quando il computo non c'è (stimaDi): la usano i documenti finché un computo non arriva. */
+  stima?: StimaSenzaComputo
+  /** Lavoro privato: il titolo abilitativo dell'intervento (D.P.R. 380/2001). Decide i documenti proposti. */
+  titoloAbilitativo?: TitoloAbilitativo
+}
+
+/**
+ * IL TITOLO ABILITATIVO di un intervento privato (D.P.R. 380/2001): decide la
+ * pratica edilizia e i documenti di fine lavori proposti in Documenti.
+ */
+export type TitoloAbilitativo = 'libera' | 'cila' | 'scia' | 'scia-alternativa' | 'pdc'
+export const TITOLI_ABILITATIVI: { id: TitoloAbilitativo; etichetta: string; norma: string }[] = [
+  { id: 'libera', etichetta: 'Edilizia libera', norma: 'art. 6 D.P.R. 380/2001' },
+  { id: 'cila', etichetta: 'CILA — comunicazione di inizio lavori asseverata', norma: 'art. 6-bis D.P.R. 380/2001' },
+  { id: 'scia', etichetta: 'SCIA — segnalazione certificata di inizio attività', norma: 'artt. 22–23-bis D.P.R. 380/2001' },
+  { id: 'scia-alternativa', etichetta: 'SCIA in alternativa al permesso di costruire', norma: 'art. 23 D.P.R. 380/2001' },
+  { id: 'pdc', etichetta: 'Permesso di costruire', norma: 'artt. 10, 20 D.P.R. 380/2001' },
+]
+export const titoloAbilitativoDi = (l: Lavoro | null | undefined): TitoloAbilitativo | undefined => {
+  const t = l ? datiContabilita(l).titoloAbilitativo : undefined
+  return t && TITOLI_ABILITATIVI.some((x) => x.id === t) ? t : undefined
+}
+
+/**
+ * LA STIMA SENZA COMPUTO. Un capitolato, una relazione CAM, un PSC si fanno
+ * anche senza computo (l'incarico è solo quello, o il computo lo fa un altro):
+ * l'importo dei lavori, i costi della sicurezza e della manodopera si scrivono
+ * qui, e le lavorazioni previste a parole («scavi, demolizioni, rifacimento
+ * della copertura…») servono a proporre gli articoli e le schede giuste, come
+ * farebbero le voci di un computo. Un computo, quando c'è, vince sempre.
+ */
+export interface StimaSenzaComputo {
+  lavori?: number | null
+  sicurezza?: number | null
+  manodopera?: number | null
+  /** Le lavorazioni previste, a parole. */
+  lavorazioni?: string
+}
+
+/** La stima scritta a mano, se ha almeno un dato (altrimenti null). */
+export function stimaDi(l: Lavoro | null | undefined): Required<Pick<StimaSenzaComputo, 'lavorazioni'>> & { lavori: number; sicurezza: number; manodopera: number | null } | null {
+  const s = l ? datiContabilita(l).stima : undefined
+  if (!s) return null
+  const n = (x: number | null | undefined): number => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? Math.round(x * 100) / 100 : 0)
+  const lavorazioni = (s.lavorazioni || '').trim()
+  if (!n(s.lavori) && !n(s.sicurezza) && !n(s.manodopera) && !lavorazioni) return null
+  return { lavori: n(s.lavori), sicurezza: n(s.sicurezza), manodopera: n(s.manodopera) || null, lavorazioni }
 }
 
 export interface Fattura {

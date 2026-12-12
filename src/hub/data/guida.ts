@@ -6,13 +6,13 @@ export const HUB_GUIDE: GuideSection = {
   title: 'Quadra — Panoramica',
   tool: 'hub',
   order: 5,
-  updatedAt: '2026-12-01',
+  updatedAt: '2026-12-07',
   chapters: [
     {
       id: 'cos-e',
       title: 'Cos\'è Quadra',
-      bodyHtml: `<p class="ehb-guide__lead">Quadra è il programma per il computo metrico e la contabilità dei lavori, pubblici e privati. Un lavoro intero — computo, contratto, SAL, perizie, chiusura e documenti — sta in un solo strumento, <b>Lavoro</b>, e in un solo file <code>.quadra</code>.</p>
-      <p>All'avvio si apre direttamente <b>Lavoro</b>, con un progetto vuoto pronto. L'<b>Amministrazione</b> (utenti, intestazioni dei documenti, modelli di struttura, statistiche) è riservata a chi amministra.</p>
+      bodyHtml: `<p class="ehb-guide__lead">Quadra è il programma per il computo metrico e la contabilità dei lavori, pubblici e privati. Un lavoro intero sta in un solo file <code>.quadra</code> e in <b>Lavoro</b>: prezzi, computo, contratto, SAL, perizie, chiusura, con le loro stampe. Si passa dall'uno all'altro in cima alla barra laterale.</p>
+      <p>All'avvio si apre direttamente <b>Lavoro</b>, sulla pagina iniziale: si sceglie da dove parte il lavoro (progetto, direzione dei lavori, lavoro privato, sicurezza, prima i dati) o si riprende un lavoro salvato. L'<b>Amministrazione</b> (utenti, intestazioni dei documenti, modelli di struttura, statistiche) è riservata a chi amministra.</p>
       <p>Tutto resta sul computer: non serve un account né internet.</p>`,
     },
     {
@@ -20,6 +20,16 @@ export const HUB_GUIDE: GuideSection = {
       title: 'Il progetto (.quadra)',
       bodyHtml: `<p>I comandi di progetto stanno in fondo alla barra laterale: <b>Nuovo</b> riparte da zero, <b>Apri</b> riprende un file <code>.quadra</code> (anche i vecchi <code>.ehub</code>), <b>Salva</b> scrive tutto il lavoro in un unico file, <b>Con nome</b> sceglie nome e cartella.</p>
       <p>Mentre ci sono modifiche non salvate, ogni minuto Quadra scrive una <b>copia di recupero</b>: se il programma si chiude male, al riavvio chiede se ripristinarla. Il file vero si scrive in modo sicuro, senza mai lasciarne uno a metà.</p>`,
+    },
+    {
+      id: 'in-piu-persone',
+      title: 'Lavorare in più persone',
+      bodyHtml: `<p>Con i lavori su una cartella condivisa (NAS, server), chi apre un <code>.quadra</code> lo prende in modifica. Chi lo apre dopo lo vede in <b>sola lettura</b>, aggiornato da sé quando il collega salva, oppure lo prende comunque (l'altro passa in sola lettura).</p>`,
+    },
+    {
+      id: 'tasti',
+      title: 'I tasti',
+      bodyHtml: `<p><b>F1</b> guida · <b>B</b> barra laterale · <b>T</b> tema chiaro o scuro · <b>/</b> ricerca nella barra laterale. <b>Esc</b> chiude prima quello che è aperto (anteprima di stampa, finestra, menu, guida).</p>`,
     },
     {
       id: 'guida',
@@ -35,7 +45,8 @@ export const HUB_GUIDE: GuideSection = {
       id: 'backup-dati',
       title: 'Backup dati: cosa NON viaggia col Progetto',
       bodyHtml: `<p>Alcune cose valgono per lo studio, non per un singolo progetto: le <b>voci composte</b> salvate in Libreria con le loro <b>Analisi Prezzi</b>, il <b>vocabolario delle categorie</b> e i <b>modelli di struttura</b> (categorie e WBS). Vivono <b>solo sul computer su cui lavori</b>, non nel file <code>.quadra</code>: un collega con un altro PC non le eredita, e se il disco si rompe vanno perse.</p>
-      <p>Da <b>Impostazioni → Backup dati</b> le esporti in un file e le importi su un altro PC: importare <b>unisce</b>, non cancella quello che c'è già.</p>`,
+      <p>Da <b>Impostazioni → Backup dati</b> le esporti in un file e le importi su un altro PC: importare <b>unisce</b>, non cancella quello che c'è già.</p>
+      <p>È diverso da <b>Amministrazione → Configurazione</b>: lì l'amministratore salva gli <b>utenti</b> e le <b>impostazioni del programma</b>, non i dati dello studio. Per spostare tutto su un PC nuovo servono tutti e due, più i file <code>.quadra</code> dei lavori.</p>`,
     },
     {
       id: 'aspetto',

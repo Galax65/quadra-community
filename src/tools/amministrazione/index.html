@@ -32,7 +32,7 @@
     <button id="aTabUtenti" class="ehb-tab" role="tab" aria-selected="false" onclick="showView('utenti')">Utenti</button>
     <button id="aTabAzienda" class="ehb-tab" role="tab" aria-selected="false" onclick="showView('azienda')">Azienda</button>
     <button id="aTabModelli" class="ehb-tab" role="tab" aria-selected="false" onclick="showView('modelli')">Modelli</button>
-    <button id="aTabBackup" class="ehb-tab" role="tab" aria-selected="false" onclick="showView('backup')">Backup</button>
+    <button id="aTabBackup" class="ehb-tab" role="tab" aria-selected="false" onclick="showView('backup')">Configurazione</button>
   </nav>
   <div class="ehb-hdr__spacer"></div>
   <div class="ehb-hdr__actions">
@@ -79,8 +79,10 @@
 
   <!-- Vista: BACKUP -->
   <section id="viewBackup" class="a-view" hidden>
-    <div class="a-sec-head"><h2>Backup / Ripristino</h2></div>
-    <p class="a-sec-lead">Esporta o reimporta la configurazione (utenti e impostazioni) in un file.</p>
+    <div class="a-sec-head"><h2>Configurazione: utenti e impostazioni</h2></div>
+    <p class="a-sec-lead">Gli utenti e le impostazioni del programma, in un file: servono a rimettere Quadra com'era su un altro computer.
+      Non sono i dati dello studio: libreria voci con le analisi prezzi, modelli di struttura, dati dello studio e prezzari importati
+      si salvano da <b>Impostazioni › Backup dati</b>. I lavori stanno nei loro file <code>.quadra</code>.</p>
     <div class="adm-backup">
       <button type="button" class="ehb-btn ehb-btn--accent-soft" onclick="exportConfig()">Esporta configurazione</button>
       <button type="button" class="ehb-btn" onclick="importConfigClick()">Importa…</button>

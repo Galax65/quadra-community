@@ -615,6 +615,21 @@ img.co-logo{max-height:34px;width:auto;object-fit:contain;}
 .rev-tools { display: inline-flex; gap: 2px; margin-left: auto; }
 .rev-tools button { border: 0; background: none; color: var(--faint); cursor: pointer; font-size: var(--fs-sm); padding: 0 3px; border-radius: 4px; }
 .rev-tools button:hover { background: var(--panel2); color: var(--text); }
+/* Il selettore Lavoro / Documenti fa da titolo dell'albero: stessa voce della
+   nav-label (mono, maiuscolo), un po' meno spaziata per stare nella sidebar stretta. */
+/* La voce fissa «Dati del lavoro», in cima: una riga con l'oggetto sotto, come i
+   nodi dell'albero ma staccata da quello (è la configurazione, non una tappa). */
+#dati-lavoro { padding: 4px 8px 8px; flex-shrink: 0; }
+.dati-lavoro { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r2); background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.dati-lavoro:hover { background: var(--panel2); }
+.dati-lavoro.active { border-color: var(--accent); background: var(--accent-dim); }
+.dati-lavoro__i { font-size: var(--fs-base); color: var(--muted); }
+.dati-lavoro__t { display: flex; flex-direction: column; min-width: 0; }
+.dati-lavoro__t b { font-size: var(--fs-sm); font-weight: 600; }
+.dati-lavoro__t span { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#sidebar.collapsed #dati-lavoro .dati-lavoro__t { display: none; }
+.rev-strumenti { letter-spacing: .06em; }
+.rev-strumenti .ehb-seg__b:not(.is-on):hover { color: var(--text); }
 /* Collassata, la sidebar è una barra di icone: l'albero sparisce invece di
    incolonnarsi lettera per lettera in 60 px. */
 /* La lista dei tool resta in pagina per la ricerca, ma non si vede: la
@@ -622,7 +637,9 @@ img.co-logo{max-height:34px;width:auto;object-fit:contain;}
 #app-list[hidden], #list-empty[hidden] { display: none !important; }
 /* L'albero del lavoro prende lo spazio che resta tra la ricerca e il piede, e
    scorre lui (con la rotella e il trackpad): la sidebar intera è overflow:hidden. */
-#rev-list{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;}
+#rev-list{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  /* in fondo la lista sfuma invece di tagliare a metà una voce, e a fine corsa l'ultima resta sopra la sfumatura */
+  padding-bottom:16px;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),transparent);}
 #sidebar.collapsed #rev-list, #sidebar.collapsed .rev-stati,
 #sidebar.collapsed .rev-tools, #sidebar.collapsed .side-proj-lbl { display: none; }
 #sidebar.collapsed #side-proj { flex-direction: column; }
@@ -655,3 +672,9 @@ img.co-logo{max-height:34px;width:auto;object-fit:contain;}
 #sidebar.collapsed > .ehb-ridim{display:none;}
 body.is-ridimensiona #sidebar{transition:none;}
 @media (max-width:640px){ #sidebar > .ehb-ridim{display:none;} }
+
+/* ── Sola lettura (lavoro in più persone, ui/blocco.js): il lavoro è in modifica da un collega ── */
+#sola-lettura{display:flex;align-items:center;gap:10px;padding:6px 12px;background:var(--warn-soft);border-bottom:1px solid var(--line);color:var(--text);font-size:var(--fs-sm);flex-shrink:0;}
+#sola-lettura[hidden]{display:none;}
+#sola-lettura .sl-testo{flex:1;min-width:0;}
+#sola-lettura .sl-testo b{color:var(--warn);}

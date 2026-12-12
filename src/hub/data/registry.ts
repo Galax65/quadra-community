@@ -5,7 +5,9 @@
    (vedi engine/resolve.ts) in base ai file trovati nella cartella.
    ===================================================================== */
 
-export type LogoType = 'lavoro' | 'amministrazione' | string
+import { APP_DOCUMENTI } from './registry-documenti'
+
+export type LogoType = 'lavoro' | 'documenti' | 'amministrazione' | string
 export type AppStatus = 'stable' | 'beta'
 
 /** Tematica del tool per il raggruppamento nell'hub. `amministrazione`
@@ -96,6 +98,8 @@ export const APP_REGISTRY: AppDef[] = [
     status: 'beta',
     category: 'lavoro',
   },
+  // Documenti: c'è solo nell'edizione completa (registry-documenti.ts)
+  ...APP_DOCUMENTI,
   {
     id: 'amministrazione',
     name: 'Amministrazione',

@@ -6,9 +6,9 @@
  * (quadro-economico.ts, offerte.ts).
  */
 import { testataHtml } from '../../shared/griglia'
-import { calcolaQE, normalizzaQE } from '../../shared/quadro-economico'
+import { basiDisponibili, normalizzaQE } from '../../shared/quadro-economico'
 import { valutaOfferte, prezzoOfferto, type Offerta } from '../../shared/offerte'
-import { importiRevisione, contratto, sigla, type Lavoro, type Revisione } from '../../shared/lavoro'
+import { contratto, contestoQE, qeRevisione, sigla, type Lavoro, type Revisione } from '../../shared/lavoro'
 import type { VoceComputo } from '../../shared/xpwe/xpwe'
 import { eur, fmt } from './schermata'
 
@@ -19,26 +19,39 @@ const num = (n: number | null | undefined): string => (n == null ? '' : String(n
 function pagina(titolo: string, sottotitolo: string, corpo: string, stampa: { onclick: string; titolo: string }): string {
   return `<section class="lv-page lv-dati">
     ${testataHtml({ titolo, sottotitolo, pastiglie: [{ testo: 'progetto', tono: 'fase' }], stampa })}
-    <div class="lv-body lv-dati__corpo">${corpo}</div>
+    <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">${corpo}</div>
   </section>`
 }
 
 /* ── Il quadro economico ──────────────────────────────────────────────── */
 
-export function paginaQE(r: Revisione, privato = false): string {
+/**
+ * Le somme a disposizione sono righe libere: nessuna fissa. Ognuna è un importo o
+ * una % di una base che rimanda ad altri dati del quadro (A, le righe prima, le
+ * categorie del computo, i corrispettivi): la base si sceglie dall'elenco o si
+ * scrive («B2+B3»). Un rimando che non torna è segnato sulla riga.
+ */
+export function paginaQE(l: Lavoro | null, r: Revisione, privato = false): string {
   const qe = normalizzaQE(r.qe)
-  const imp = importiRevisione(r)
-  const t = calcolaQE(qe, imp.totale, imp.sicurezza)
+  const ctx = contestoQE(l, r)
+  const t = qeRevisione(l, r)
   const id = r.id
-  const righe = t.righeB.map((x, i) => `<tr>
+  const n = t.righeB.length
+  const righe = t.righeB.map((x, i) => {
+    const basi = basiDisponibili(qe, i, ctx)
+    const lista = `lv-qe-basi-${i}`
+    return `<tr${x.avviso ? ' class="is-warn"' : ''}>
       <td><input value="${esc(x.codice)}" onchange="lvQE(${q(id)},${i},'codice',this.value)" style="width:56px"></td>
-      <td><input value="${esc(x.descrizione)}" onchange="lvQE(${q(id)},${i},'descrizione',this.value)"></td>
+      <td><input value="${esc(x.descrizione)}" onchange="lvQE(${q(id)},${i},'descrizione',this.value)">${x.avviso ? `<div class="lv-nota lv-qe__avviso">${esc(x.avviso)}</div>` : ''}</td>
       <td><select onchange="lvQE(${q(id)},${i},'tipo',this.value)"><option value="importo"${x.tipo === 'importo' ? ' selected' : ''}>importo €</option><option value="percentuale"${x.tipo === 'percentuale' ? ' selected' : ''}>% di</option></select></td>
       <td><input value="${num(x.valore)}" inputmode="decimal" onchange="lvQE(${q(id)},${i},'valore',this.value)" style="width:90px"></td>
-      <td>${x.tipo === 'percentuale' ? `<input value="${esc(x.base || 'A')}" onchange="lvQE(${q(id)},${i},'base',this.value)" style="width:70px" title="A, A1, A2 o il codice di una riga B prima (anche B2+B3)">` : ''}</td>
+      <td>${x.tipo === 'percentuale' ? `<input list="${lista}" value="${esc(x.base || 'A')}" onchange="lvQE(${q(id)},${i},'base',this.value)" style="width:150px" title="A, A1, A2, una riga B prima di questa, una categoria (cat:…), CORR; più basi con «+»"><datalist id="${lista}">${basi.map((b) => `<option value="${esc(b.valore)}">${esc(b.etichetta)}</option>`).join('')}</datalist>` : ''}</td>
       <td class="lv-ct-n">${eur(x.importo)}</td>
-      <td><button class="ehb-icon-btn" title="Elimina la riga" onclick="lvQETogli(${q(id)},${i})">✕</button></td>
-    </tr>`).join('')
+      <td class="lv-qe__azioni"><button class="ehb-icon-btn" title="Sposta su" onclick="lvQESposta(${q(id)},${i},-1)"${i === 0 ? ' disabled' : ''}>↑</button><button class="ehb-icon-btn" title="Sposta giù" onclick="lvQESposta(${q(id)},${i},1)"${i === n - 1 ? ' disabled' : ''}>↓</button><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina la riga" onclick="lvQETogli(${q(id)},${i})">✕</button></td>
+    </tr>`
+  }).join('')
+  const categorie = Object.keys(ctx.categorie || {})
+  const corr = ctx.valori?.CORR != null
   return pagina(`Quadro economico — ${sigla(r.numero)}`, `totale dell'intervento ${eur(t.totale)}`, `
     <section class="lv-ct">
       <h2>A) Lavori</h2>
@@ -51,13 +64,18 @@ export function paginaQE(r: Revisione, privato = false): string {
     </section>
     <section class="lv-ct">
       <h2>B) Somme a disposizione ${privato ? 'del committente' : 'della stazione appaltante'}</h2>
-      <table class="lv-ct-tab"><thead><tr><th>Codice</th><th>Descrizione</th><th>Tipo</th><th>Valore</th><th>Base</th><th>Importo</th><th></th></tr></thead><tbody>${righe}</tbody></table>
-      <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvQENuova(${q(id)})">＋ Riga</button>
+      ${n ? `<table class="lv-ct-tab"><thead><tr><th>Codice</th><th>Descrizione</th><th>Tipo</th><th>Valore</th><th>Base</th><th>Importo</th><th></th></tr></thead><tbody>${righe}</tbody></table>` : '<p class="lv-nota">Nessuna riga: le somme a disposizione si scrivono qui, una per riga. Si possono anche aggiungere le righe tipiche e poi cambiarle o toglierle.</p>'}
+      <div class="lv-qe__comandi">
+        <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvQENuova(${q(id)})">＋ Riga</button>
+        ${categorie.length ? `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvQEIvaCat(${q(id)})" title="Una riga di IVA per ogni categoria del computo: l'aliquota si cambia riga per riga">＋ IVA per categoria</button>` : ''}
+        ${corr ? `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvQECorr(${q(id)})" title="Spese tecniche = i corrispettivi calcolati nel lavoro, con cassa e IVA">＋ Spese tecniche dai corrispettivi</button>` : ''}
+        <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvQETipiche(${q(id)})" title="IVA, spese tecniche, cassa, incentivi, imprevisti, ANAC, arrotondamenti: si aggiungono in coda e si cambiano">＋ Righe tipiche</button>
+      </div>
       <table class="lv-cfr lv-ct-quadro"><tbody>
         <tr><th>B) Totale somme a disposizione</th><td>${eur(t.b)}</td></tr>
         <tr class="is-ok"><th>Totale dell'intervento (A + B)</th><td>${eur(t.totale)}</td></tr>
       </tbody></table>
-      <p class="lv-nota">Le percentuali si calcolano su A, A1, A2 o su righe B che vengono prima (es. «B2+B3» per l'IVA sulle spese tecniche con la cassa).</p>
+      <p class="lv-nota">Una percentuale si calcola su una base: A, A1, A2; una riga B che viene prima (anche più righe: «B2+B3»); una categoria del computo («cat:Opere edili», per l'IVA diversa da una categoria all'altra)${corr ? '; CORR, i corrispettivi professionali del lavoro' : ''}.${categorie.length ? '' : ' Le categorie si assegnano alle voci del computo.'}</p>
     </section>`, { onclick: `lvStampaRev(${q(id)},'quadro-economico')`, titolo: 'Il quadro economico, da stampare' })
 }
 
@@ -116,7 +134,7 @@ export function paginaOfferte(l: Lavoro, r: Revisione, voci: VoceComputo[]): str
       <div class="lv-atto__t"><b>${esc(o.nome || `Offerta ${i + 1}`)}</b>
         ${e.posizione ? `<span class="lv-chip${e.posizione === 1 ? ' is-var' : ''}">${e.posizione === 1 ? 'migliore' : `${e.posizione}ª`}</span>` : ''}
         ${e.mancanti.length ? `<span class="lv-chip is-oltre" title="${esc(e.mancanti.join(', '))}">${e.mancanti.length} prezz${e.mancanti.length === 1 ? 'o' : 'i'} mancant${e.mancanti.length === 1 ? 'e' : 'i'}</span>` : ''}
-        <span class="lv-atto__az">${puoContratto && !e.mancanti.length ? `<button class="ehb-btn ehb-btn--sm ehb-btn--accent-soft" onclick="lvOffContratto(${q(id)},${i})" title="Il contratto nasce da questa offerta: con il suo ribasso o i suoi prezzi">→ Contratto</button>` : ''}<button class="ehb-icon-btn" title="Elimina l'offerta" onclick="lvOffTogli(${q(id)},${i})">✕</button></span></div>
+        <span class="lv-atto__az">${puoContratto && !e.mancanti.length ? `<button class="ehb-btn ehb-btn--sm ehb-btn--accent-soft" onclick="lvOffContratto(${q(id)},${i})" title="Il contratto nasce da questa offerta: con il suo ribasso o i suoi prezzi">→ Contratto</button>` : ''}<button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina l'offerta" onclick="lvOffTogli(${q(id)},${i})">✕</button></span></div>
       <div class="lv-righe">
         <label class="lv-f"><span>Offerente</span><input value="${esc(o.nome)}" onchange="lvOff(${q(id)},${i},'nome',this.value)"></label>
         <label class="lv-f"><span>Data</span><input value="${esc(o.data || '')}" placeholder="gg/mm/aaaa" class="lv-ct-data" onchange="lvOff(${q(id)},${i},'data',this.value)"></label>

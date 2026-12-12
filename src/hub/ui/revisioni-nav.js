@@ -18,6 +18,7 @@
 */
 import { TITOLO_RAMO, perCapitoliAlbero, siglaRevisione, unisciAlberi } from '../../shared/revisioni';
 import { escHtml } from './shell.js';
+import { APP_REGISTRY } from '../data/registry';
 import { apriMenuContestuale } from '../../shared/ui/components/menu';
 
 let albero = [];
@@ -52,6 +53,7 @@ export function setAlberoLavoro(rami, nuoveAzioni, tool = 'contabilita') {
 /** Ricomincia da zero: un progetto nuovo o appena aperto non ha ancora rami. */
 export function azzeraAlbero() {
   for (const k of Object.keys(perTool)) delete perTool[k];
+  for (const k of Object.keys(sezioniPerTool)) delete sezioniPerTool[k];
   sezioni = null; azioniSezioni = []; correnteLavoro = null;
   albero = []; azioni = []; aperti.clear(); corrente = ''; primaVolta = true;
   renderRevisioni();
@@ -80,17 +82,84 @@ let toolLavoro = 'lavoro';
 const sezChiuse = new Set();
 const docAperti = new Set();
 
+/* UN ALBERO PER STRUMENTO: Lavoro pubblica le sue tappe, Documenti le sue fasi.
+   La sidebar mostra quello dello strumento aperto (mostraSezioniDi, da frames.js);
+   uno strumento senza albero (Amministrazione) lascia vedere quello di Lavoro. */
+const sezioniPerTool = {};
+/* I DATI DEL LAVORO: una voce fissa in cima alla sidebar, sopra il selettore e
+   l'albero, uguale da ogni strumento. Apre in Lavoro la pagina unica (dati
+   generali, tecnico, contratto tempi e pagamenti); sotto, l'oggetto e i tempi. */
+const PAGINE_DATI = ['§dati', '§tecnico', '§contabilita'];
+let testaLavoro = { oggetto: '', tempi: '' };
+
+/** Lavoro ha pubblicato il suo stato: l'oggetto e i tempi per la voce fissa. */
+export function setTestaLavoro(p) {
+  testaLavoro = { oggetto: typeof p?.oggetto === 'string' ? p.oggetto : '', tempi: typeof p?.tempi === 'string' ? p.tempi : '' };
+}
+
+/** Apre i dati del lavoro, da qualunque strumento si sia. */
+export function apriDatiLavoro() { alTool('lavoro', { type: 'hub:vai-a', fase: 'dati' }); }
+
+function renderDatiLavoro() {
+  const host = document.getElementById('dati-lavoro');
+  if (!host) return;
+  const corrente = sezioniPerTool.lavoro && sezioniPerTool.lavoro.corrente;
+  const attiva = toolVisibile === 'lavoro' && PAGINE_DATI.includes(corrente);
+  const nota = [testaLavoro.oggetto || 'nessun oggetto', testaLavoro.tempi].filter(Boolean).join(' · ');
+  host.innerHTML = `<button type="button" class="dati-lavoro${attiva ? ' active' : ''}" onclick="apriDatiLavoro()" title="Dati generali, tecnico, contratto tempi e pagamenti: una pagina sola, per Lavoro e per Documenti">
+      <span class="dati-lavoro__i" aria-hidden="true">⚙</span>
+      <span class="dati-lavoro__t"><b>Dati del lavoro</b><span>${escHtml(nota)}</span></span>
+    </button>`;
+}
+
+/** Gli strumenti che hanno un albero, nell'ordine del selettore in testa alla sidebar. */
+const STRUMENTI_ALBERO = ['lavoro', 'documenti'];
+let toolVisibile = 'lavoro';
+
+function scegliAlbero() {
+  const ha = (t) => !!(sezioniPerTool[t] && sezioniPerTool[t].sezioni);
+  const t = ha(toolVisibile) ? toolVisibile : ha('lavoro') ? 'lavoro' : Object.keys(sezioniPerTool).find(ha);
+  const x = t ? sezioniPerTool[t] : null;
+  sezioni = x ? x.sezioni : null;
+  azioniSezioni = x ? x.azioni : [];
+  correnteLavoro = x ? x.corrente : null;
+  toolLavoro = t || 'lavoro';
+}
+
 export function setSezioniLavoro(nuove, azioni, corrente, tool = 'lavoro') {
-  sezioni = Array.isArray(nuove) ? nuove : null;
-  azioniSezioni = Array.isArray(azioni) ? azioni : [];
-  correnteLavoro = corrente || null;
-  toolLavoro = tool;
+  sezioniPerTool[tool] = {
+    sezioni: Array.isArray(nuove) ? nuove : null,
+    azioni: Array.isArray(azioni) ? azioni : [],
+    corrente: corrente || null,
+  };
+  scegliAlbero();
+  renderRevisioni();
+}
+
+/** Lo strumento aperto è cambiato: la sidebar passa al suo albero. */
+export function mostraSezioniDi(tool) {
+  toolVisibile = tool || 'lavoro';
+  scegliAlbero();
   renderRevisioni();
 }
 
 function renderSezioni(list, label, count) {
   label.hidden = false;
-  const tappe = sezioni.filter(s => ['computo', 'contratto', 'contabilita'].includes(s.id)).reduce((n, s) => n + s.nodi.length, 0);
+  /* il titolo dice di chi è l'albero, ed è anche il modo di passare all'altro:
+     la lista degli strumenti non è più a schermo, e senza questo selettore
+     Documenti si raggiungeva solo dai collegamenti dentro le pagine di Lavoro. */
+  const titolo = label.querySelector('span');
+  if (titolo) {
+    const strumenti = STRUMENTI_ALBERO.map(id => APP_REGISTRY.find(a => a.id === id)).filter(Boolean);
+    titolo.className = strumenti.length > 1 ? 'ehb-seg rev-strumenti' : '';
+    titolo.innerHTML = strumenti.length > 1
+      ? strumenti.map(a => `<button type="button" class="ehb-seg__b${a.id === toolLavoro ? ' is-on' : ''}" aria-pressed="${a.id === toolLavoro}"
+          onclick="launchApp('${escHtml(a.id)}')" title="Apri ${escHtml(a.name)}">${escHtml(a.name)}</button>`).join('')
+      : escHtml((APP_REGISTRY.find(a => a.id === toolLavoro) || {}).name || 'Lavoro');
+  }
+  // Lavoro conta le sue tappe; uno strumento senza tappe (Documenti) i suoi nodi
+  const diTappe = sezioni.filter(s => ['computo', 'contratto', 'contabilita'].includes(s.id));
+  const tappe = (diTappe.length ? diTappe : sezioni).reduce((n, s) => n + s.nodi.length, 0);
   if (count) count.textContent = tappe;
   list.innerHTML = sezioni.map(s => {
     const chiusa = sezChiuse.has(s.id);
@@ -101,6 +170,18 @@ function renderSezioni(list, label, count) {
       ${chiusa ? '' : s.nodi.map(nodoHTML).join('') + azioni.map(a => azioneHTML({ ...a, tool: toolLavoro })).join('')}
     </div>`;
   }).join('');
+  mostraAttivo(list);
+}
+
+/* La voce aperta si vede: quando cambia (un'altra pagina, l'altro strumento) la lista
+   scorre fin lì; se resta la stessa, la lista resta dove l'ha lasciata chi la scorre. */
+let attivoVisto = '';
+function mostraAttivo(list) {
+  const el = list.querySelector('.lv-nodo.is-attivo');
+  const chiave = `${toolLavoro}|${correnteLavoro || ''}`;
+  if (!el || chiave === attivoVisto) return;
+  attivoVisto = chiave;
+  el.scrollIntoView({ block: 'nearest' });
 }
 
 function nodoHTML(n) {
@@ -176,7 +257,7 @@ export function menuSezioneLavoro(ev, sezId) {
 export function menuDocLavoro(ev, id, tipo, titolo) {
   ev.preventDefault();
   apriMenuContestuale(ev.clientX, ev.clientY, [
-    { etichetta: '⎙ Anteprima e stampa', azione: () => apriDocumentoLavoro(id, tipo) },
+    { etichetta: '⎙ Anteprima', azione: () => apriDocumentoLavoro(id, tipo) },
   ], { titolo });
 }
 
@@ -184,6 +265,7 @@ export function toggleSezioneLavoro(id) { if (sezChiuse.has(id)) sezChiuse.delet
 export function toggleDocLavoro(id) { if (docAperti.has(id)) docAperti.delete(id); else docAperti.add(id); renderRevisioni(); }
 export function apriNodoLavoro(cosa, id) {
   correnteLavoro = cosa === 'tappa' ? id : correnteLavoro;
+  if (sezioniPerTool[toolLavoro]) sezioniPerTool[toolLavoro].corrente = correnteLavoro;
   alTool(toolLavoro, { type: 'hub:vai-a', fase: cosa === 'tappa' ? id : cosa === 'prezzario' ? `prezzario:${id}` : cosa === 'pagina' ? `pagina:${id}` : cosa });
   renderRevisioni();
 }
@@ -194,6 +276,7 @@ export function renderRevisioni() {
   const label = document.getElementById('rev-label');
   const count = document.getElementById('rev-count');
   if (!list || !label) return;
+  renderDatiLavoro();
   if (sezioni) { renderSezioni(list, label, count); return; }
   if (!albero.length) { list.innerHTML = ''; label.hidden = true; return; }
   label.hidden = false;
@@ -281,9 +364,19 @@ function attoHTML(tool, fase, a) {
 function alTool(tool, msg) {
   const gia = document.querySelector(`iframe[data-app="${tool}"]`);
   window.launchApp?.(tool);
-  const manda = () => document.querySelector(`iframe[data-app="${tool}"]`)?.contentWindow?.postMessage(msg, '*');
-  if (gia) manda(); else setTimeout(manda, 400);
+  const frame = () => document.querySelector(`iframe[data-app="${tool}"]`);
+  const manda = () => frame()?.contentWindow?.postMessage(msg, '*');
+  if (gia) { manda(); return; }
+  /* lo strumento si sta caricando adesso: il messaggio parte quando la pagina
+     c'è (con un ripiego a tempo, se l'evento si è già perso) */
+  let fatto = false;
+  const una = () => { if (!fatto) { fatto = true; manda(); } };
+  frame()?.addEventListener('load', () => setTimeout(una, 150), { once: true });
+  setTimeout(una, 1500);
 }
+
+/** Apre uno strumento su una sua pagina (i ponti dalla pagina iniziale di Lavoro a Documenti). */
+export function apriPaginaDi(tool, pagina) { alTool(tool, { type: 'hub:vai-a', fase: `pagina:${pagina}` }); }
 
 /** Un ramo: apre o chiude gli atti, e intanto porta alla tappa. */
 export function apriRamo(tool, fase, apribile, apre) {

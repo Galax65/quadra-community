@@ -56,6 +56,11 @@ export interface OpzioniCre {
   note?: string
   /** Data di lettura per i tempi, se i lavori non risultano ultimati. */
   oggi?: string
+  /**
+   * Gli atti di altri (collaudo statico, relazione a strutture ultimate, conformità
+   * degli impianti…) acquisiti prima del certificato: il CRE li richiama con i loro estremi.
+   */
+  allegati?: { titolo: string; estremi?: string; data?: string }[]
 }
 
 export function creHTML(appalto: Appalto, partite: Partita[], sals: Sal[], verbali: Verbale[] = [], liste?: ListaEconomia[], o: OpzioniCre = {}): string {
@@ -164,7 +169,10 @@ export function creHTML(appalto: Appalto, partite: Partita[], sals: Sal[], verba
       ${dichiarazioniChiusura(appalto).map((x) => `<li>${escHtml(x.quantoA)}: ${x.testo ? escHtml(x.testo.replace(/[.;]\s*$/, '')) : '<i class="nd">da completare</i>'};</li>`).join('')}
       ${pub ? `<li>quanto agli obblighi di legge in materia di sicurezza e di contribuzione del lavoro: ${appalto.durc?.data ? `${appalto.durc.regolare === false ? '<b>DURC non regolare</b>' : 'l\'impresa è in regola'} (DURC del ${escHtml(appalto.durc.data)})` : '<i class="nd">da completare</i>'}.</li>` : ''}
     </ul>
-    ${dichiarazioniChiusura(appalto).some((x) => !x.testo) ? '<p class="note">Le dichiarazioni «da completare» si scrivono in «Contratto, tempi e pagamenti» → Dichiarazioni di chiusura: valgono anche per la relazione sul conto finale.</p>' : ''}
+    ${dichiarazioniChiusura(appalto).some((x) => !x.testo) ? '<p class="note">Le dichiarazioni «da completare» si scrivono in Documenti, fase «Conto finale e CRE» → Dichiarazioni di chiusura: valgono anche per la relazione sul conto finale.</p>' : ''}
+    ${o.allegati?.length ? `<h2 class="sec-h">Atti acquisiti</h2>
+    <p class="prose">Sono stati acquisiti e si richiamano:</p>
+    <ul class="excl">${o.allegati.map((x) => `<li>${escHtml(x.titolo)}${x.estremi ? `, ${escHtml(x.estremi)}` : ''}${x.data ? ` del ${escHtml(x.data)}` : ''};</li>`).join('')}</ul>` : ''}
     ${note ? `<h2 class="sec-h">Constatazioni del direttore dei lavori</h2>${note}` : ''}
     <h2 class="sec-h">Certificazione</h2>
     <p class="prose">Il sottoscritto ${escHtml(ilDirettore(appalto).replace(/^Il /, '').toLowerCase())}, visti gli atti contabili e accertato che i lavori sono stati eseguiti a regola d'arte, secondo le prescrizioni contrattuali e le eventuali varianti approvate,</p>

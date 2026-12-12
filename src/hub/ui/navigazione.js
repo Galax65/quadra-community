@@ -217,7 +217,13 @@ document.addEventListener('keydown', e => {
   else if (e.key.toLowerCase() === 't') toggleTheme();
   else if (e.key.toLowerCase() === 'b') toggleSidebar();
   else if (e.key.toLowerCase() === 'r') { e.preventDefault(); reloadApp(); }
-  else if (e.key === 'Escape' && currentId) goHome();
+  // Esc va prima al tool aperto (anteprima, finestra, menu): se non ha niente
+  // da chiudere, è lui a rispondere hub:go-home (shared/bus.ts, escDalHub)
+  else if (e.key === 'Escape' && currentId) {
+    const f = document.querySelector(`iframe[data-app="${currentId}"]`);
+    if (f && f.contentWindow) f.contentWindow.postMessage({ type: 'hub:esc' }, '*');
+    else goHome();
+  }
 });
 
 /* L'indice della voce a fuoco si azzera anche tornando alla home (frames.js). */

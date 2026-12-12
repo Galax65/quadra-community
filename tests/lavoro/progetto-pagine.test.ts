@@ -23,14 +23,31 @@ function computo(): { l: Lavoro; id: string; voci: VoceComputo[] } {
 }
 
 describe('il quadro economico', () => {
-  it('A dal computo; le somme a disposizione proposte; il totale', () => {
+  it('A dal computo; nessuna somma a disposizione fissa; il totale', () => {
     const { l, id } = computo()
-    const h = paginaQE(revisione(l, id))
+    const h = paginaQE(l, revisione(l, id))
     expect(h).toContain('€ 2.000,00')   // A1
     expect(h).toContain('€ 100,00')     // A2
-    expect(h).toContain('IVA sui lavori')
+    expect(h).toContain('Nessuna riga')
+    expect(h).toContain('＋ Righe tipiche')
     const l2 = impostaQE(l, id, { ...normalizzaQE(undefined), righeB: [{ codice: 'B1', descrizione: 'IVA', tipo: 'percentuale', valore: 10, base: 'A' }] })
-    expect(paginaQE(revisione(l2, id))).toContain('€ 2.310,00')   // 2100 + 210
+    expect(paginaQE(l2, revisione(l2, id))).toContain('€ 2.310,00')   // 2100 + 210
+  })
+
+  it('IVA per categoria: la base «cat:…», e il rimando che non torna è segnato', () => {
+    let { l, id } = computo()
+    l = { ...l, revisioni: l.revisioni.map((x) => x.id === id ? { ...x, voci: x.voci.map((v, i) => ({ ...v, categoria: i === 0 ? 'Opere edili' : 'Sicurezza' })) } : x) }
+    const l2 = impostaQE(l, id, { ...normalizzaQE(undefined), righeB: [
+      { codice: 'B1', descrizione: 'IVA edile', tipo: 'percentuale', valore: 10, base: 'cat:Opere edili' },
+      { codice: 'B2', descrizione: 'IVA sicurezza', tipo: 'percentuale', valore: 22, base: 'cat:Sicurezza' },
+      { codice: 'B3', descrizione: 'Rotta', tipo: 'percentuale', valore: 5, base: 'B9' },
+    ] })
+    const h = paginaQE(l2, revisione(l2, id))
+    expect(h).toContain('€ 200,00')   // 10% di 2.000
+    expect(h).toContain('€ 22,00')    // 22% di 100
+    expect(h).toContain('non è un dato del quadro')
+    expect(h).toContain('＋ IVA per categoria')
+    expect(h).toContain('value="cat:Opere edili"')
   })
 })
 

@@ -9,6 +9,9 @@
  * Solo Node (script e test): non importarlo mai dal browser.
  */
 
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
 export type DocStato = 'vivo'
 
 export interface DocEntry {
@@ -21,6 +24,8 @@ export interface DocEntry {
   /** Quando leggerlo (vuoto per gli archiviati). */
   when: string
   stato: DocStato
+  /** Solo nell'edizione completa (parla di Documenti): la community non lo ha. */
+  soloCompleta?: true
 }
 
 /**
@@ -42,6 +47,7 @@ export const TEST_AREAS: Record<string, string> = {
   computo: 'Computo — parser prezzari, ricerca, computo, export verso altri programmi',
   contabilita: 'Contabilità — contabilità lavori pubblici (SAL, certificati, verbali)',
   lavoro: 'Lavoro — lo strumento unico: ogni tappa (computo, contratto, SAL, perizia) nella stessa schermata',
+  documenti: 'Documenti — catalogo degli elaborati per fase, richieste a Lavoro, albero e atti precompilati',
   hub: 'Hub: registry, resolve/search, visibilità, contratto bus',
   integration: 'Interconnessione fra tool e progetti `.quadra` reali',
   shared: 'Layer condiviso: bus, progetto `.quadra`, tema, documenti, compositore',
@@ -49,7 +55,7 @@ export const TEST_AREAS: Record<string, string> = {
   web: 'Catene di build e deploy: nessun tool resta indietro',
 }
 
-export const DOCS: DocEntry[] = [
+const TUTTI: DocEntry[] = [
   {
     file: 'README.md',
     title: 'Indice',
@@ -121,6 +127,22 @@ export const DOCS: DocEntry[] = [
     stato: 'vivo',
   },
   {
+    file: '09-Documenti.md',
+    title: '09 — Documenti: gli elaborati e gli atti del lavoro',
+    purpose: 'Lo strumento accanto a Lavoro: gli elaborati e gli atti per fase secondo il Codice, il lavoro condiviso e le richieste a Lavoro, che cosa è uscito da Lavoro',
+    when: 'Prima di toccare verbali, atti di perizia, CRE, elaborati di progetto o capitolati',
+    stato: 'vivo',
+    soloCompleta: true,
+  },
+  {
+    file: '10-Manuale-d-uso.md',
+    title: "10 — Manuale d'uso",
+    purpose: "Per chi usa Quadra: tutte le fasi del lavoro pubblico e privato, i casi parziali, il percorso migliore e i limiti",
+    when: 'Prima di cominciare un lavoro, o per capire da dove partire in un caso particolare',
+    stato: 'vivo',
+    soloCompleta: true,
+  },
+  {
     file: 'Ripartenza.md',
     title: 'Ripartenza — dove eravamo rimasti',
     purpose: 'Stato del lavoro, cosa resta da fare e come si compila e si avvia (anche su Mac Intel)',
@@ -128,3 +150,9 @@ export const DOCS: DocEntry[] = [
     stato: 'vivo',
   },
 ]
+
+/** C'è Documenti? Nell'edizione community no (scripts/edizione-community.mjs). */
+const CON_DOCUMENTI = existsSync(fileURLToPath(new URL('../src/tools/documenti', import.meta.url)))
+
+/** I documenti di questa edizione. */
+export const DOCS: DocEntry[] = TUTTI.filter((d) => !d.soloCompleta || CON_DOCUMENTI)

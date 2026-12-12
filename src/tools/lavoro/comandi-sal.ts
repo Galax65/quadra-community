@@ -9,6 +9,8 @@ import { NOME_FASE, contoFinale, datiAvanzamento, datiContabilita, emetti, esegu
 import { openModal } from '../../shared/ui/components/modal'
 import { improntaSal } from '../contabilita/engine'
 import { regolaRibasso } from './comandi-voci'
+import { indiceBaseDi, indicePeriodo, indiciDeiSal } from '../../shared/lavoro/indici-revisione'
+import { periodoInParole } from './comandi-contabilita'
 import { campo, finestra, scelta, spunta } from './finestre'
 import { apri } from './main'
 import { contabilitaMotore } from './motore-contabilita'
@@ -100,11 +102,26 @@ export async function lvEmetti(): Promise<void> {
   const ecc = cre ? [] : vociEccedenti(L, a)
   const avviso = ecc.length ? `<p class="lv-nota lv-eccede"><b>${ecc.length} voc${ecc.length === 1 ? 'e supera' : 'i superano'} la quantità di contratto</b>: si possono contabilizzare, ma la quantità si ridetermina solo con una perizia di variante.</p>
     <ul class="lv-nota">${ecc.slice(0, 12).map((e) => `<li class="lv-eccede"><b>${esc(e.codice)}</b> ${esc(e.descrizione)} — eseguito ${fmt(e.eseguito)} su ${fmt(e.contratto)} ${esc(e.um)}</li>`).join('')}${ecc.length > 12 ? `<li>… e altre ${ecc.length - 12}</li>` : ''}</ul>` : ''
+  // la revisione dei prezzi: senza l'ISpx il SAL revisionale non si calcola (All. II.2-bis art. 5 c. 4: va con ogni SAL)
+  const dc = datiContabilita(L)
+  let revAvviso = ''
+  let fissaIspx: number | null = null
+  if (!cre && dc.revisioneAttiva && !dc.privato) {
+    const ispx = indiciDeiSal(L.avanzamenti, dc.indiciMensili, dc.dataConsegna)[a.id]
+    const ismo = indiceBaseDi(dc)
+    const manca = [...(!ismo ? ["l'indice del mese di aggiudicazione (ISmo), nei dati del contratto"] : []), ...(!ispx ? ["l'indice del periodo di questo SAL (ISpx), nei «Dati del SAL» o nella tabella degli indici"] : [])]
+    if (ispx?.daTabella) fissaIspx = ispx.valore
+    revAvviso = manca.length
+      ? `<p class="lv-nota lv-eccede"><b>Revisione dei prezzi: manca ${manca.join(' e ')}.</b> Emesso così, il SAL esce senza SAL revisionale; il conguaglio andrà nel SAL dopo o nel saldo (All. II.2-bis art. 5 c. 7).</p>`
+      : `<p class="lv-nota">Revisione dei prezzi: ISpx ${String(ispx!.valore).replace('.', ',')}${ispx!.daTabella ? ' dalla tabella degli indici' : ''}, ISmo ${String(ismo!.valore).replace('.', ',')}. Il SAL revisionale entra nel fascicolo del SAL.</p>`
+  }
   const v = await finestra(cre ? 'Approvazione del certificato di regolare esecuzione' : `Emissione del ${titoloAvanzamento(a)}`, `
-    <p class="lv-nota">${testo}</p>${avviso}
+    <p class="lv-nota">${testo}</p>${avviso}${revAvviso}
     ${campo('data', cre ? 'Data di approvazione' : 'Data di emissione', oggi())}`, cre ? 'Approva' : 'Emetti')
   if (!v) return
-  if (!aggiorna((l) => emetti(l, a.id, v.data || oggi()), cre ? 'CRE approvato: il lavoro è chiuso' : `${titoloAvanzamento(a)} emesso`)) return
+  // l'ISpx preso dalla tabella si fissa nel SAL: correggere dopo la tabella non cambia un SAL emesso
+  const fissa = (l: typeof L): typeof L => (fissaIspx != null ? datiAvanzamento(l, a.id, { indiceRevisione: fissaIspx }) : l)
+  if (!aggiorna((l) => emetti(fissa(l), a.id, v.data || oggi()), cre ? 'CRE approvato: il lavoro è chiuso' : `${titoloAvanzamento(a)} emesso`)) return
   // la firma: l'impronta degli atti come sono stati emessi (se poi si riapre e si cambia, il registro degli atti lo dice)
   const m = contabilitaMotore(L)
   if (m && !cre) {
@@ -210,11 +227,14 @@ export async function lvDatiSal(): Promise<void> {
     return
   }
   const dc = datiContabilita(L)
+  // l'ISpx che darebbe la tabella degli indici (vale se il campo resta vuoto)
+  const dallaTabella = dc.revisioneAttiva ? indicePeriodo(dc.indiciMensili, a.data, [...L.avanzamenti].filter((x) => x.tipo !== 'cre' && x.ordine < a.ordine).sort((x, y) => y.ordine - x.ordine)[0]?.data ?? dc.dataConsegna) : null
   const v = await finestra(`Dati del ${titoloAvanzamento(a)}`, `
     ${campo('detrazioni', 'Detrazioni a tutto il SAL €', a.detrazioni ? fmt(a.detrazioni) : '', 'inputmode="decimal" style="width:160px"')}
     <p class="lv-nota">Lavorazioni non conformi o in contestazione: l'importo si toglie dal contabilizzato del certificato (progressivo: vale a tutto il SAL).</p>
-    ${dc.revisioneAttiva ? `${campo('indice', 'Indice sintetico revisionale del periodo (ISpx)', a.indiceRevisione != null ? String(a.indiceRevisione).replace('.', ',') : '', 'inputmode="decimal" style="width:160px"')}
-    <p class="lv-nota">Revisione dei prezzi (art. 60): l'indice più aggiornato del periodo di maturazione del SAL; per un SAL di più mesi, la media degli indici del periodo (All. II.2-bis, Tab. B c. 6). Base: ${dc.indiceBase != null ? `ISmo = ${String(dc.indiceBase).replace('.', ',')}` : '<b>indice del mese di aggiudicazione da scrivere nei dati del contratto</b>'}. Vuoto = nessuna revisione su questo SAL.</p>` : ''}
+    ${dc.revisioneAttiva ? `${campo('indice', 'Indice sintetico revisionale del periodo (ISpx)', a.indiceRevisione != null ? String(a.indiceRevisione).replace('.', ',') : '', `inputmode="decimal" style="width:160px"${dallaTabella ? ` placeholder="${String(dallaTabella.valore).replace('.', ',')}"` : ''}`)}
+    ${dallaTabella ? `<p class="lv-nota">Dalla tabella degli indici: <b>${String(dallaTabella.valore).replace('.', ',')}</b> (${esc(periodoInParole(dallaTabella.mesi))}). Vale se il campo resta vuoto; un valore scritto prevale.</p>` : ''}
+    <p class="lv-nota">Revisione dei prezzi (art. 60): l'indice più aggiornato del periodo di maturazione del SAL; per un SAL di più mesi, la media degli indici del periodo (All. II.2-bis, Tab. B c. 6). Base: ${dc.indiceBase != null ? `ISmo = ${String(dc.indiceBase).replace('.', ',')}` : '<b>indice del mese di aggiudicazione da scrivere nei dati del contratto</b>'}. ${dallaTabella ? '' : 'Vuoto = nessuna revisione su questo SAL (o scrivi gli indici mese per mese nella pagina del contratto).'}</p>` : ''}
     <label class="lv-f"><span>Note</span><textarea name="note" rows="3">${esc(a.note || '')}</textarea></label>`, 'Salva')
   if (!v) return
   const n = v.detrazioni.trim() ? leggiNumeroTesto(v.detrazioni) : 0

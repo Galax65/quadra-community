@@ -75,11 +75,28 @@ describe('la stessa pagina per ogni tappa', () => {
     expect(paginaRevisione(l, r, { ...vista(), ordine: 'categorie' })).toContain('ehb-gr-gruppo')
   })
 
-  it('un lavoro senza revisioni dice le due strade', () => {
-    const h = paginaVuota(nuovoLavoro({ oggetto: 'Scuola' }))
+  it('un lavoro senza revisioni dice le strade per cominciare: computo, contratto da XPWE, contabilità, dati', () => {
+    const h = paginaVuota(nuovoLavoro({ oggetto: 'Scuola' }), [], true)
     expect(h).toContain('Scuola')
     expect(h).toContain('lvNuovoComputo()')
+    expect(h).toContain("lvNuovoComputo(undefined,{perXpwe:true,fase:'esecutivo'})")
     expect(h).toContain('lvContabilitaLibera()')
+    // ogni strada porta anche ai suoi documenti, in Documenti sulla pagina giusta
+    for (const p of ['fase:pfte', 'fase:affidamento']) expect(h).toContain(`lvDocumenti(&#39;${p}&#39;)`)
+    expect(h).toContain("lvApri('pagina:tecnico')")
+    // i dati generali sono una pagina sola, la stessa nei due strumenti: si aprono qui
+    expect(h).toContain('lvApriDati()')
+  })
+
+  it('senza Documenti (edizione community) le strade restano, senza rimandi né «Un documento solo»', () => {
+    const h = paginaVuota(nuovoLavoro({}), [], false)
+    expect(h).toContain('lvNuovoComputo()')
+    expect(h).toContain('lvContabilitaLibera()')
+    expect(h).toContain('lvIniziaSicurezza()')
+    expect(h).not.toContain('lvDocumenti(')
+    expect(h).not.toContain('lvUnDocumento()')
+    expect(h).not.toContain('in Documenti')
+    expect(h).toContain('lv-strade--senza-documenti')
   })
 
   it('la pagina iniziale apre un lavoro, l\'esempio e i recenti', () => {
@@ -210,7 +227,9 @@ describe('perizia, SAL finale e CRE nella stessa pagina (tappa 5)', () => {
     expect(h).toContain('Perizia di variante')
     expect(h).toContain('Differenza sul contratto vigente')
     expect(h).toContain('vigente 6,00 m3 → +3,00')
-    expect(h).toContain("oltre il quinto d'obbligo")
+    // +50% sul contratto: il 50% di questa modifica è al limite (non oltre), il quinto è superato
+    expect(h).toContain("quinto d'obbligo: superato (art. 120 c. 9)")
+    expect(h).toContain('is-allarme')
     expect(h).toContain('✓ Approva…')
     expect(h).toContain('Variate')
     expect(h).not.toContain('lvSetPrezzo(')

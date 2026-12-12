@@ -14,8 +14,23 @@ export const LAVORO_GUIDE: GuideSection = {
   title: 'Lavoro — dal computo alla chiusura',
   tool: 'lavoro',
   order: 10,
-  updatedAt: '2026-12-04',
+  updatedAt: '2026-12-12',
   chapters: [
+    {
+      id: 'inizio',
+      title: 'Come si comincia',
+      bodyHtml: `<p class="ehb-guide__lead">Un lavoro vuoto (e il programma appena aperto) mostra la <b>pagina iniziale</b>: non si sceglie uno strumento, si sceglie <b>da dove parte il lavoro</b>. Sta tutta in una schermata.</p>
+      <ul>
+        <li><b>Progetto l'opera</b>: PFTE ed esecutivo. «＋ Nuovo computo…» apre il computo dal prezzario; poi quadro economico.</li>
+        <li><b>Dirigo i lavori</b>: un progetto approvato da altri. «⇪ Computo di contratto da XPWE…» porta il computo esecutivo, poi consegna, SAL, perizie e CRE.</li>
+        <li><b>Lavoro privato</b>: tutto il lavoro senza gara (progetto, direzione lavori e sicurezza). «＋ Nuovo computo privato…» parte dal computo, come nel pubblico; per un piccolo lavoro «Senza computo…» misura quello che si fa, e l'elenco prezzi cresce dal SAL.</li>
+        <li><b>Un documento solo</b>: un capitolato, una relazione CAM, un PSC, un fascicolo, una verifica dei POS, senza fare tutto il percorso; gli importi, se non c'è il computo, si scrivono nella stima.</li>
+        <li><b>Coordino la sicurezza</b>: un'opera progettata o diretta da altri. «＋ Costi della sicurezza…» dichiara l'incarico CSP e CSE e apre il computo dei soli costi della sicurezza; si vedono solo le fasi che servono.</li>
+        <li><b>Prima i dati</b>: oggetto, committente, impresa, chi firma, il contratto, nei <b>Dati del lavoro</b>; il <b>Tecnico</b> è chi firma, salvato su questo computer.</li>
+        <li><b>Riprendi</b>: «⇪ Apri un lavoro…» (un file <code>.quadra</code>), i <b>lavori recenti</b> (app desktop: un clic e si riprende; se sono tanti scorrono nel loro riquadro) e «◇ Apri l'esempio», un computo dimostrativo per provare il programma senza toccare niente di tuo.</li>
+      </ul>
+`,
+    },
     {
       id: 'schermata',
       title: 'Com\'è fatta la schermata',
@@ -23,7 +38,7 @@ export const LAVORO_GUIDE: GuideSection = {
       <ul>
         <li><b>L'albero</b> segue l'ordine in cui il lavoro accade: <b>DATI DEL LAVORO</b>, <b>ANALISI PREZZI</b>, <b>ELENCO PREZZI</b>, <b>COMPUTO</b>, <b>CONTRATTO</b>, <b>CONTABILITÀ</b> (SAL e perizie, nell'ordine dei fatti) e, dal contratto in poi, <b>CANTIERE</b>. Sotto ogni tappa ci sono le sue stampe.</li>
         <li><b>La barra</b> in cima alla pagina serve a lavorare sulla pagina aperta: cercare, ordinare per categorie o WBS, «☰ Solo voci», «≡ Prezzi».</li>
-        <li><b>«≡ Prezzi»</b> apre e chiude la colonna a destra (acceso quando è aperta; la ✕ sul pannello la chiude). C'è in computo, contratto, perizia, SAL, stato finale e CRE, e nelle analisi prezzi. Le pagine di dati (Dati del lavoro, Contratto, Documenti…) occupano tutta la larghezza e non ce l'hanno.</li>
+        <li><b>«≡ Prezzi»</b> apre e chiude la colonna a destra (acceso quando è aperta; la ✕ sul pannello la chiude). C'è in computo, contratto, perizia, SAL, stato finale e CRE, e nelle analisi prezzi. Le pagine di dati (Dati generali, Contratto…) occupano tutta la larghezza e non ce l'hanno.</li>
         <li><b>Il tasto destro</b> funziona ovunque: sulle tappe dell'albero, sulla pagina, sulle voci, sulle righe di misura, sull'elenco prezzi.</li>
         <li><b>Larghezze a misura</b>: la barra laterale, l'elenco prezzi e ogni colonna della griglia (tranne la designazione, che prende il resto) si stringono o si allargano trascinandone il bordo; la larghezza si ricorda, e il doppio clic sul bordo torna a quella di partenza. I codici lunghi vanno a capo, non si tagliano.</li>
         <li><b>Il colore</b> dice la fase: verde il progetto, porpora contratto e contabilità.</li>
@@ -32,10 +47,10 @@ export const LAVORO_GUIDE: GuideSection = {
     {
       id: 'pubblico-privato',
       title: 'Opera pubblica o privata',
-      bodyHtml: `<p>È la prima scelta, in cima ai <b>Dati del lavoro</b>, e decide il resto.</p>
+      bodyHtml: `<p>È la prima scelta, in cima ai <b>Dati generali</b>, e decide il resto.</p>
       <ul>
         <li><b>Opera pubblica</b>: si applica il Codice dei contratti (D.Lgs. 36/2023 e Allegato II.14). RUP, CUP e CIG, registro e sommario, certificati di pagamento con la ritenuta dello 0,50%, perizie con l'atto di sottomissione, riserve, scadenziario di legge, revisione dei prezzi (art. 60), conto finale, relazione e CRE.</li>
-        <li><b>Opera privata</b>: il Codice non si applica. Il computo può avere anche la fase del progetto definitivo. Restano gli atti che servono fra committente, impresa e direttore dei lavori — libretto, SAL e certificato, varianti, verbali di cantiere, conto finale e CRE — senza RUP, CUP, CIG, riserve, scadenze di legge, DURC né atto di sottomissione. Chi firma per il committente è il committente; la ritenuta è quella del contratto.</li>
+        <li><b>Opera privata</b>: il Codice non si applica; Il computo può avere anche la fase del progetto definitivo. Restano gli atti che servono fra committente, impresa e direttore dei lavori — libretto, SAL e certificato, varianti, verbali di cantiere, conto finale e CRE — senza RUP, CUP, CIG, riserve, scadenze di legge, DURC né atto di sottomissione. Chi firma per il committente è il committente; la ritenuta è quella del contratto.</li>
       </ul>
       <p>La scelta si può cambiare quando si vuole: schermate, albero e stampe si adeguano subito.</p>`,
     },
@@ -44,9 +59,9 @@ export const LAVORO_GUIDE: GuideSection = {
       title: 'Dove si scrivono i dati',
       bodyHtml: `<p>Ogni dato si scrive <b>una volta sola</b>, e da lì va in tutte le stampe.</p>
       <ul>
-        <li><b>Dati del lavoro</b>: oggetto, luogo, CUP e CIG, committente, RUP e suo ufficio, progettista, direttore dei lavori, coordinatore della sicurezza, impresa con sede, codice fiscale e rappresentante, atti di approvazione del progetto e di aggiudicazione, prezzario di riferimento.</li>
-        <li><b>Contratto, tempi e pagamenti</b>: numero e data del contratto, importo offerto «come da contratto»; consegna, inizio (se diverso), giorni utili, sospensioni con il loro motivo, proroghe, ultimazione; anticipazione, ritenuta, penale, IVA, arrotondamento del certificato; revisione dei prezzi; conto finale, DURC e le <b>dichiarazioni di chiusura</b> (infortuni, danni, cessioni di credito, avvisi ai creditori).</li>
-        <li><b>Documenti del lavoro</b>: solo quello che serve a un singolo verbale (stato dei lavori e cautele di una sospensione, atto di una proroga, motivazione di una perizia).</li>
+        <li><b>Il mio incarico</b>, in cima ai Dati del lavoro: che cosa fa lo studio in questo lavoro (tutto, solo il progetto, solo la direzione dei lavori, solo la sicurezza, o ruolo per ruolo). Contratto, contabilità e cantiere si vedono solo a chi dirige o collauda; «Mostra anche le fasi degli altri» fa vedere tutto. Cambiarlo non cancella niente.</li>
+        <li><b>Dati generali</b>: il <b>codice del progetto</b> (apre il nome dei file e sta nel piè delle stampe), oggetto, luogo, CUP e CIG, committente, RUP e atti a monte (approvazione, aggiudicazione), progettista, direttore dei lavori, coordinatore della sicurezza, impresa e rappresentante, prezzario di riferimento.</li>
+        <li><b>Contratto, tempi e pagamenti</b>: numero e data del contratto, importo offerto «come da contratto»; consegna, inizio (se diverso), giorni utili, sospensioni con il loro motivo, proroghe, ultimazione; anticipazione, ritenuta, penale, IVA, arrotondamento del certificato; revisione dei prezzi (gli indici pubblicati mese per mese si incollano o si importano da un CSV o da un Excel: ne escono l'indice del mese di aggiudicazione e quello di ogni SAL, la media se il SAL copre più mesi; accanto, le somme del quadro economico per la revisione, con l'avviso all'80%); conto finale e DURC.</li>
       </ul>
       <p>Niente è obbligatorio: un dato che manca resta sull'atto come spazio <i>da completare</i>, e l'atto dice dove si scrive.</p>`,
     },
@@ -68,11 +83,13 @@ export const LAVORO_GUIDE: GuideSection = {
       id: 'computo',
       title: 'Il computo',
       bodyHtml: `<ul>
-        <li>La pagina iniziale: «⇪ Apri un lavoro…», i <b>lavori recenti</b> (app desktop: gli ultimi aperti o salvati, un clic e si riprende) e «◇ Apri l'esempio», un computo dimostrativo per provare il programma.</li>
         <li>«＋ Nuovo computo…» (fase PFTE o esecutivo; anche definitivo nell'opera privata, dove può essere la fase dei titoli abilitativi: nell'opera pubblica il D.Lgs. 36/2023 ha due soli livelli di progetto, e il definitivo resta solo nei lavori che lo hanno già): in «Parti da» un computo vuoto, una copia di un altro, o un file XPWE o .quadra, che si sceglie con «Crea».</li>
         <li><b>Le voci</b> si aggiungono dall'elenco prezzi a destra o con «＋ Voce libera». Sotto ogni voce ci sono le sue <b>misure</b>, come nel foglio di computo: Par.ug. · Lung. · Larg. · H/peso, e la riga <b>SOMMANO</b> con quantità, prezzo e importo.</li>
-        <li><b>Categorie e WBS</b> (albero, DATI DEL LAVORO): supercategorie, categorie e sottocategorie; la vista e le stampe seguono l'ordine della struttura. Ordinando per <b>Categorie</b> o <b>WBS</b>, ogni ramo dice quante voci contiene e il loro importo, e si apre o si chiude con ▾/▸; «▸ Chiudi i rami» li chiude tutti, per aprire solo quello che serve, e «▾ Apri i rami» li riapre.</li>
+        <li><b>Cronoprogramma</b> (albero, COMPUTO): le fasi sono le categorie (o la WBS) del computo, con importo e incidenza della manodopera dalle voci; una fase si divide nelle sue sottocategorie con ⊞ (e si riunisce con ⊟), per avere più dettaglio solo dove serve. La durata è importo × incidenza della manodopera ÷ (costo orario × ore × addetti), e si può imporre a mano. Il costo orario, se non lo scrivi, è la media degli operai a ora delle analisi, dell'elenco prezzi o dei prezzari del lavoro: la pagina dice da dove viene. Ogni fase segue la precedente, o quella scelta, con uno sfasamento anche negativo; il calendario salta domeniche, sabati, feste nazionali e chiusure del cantiere. Ne escono il Gantt, la fine presunta, la durata in giorni naturali (che si porta nei giorni utili del contratto), gli uomini-giorno, gli addetti contemporanei e se serve la notifica preliminare. ⎙ lo stampa con il Gantt in orizzontale.</li>
+        <li><b>Riepilogo per il PSC</b> (albero, COMPUTO): le sezioni 12 e 13 del piano di sicurezza. «Da quali computi» sceglie il computo delle lavorazioni e quello dei costi della sicurezza, che possono essere due revisioni diverse (un computo dei soli costi della sicurezza, un XPWE). Date, durata e addetti dal cronoprogramma; gli uomini-giorno in tre stime (A per tipologia di opere, B dagli importi delle fasi, C da durate × addetti), con la designazione dei coordinatori e la notifica preliminare. I costi della sicurezza sono le voci del computo con la sicurezza attivata: qui si raggruppano per voce dell'All. XV, punto 4.1.1 (la lettera è proposta dalla descrizione e si cambia voce per voce). ⎙ stampa le tabelle da riportare nel PSC.</li>
+        <li><b>Categorie e WBS</b> (albero, COMPUTO): supercategorie, categorie e sottocategorie; la vista e le stampe seguono l'ordine della struttura. Ordinando per <b>Categorie</b> o <b>WBS</b>, ogni ramo dice quante voci contiene e il loro importo, e si apre o si chiude con ▾/▸; «▸ Chiudi i rami» li chiude tutti, per aprire solo quello che serve, e «▾ Apri i rami» li riapre.</li>
         <li><b>Partire da un computo che c'è già</b>: in «Nuova revisione di computo», «Parti da» propone le revisioni di questo lavoro, un computo di un altro lavoro (file .quadra) o un XPWE. Vengono voci, misure, categorie e WBS.</li>
+        <li><b>Un computo da Excel</b> (fatto con un altro programma, o a mano): «⇩ XPWE / Excel» nella barra, o «Parti da: un computo XPWE o Excel». Si riconoscono l'export «a stampa» (Nr., Tariffa, Designazione, righe «SOMMANO» con quantità e prezzo, con o senza colonna U.M.) e la tabella una riga per voce (codice, descrizione, u.m., quantità, prezzo, e la categoria se c'è; le righe con la sola descrizione fanno da titolo di categoria). Le voci entrano con la quantità, senza le righe di misura; le categorie del computo restano.</li>
         <li><b>Doppio clic</b> su una voce (o su un articolo dell'elenco prezzi), fuori dai campi: si apre la sua finestra, come con ✎.</li>
         <li><b>⇄ Cambia articolo…</b> (tasto destro sulla voce, o su più voci selezionate): si apre la colonna dei prezzi e il ＋ sull'articolo scelto (elenco del lavoro, prezzario, altro progetto) lo aggancia alla voce, che resta al suo posto con misure, categoria e WBS. Se l'unità di misura cambia, prima lo chiede.</li>
         <li><b>Più voci insieme</b>: clic sul numero della voce per selezionarla, ⇧ per un tratto, ⌘/Ctrl una per una (anche cliccando la riga); ⌘/Ctrl+A tutte. Sopra la griglia compaiono «⌸ Categoria e WBS…», ↑ ↓, «⇅ Sposta…», «⧉ Copia», «✕ Elimina» (Esc deseleziona, Canc elimina, Alt+↑↓ sposta).</li>
@@ -114,6 +131,31 @@ export const LAVORO_GUIDE: GuideSection = {
       </ul>`,
     },
     {
+      id: 'tavole',
+      title: 'Le misure da PDF e da DXF',
+      bodyHtml: `<p class="ehb-guide__lead">Si misura sulle tavole di progetto in PDF, o si leggono le misure da un disegno DXF: lunghezze, aree e conteggi diventano le righe di misura delle voci, legate alla misura da cui nascono.</p>
+      <ul>
+        <li><b>Da un DXF</b>: «⇩ Apri un DXF…» (un DXF ASCII esportato dal CAD). Si scelgono i layer: le polilinee chiuse e i cerchi diventano <b>aree</b>, linee, archi e polilinee aperte <b>lunghezze</b>, i blocchi posati <b>conteggi</b> per nome. Una misura per layer (tutti i pezzi insieme) o una per figura («ogni stanza la sua riga»). Le unità vengono dal file; se il file non le dice si stimano, e si cambiano dalla tendina «Disegno in…»: le righe seguono. Si leggono il model space e i blocchi posati sul disegno; quote, retini e spline no. Il DXF non sta nel lavoro: restano le misure.</li>
+        <li><b>Da dove</b>: nell'albero, COMPUTO → <b>Misure da PDF e DXF</b>, poi «⇩ Apri una tavola PDF…». Meglio un PDF vettoriale esportato dal CAD che una scansione. Il PDF resta su questo computer: il lavoro conserva le misure, il nome e l'impronta del file; su un altro computer si riapre lo stesso file («⇩ Riapri il PDF…») e si riconosce da solo.</li>
+        <li><b>La scala</b>, pagina per pagina: dalla tendina il rapporto (1:50, 1:100…), se il PDF è in scala; oppure <b>«⟷ Taratura»</b>: clic sui due capi di una quota nota e se ne scrive la lunghezza vera. La prima volta si può dare la stessa scala alle altre pagine. Cambiando la scala, le righe del computo si aggiornano.</li>
+        <li><b>Gli strumenti</b>: <i>Lunghezza</i> (una spezzata), <i>Area</i> (un poligono), <i>Conteggio</i> (un clic per pezzo). Clic per i punti; doppio clic, Invio o tasto destro per finire; un'area si chiude anche col clic sul primo punto. Maiusc: in orizzontale o in verticale. I punti si agganciano ai vertici delle misure vicine (con Alt no). Esc annulla, ⌫ toglie l'ultimo punto.</li>
+        <li><b>Muoversi</b>: rotella o due dita spostano, pizzico o ⌘ + rotella ingrandiscono, spazio + trascina sposta; + e − ingrandiscono, 0 mostra tutta la pagina.</li>
+        <li><b>Ritoccare</b>: con «↖ Scegli» il clic sceglie una misura e se ne trascinano i vertici; Canc la toglie. Nell'elenco a destra il clic sul nome la mostra, il doppio clic la rinomina («soggiorno», «muro nord»); «−» la fa diventare una detrazione (un vano, un cavedio). Un'area dice anche il perimetro, passandoci sopra.</li>
+        <li><b>Assegnare una voce</b>: si spuntano le misure (dello stesso tipo), «＋ Assegna una voce…», e nell'elenco prezzi il ＋ sull'articolo. Ogni misura diventa una riga: la lunghezza in LUNG., l'area e i pezzi in PAR.UG., il <b>correttivo</b> in H/PESO, con la sua nota. Un muro misurato in pianta diventa m² con l'altezza come correttivo; un massetto diventa m³ con lo spessore. Se l'unità dell'articolo non è quella della misura, il correttivo serve.</li>
+        <li><b>Le righe seguono le misure</b>: ritoccando una misura, cambiando la scala o il nome, le righe del computo in lavorazione si aggiornano da sole; il correttivo resta. Una misura tolta lascia la riga coi suoi numeri, segnata «⚠», a meno di togliere anche quella. Le revisioni consegnate non cambiano.</li>
+        <li>Nella colonna «Voci» il clic sul codice porta alla voce, o toglie la misura da quella voce.</li>
+      </ul>`,
+    },
+    {
+      id: 'quadro-economico',
+      title: 'Quadro economico e corrispettivi',
+      bodyHtml: `<ul>
+        <li>«⌸ Quadro economico…» dalla barra del computo: A) i lavori del computo, con la sicurezza a parte; B) le <b>somme a disposizione</b>, a righe libere («＋ Riga»).</li>
+        <li>Una riga può essere un importo, o una <b>percentuale</b>: dei lavori, di altre righe, delle categorie del computo. «＋ IVA per categoria» mette una riga di IVA per ogni categoria, con l'aliquota da cambiare riga per riga.</li>
+        <li><b>Corrispettivi professionali</b> (nell'albero, sotto COMPUTO): il calcolo dell'All. I.13 del D.Lgs. 36/2023, con categorie e destinazioni, fasi, BIM, spese e sconto, sul valore dell'opera del computo. Il quadro economico li richiama nelle somme a disposizione: spese tecniche, contributo previdenziale e IVA, ciascuna una riga.</li>
+      </ul>`,
+    },
+    {
       id: 'gara',
       title: 'Gara e preventivi',
       bodyHtml: `<ul>
@@ -137,7 +179,7 @@ export const LAVORO_GUIDE: GuideSection = {
       bodyHtml: `<ul>
         <li>Nella stessa griglia si scrive l'eseguito <b>a tutto il SAL</b>: misure, quantità o quota % dei lavori a corpo (anche dal loro sotto-computo). Ogni SAL riparte dalle misure del precedente; le misure nuove formano una nuova <b>partita</b> del libretto, con il suo importo.</li>
         <li>«≡ Prezzi» a destra è l'elenco del contratto: «＋» porta la voce nel libretto. «Oltre il contratto» mostra le voci che lo superano.</li>
-        <li>«✎ Dati del SAL…»: detrazioni, note e, se c'è la revisione dei prezzi, l'indice del periodo.</li>
+        <li>«✎ Dati del SAL…»: detrazioni, note e, se c'è la revisione dei prezzi, l'indice del periodo (vuoto = quello della tabella degli indici). All'emissione Quadra dice se manca un indice, e fissa nel SAL quello preso dalla tabella; il SAL revisionale entra nel fascicolo del SAL.</li>
         <li>«✓ Emetti…» chiude il SAL e ne fissa l'impronta: certificato di pagamento, registro e sommario sono pronti; il successivo si apre dall’albero con «＋ SAL n.», che porta già il numero giusto.</li>
         <li><b>XPWE</b>: «⇩ Importa una contabilità XPWE…» (il file è «a tutto il SAL» o con le misure datate), «⇄ Confronta con un XPWE…» per verificare i totali; dalle stampe del SAL, «Contabilità a tutto il SAL in XPWE» la esporta partita per partita.</li>
       </ul>`,
@@ -147,7 +189,7 @@ export const LAVORO_GUIDE: GuideSection = {
       title: 'Le perizie di variante',
       bodyHtml: `<ul>
         <li>«＋ Perizia di variante…» (o «⇩ Importa una perizia XPWE…»): una revisione nuova del contratto. I nuovi prezzi sono <b>NP</b>, con il ribasso o senza («% Ribasso NP…»).</li>
-        <li>Il piede confronta con il contratto vigente e con l'originario, e avvisa oltre il <b>quinto d'obbligo</b> (opera pubblica).</li>
+        <li>Il piede confronta con il contratto vigente e con l'originario e, nell'opera pubblica, misura la variante sui <b>limiti dell'art. 120</b>: il quinto d'obbligo, il 15% e il 50%. Gli stessi limiti tornano in approvazione e nel quadro comparativo.</li>
         <li>«✓ Approva…» la rende vigente: i SAL successivi ne portano prezzi e numero. Le perizie possono essere più d'una.</li>
         <li>Gli atti — relazione, quadro comparativo, verbale ed elenco dei nuovi prezzi, atto di sottomissione — citano gli <b>importi contrattuali netti</b>; il quadro comparativo è a prezzi di elenco, e lo dice.</li>
       </ul>`,
@@ -158,18 +200,7 @@ export const LAVORO_GUIDE: GuideSection = {
       bodyHtml: `<ul>
         <li>«⚑ SAL finale…»: lo <b>stato finale</b> dei lavori. Non ha certificato di pagamento e non si arrotonda: il saldo si liquida con il CRE.</li>
         <li><b>Conto finale</b> (dalle stampe del SAL finale): riepilogo, stato finale, acconti, tempi, penale, svincolo della ritenuta, firme.</li>
-        <li>«＋ CRE…»: il <b>certificato di regolare esecuzione</b> e, nell'opera pubblica, la <b>relazione sul conto finale</b>. Il saldo comprende le ritenute trattenute sui certificati, ed è lo stesso in stato finale, conto finale, relazione e CRE.</li>
-        <li>Le <b>dichiarazioni di chiusura</b> (infortuni, danni, cessioni di credito, avvisi ai creditori) si scrivono una volta in «Contratto, tempi e pagamenti» e valgono per CRE e relazione.</li>
-      </ul>`,
-    },
-    {
-      id: 'documenti',
-      title: 'I documenti del lavoro',
-      bodyHtml: `<p><b>Documenti del lavoro</b> (albero, CANTIERE) raccoglie gli atti che si preparano da sé con i dati del lavoro. <b>Sono tutti facoltativi</b>: si preparano solo quando li chiedi, con <b>⎙ Anteprima</b> (stampa o PDF) o <b>W Word</b>, da ritoccare.</p>
-      <ul>
-        <li><b>Tempi</b>: verbale di consegna (e inizio, se nello stesso giorno), verbale di inizio se diverso, ogni sospensione e ripresa, ogni proroga, certificato di ultimazione. Le premesse ripercorrono la cronologia fino al giorno dell'atto, con i termini che ne risultano (giorni residui, nuovo termine, ultimazione in tempo utile o in ritardo).</li>
-        <li><b>Perizie</b>: per ciascuna, motivazione e atto di approvazione, poi relazione, quadro comparativo, verbale dei nuovi prezzi e (opera pubblica) atto di sottomissione.</li>
-        <li><b>Altri atti</b>: ordini di servizio, verbali di accertamento, relazioni al RUP.</li>
+        <li>«＋ CRE…»: la tappa del <b>certificato di regolare esecuzione</b>.Il certificato e gli altri atti si scrivono con il proprio programma di videoscrittura, con gli importi delle stampe di Quadra. Il saldo comprende le ritenute trattenute sui certificati, ed è lo stesso in stato finale, conto finale, relazione e CRE.</li>
       </ul>`,
     },
     {
@@ -188,7 +219,7 @@ export const LAVORO_GUIDE: GuideSection = {
       title: 'Le stampe',
       bodyHtml: `<ul>
         <li>Stanno sotto ogni tappa, nell'albero, e in «⎙ Stampa…» in testata. Un atto di una tappa non ancora chiusa esce segnato <b>BOZZA</b>.</li>
-        <li>Nell'anteprima, «Aa Opzioni» cambia foglio, margini, carattere e contenuto (descrizioni intere o accorciate, misure o solo quantità, raggruppamenti, riepiloghi, copertina, luogo, data e firme): il documento si rifà subito.</li>
+        <li>Nell'anteprima, «Aa Opzioni» cambia foglio, margini, carattere e contenuto (descrizioni intere o accorciate, misure o solo quantità, raggruppamenti, riepiloghi, copertina, luogo, data e firme): il documento si rifà subito. «⇩ Esporta» raccoglie tutte le uscite: stampa (anche <b>⌘P</b>), PDF e, per gli atti in testo, Word e OpenDocument.</li>
         <li>I PDF sono in PDF/A. Gli atti si salvano anche in <b>Word</b> o <b>OpenDocument</b>; SAL, registro e sommario anche in Excel.</li>
       </ul>`,
     },
@@ -202,11 +233,22 @@ export const LAVORO_GUIDE: GuideSection = {
       </ul>`,
     },
     {
+      id: 'tasti',
+      title: 'I tasti',
+      bodyHtml: `<ul>
+        <li><b>F1</b> apre la guida, su questa sezione · <b>B</b> mostra o nasconde la barra laterale · <b>T</b> tema chiaro o scuro.</li>
+        <li><b>Esc</b> chiude quello che è aperto sopra la pagina: l'anteprima di stampa, una finestra, un menu, la guida.</li>
+        <li>Nella griglia: <b>Esc</b> deseleziona le voci, <b>Canc</b> le elimina, <b>Alt+↑↓</b> le sposta, <b>⌘/Ctrl+A</b> le prende tutte, <b>⌘/Ctrl+C</b> e <b>⌘/Ctrl+V</b> copiano le voci con le misure.</li>
+        <li>Nelle misure: <b>Invio</b> o <b>Tab</b> campo accanto, <b>⇧Invio</b> indietro, <b>↑ ↓</b> stessa colonna, <b>Esc</b> annulla la cella; si scrivono anche formule, come <code>2x3,5</code> o <code>12+250+65</code>.</li>
+      </ul>`,
+    },
+    {
       id: 'domande',
       title: 'Domande frequenti',
       bodyHtml: `<details><summary>Ho scritto un dato e in una stampa non c'è.</summary><div>Ogni atto usa solo i dati che lo riguardano, e alcuni (RUP, CUP, CIG, riserve, DURC) solo nell'opera pubblica. Se un dato che serve manca, l'atto scrive «da completare» o «non indicato» e dice dove si scrive.</div></details>
       <details><summary>Perché il SAL finale non ha il certificato di pagamento?</summary><div>Perché il saldo dei lavori, ritenute comprese, si liquida con il CRE (o il collaudo), non con una rata.</div></details>
       <details><summary>I documenti del lavoro vanno compilati tutti?</summary><div>No. Sono facoltativi: Quadra li prepara solo se li chiedi, e nessuno blocca il resto del lavoro.</div></details>
+      <details><summary>Faccio solo il coordinatore della sicurezza: mi serve tutto il resto?</summary><div>No. Dalla pagina iniziale, «Coordino la sicurezza»: l'incarico diventa CSP e CSE e restano il computo dei costi della sicurezza, il cronoprogramma, il PSC, il fascicolo e i verbali del CSE.</div></details>
       <details><summary>Posso continuare in Quadra un lavoro iniziato con un altro programma?</summary><div>Sì: si importano il computo, la perizia e la contabilità in XPWE, ognuno nella sua tappa, e si confrontano i totali con «⇄ Confronta con un XPWE…».</div></details>`,
     },
   ],

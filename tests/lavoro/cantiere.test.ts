@@ -4,14 +4,15 @@ import {
   impostaContabilita, aggiungiSospensione, modificaSospensione, aggiungiGiorno, modificaGiorno, aggiungiAtto, verbaliDi,
   aggiungiRiserva, modificaRiserva, aggiungiLista, modificaLista, attiDi, alberoLavoro, datiContabilita, type Lavoro,
 } from '../../src/shared/lavoro'
-import { paginaGiornale, paginaVerbali, paginaRiserve, paginaEconomie, paginaScadenze, prospettoRiserveHTML } from '../../src/tools/lavoro/cantiere'
+import { paginaGiornale, paginaRiserve, paginaEconomie, paginaScadenze, prospettoRiserveHTML } from '../../src/tools/lavoro/cantiere'
 import { contabilitaMotore } from '../../src/tools/lavoro/motore-contabilita'
 import { giornaleHTML, verbaleHTML, listaEconomiaHTML } from '../../src/tools/contabilita/engine'
 
 /**
  * GLI ATTI DEL CANTIERE in «Lavoro»: giornale, verbali e ordini, riserve,
  * liste in economia, scadenziario. I verbali dei tempi nascono dai tempi
- * (niente doppioni); le stampe le fa il motore della Contabilità.
+ * (niente doppioni); le stampe le fa il motore della Contabilità. I verbali si
+ * preparano in Documenti, che li legge dallo stesso lavoro.
  */
 const D = '01/03/2026'
 
@@ -36,10 +37,7 @@ describe('i verbali: quelli dei tempi si ricavano, gli altri si scrivono', () =>
       ['consegna', '05/03/2026', 1, true], ['ordine', '10/03/2026', 1, false], ['ordine', '20/03/2026', 2, false],
       ['sospensione', '01/04/2026', 1, true], ['ripresa', '15/04/2026', 1, true],
     ])
-    const h = paginaVerbali(l)
-    expect(h).toContain('si scrivono una volta sola in «Contratto, tempi e pagamenti»')
-    expect(h).toContain("lvDocAtto(&#39;v-consegna&#39;,&#39;docx&#39;)")
-    expect(h).toContain('lvAttoNuovo(&#39;ordine&#39;)')
+    // la pagina dei verbali è in Documenti: tests/documenti/verbali-cantiere.test.ts
     // la stampa del motore
     const m = contabilitaMotore(l)!
     expect(verbaleHTML(m.appalto, m.verbali.find((x) => x.tipo === 'sospensione')!, m.partite)).toContain('sospensione')
@@ -101,7 +99,7 @@ describe('lo scadenziario e la sidebar', () => {
     expect(h).toContain('Scadenziario')
     expect(h).toMatch(/certificato/i)
     const sez = alberoLavoro(l).find((x) => x.id === 'cantiere')!
-    expect(sez.nodi.map((n) => n.etichetta)).toEqual(['Giornale dei lavori', 'Documenti del lavoro', 'Riserve', 'Liste in economia', 'Scadenziario', 'Registro degli atti'])
+    expect(sez.nodi.map((n) => n.etichetta)).toEqual(['Giornale dei lavori', 'Riserve', 'Liste in economia', 'Scadenziario', 'Registro degli atti'])
     expect(alberoLavoro(nuovoLavoro()).some((x) => x.id === 'cantiere')).toBe(false)
   })
 })

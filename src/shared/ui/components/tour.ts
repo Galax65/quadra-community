@@ -152,7 +152,7 @@ export function startTour(tour: Tour, opts: { onDone?: (skipped: boolean) => voi
   const reposition = () => { if (!finished) render() }
 
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') finish(true)
+    if (e.key === 'Escape') { e.preventDefault(); finish(true) }
     else if (e.key === 'Enter' || e.key === 'ArrowRight') goTo(nextValidIndex(i + 1, 1))
     else if (e.key === 'ArrowLeft') { const p = nextValidIndex(i - 1, -1); if (p !== -1) goTo(p) }
   }

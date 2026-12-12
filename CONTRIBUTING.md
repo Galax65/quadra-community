@@ -58,7 +58,7 @@ sono **artefatti di build, non sorgenti**, e sono gitignored — non vanno commi
 compaiono nel diff della tua PR. Si rigenerano in locale con `npm run build:web` quando vuoi
 provare le tue modifiche nell'app vera; la CI li ricostruisce da sé dai sorgenti a ogni PR
 (è quel passo che ti dice se hai rotto la build). Gli installer pronti stanno nelle
-[GitHub Releases](https://github.com/Galax65/quadra/releases).
+[GitHub Releases](https://github.com/Galax65/quadra-community/releases).
 
 ## Convenzioni di commit
 

@@ -1,16 +1,17 @@
 /**
  * LE PAGINE DEL CANTIERE — sezione CANTIERE della sidebar: giornale dei
- * lavori, verbali e ordini di servizio, riserve, liste in economia,
- * scadenziario. Modulo PURO: riceve il lavoro, restituisce HTML; ogni campo
- * salva da solo (comandi lvGio…, lvAtto…, lvRis…, lvEco… in main.ts). Le
- * stampe le fa il motore della Contabilità.
+ * lavori, riserve, liste in economia, scadenziario, registro degli atti. I
+ * verbali, gli ordini di servizio e gli altri atti del DL si preparano in
+ * Documenti (Docs/09-Documenti.md). Modulo PURO: riceve il lavoro, restituisce
+ * HTML; ogni campo salva da solo (comandi lvGio…, lvRis…, lvEco… in main.ts).
+ * Le stampe le fa il motore della Contabilità.
  */
 import { testataHtml } from '../../shared/griglia'
 import {
-  attiDi, verbaliDi, valoreLista, datiContabilita,
+  attiDi, valoreLista, datiContabilita,
   type Lavoro, type ListaEconomia, type Riserva,
 } from '../../shared/lavoro'
-import { statoRiserva, RISERVA_LABEL, VERBALE_LABEL, scadenze, SCADENZA_LABEL, riserveRegistroHTML } from '../contabilita/engine'
+import { statoRiserva, RISERVA_LABEL, scadenze, SCADENZA_LABEL, riserveRegistroHTML } from '../contabilita/engine'
 import { enteDi, kickerDi, headMetaDi, footerFieldsDi } from '../contabilita/engine/doc-common'
 import { renderDocPage } from '../../shared/doc/doc'
 import type { ContabilitaMotore } from './motore-contabilita'
@@ -28,12 +29,12 @@ const area = (cmd: string, id: string, campo: string, valore: string, righe = 3)
 const data = (cmd: string, id: string, campo: string, valore?: string): string => inp(cmd, id, campo, valore || '', 'placeholder="gg/mm/aaaa" class="lv-ct-data"')
 const bottone = (etichetta: string, onclick: string, titolo = '', stile = 'ghost'): string =>
   `<button class="ehb-btn ehb-btn--sm ehb-btn--${stile}" onclick="${esc(onclick)}"${titolo ? ` title="${esc(titolo)}"` : ''}>${esc(etichetta)}</button>`
-const togli = (onclick: string, titolo = 'Elimina'): string => `<button class="ehb-icon-btn" title="${esc(titolo)}" onclick="${esc(onclick)}">✕</button>`
+const togli = (onclick: string, titolo = 'Elimina'): string => `<button class="ehb-icon-btn ehb-icon-btn--danger" title="${esc(titolo)}" onclick="${esc(onclick)}">✕</button>`
 
 function pagina(titolo: string, sottotitolo: string, corpo: string, stampa?: { onclick: string; titolo: string }): string {
   return `<section class="lv-page lv-dati">
     ${testataHtml({ titolo, sottotitolo, pastiglie: [{ testo: 'cantiere', tono: 'fase' }], ...(stampa ? { stampa } : {}) })}
-    <div class="lv-body lv-dati__corpo">${corpo}</div>
+    <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">${corpo}</div>
   </section>`
 }
 
@@ -56,89 +57,6 @@ export function paginaGiornale(l: Lavoro): string {
       ${g.length ? `<table class="lv-ct-tab lv-ct-tab--larga"><thead><tr><th>Data</th><th>Meteo</th><th>Lavorazioni eseguite</th><th>Manodopera</th><th>Mezzi</th><th>Note e ordini</th><th></th></tr></thead><tbody>${righe}</tbody></table>` : '<p class="lv-nota">Il giornale è vuoto.</p>'}
       ${bottone('＋ Un giorno', 'lvGioNuovo()', 'Una riga nuova, con la data di oggi (o il giorno dopo l\'ultimo)')}
     </section>`, { onclick: 'lvGioStampa()', titolo: 'Il giornale dei lavori, con i richiami a SAL, verbali e riserve' })
-}
-
-/* ── I documenti del lavoro ─────────────────────────────────────────── */
-
-/**
- * I DOCUMENTI DEL LAVORO: verbali dei tempi, atti di perizia, altri atti del DL.
- * Tutti facoltativi: si preparano da sé con i dati del lavoro, solo quando li si
- * chiede, in anteprima o in Word da ritoccare. I campi vuoti restano sull'atto
- * come spazi da completare. Nel lavoro privato restano gli atti che servono
- * anche fra privati: niente RUP, aggiudicazione, atto di sottomissione.
- */
-export function paginaVerbali(l: Lavoro): string {
-  const dc = datiContabilita(l)
-  const pub = !dc.privato
-  const v = verbaliDi(l)
-  const libero = (id: string) => attiDi(l).liberi.find((x) => x.id === id)
-  const doc = (anteprima: string, word: string): string => `<span class="lv-atto__az">${bottone('⎙ Anteprima', anteprima, 'Anteprima, stampa o PDF')}${bottone('W Word', word, 'In Word (.docx), da ritoccare')}</span>`
-  const titoloDi = (x: (typeof v)[number]): string => `${VERBALE_LABEL[x.tipo]}${x.numero && (x.tipo === 'ordine' || x.tipo === 'accertamento' || x.tipo === 'sospensione' || x.tipo === 'ripresa' || x.tipo === 'proroga') ? ` n. ${x.numero}` : ''}`
-
-  // i verbali dei tempi: si ricavano da «Contratto, tempi e pagamenti», qui si completano
-  const tempiV = v.filter((x) => x.ricavato)
-  const schedaTempi = (x: (typeof v)[number]): string => {
-    const sosp = x.tipo === 'sospensione' ? dc.sospensioni.find((s) => `v-sosp-${s.id}` === x.id) : undefined
-    const prg = x.tipo === 'proroga' ? dc.proroghe.find((p) => `v-prg-${p.id}` === x.id) : undefined
-    return `<div class="lv-atto">
-      <div class="lv-atto__t"><b>${esc(titoloDi(x))}</b><span class="lv-nota">del ${esc(x.data || '—')}${x.giorniProroga ? ` · ${x.giorniProroga} giorni` : ''}</span>
-        ${doc(`lvDocAtto(${q(x.id)})`, `lvDocAtto(${q(x.id)},'docx')`)}</div>
-      ${sosp ? `<p class="lv-nota">Causa: ${sosp.motivo ? `«i lavori non possono proseguire a regola d'arte <b>${esc(sosp.motivo)}</b>»` : '<b>non scritta</b>'} — si scrive nei tempi, in «Contratto, tempi e pagamenti».</p>
-        <div class="lv-righe">
-          <label class="lv-f lv-f--spunta"><input type="checkbox"${sosp.parziale ? ' checked' : ''} onchange="lvSosp(${q(sosp.id)},'parziale',this.checked?'1':'')"><span>Sospensione parziale</span></label>
-          ${sosp.parziale ? `<label class="lv-f"><span>Lavorazioni sospese</span>${inp('lvSosp', sosp.id, 'lavorazioniSospese', sosp.lavorazioniSospese || '')}</label>` : ''}
-        </div>
-        <label class="lv-f"><span>Stato dei lavori al momento della sospensione (facoltativo)</span>${area('lvSosp', sosp.id, 'statoLavori', sosp.statoLavori || '', 2)}</label>
-        <label class="lv-f"><span>Cautele adottate (facoltativo)</span>${area('lvSosp', sosp.id, 'cautele', sosp.cautele || '', 2)}</label>` : ''}
-      ${prg ? `<label class="lv-f"><span>Concessa con (facoltativo)</span>${inp('lvProroga', prg.id, 'atto', prg.atto || '', `placeholder="${pub ? 'nota del RUP prot. n. …' : 'lettera del committente del …'}"`)}</label>` : ''}
-    </div>`
-  }
-
-  // le perizie: relazione, quadro comparativo, nuovi prezzi, atto di sottomissione
-  const perizie = l.revisioni.filter((r) => r.tipo === 'perizia').sort((a, b) => a.ordine - b.ordine)
-  const attiPerizia: [string, string][] = [['perizia', 'Relazione di perizia'], ['quadro-comparativo', 'Quadro comparativo'], ['verbale-np', 'Verbale di concordamento dei nuovi prezzi'], ...(pub ? [['atto-sottomissione', 'Atto di sottomissione'] as [string, string]] : [])]
-  const schedaPerizia = (r: (typeof perizie)[number], i: number): string => `<div class="lv-atto">
-      <div class="lv-atto__t"><b>Perizia di variante n. ${i + 1}</b><span class="lv-nota">${esc(r.nome || '')}${r.data ? ` · ${esc(r.data)}` : ''}${r.stato === 'chiusa' ? ' · approvata' : ' · in bozza'}</span></div>
-      <label class="lv-f"><span>Motivazione della variante</span>${area('lvPz', r.id, 'motivazione', r.motivazione || '', 3)}</label>
-      <label class="lv-f"><span>Approvata con (facoltativo)</span>${inp('lvPz', r.id, 'attoApprovazione', r.attoApprovazione || '', 'placeholder="determinazione n. … del …"')}</label>
-      ${attiPerizia.map(([t, n]) => `<div class="lv-atto__t"><span>${esc(n)}</span>${doc(`lvDocPerizia(${q(r.id)},'${t}')`, `lvDocPerizia(${q(r.id)},'${t}','docx')`)}</div>`).join('')}
-    </div>`
-
-  const altri = v.filter((x) => !x.ricavato).map((x) => {
-    const a = libero(x.id)
-    return `<div class="lv-atto">
-      <div class="lv-atto__t"><b>${esc(titoloDi(x))}</b>${doc(`lvDocAtto(${q(x.id)})`, `lvDocAtto(${q(x.id)},'docx')`)}${a ? togli(`lvAttoTogli(${q(x.id)})`, "Elimina l'atto") : ''}</div>
-      ${a ? `<div class="lv-righe">
-          <label class="lv-f"><span>Data</span>${data('lvAtto', a.id, 'data', a.data)}</label>
-          <label class="lv-f"><span>Oggetto</span>${inp('lvAtto', a.id, 'oggetto', a.oggetto || '')}</label>
-        </div>
-        <label class="lv-f"><span>Testo</span>${area('lvAtto', a.id, 'testo', a.testo || '', 4)}</label>` : ''}
-    </div>`
-  }).join('')
-
-  const nDoc = v.length + perizie.length * attiPerizia.length
-  return pagina('Documenti del lavoro', `${nDoc} document${nDoc === 1 ? 'o' : 'i'}${pub ? '' : ' · lavoro privato'}`, `
-    <section class="lv-ct">
-      <p class="lv-nota">Ogni documento è facoltativo e si prepara da sé con i dati del lavoro: date, termini, importi e parti. Si apre in anteprima (stampa o PDF) o si salva in Word da ritoccare. Quello che manca resta sull'atto come spazio da completare.${pub ? '' : ' Lavoro privato: solo gli atti che servono fra privati, senza RUP, aggiudicazione né atto di sottomissione.'}</p>
-
-      <p class="lv-nota">Le parti (rappresentante e sede dell'impresa${pub ? ', ufficio del RUP, approvazione del progetto, aggiudicazione' : ''}) si scrivono una volta nei <a href="#" onclick="lvApri('dati');return false">Dati del lavoro</a>; le date in «Contratto, tempi e pagamenti». Qui si preparano gli atti.</p>
-
-      <h3>Consegna, sospensioni, proroghe, ultimazione</h3>
-      <p class="lv-nota">Le date si scrivono una volta sola in «Contratto, tempi e pagamenti»: qui ogni verbale le ripercorre, con i termini che ne risultano. Le sospensioni e le proroghe possono essere più d'una.</p>
-      <div class="lv-righe">${bottone('Contratto, tempi e pagamenti →', "lvApri('contabilita')", 'Consegna, sospensioni, proroghe, ultimazione')}</div>
-      ${tempiV.length ? tempiV.map(schedaTempi).join('') : '<p class="lv-nota">Ancora nessuna data: scrivi la consegna nei tempi del lavoro.</p>'}
-
-      <h3>Perizie di variante</h3>
-      ${perizie.length ? perizie.map(schedaPerizia).join('') : '<p class="lv-nota">Nessuna perizia. Si apre dalla sezione CONTABILITÀ, e i suoi atti compaiono qui.</p>'}
-
-      <h3>Ordini di servizio e altri atti</h3>
-      <div class="lv-righe">
-        ${bottone('＋ Ordine di servizio', "lvAttoNuovo('ordine')")}
-        ${bottone('＋ Verbale di accertamento', "lvAttoNuovo('accertamento')")}
-        ${pub ? bottone('＋ Relazione al RUP', "lvAttoNuovo('relazioneRup')") : ''}
-      </div>
-      ${altri || '<p class="lv-nota">Ancora nessun atto.</p>'}
-    </section>`)
 }
 
 /* ── Le riserve ───────────────────────────────────────────────────────── */
@@ -211,7 +129,7 @@ export function paginaEconomie(l: Lavoro): string {
     const chiuso = x.salNumero != null && l.avanzamenti.some((a) => a.n === x.salNumero && a.stato === 'emesso' && a.tipo !== 'cre')
     return `<div class="lv-atto">
       <div class="lv-atto__t"><b>Lista n. ${x.numero}</b>${chiuso ? '<span class="lv-chip">🔒 nel SAL emesso</span>' : ''}<span class="lv-chip">${eur(v.totale)}</span>
-        <span class="lv-atto__az">${bottone('⎙', `lvEcoStampa(${q(x.id)})`, 'Anteprima e stampa della lista')}${chiuso ? '' : togli(`lvEcoTogli(${q(x.id)})`, 'Elimina la lista')}</span></div>
+        <span class="lv-atto__az">${bottone('⎙', `lvEcoStampa(${q(x.id)})`, 'Anteprima della lista: da lì si stampa o si esporta')}${chiuso ? '' : togli(`lvEcoTogli(${q(x.id)})`, 'Elimina la lista')}</span></div>
       <div class="lv-righe">
         <label class="lv-f"><span>Settimana del</span>${chiuso ? esc(x.data) : data('lvEco', x.id, 'data', x.data)}</label>
         <label class="lv-f"><span>SAL di competenza</span>${chiuso ? `SAL n. ${x.salNumero}` : SAL_LISTA(l, x)}</label>

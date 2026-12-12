@@ -9,7 +9,7 @@
      unici (tutto inlinato) e pdf.js/JSZip usano eval al proprio interno; la via
      d'esecuzione JS dei PDF ostili è chiusa alla fonte con isEvalSupported:false. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' file: blob: 'unsafe-inline' 'unsafe-eval'; style-src 'self' file: data: 'unsafe-inline'; img-src 'self' file: data: blob:; font-src 'self' file: data:; connect-src 'self' file: data: blob:; worker-src 'self' file: blob:; frame-src 'self' file: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Quadra</title>
+<title>Quadra — lavori pubblici e privati</title>
 <link href="vendor/fonts.css" rel="stylesheet">
 <!-- Design system condiviso (STEP 8): token + libreria componenti, poi gli stili propri dell'hub. -->
 <link rel="stylesheet" href="../shared/ui/tokens.css">
@@ -26,7 +26,7 @@
         <div id="brand-mark" onclick="goHome()" title="Home"><svg class="ehb-mark-svg" viewBox="40 40 920 920" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M230 80H650A150 150 0 0 1 800 230V650A150 150 0 0 1 650 800H230A150 150 0 0 1 80 650V230A150 150 0 0 1 230 80ZM240 185A55 55 0 0 0 185 240V640A55 55 0 0 0 240 695H640A55 55 0 0 0 695 640V240A55 55 0 0 0 640 185ZM424 185H456V695H424ZM185 424H695V456H185ZM692.4 607.6L892.4 807.6L807.6 892.4L607.6 692.4Z" fill="currentColor"/><circle cx="862" cy="862" r="88" fill="#e5484d"/></svg></div>
         <div id="brand-txt" onclick="goHome()" title="Home">
           <div id="brand-name">Quadra</div>
-          <div id="brand-sub">Computo e contabilità</div>
+          <div id="brand-sub">Lavori pubblici e privati</div>
         </div>
       </div>
       <button id="brand-toggle" onclick="toggleSidebar()" title="Apri / chiudi menu (B)">
@@ -48,6 +48,10 @@
     <!-- LA CATENA DELLE REVISIONI: la cronologia del lavoro in un colpo
          d'occhio — PFTE, esecutivo, contratto, SAL, perizie — divisa per
          capitoli. Compare quando un lavoro c'è; vedi src/shared/revisioni.ts -->
+    <!-- I DATI DEL LAVORO: sempre qui, sopra l'albero e uguali da ogni strumento
+         (src/hub/ui/revisioni-nav.js, renderDatiLavoro). -->
+    <div id="dati-lavoro"></div>
+
     <div class="nav-label" id="rev-label" hidden><span>Lavoro</span>
       <span class="rev-tools"><button type="button" onclick="espandiRami(true)" title="Apri tutto: le sezioni e i documenti di ogni tappa">⊞</button><button type="button" onclick="espandiRami(false)" title="Chiudi: prima i documenti, poi le sezioni">⊟</button></span>
       <span class="count" id="rev-count">0</span></div>
@@ -149,7 +153,7 @@
           <div class="wlc-mark"><svg class="ehb-mark-svg" viewBox="40 40 920 920" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M230 80H650A150 150 0 0 1 800 230V650A150 150 0 0 1 650 800H230A150 150 0 0 1 80 650V230A150 150 0 0 1 230 80ZM240 185A55 55 0 0 0 185 240V640A55 55 0 0 0 240 695H640A55 55 0 0 0 695 640V240A55 55 0 0 0 640 185ZM424 185H456V695H424ZM185 424H695V456H185ZM692.4 607.6L892.4 807.6L807.6 892.4L607.6 692.4Z" fill="currentColor"/><circle cx="862" cy="862" r="88" fill="#e5484d"/></svg></div>
           <div class="wlc-titles">
             <div class="wlc-h1">Quadra</div>
-            <div class="wlc-h2">Computo e contabilità lavori</div>
+            <div class="wlc-h2">Lavori pubblici e privati — dal computo all'agibilità</div>
           </div>
         </div>
 
@@ -195,7 +199,7 @@
           <button class="cl-close" onclick="closeBackup()" title="Chiudi (Esc)">✕</button>
         </div>
         <div class="cl-body">
-          <p>Qui salvi quello che lo studio ha costruito mentre lavorava e che non sta dentro un singolo progetto: le voci composte con le loro <b>Analisi Prezzi</b>, i modelli di struttura (categorie e WBS), i <b>dati dello studio</b> per le intestazioni e i <b>prezzari importati</b>. I lavori no: stanno nei loro file <code>.quadra</code>, che si copiano come qualunque file.</p>
+          <p>Qui salvi quello che lo studio ha costruito mentre lavorava e che non sta dentro un singolo progetto: le voci composte con le loro <b>Analisi Prezzi</b>, i modelli di struttura (categorie e WBS), i <b>dati dello studio</b> per le intestazioni e i <b>prezzari importati</b>. I lavori no: stanno nei loro file <code>.quadra</code>, che si copiano come qualunque file. Utenti e impostazioni del programma neppure: li salva l'amministratore da <b>Amministrazione › Configurazione</b>.</p>
           <p class="bk-warn" id="bk-warn">Questi dati stanno <b>solo su questo computer</b>, perché per ora non c'è un server aziendale che li tenga insieme per tutti. Finché non ci sarà, il backup è il modo per passarli a un collega, spostarli su un altro PC o non perderli.</p>
           <div id="bk-list" class="bk-list"><!-- inventario, via JS --></div>
           <div class="bk-acts">

@@ -257,7 +257,7 @@ export function openGuide(opts: { focusSection?: string } = {}): void {
   backdrop.appendChild(panel)
   backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeGuide() })
 
-  onKeyGlobal = (e: KeyboardEvent) => { if (e.key === 'Escape') closeGuide() }
+  onKeyGlobal = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); closeGuide() } }
   document.addEventListener('keydown', onKeyGlobal)
 
   // Scroll-spy: evidenzia nell'indice il capitolo attualmente in testa, e

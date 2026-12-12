@@ -3,7 +3,7 @@
    Legge/scrive DIRETTAMENTE le stesse chiavi localStorage dell'hub (stesso
    iframe sandboxed con allow-same-origin ⇒ storage condiviso col padre),
    tramite gli STESSI moduli puri usati dall'hub — niente duplicazione. */
-import { sendToHub, onHubMessage, bindThemeShortcut } from '../../shared'
+import { sendToHub, onHubMessage, bindThemeShortcut, escDalHub } from '../../shared'
 import { APP_REGISTRY } from '../../hub/data/registry'
 import { normalizeUsers, usersOfCompany, usersWithoutCompany, findUser, makeUser } from '../../hub/data/users'
 import { findCompany, companyLogoHtml, CHIAVE_AZIENDA, aziendaSalvata, studio, recapitiAzienda } from '../../hub/data/companies'
@@ -50,6 +50,7 @@ function toggleTheme() {
 }
 onHubMessage(m => {
   if (m.type === 'hub:set-theme') applyTheme(m.theme)
+  if (m.type === 'hub:esc') escDalHub()
 })
 
 /* ── Toast minimale ── */

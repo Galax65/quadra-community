@@ -3,6 +3,8 @@ import { toolGlyphSvgById } from '../../shared/ui/glyphs'
 export const LOGO_MAP = {
   // Lavoro usa il segno del computo: è da lì che un lavoro comincia
   lavoro: { tool: 'computo', mod: '' },
+  // Documenti: il foglio con l'orecchia, nel colore degli atti
+  documenti: { tool: 'documenti', mod: '' },
   amministrazione: { tool: 'amministrazione', mod: '' },
 };
 export function logoHTML(app, cls) {

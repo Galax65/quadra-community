@@ -16,6 +16,9 @@ describe('impostazioni di stampa', () => {
     const css = stileStampaCSS({ formato: 'A3', orientamento: 'orizzontale', margini: { sopra: 20, destra: 25, sotto: 18, sinistra: 30 } })
     expect(css).toContain('size:A3 landscape')
     expect(css).toContain('margin:20mm 25mm 18mm 30mm')
+    // in stampa i margini li fa la pagina: il rientro del corpo è solo per l'anteprima a schermo
+    expect(css).toMatch(/@media screen \{ body \{ padding:20mm 25mm 0 30mm; \} \}/)
+    expect(css.replace(/@media screen \{[^\n]*\n?/, '')).not.toMatch(/padding/)
   })
   it('il corpo del testo scala anche le tabelle', () => {
     const css = stileStampaCSS({ corpo: 12 })

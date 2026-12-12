@@ -34,41 +34,75 @@ function salva(v: string, px: number | null): void {
 
 let attivo = false
 
+/** I limiti di una maniglia (px): quelli che dice, o 40–1200. */
+function limiti(m: HTMLElement): { min: number; max: number } {
+  return { min: Number(m.dataset.min) || 40, max: Number(m.dataset.max) || 1200 }
+}
+
+/**
+ * La larghezza salvata, dentro i limiti della sua maniglia (se nel documento ce
+ * n'è una): una larghezza fuori misura — scritta da una versione con limiti
+ * diversi, o a mano — non deve lasciare la barra dove non si riprende più.
+ */
+export function larghezzaValida(px: number, m: { min: number; max: number } | null): number | null {
+  if (!Number.isFinite(px)) return null
+  return m ? Math.max(m.min, Math.min(m.max, px)) : px
+}
+
 /** Riprende le larghezze salvate e rende vive le maniglie del documento (una volta sola). */
 export function abilitaRidimensionamento(doc: Document = document): void {
   const root = doc.documentElement
-  for (const [v, px] of Object.entries(salvate())) if (v.startsWith('--')) root.style.setProperty(v, `${px}px`)
+  for (const [v, px] of Object.entries(salvate())) {
+    if (!v.startsWith('--')) continue
+    const m = doc.querySelector<HTMLElement>(`[data-ridimensiona="${v}"]`)
+    const w = larghezzaValida(Number(px), m ? limiti(m) : null)
+    if (w == null) { salva(v, null); continue }
+    root.style.setProperty(v, `${Math.round(w)}px`)
+    if (w !== px) salva(v, w)
+  }
   if (attivo) return
   attivo = true
 
-  doc.addEventListener('mousedown', (ev) => {
+  /*
+   * Si trascina con i POINTER EVENT e la cattura del puntatore: allargando la
+   * barra laterale il puntatore passa sopra il riquadro del tool (un iframe),
+   * che con i mousemove del documento si prendeva gli eventi — la barra, una
+   * volta stretta, non si allargava più e il rilascio andava perso. Con la
+   * cattura gli eventi restano alla maniglia; in più, finché si trascina, i
+   * riquadri non prendono il puntatore (body.is-ridimensiona, components.css).
+   */
+  doc.addEventListener('pointerdown', (ev) => {
     const m = (ev.target as HTMLElement | null)?.closest?.('[data-ridimensiona]') as HTMLElement | null
     if (!m || ev.button !== 0) return
     ev.preventDefault(); ev.stopPropagation()
     const v = m.dataset.ridimensiona!
     const sinistra = m.dataset.lato === 'sinistra'
-    const min = Number(m.dataset.min) || 40
-    const max = Number(m.dataset.max) || 1200
+    const { min, max } = limiti(m)
     const bersaglio = m.parentElement as HTMLElement
     const x0 = ev.clientX
     // la larghezza da cui si parte è quella che la regola CSS misura: senza il margine interno se il box è «content-box» (le celle)
     const cs = getComputedStyle(bersaglio)
     const w0 = cs.boxSizing === 'border-box' ? bersaglio.getBoundingClientRect().width : (parseFloat(cs.width) || bersaglio.getBoundingClientRect().width)
     let w = w0
+    try { m.setPointerCapture(ev.pointerId) } catch { /* senza cattura restano gli ascoltatori sul documento */ }
     doc.body.classList.add('is-ridimensiona')
-    const muovi = (e: MouseEvent): void => {
+    const muovi = (e: PointerEvent): void => {
       const d = (e.clientX - x0) * (sinistra ? -1 : 1)
       w = Math.max(min, Math.min(max, w0 + d))
       root.style.setProperty(v, `${Math.round(w)}px`)
     }
     const fine = (): void => {
-      doc.removeEventListener('mousemove', muovi)
-      doc.removeEventListener('mouseup', fine)
+      doc.removeEventListener('pointermove', muovi)
+      doc.removeEventListener('pointerup', fine)
+      doc.removeEventListener('pointercancel', fine)
+      m.removeEventListener('lostpointercapture', fine)
       doc.body.classList.remove('is-ridimensiona')
       salva(v, w)
     }
-    doc.addEventListener('mousemove', muovi)
-    doc.addEventListener('mouseup', fine)
+    doc.addEventListener('pointermove', muovi)
+    doc.addEventListener('pointerup', fine)
+    doc.addEventListener('pointercancel', fine)
+    m.addEventListener('lostpointercapture', fine)
   }, true)
 
   // doppio clic: la larghezza di partenza

@@ -9,7 +9,7 @@
 import { describe, it, expect } from 'vitest'
 import { nuovoLavoro, nuovoComputo, aggiungiArticolo, aggiungiVoce, chiudi, promuoviAContratto, impostaContabilita, type Lavoro } from '../../src/shared/lavoro'
 import { alberoLavoro } from '../../src/shared/lavoro/albero'
-import { paginaDati } from '../../src/tools/lavoro/dati-pagina'
+import { paginaDati, paginaTecnico, PAGINE_DATI } from '../../src/tools/lavoro/dati-pagina'
 import { paginaContabilita } from '../../src/tools/lavoro/contabilita'
 import { creHTML, relazioneFinaleHTML, salHTML, verbaleHTML } from '../../src/tools/contabilita/engine'
 import type { Appalto, Partita, Sal, Verbale } from '../../src/tools/contabilita/engine/types'
@@ -26,23 +26,42 @@ function inVigore(privato: boolean): Lavoro {
 const testo = (h: string): string => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
 describe('la scelta pubblico / privato', () => {
-  it('sta in testa ai Dati del lavoro, e nel privato toglie CUP, CIG e RUP', () => {
+  it('sta in testa ai Dati generali, e nel privato toglie CUP, CIG, RUP e gli atti a monte', () => {
     const pub = paginaDati(inVigore(false)), priv = paginaDati(inVigore(true))
     expect(pub).toContain('Opera pubblica o privata')
-    expect(pub).toContain('name="cup"')
-    expect(pub).toContain('name="ufficioRup"')
-    expect(priv).not.toContain('name="cup"')
-    expect(priv).not.toContain('name="rup"')
-    expect(priv).not.toContain('name="aggiudicazione"')
-    expect(priv).toContain('name="rappresentante"')
+    expect(pub).toContain('data-k="dato:cup"')
+    expect(priv).not.toContain('data-k="dato:cup"')
+    expect(priv).not.toContain('data-k="dato:rup"')
+    // le parti e gli atti a monte sono nella stessa pagina: il privato non ha RUP né aggiudicazione
+    expect(pub).toContain('data-k="ct:ufficioRup"')
+    expect(priv).not.toContain('data-k="ct:ufficioRup"')
+    expect(priv).not.toContain('data-k="ct:aggiudicazione"')
+    expect(priv).toContain('data-k="ct:rappresentante"')
   })
+
+  it('i dati del lavoro sono una pagina sola a tre schede: dati generali, tecnico, contratto tempi e pagamenti', () => {
+    const l = inVigore(false)
+    const pagine = [paginaDati(l), paginaTecnico({ nome: 'Mario Prova' }), paginaContabilita(l, '01/06/2026')]
+    for (const h of pagine) {
+      expect(h).toContain('Dati del lavoro')
+      // ogni scheda porta le altre due: si passa dall'una all'altra senza uscire
+      for (const k of ["lvApri('dati')", "lvApri('pagina:tecnico')", "lvApri('contabilita')"]) expect(h).toContain(k)
+      expect(h.match(/is-on/g)?.length).toBe(1)
+    }
+    expect(PAGINE_DATI).toEqual(['§dati', '§tecnico', '§contabilita'])
+    expect(pagine[1]).toContain('value="Mario Prova"')
+    expect(pagine[1]).toContain('lvTecnico(&#39;codiceFiscale&#39;,this.value)')
+  })
+
   it('la pagina del contratto non ha più la spunta, e nel privato niente parti del Codice', () => {
     const priv = paginaContabilita(inVigore(true), '01/06/2026')
     expect(priv).not.toContain("lvCt('privato'")
     expect(priv).not.toContain('revisione dei prezzi (art. 60)')
     expect(priv).not.toContain('Accordo quadro')
     expect(priv).not.toContain('DURC')
-    expect(priv).toContain('Dichiarazioni di chiusura')
+    // le dichiarazioni di chiusura si scrivono in Documenti: qui resta il rimando
+    expect(priv).not.toContain("lvCt('infortuni'")
+    expect(priv).toContain('lvDocumenti()')
     expect(paginaContabilita(inVigore(false), '01/06/2026')).toContain('Accordo quadro')
   })
   it('nel privato il cantiere non ha riserve né scadenziario di legge', () => {
@@ -50,7 +69,8 @@ describe('la scelta pubblico / privato', () => {
     expect(et(inVigore(false))).toContain('Riserve')
     expect(et(inVigore(true))).not.toContain('Riserve')
     expect(et(inVigore(true))).not.toContain('Scadenziario')
-    expect(et(inVigore(true))).toContain('Documenti del lavoro')
+    // i verbali sono in Documenti, nel pubblico come nel privato
+    expect(et(inVigore(true))).not.toContain('Documenti del lavoro')
   })
 })
 
@@ -79,5 +99,20 @@ describe('gli atti nel privato e le dichiarazioni di chiusura', () => {
     expect(testo(relazioneFinaleHTML(scritto, P, S, [], '', V))).toContain('Infortuni in corso di lavoro: nessuno.')
     // il CRE non dichiara più da solo fatti che nessuno ha scritto
     expect(testo(creHTML(vuoto, P, S, V))).not.toContain('non si sono verificati infortuni')
+  })
+})
+
+describe('la revisione dei prezzi nella pagina del contratto', () => {
+  it('la tabella degli indici, l\'ISmo dalla tabella e le somme del quadro con l\'avviso all\'80%', () => {
+    const l = impostaContabilita(inVigore(false), { revisioneAttiva: true, meseAggiudicazione: '02/2026', indiciMensili: { '2026-02': 104.2, '2026-03': 105 } })
+    const riga = { numero: 1, data: '31/03/2026', indice: 105, daTabella: true, periodo: 'marzo 2026', variazionePct: 0.77, base: 900, importo: 850 }
+    const h = paginaContabilita(l, '01/06/2026', [riga], { accantonate: 1000, imprevisti: 0, totale: 1000, fonte: 'computo rev.00' })
+    expect(h).toContain('lvCtIndici(this.value)')
+    expect(h).toContain('02/2026\t104,2')
+    expect(h).toContain('104,2 dalla tabella')
+    expect(h).toContain('dalla tabella')
+    expect(testo(h)).toContain("Raggiunto l'80%")
+    // senza somme nel quadro: lo si dice
+    expect(testo(paginaContabilita(l, '01/06/2026', [riga], { accantonate: 0, imprevisti: 0, totale: 0, fonte: 'computo rev.00' }))).toContain('non ha somme per la revisione')
   })
 })

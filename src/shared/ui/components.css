@@ -121,6 +121,9 @@
 .ehb-icon-btn:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .ehb-icon-btn:active { transform: scale(.94); }
 .ehb-icon-btn:disabled { opacity: .45; cursor: not-allowed; }
+/* Togliere: neutro a riposo come .ehb-btn--danger, rosso in hover (non verde: non conferma niente). */
+.ehb-icon-btn--danger { background: transparent; border-color: var(--line2); color: var(--muted); }
+.ehb-icon-btn--danger:hover:not(:disabled) { background: var(--panel2); border-color: color-mix(in srgb, var(--bad) 55%, transparent); color: var(--bad); }
 /* Import che si "arma" quando la sorgente ha pubblicato, con badge conteggio. */
 .ehb-btn.is-ready { border-color: color-mix(in srgb, var(--accent) 50%, transparent); color: var(--accent); }
 .ehb-btn__count {
@@ -225,7 +228,12 @@
 
 /* ── Campi (input / select / textarea) ───────────────────────────────────── */
 .ehb-input, .ehb-select {
+  /* larga quanto il suo posto, bordo e padding compresi: nei tool non c'è il reset
+     globale dell'hub, e senza questo la casella sborda di ~26px dal suo riquadro */
+  box-sizing: border-box;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   font: 450 var(--fs-base)/1.3 var(--sans);
   color: var(--text);
   background: var(--panel2);
@@ -541,9 +549,13 @@
 .ehb-barra__r2::-webkit-scrollbar { display: none; }
 .ehb-barra__r2 > .ehb-btn, .ehb-barra__r2 > .ehb-barra__g { flex: none; }
 @container barra (max-width: 900px) {
-  .ehb-seg__lab, .ehb-barra__r1 .ehb-btn .ehb-barra__t { display: none; }
+  .ehb-seg__lab { display: none; }
 }
-@container azioni (max-width: 1120px) {
+/* i comandi della prima riga (solo voci, chiudi i rami) tengono il nome finché c'è posto: un segno solo non dice niente */
+@container barra (max-width: 560px) {
+  .ehb-barra__r1 .ehb-btn .ehb-barra__t { display: none; }
+}
+@container azioni (max-width: 620px) {
   .ehb-barra__g--dati .ehb-barra__t, .ehb-barra__g--strumenti .ehb-barra__t { display: none; }
 }
 @container azioni (max-width: 900px) {
@@ -684,6 +696,9 @@
 /* le pagine del PDF disegnate da pdf.js (anteprima-pdf.ts): una colonna di fogli */
 .ehb-anteprima__pagine { overflow: auto; display: flex; flex-direction: column; align-items: safe center; gap: 16px; padding: 24px; outline: none; }
 .ehb-anteprima__pagina { flex: 0 0 auto; max-width: 100%; height: auto; background: #fff; box-shadow: var(--shadow-md); }
+.ehb-anteprima__pagine.is-zoom .ehb-anteprima__pagina { max-width: none; }
+.ehb-anteprima__zoom { display: flex; align-items: center; gap: 2px; margin-right: 6px; }
+.ehb-anteprima__zoom [data-az="zoom-adatta"] { min-width: 54px; font-variant-numeric: tabular-nums; }
 .ehb-anteprima__pdfa { margin-left: 4px; }
 .ehb-anteprima__aspetto { flex: 0 0 280px; overflow: auto; padding: 12px 14px 20px; border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; gap: 8px; }
 .ehb-anteprima__aspetto[hidden] { display: none; }
@@ -777,19 +792,22 @@
    designazione prende tutto il resto e va a capo (non spinge più i numeri
    fuori dalla pagina). */
 .ehb-gr { table-layout: fixed; }
+/* sotto questa larghezza (pannello dei prezzi aperto, finestra stretta) la tabella scorre di
+   lato invece di stringere la designazione a poche lettere: i numeri restano dove sono */
+.ehb-gr { min-width: 700px; }
 .ehb-gr > thead th, .ehb-gr > tbody > tr > td { padding-left: 4px; padding-right: 4px; }
 .ehb-gr > thead th.ehb-gr-h--sel { width: 40px; }
-.ehb-gr > thead th.ehb-gr-h--codice { width: var(--gr-w-codice, 104px); }
+.ehb-gr > thead th.ehb-gr-h--codice { width: var(--gr-w-codice, var(--gr-d-codice, 104px)); }
 .ehb-gr > thead th.ehb-gr-h--designazione { width: auto; }
 .ehb-gr > thead th.ehb-gr-h--confronto { width: var(--gr-w-confronto, 84px); }
-.ehb-gr > thead th.ehb-gr-h--quantita { width: var(--gr-w-quantita, 80px); }
-.ehb-gr > thead th.ehb-gr-h--prezzo { width: var(--gr-w-prezzo, 76px); }
-.ehb-gr > thead th.ehb-gr-h--importo { width: var(--gr-w-importo, 88px); }
+.ehb-gr > thead th.ehb-gr-h--quantita { width: var(--gr-w-quantita, var(--gr-d-quantita, 80px)); }
+.ehb-gr > thead th.ehb-gr-h--prezzo { width: var(--gr-w-prezzo, var(--gr-d-prezzo, 76px)); }
+.ehb-gr > thead th.ehb-gr-h--importo { width: var(--gr-w-importo, var(--gr-d-importo, 88px)); }
 .ehb-gr > thead th.ehb-gr-h--differenza { width: var(--gr-w-differenza, 88px); }
-.ehb-gr > thead th.ehb-gr-h--parti { width: var(--gr-w-parti, 56px); }
-.ehb-gr > thead th.ehb-gr-h--lung { width: var(--gr-w-lung, 56px); }
-.ehb-gr > thead th.ehb-gr-h--larg { width: var(--gr-w-larg, 56px); }
-.ehb-gr > thead th.ehb-gr-h--alt { width: var(--gr-w-alt, 56px); }
+.ehb-gr > thead th.ehb-gr-h--parti { width: var(--gr-w-parti, var(--gr-d-parti, 56px)); }
+.ehb-gr > thead th.ehb-gr-h--lung { width: var(--gr-w-lung, var(--gr-d-lung, 56px)); }
+.ehb-gr > thead th.ehb-gr-h--larg { width: var(--gr-w-larg, var(--gr-d-larg, 56px)); }
+.ehb-gr > thead th.ehb-gr-h--alt { width: var(--gr-w-alt, var(--gr-d-alt, 56px)); }
 
 /* ── Larghezze a misura (ridimensiona.ts): la maniglia sul bordo, si trascina ── */
 .ehb-ridim { position: absolute; top: 0; bottom: 0; width: 7px; z-index: 5; cursor: col-resize; touch-action: none; }
@@ -798,6 +816,8 @@
 .ehb-ridim::after { content: ''; position: absolute; top: 20%; bottom: 20%; left: 3px; width: 1px; background: transparent; transition: background .12s; }
 .ehb-ridim:hover::after { top: 0; bottom: 0; background: var(--accent); }
 body.is-ridimensiona, body.is-ridimensiona * { cursor: col-resize !important; user-select: none !important; }
+/* mentre si trascina i riquadri (il tool accanto alla barra laterale) non si prendono il puntatore */
+body.is-ridimensiona iframe { pointer-events: none; }
 .ehb-gr td.ehb-gr-c--prezzo .ehb-gr-campo { width: 100%; box-sizing: border-box; max-width: none; text-align: right; }
 .ehb-gr td.ehb-gr-c--quantita .ehb-gr-campo { width: calc(100% - 4px); box-sizing: border-box; }
 /* il codice si legge sempre intero: se è più lungo della colonna va a capo (dopo un punto, di solito), non si taglia */
@@ -845,3 +865,22 @@ body.is-ridimensiona, body.is-ridimensiona * { cursor: col-resize !important; us
 .ehb-gr > tbody > tr.ehb-gr-sommano > td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .ehb-gr .ehb-gr-som-lab { font-size: 10.5px; color: var(--text); }
 .ehb-gr .ehb-gr-som-b { font-size: 11.5px; }
+
+/* ── I dati generali del lavoro (src/shared/dati-generali-pagina.ts) ──────
+   La stessa pagina in Lavoro e in Documenti: riquadri a colonne, campi che si
+   salvano da soli, il gruppo «per gli atti» sotto i dati delle stampe. */
+.dg-colonne { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: var(--sp-3); align-items: start; }
+.dg-sez { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); min-width: 0; }
+.dg-sez--natura { margin-bottom: var(--sp-3); }
+.dg-sez > h2 { margin: 0; font: 650 var(--fs-base)/1.2 var(--sans); }
+.dg-sez > h3 { margin: 6px 0 0; font: 600 var(--fs-xs)/1.2 var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.dg-righe { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }
+.dg-nota { margin: 0; font-size: var(--fs-xs); color: var(--muted); line-height: 1.45; max-width: 90ch; }
+/* il testo in testa alla pagina è largo quanto i riquadri sotto */
+.dg-nota--testa { max-width: none; }
+.dg-nota--testa { margin-bottom: var(--sp-3); }
+.dg-f { display: flex; flex-direction: column; gap: 3px; min-width: 160px; flex: 1 1 200px; }
+.dg-f > span { font-size: var(--fs-xs); color: var(--muted); }
+.dg-f--largo { flex-basis: 100%; }
+.dg-f--spunta { flex: 1 1 100%; flex-direction: row; align-items: flex-start; gap: 8px; }
+.dg-f--spunta > span { color: var(--text); font-size: var(--fs-sm); line-height: 1.45; }

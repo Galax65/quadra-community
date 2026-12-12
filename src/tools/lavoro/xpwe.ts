@@ -80,6 +80,11 @@ export function opzioniXpwe(r: Revisione): Pick<BuildXpweOpts, 'ordineCategorie'
  * analisi (collegate ai loro articoli), la struttura (ordine dei rami, nomi delle
  * WBS, rami senza voci). I rami che c'erano restano al loro posto.
  */
+/** Voci da un altro formato (il computo da Excel) nella revisione: come l'XPWE, senza struttura né analisi. */
+export function computoDaVoci(l: Lavoro, revId: string, voci: VoceComputo[]): Lavoro {
+  return caricaVoci(l, revId, voci.map(daXpwe))
+}
+
 export function computoDaXpwe(l: Lavoro, revId: string, doc: XpweDoc): { lavoro: Lavoro; voci: number; analisi: number } {
   const voci = xpweToVoci(doc)
   const analisi = analisiDelleVoci(voci)

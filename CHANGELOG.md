@@ -1,5 +1,44 @@
 # Novità di Quadra
 
+## 1.6.0 — 12 dicembre 2026
+
+**Computo e contabilità, con tutto quello che è cresciuto intorno**
+
+Quadra Community è ora un'app a sé («Quadra Community»): si installa accanto all'altra edizione
+senza sovrapporsi, con la sua cartella di dati.
+
+### Cominciare
+- La **pagina iniziale** chiede da dove parte il lavoro: progetto, direzione dei lavori, lavoro
+  privato, coordinamento della sicurezza, prima i dati, o un lavoro da riprendere.
+- **L'incarico**: lo studio può fare tutto il lavoro o una parte sola (solo progetto, solo
+  direzione dei lavori, solo sicurezza); si vedono le fasi dei propri ruoli.
+- Il **codice del progetto** con la revisione, nei dati, nelle stampe e nel nome dei file.
+
+### Computo
+- **Misure da PDF** con scala e taratura, e **da DXF** per layer: aree dalle polilinee chiuse,
+  lunghezze, conteggi dei blocchi. Le righe restano legate alla misura e si aggiornano.
+- **Computo da Excel** di un altro programma, oltre che da XPWE.
+- **Quadro economico** a righe libere, con percentuali e IVA per categoria; **corrispettivi
+  professionali** (All. I.13).
+- **Cronoprogramma** dal computo: durate da importo e manodopera (il costo orario si stima da sé),
+  precedenze, festività, Gantt, uomini-giorno.
+- **Riepilogo per il PSC**: durata, uomini-giorno e costi della sicurezza; le lavorazioni da un
+  computo e i costi da un altro (anche un computo dei soli costi della sicurezza).
+
+### Contabilità
+- **Revisione dei prezzi** (art. 60) con gli indici mese per mese, il fondo nel quadro economico e
+  il SAL revisionale.
+- Perizie con i limiti dell'art. 120 (quinto, 15%, 50%).
+
+### Stampe e interfaccia
+- **Carta intestata dello studio**: se nella cartella dei modelli c'è `Carta intestata.docx`, le
+  stampe escono su quella carta, in PDF e in Word. La cartella si apre da Dati del lavoro →
+  Tecnico → «Apri la cartella dei modelli…».
+- Anteprima di stampa con un solo menu «Esporta», ingrandibile come un PDF; Tab di campo in campo;
+  la guida completa nel programma (F1).
+- **Il lavoro in più persone**: chi apre per primo un lavoro su una cartella condivisa lo modifica,
+  gli altri lo vedono in sola lettura, aggiornato da sé.
+
 ## 0.11.0 — 18 novembre 2026
 
 **Il ribasso si applica una volta sola, e il computo resta il contratto**

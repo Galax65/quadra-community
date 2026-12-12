@@ -5,7 +5,7 @@ import { emptyHubProjectState, ensureProjectId, projectStateMessages, setToolPro
 import { loadUsers, refreshToolVisibility } from './auth.js'
 import { goHome, hideOverlay, launchApp, loadedFrames } from './frames.js'
 import { _collector, apriRecente, inviaRecenti, markProjectDirty, openProgettoQuadra } from './progetto.js'
-import { setAlberoLavoro, setRevisioni, setSezioniLavoro } from './revisioni-nav.js'
+import { apriPaginaDi, setAlberoLavoro, setRevisioni, setSezioniLavoro, setTestaLavoro } from './revisioni-nav.js'
 import { setTheme, suiteTheme } from './tema.js'
 
 /* ══════════════════════════════════════════════
@@ -42,7 +42,18 @@ export function pushStateToFrame(frame) {
   for (const m of projectStateMessages(hubState)) {
     try { frame.contentWindow.postMessage(m, '*'); } catch(e) {}
   }
+  // e le fotografie dei tool (il lavoro intero, per Documenti): chi arriva dopo le ha subito
+  for (const [da, dati] of Object.entries(condivisi)) {
+    if (frame.dataset.app === da) continue;
+    try { frame.contentWindow.postMessage({ type: 'hub:condiviso', da, dati }, '*'); } catch(e) {}
+  }
 }
+
+/* LE FOTOGRAFIE DEI TOOL: l'ultima che ognuno ha condiviso (app:condividi). Stanno
+   solo in memoria: il lavoro intero non entra nel localStorage, e il file .quadra
+   lo raccoglie già da sé (hub:collect-state). Un progetto nuovo o aperto le azzera. */
+const condivisi = {};
+export function azzeraCondivisi() { for (const k of Object.keys(condivisi)) delete condivisi[k]; }
 
 /* ══════════════════════════════════════════════
    POST MESSAGE BUS
@@ -55,7 +66,7 @@ window.addEventListener('message', event => {
   if (!msg || typeof msg !== 'object') return;
   switch (msg.type) {
 
-    case 'hub:navigate': if (msg.appId) launchApp(msg.appId); break;
+    case 'hub:navigate': if (msg.appId && typeof msg.pagina === 'string' && msg.pagina) apriPaginaDi(msg.appId, msg.pagina); else if (msg.appId) launchApp(msg.appId); break;
     case 'hub:ready':    hideOverlay(); break;
     case 'hub:go-home':  goHome(); break;
     /* Amministrazione ha mutato gli utenti in localStorage (stesso storage, altro iframe):
@@ -97,6 +108,7 @@ window.addEventListener('message', event => {
       markProjectDirty(); // un tool ha cambiato qualcosa → progetto non salvato
       hubState = setToolProject(hubState, msg.appId, msg.project || null);
       // la catena delle revisioni va in sidebar: è la cronologia del lavoro
+      if (msg.appId === 'lavoro' && msg.project) setTestaLavoro(msg.project);
       if (msg.project && Array.isArray(msg.project.sezioni)) setSezioniLavoro(msg.project.sezioni, msg.project.azioniSezioni, msg.project.corrente, msg.appId);
       else if (msg.project && Array.isArray(msg.project.albero)) setAlberoLavoro(msg.project.albero, msg.project.azioniAlbero, msg.appId);
       else if (msg.project && Array.isArray(msg.project.revisioni)) setRevisioni(msg.project.revisioni);
@@ -104,6 +116,32 @@ window.addEventListener('message', event => {
       relayToFrames(
         { type:'hub:project-state', source: sourceForApp(msg.appId), project: hubState.tools[msg.appId] || null, appId: msg.appId },
         event.source);
+      break;
+    }
+
+    /* Un tool condivide la sua fotografia: la si tiene e la si passa agli altri. */
+    case 'app:condividi':
+      if (!msg.appId || !APP_REGISTRY.some(a => a.id === msg.appId)) break;
+      condivisi[msg.appId] = msg.dati;
+      relayToFrames({ type: 'hub:condiviso', da: msg.appId, dati: msg.dati }, event.source);
+      break;
+
+    /* Un tool chiede a un altro di cambiare i dati di quello: la si consegna al
+       destinatario, che decide (e ripubblica). Il mittente si riconosce dal frame. */
+    case 'app:richiesta': {
+      const dest = loadedFrames[msg.a];
+      const da = Object.keys(loadedFrames).find(id => loadedFrames[id].contentWindow === event.source);
+      if (!dest || !da || !msg.richiesta || typeof msg.richiesta !== 'object') break;
+      try { dest.contentWindow.postMessage({ type: 'hub:richiesta', da, richiesta: msg.richiesta }, '*'); } catch(e) {}
+      break;
+    }
+
+    /* La risposta a una richiesta con id: torna a chi l'aveva fatta. */
+    case 'app:risposta': {
+      const dest = loadedFrames[msg.a];
+      const da = Object.keys(loadedFrames).find(id => loadedFrames[id].contentWindow === event.source);
+      if (!dest || !da || typeof msg.id !== 'string' || !msg.id) break;
+      try { dest.contentWindow.postMessage({ type: 'hub:risposta', da, id: msg.id, dati: msg.dati, ...(msg.errore ? { errore: String(msg.errore) } : {}) }, '*'); } catch(e) {}
       break;
     }
 

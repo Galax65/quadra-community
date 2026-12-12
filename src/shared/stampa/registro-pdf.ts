@@ -25,6 +25,7 @@
  * stampa (doc/stile-stampa.ts), le stesse degli atti HTML: chi le cambia, le
  * vede anche qui. Senza impostazioni resta il foglio storico del registro.
  */
+import { siglaProgetto } from '../codice-progetto'
 import type { StileStampa } from '../doc/stile-stampa'
 import { caratteriPdfA, rendiPdfA, salvaPdfA, trovaFontkit } from './pdfa'
 
@@ -36,6 +37,20 @@ let _stileCorrente: (() => StileStampa | undefined) | null = null
 export const A_RIPORTARE = 'A   R I P O R T A R E'
 
 export function impostaStileStampaPdf(leggi: (() => StileStampa | undefined) | null): void { _stileCorrente = leggi }
+
+/* La carta intestata dello studio (shared/studio/carta-studio.ts): chi stampa
+   dice come fare il «fondo» (una pagina con solo intestazione e piè della carta,
+   e i margini in mm che lasciano liberi), e ogni PDF ci si appoggia. Nei test,
+   e senza la carta, nessun fondo. */
+export interface FondoPdf {
+  sopra: number; sotto: number; sinistra?: number; destra?: number
+  /** Il fondo: una pagina per tutte, o fatto sapendo quante sono (per i numeri di pagina della carta). */
+  pdf: Uint8Array | ((pagine: number) => Promise<Uint8Array>)
+  /** La carta numera le pagine da sé: niente «Pag. n di N» di Quadra. */
+  numera?: boolean
+}
+let _fondo: ((larghezzaPt: number, altezzaPt: number, titolo: string) => Promise<FondoPdf | null>) | null = null
+export function impostaFondoPdf(f: typeof _fondo): void { _fondo = f }
 
 const FORMATI_PT: Record<string, { w: number; h: number }> = {
   A4: { w: 595.28, h: 841.89 }, A3: { w: 841.89, h: 1190.55 }, Letter: { w: 612, h: 792 }, Legal: { w: 612, h: 1008 },
@@ -90,6 +105,18 @@ export async function conElaborato<T>(e: { chiusura?: Chiusura; copertina?: Cope
   try { return await fn() } finally { _elaborato = prima }
 }
 
+/**
+ * LA COPIA DI LAVORO: per la durata di una stampa (`inBozza`), ogni pagina porta
+ * la filigrana «COPIA DI LAVORO», come i documenti HTML con marcaBozza. Serve
+ * alle copie di lavoro di un'emissione (Documenti), che non si consegnano.
+ */
+let _bozza = false
+export async function inBozza<T>(si: boolean, fn: () => Promise<T>): Promise<T> {
+  const prima = _bozza
+  _bozza = si
+  try { return await fn() } finally { _bozza = prima }
+}
+
 /** Studio che firma le stampe (dai dati di Amministrazione → Azienda): va nel piè di pagina. */
 let studioStampe = ''
 export function impostaStudioStampe(nome: string | null | undefined): void { studioStampe = String(nome ?? '').trim() }
@@ -136,6 +163,8 @@ export interface RigaTabella {
 export interface OpzioniRegistro {
   /** Titolo del documento (es. «COMPUTO METRICO ESTIMATIVO»). */
   titolo: string
+  /** Senza la carta intestata dello studio, anche se c'è (impostaFondoPdf). */
+  senzaCarta?: boolean
   /** Righe di intestazione sotto il titolo, prima pagina (oggetto, committente…). */
   intestazione?: string[]
   /** Intestazione corta ripetuta in testa alle pagine successive. */
@@ -253,7 +282,16 @@ export async function creaRegistroPdf(lib: PdfLib, opz: OpzioniRegistro, righe: 
   doc.setTitle(testoStampabile(opz.titolo))
   doc.setCreator('Quadra')
   // il foglio di chi stampa: formato, margini, corpo (le stesse impostazioni degli atti HTML)
-  const stile = opz.stile ?? _stileCorrente?.() ?? undefined
+  const base = opz.stile ?? _stileCorrente?.() ?? undefined
+  // sulla carta dello studio i margini sono i suoi: lasciano il posto a intestazione e piè
+  let carta: FondoPdf | null = null
+  if (_fondo && !opz.senzaCarta) {
+    const f0 = geometriaPdf(base).foglio
+    try { carta = await _fondo(f0.w, f0.h, testoStampabile(opz.titolo)) } catch (e) { console.warn('Carta intestata non letta:', e); carta = null }
+  }
+  const stile: StileStampa | undefined = carta
+    ? { ...(base ?? {}), margini: { ...(base?.margini ?? {}), ...(carta.sopra > 0 ? { sopra: carta.sopra } : {}), ...(carta.sotto > 0 ? { sotto: carta.sotto } : {}), ...(carta.sinistra ? { sinistra: carta.sinistra } : {}), ...(carta.destra ? { destra: carta.destra } : {}) } }
+    : base
   const { foglio: A4, margini: MARGINE } = geometriaPdf(stile)
   // caratteri incorporati (PDF/A) se fontkit c'è; altrimenti quelli standard
   const fk = opz.pdfa === false ? null : trovaFontkit(lib, opz.fontkit)
@@ -537,8 +575,10 @@ export async function creaRegistroPdf(lib: PdfLib, opz: OpzioniRegistro, righe: 
   pagine.forEach((p, i) => {
     const t = p0 > 1 ? `Pag. ${p0 + i}` : `Pag. ${i + 1} di ${N}`
     const tw = F.n.widthOfTextAtSize(t, 7)
-    p.drawText(t, { x: A4.w - MARGINE.dx - tw, y: MARGINE.basso - 2, size: 7, font: F.n, color: grigio })
-    const piede = stile?.piede === false ? '' : [studioStampe, opz.piede].filter(Boolean).join(' · ')
+    // sulla carta che numera da sé il numero c'è già (salvo un atto che continua: lì conta il suo)
+    if (!(carta?.numera && p0 === 1)) p.drawText(t, { x: A4.w - MARGINE.dx - tw, y: MARGINE.basso - 2, size: 7, font: F.n, color: grigio })
+    // sulla carta dello studio il piè è quello della carta (studio, elaborato, data): niente riga di Quadra
+    const piede = stile?.piede === false || carta ? '' : [siglaProgetto(), studioStampe, opz.piede].filter(Boolean).join(' · ')
     if (piede) p.drawText(spezzaTesto(piede, F.n, 7, utile * 0.7)[0], { x: MARGINE.sx, y: MARGINE.basso - 2, size: 7, font: F.n, color: grigio })
   })
 
@@ -561,6 +601,28 @@ export async function creaRegistroPdf(lib: PdfLib, opz: OpzioniRegistro, righe: 
     yc = centra(copertina.titolo || opz.titolo, yc, 20, F.b) - 8 * MM
     for (const r of copertina.righe) yc = centra(r, yc, 10.5, F.n) - 2.5 * MM
     if (copertina.luogoData) centra(copertina.luogoData, MARGINE.basso + 18 * MM, 10, F.n)
+  }
+  if (carta) {
+    const tutte = doc.getPages()
+    try {
+      const grezzo = typeof carta.pdf === 'function' ? await carta.pdf(tutte.length) : carta.pdf
+      // copiati qui: byte di un'altra finestra (l'app desktop) pdf-lib non li riconosce
+      const pdf = Uint8Array.from(grezzo)
+      const n = (await lib.PDFDocument.load(pdf)).getPageCount()
+      const fondi = await doc.embedPdf(pdf, Array.from({ length: Math.min(n, tutte.length) }, (_, i) => i))
+      tutte.forEach((p: PdfPage, i: number) => {
+        const { width: pw, height: ph } = p.getSize()
+        p.drawPage(fondi[Math.min(i, fondi.length - 1)], { x: 0, y: 0, width: pw, height: ph })
+      })
+    } catch (e) { console.warn('Carta intestata non applicata:', e) /* il documento esce lo stesso, sul foglio di Quadra */ }
+  }
+  if (_bozza) {
+    const t = 'COPIA DI LAVORO', size = 54, w = F.b.widthOfTextAtSize(t, size), a = Math.PI * 32 / 180
+    for (const p of doc.getPages()) {
+      const { width: pw, height: ph } = p.getSize()
+      // centrata: il punto di partenza arretra di metà scritta lungo la diagonale
+      p.drawText(t, { x: pw / 2 - (w / 2) * Math.cos(a) + (size / 3) * Math.sin(a), y: ph / 2 - (w / 2) * Math.sin(a) - (size / 3) * Math.cos(a), size, font: F.b, color: lib.rgb(0.6, 0.09, 0.31), opacity: 0.12, rotate: lib.degrees(32) })
+    }
   }
   const totPagine = N + (copertina ? 1 : 0)
   if (copertina) for (const k of Object.keys(paginaDi)) paginaDi[k] += 1

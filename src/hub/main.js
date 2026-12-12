@@ -19,11 +19,12 @@ import { registerGuide } from '../shared/ui/guide'
 import { abilitaRidimensionamento } from '../shared/ui/ridimensiona'
 import { HUB_GUIDE } from './data/guida'
 import { LAVORO_GUIDE } from '../shared/guida/lavoro'
+import { GUIDE_DOCUMENTI } from './guide-documenti'
 import { applyDensity, applyFont, applyMotion, applyShadow, applyTextSize, nudgeUiScale, setDensity, setFont, setMotion, setShadow, setTextSize, setUiScale, setUiScalePct } from './ui/aspetto.js'
 import { ascoltaAzienda, enabledApps, initAuth } from './ui/auth.js'
 import { backupEsporta, backupImporta, closeBackup, openBackup } from './ui/backup.js'
 import { closeSession, goHome, initFolder, launchApp, lavoroDisponibile, reloadApp } from './ui/frames.js'
-import { apriAtto, apriRamo, apriRevisione, comandoAlbero, espandiRami, renderRevisioni, toggleSezioneLavoro, toggleDocLavoro, apriNodoLavoro, apriDocumentoLavoro, menuNodoLavoro, menuSezioneLavoro, menuDocLavoro } from './ui/revisioni-nav.js'
+import { apriAtto, apriDatiLavoro, apriRamo, apriRevisione, comandoAlbero, espandiRami, renderRevisioni, toggleSezioneLavoro, toggleDocLavoro, apriNodoLavoro, apriDocumentoLavoro, menuNodoLavoro, menuSezioneLavoro, menuDocLavoro } from './ui/revisioni-nav.js'
 import { closeAppearance, closeCredits, closeGuide, closeLegal, initHubExtras, openAppearance, openCredits, openGuide, openLegal, startHubTour } from './ui/guida.js'
 import { apriLavoro, filterList, renderList, renderWelcomeCards } from './ui/navigazione.js'
 import { newProgettoQuadra, onEhubFile, openProgettoQuadra, saveProgettoQuadra, saveProgettoQuadraAs, avviaRecupero } from './ui/progetto.js'
@@ -34,6 +35,7 @@ initAnalytics()
 /* Manuale unico: la home mostra la guida dell'hub (indice a capitoli). */
 registerGuide({ ...HUB_GUIDE, onTour: () => startHubTour() });
 registerGuide(LAVORO_GUIDE);
+GUIDE_DOCUMENTI.forEach((g) => registerGuide(g));
 // barra laterale a misura: la larghezza salvata, e la maniglia viva
 abilitaRidimensionamento();
 bindGuideShortcut('hub');
@@ -107,7 +109,7 @@ Object.assign(window, {
   openGuide, closeGuide, startHubTour, openLegal, closeLegal, openCredits, closeCredits,
   openAppearance, closeAppearance,
   saveProgettoQuadra, saveProgettoQuadraAs, openProgettoQuadra, onEhubFile, newProgettoQuadra,
-  apriAtto, apriRamo, apriRevisione, comandoAlbero, espandiRami, renderRevisioni, apriLavoro,
+  apriAtto, apriDatiLavoro, apriRamo, apriRevisione, comandoAlbero, espandiRami, renderRevisioni, apriLavoro,
   toggleSezioneLavoro, toggleDocLavoro, apriNodoLavoro, apriDocumentoLavoro, menuNodoLavoro, menuSezioneLavoro, menuDocLavoro,
 });
 

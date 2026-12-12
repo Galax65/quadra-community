@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { CON_DOCUMENTI } from '../edizione'
 
 /**
  * Test di CONTRATTO cross-tool sul bus (`sendToHub`/`onHubMessage`) — PREVENGONO
@@ -33,6 +34,8 @@ interface ToolEntry { name: string; registryId: string; file: string }
 
 const TOOLS: ToolEntry[] = [
   { name: 'lavoro', registryId: 'lavoro', file: 'src/tools/lavoro/main.ts' },
+  // Documenti c'è solo nell'edizione completa
+  ...(CON_DOCUMENTI ? [{ name: 'documenti', registryId: 'documenti', file: 'src/tools/documenti/main.ts' }] : []),
 ]
 
 /** Nessun tool di questa suite è «stateless»: TUTTI partecipano al Progetto Quadra.

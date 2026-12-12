@@ -2,7 +2,7 @@
  * COMANDI — le revisioni: nuovo computo, nuova da questa, descrizione, consegna, riapertura.
  * (Diviso da main.ts: vedi l'intestazione di main.ts.)
  */
-import { type Fase, NOME_FASE, chiudi, fasiProgetto, contratto, descrivi, importiContratto, importiPerizia, numeroProposto, nuovoComputo, revisione, riapri, riapriAvanzamento, rinumera, sigla } from '../../shared/lavoro'
+import { type Fase, NOME_FASE, chiudi, impostaContabilita, fasiProgetto, contratto, descrivi, importiContratto, importiPerizia, numeroProposto, nuovoComputo, revisione, riapri, riapriAvanzamento, rinumera, sigla } from '../../shared/lavoro'
 import { openModal } from '../../shared/ui/components/modal'
 import { campo, finestra, opzFasi, scelta } from './finestre'
 import { aggiornaPrezzari, computoDaFile } from './comandi-pannello'
@@ -17,7 +17,8 @@ import { $, L, aggiorna, av, oggi, pz, rev, toast } from './stato'
 const DA_QUADRA = '§quadra', DA_XPWE = '§xpwe'
 
 /** `perXpwe`: si arriva da «Importa un computo XPWE»: «Parti da» propone già il file XPWE. */
-export async function lvNuovoComputo(da?: string, o: { aggiornaPrezzi?: boolean; perXpwe?: boolean } = {}): Promise<string | null> {
+/** `o.fase`: la fase proposta (dalla pagina iniziale: il computo del contratto è l'esecutivo). */
+export async function lvNuovoComputo(da?: string, o: { aggiornaPrezzi?: boolean; perXpwe?: boolean; fase?: Fase } = {}): Promise<string | null> {
   if (contratto(L)) { toast('Il contratto c\'è già: un computo nuovo dopo il contratto è una perizia di variante (sidebar, CONTABILITÀ)'); return null }
   const computi = L.revisioni.filter((r) => r.tipo === 'computo').sort((a, b) => a.ordine - b.ordine)
   const src = da ? revisione(L, da) : computi[computi.length - 1]
@@ -25,7 +26,7 @@ export async function lvNuovoComputo(da?: string, o: { aggiornaPrezzi?: boolean;
   const v = await finestra('Nuova revisione di computo', `
     <p class="lv-nota">Una revisione di computo, in una fase qualunque. Il numero è proposto in ordine, ma si può cambiare (anche saltando: le revisioni del progetto che non toccano il computo non ne prendono uno).</p>
     <div class="lv-righe">
-      ${scelta('fase', 'Fase', opzFasi(fasiProgetto(L)), src?.fase && fasiProgetto(L).includes(src.fase) ? src.fase : 'PFTE')}
+      ${scelta('fase', 'Fase', opzFasi(fasiProgetto(L)), o.fase && fasiProgetto(L).includes(o.fase) ? o.fase : src?.fase && fasiProgetto(L).includes(src.fase) ? src.fase : 'PFTE')}
       ${campo('numero', 'Revisione n.', numeroProposto(L), 'inputmode="numeric" style="width:80px"')}
       ${campo('data', 'Data', oggi(), 'placeholder="gg/mm/aaaa"')}
     </div>
@@ -33,7 +34,7 @@ export async function lvNuovoComputo(da?: string, o: { aggiornaPrezzi?: boolean;
     ${scelta('da', 'Parti da', [
       ['', 'un computo vuoto'],
       ...computi.map((r): [string, string] => [r.id, `${sigla(r.numero)} ${r.nome || NOME_FASE[r.fase || 'PFTE']} (${r.voci.length} voci)`]),
-      [DA_XPWE, 'un computo XPWE (da un altro programma): con «Crea» si sceglie il file…'],
+      [DA_XPWE, 'un computo XPWE o Excel (da un altro programma): con «Crea» si sceglie il file…'],
       [DA_QUADRA, 'un computo di un altro lavoro (file .quadra): con «Crea» si sceglie il file…'],
     ], o.perXpwe ? DA_XPWE : src?.id || '')}
     ${o.aggiornaPrezzi !== false && !o.perXpwe && pz.prezzari.length ? scelta('prezzi', 'Prezzi', [
@@ -84,7 +85,7 @@ export async function lvConsegna(): Promise<void> {
     const i = importiPerizia(L, r.id)
     const v = await finestra(`Approvazione della perizia ${sigla(r.numero)}`, `
       <p class="lv-nota">La perizia si <b>chiude</b> e diventa il contratto vigente: i SAL successivi ne portano prezzi e numero. Contratto vigente € ${fmt(i.lordo.prima)} → con la perizia <b>€ ${fmt(i.lordo.dopo)}</b> (${i.lordo.differenza >= 0 ? '+' : '−'} € ${fmt(Math.abs(i.lordo.differenza))})${i.ribassoPct ? `; al netto del ribasso ${fmt(i.ribassoPct, 4)}%: € ${fmt(i.prima)} → € ${fmt(i.dopo)}` : ''}.</p>
-      ${i.oltreQuinto ? `<p class="lv-nota"><b>Oltre il quinto d'obbligo</b> sul contratto originario (${fmt(i.variazionePct ?? 0)}%): serve l'atto di sottomissione dell'impresa.</p>` : ''}
+      ${i.controlli.filter((c) => c.superato).map((c) => `<p class="lv-nota"><b>${c.titolo}: superato</b> (${fmt(c.valorePct)}% sul contratto originario, limite ${fmt(c.limitePct, 0)}%, ${c.norma}): ${c.nota}.</p>`).join('')}
       ${campo('data', 'Data di approvazione', oggi())}`, 'Approva')
     if (!v) return
     aggiorna((l) => chiudi(l, r.id, v.data || oggi()), `Perizia ${sigla(r.numero)} approvata: i SAL successivi ne portano i prezzi`)
@@ -113,3 +114,25 @@ export async function lvRiapri(): Promise<void> {
   const ok = await openModal({ title: `Riaprire ${sigla(r.numero)}?`, message: 'Torna in lavorazione e si può modificare. Se la revisione è già stata consegnata a qualcuno, meglio farne una nuova.', actions: [{ label: 'Annulla', variant: 'ghost', value: false }, { label: 'Riapri', variant: 'accent', value: true }] })
   if (ok === true) aggiorna((l) => riapri(l, r.id), `${sigla(r.numero)} di nuovo in lavorazione`)
 }
+
+/**
+ * Dalla pagina iniziale, «Lavoro privato»: anche nel privato si parte dal
+ * computo, e poi la contabilità. L'opera è privata e l'incarico è tutto il
+ * lavoro (progetto, direzione lavori, sicurezza): si ritocca nei Dati del lavoro.
+ */
+export async function lvIniziaPrivato(): Promise<void> {
+  aggiorna((l) => impostaContabilita(l, { privato: true, incarico: { ruoli: ['progettista', 'dl', 'csp', 'cse'] } }))
+  await lvNuovoComputo()
+}
+
+/**
+ * Dalla pagina iniziale, «Coordino la sicurezza»: l'incarico è il coordinamento
+ * (CSP e CSE, o uno solo dei due), e il computo è quello dei costi della
+ * sicurezza (apprestamenti, misure, impianti: le voci dell'All. XV p. 4.1.1).
+ * Il computo dei lavori del progettista, se c'è, si importa a parte da XPWE.
+ */
+export async function lvIniziaSicurezza(): Promise<void> {
+  aggiorna((l) => impostaContabilita(l, { incarico: { ruoli: ['csp', 'cse'] } }))
+  await lvNuovoComputo(undefined, { fase: 'esecutivo' })
+}
+

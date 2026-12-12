@@ -6,6 +6,7 @@
  * fornisce solo il proprio CONTENUTO (`bodyHTML`) e i metadati; lo stile vive
  * tutto in DOC_CSS (single source of truth). Vedi mockup docs/mockups/documenti-unificati.
  */
+import { siglaProgetto } from '../codice-progetto'
 import { DOC_CSS } from './doc-css'
 import { ehubBrand } from './brand'
 
@@ -128,7 +129,8 @@ const metaHTML = (meta: DocField[]): string =>
  * nel contenuto, è nel fatto che uno è emesso e l'altro no.
  */
 export function marcaBozza(html: string, nota?: string): string {
-  if (html.includes('doc-filigrana')) return html
+  // l'elemento, non la parola: «doc-filigrana» c'è sempre, nel CSS del documento
+  if (html.includes('class="doc-filigrana"')) return html
   const filigrana = '<div class="doc-filigrana" aria-hidden="true">COPIA DI LAVORO</div>'
   const riga = `<div class="df-disc df-bozza"><b>COPIA DI LAVORO</b> — documento non emesso, non valido come atto${nota ? `: ${escHtml(nota)}` : '.'}</div>`
   return html
@@ -137,6 +139,9 @@ export function marcaBozza(html: string, nota?: string): string {
 }
 
 export function renderDocPage(p: DocPage): string {
+  // il codice del progetto (dati del lavoro) in testa, fra i dati del documento, e nel cartiglio
+  const codice = siglaProgetto()
+  const conCodice = (f: DocField[] = []): DocField[] => codice && !f.some((x) => x.k === 'Progetto') ? [{ k: 'Progetto', v: escHtml(codice) }, ...f] : f
   const name = TOOL_NAME[p.tool]
   const head = `
   <header class="dochead">
@@ -151,7 +156,7 @@ export function renderDocPage(p: DocPage): string {
       <h1 class="dochead__title">${escHtml(p.title)}</h1>
       ${p.sub ? `<p class="dochead__sub">${escHtml(p.sub)}</p>` : ''}
     </div>
-    <div class="dochead__meta">${metaHTML(p.headMeta || [])}</div>
+    <div class="dochead__meta">${metaHTML(conCodice(p.headMeta))}</div>
   </header>`
 
   // brand 'none' (Contabilità, atti della PA): niente lockup Quadra nel cartiglio — resta
@@ -160,7 +165,7 @@ export function renderDocPage(p: DocPage): string {
   const foot = `
   <footer class="docfoot${showBrand ? '' : ' docfoot--nobrand'}">
     ${showBrand ? `<span class="df-lockup">${ehubBrand()}<span class="df-tooltag">${escHtml(name)}</span></span>` : ''}
-    ${fieldsHTML(p.footer.fields)}
+    ${fieldsHTML(conCodice(p.footer.fields))}
     ${p.footer.page ? `<span class="df-page">${escHtml(p.footer.page)}</span>` : ''}
     ${p.bozza ? `<div class="df-disc df-bozza"><b>COPIA DI LAVORO</b> — documento non emesso, non valido come atto${p.bozzaNota ? `: ${escHtml(p.bozzaNota)}` : '.'}</div>` : ''}
     ${p.footer.disc ? `<div class="df-disc">${escHtml(p.footer.disc)}</div>` : ''}

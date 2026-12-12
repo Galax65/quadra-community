@@ -15,7 +15,10 @@ import { campo, finestra, scelta } from './finestre'
 import { apri } from './main'
 import { fmt, titoloAvanzamento } from './schermata'
 import { $, L, aggiorna, av, esc, oggi, render, rev, toast, vista } from './stato'
-import { analisiDelleVoci, computoDaXpwe, daXpwe } from './xpwe'
+import { analisiDelleVoci, computoDaVoci, computoDaXpwe, daXpwe } from './xpwe'
+import { vociDaExcel } from '../../shared/xpwe/excel-computo'
+import { loadXLSX } from '../../shared/vendor'
+import type { LibXlsx } from '../../shared/prezzari/leggi-file'
 
 /* ── I dati del lavoro ────────────────────────────────────────────────── */
 
@@ -72,7 +75,7 @@ export async function confrontaFile(avId: string, nome: string, misure: MisuraDa
       if (!ok || !esito) return
       const e = esito as ReturnType<typeof statoFinaleDaXpwe>
       vista.mostra = 'misurate'; render()
-      toast(`Stato finale dal file: ${e.voci} voci misurate${e.scartate.length ? ` · ${e.scartate.length} misure lasciate fuori` : ''}`)
+      toast(`Stato finale dal file: ${e.voci} ${e.voci === 1 ? 'voce misurata' : 'voci misurate'}${e.scartate.length ? ` · ${e.scartate.length} misure lasciate fuori` : ''}`)
       if (e.scartate.length) await mostraConfronto(nome, null, e.scartate)
       return
     }
@@ -188,7 +191,7 @@ export async function importaContabilita(nome: string, misure: MisuraDatata[]): 
     if (!ok || !esito) return
     const e = esito as ReturnType<typeof salDaXpwe>
     vista.mostra = 'misurate'; apri(avId)
-    const msg = `SAL n. ${nSal}: ${e.voci} voci misurate dal file`
+    const msg = `SAL n. ${nSal}: ${e.voci} ${e.voci === 1 ? 'voce misurata' : 'voci misurate'} dal file`
     if (!e.scartate.length) { toast(msg); return }
     const body = document.createElement('div')
     body.className = 'lv-form'
@@ -236,8 +239,40 @@ export async function importaContabilita(nome: string, misure: MisuraDatata[]): 
   await openModal({ title: 'Importate, con qualche misura lasciata fuori', body, actions: [{ label: 'Ho capito', variant: 'accent', value: true }] })
 }
 
+/** È un foglio di calcolo (il computo da Excel)? */
+const eFoglio = (nome: string): boolean => /\.(xlsx|xls|ods|csv)$/i.test(nome)
+
+/** Le voci di un computo da un foglio di calcolo (Excel, ODS, CSV col punto e virgola). */
+async function vociDaFoglio(f: File): Promise<{ voci: VoceComputo[]; formato: string }> {
+  await loadXLSX()
+  const X = (window as unknown as { XLSX: LibXlsx }).XLSX
+  const wb = /\.csv$/i.test(f.name) ? X.read(await f.text(), { type: 'string', FS: ';' }) : X.read(new Uint8Array(await f.arrayBuffer()), { type: 'array' })
+  // il primo foglio con delle voci (un export ha spesso una copertina o un riepilogo davanti)
+  for (const nome of wb.SheetNames) {
+    const g = X.utils.sheet_to_json(wb.Sheets[nome], { header: 1, defval: '', raw: true })
+    const { voci, struttura } = vociDaExcel(g)
+    if (voci.length) return { voci, formato: struttura.formato === 'tabella' ? 'una riga per voce' : `export a stampa (${struttura.formato === 'B' ? 'con' : 'senza'} colonna U.M.)` }
+  }
+  return { voci: [], formato: '' }
+}
+
 export async function fileXpwe(input: HTMLInputElement): Promise<void> {
   const f = input.files?.[0]; input.value = ''
+  if (f && eFoglio(f.name)) {
+    if (_xpweConfronto || _xpweNeiSal) {
+      _xpweConfronto = null; _xpweNeiSal = false
+      toast('La contabilità e i confronti si importano da un XPWE: da Excel si importa solo un computo (o una perizia)', 6000)
+      return
+    }
+    try {
+      const { voci, formato } = await vociDaFoglio(f)
+      if (!voci.length) { _xpwePerizia = false; toast(`${f.name}: non trovo le voci di un computo (servono le colonne codice o tariffa, descrizione, quantità e prezzo)`, 7000); return }
+      if (_xpwePerizia) { _xpwePerizia = false; await importaFilePerizia(f.name, voci); return }
+      const r = rev(); if (!r) return
+      aggiorna((l) => computoDaVoci(l, r.id, voci), `${voci.length} voci da ${f.name} in ${sigla(r.numero)} (${formato}): le quantità senza le righe di misura`)
+    } catch (e) { _xpwePerizia = false; toast(`${f.name} non leggibile: ${(e as Error).message || e}`, 6000) }
+    return
+  }
   if (_xpweConfronto) {
     const id = _xpweConfronto; _xpweConfronto = null
     if (!f) return

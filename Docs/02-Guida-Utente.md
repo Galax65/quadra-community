@@ -6,12 +6,13 @@ vedi i blocchi automatici più sotto.)*
 
 Quadra è un programma per il **computo metrico estimativo** e la **contabilità dei lavori
 pubblici** (D.Lgs. 36/2023, Allegato II.14): il computo, il contratto, i SAL e le perizie
-stanno nello stesso strumento, **Lavoro**, senza ridigitare nulla, e tutto si salva in un unico
+stanno nello stesso strumento, **Lavoro**, senza ridigitare nulla. Tutto si salva in un unico
 file di progetto **`.quadra`**. Vale per le opere pubbliche e per quelle private. Funziona su
 Mac, Windows e Linux, senza account e senza internet.
 
-> La guida completa, capitolo per capitolo, è **dentro il programma**: il pulsante **?** nella
-> barra di Lavoro, o **F1**. Questa pagina è il riassunto.
+> La guida completa, capitolo per capitolo, è **dentro il programma**: **Guida** nella barra
+> laterale, il pulsante **?** nella barra di Lavoro, o **F1** (in Lavoro apre la
+> loro sezione). Questa pagina è il riassunto.
 
 ## 1. Avviare l'app
 
@@ -19,12 +20,25 @@ Mac, Windows e Linux, senza account e senza internet.
 - **Windows:** doppio click sull'icona Quadra (dopo aver lanciato l'installer una volta).
 - **Linux:** il file `.AppImage` (reso eseguibile) o l'archivio `.tar.gz`.
 
-Non c'è login: Quadra si apre **direttamente su Lavoro**, con un progetto vuoto pronto. Il nome
-del file si sceglie al primo salvataggio.
+Non c'è login: Quadra si apre **direttamente su Lavoro**, sulla **pagina iniziale**. Non si
+sceglie uno strumento ma **da dove parte il lavoro**, in sei riquadri che stanno sempre in una
+schermata:
+
+| Riquadro | Per | Primo passo |
+|---|---|---|
+| **Progetto l'opera** | PFTE ed esecutivo | «＋ Nuovo computo…», poi quadro economico, elaborati, capitolato |
+| **Dirigo i lavori** | un progetto approvato | «⇪ Computo di contratto da XPWE…», poi consegna, SAL, CRE |
+| **Lavoro privato** | senza gara e, se serve, senza computo | «＋ Contabilità senza computo…» |
+| **Coordino la sicurezza** | un'opera di altri | «＋ Costi della sicurezza…»: l'incarico diventa CSP e CSE |
+| **Prima i dati** | oggetto, committente, impresa, chi firma | Dati del lavoro, Tecnico |
+| **Riprendi** | un lavoro già salvato | «⇪ Apri un lavoro…», i lavori recenti, «◇ Apri l'esempio» |
+
+Il nome del file si sceglie al primo
+salvataggio.
 
 ## 2. La schermata
 
-- **A sinistra**, la barra laterale di Quadra: in alto l'**albero del lavoro**, in fondo i comandi
+- **A sinistra**, la barra laterale di Quadra: in alto, sotto l'**albero del lavoro**, in fondo i comandi
   di progetto (**Nuovo**, **Apri**, **Salva**, **Con nome**), **Guida**, tema e **Impostazioni**
   (Aspetto, Backup dati, Centro di controllo per chi amministra, Crediti e Note legali).
 - **Al centro**, la pagina aperta: una tappa del lavoro (computo, contratto, SAL, perizia…) o una
@@ -41,8 +55,8 @@ può aprire, o tornando alla home con il logo **Quadra** in alto a sinistra.
 | `F1` | Apre la guida (in Lavoro, la sua sezione) |
 | `B` | Mostra/nasconde la barra laterale |
 | `T` | Cambia tema chiaro/scuro |
-| `/` | Nella home, va alla ricerca degli strumenti |
-| `Esc` | Chiude finestre, menu e guida |
+| `/` | Va alla ricerca nella barra laterale |
+| `Esc` | Chiude quello che è aperto sopra la pagina: anteprima di stampa, finestra, menu, guida. |
 
 Nelle **misure**: `Tab` cella accanto, `Invio` riga sotto (dall'ultima ne apre una nuova), `↑ ↓`
 stessa colonna, `Esc` annulla la cella, `Alt + ↑ ↓` sposta la riga, `Cmd/Ctrl + Backspace` la
@@ -59,7 +73,7 @@ toglie. Si scrivono anche formule: `2x3,5`, `12+250+65`.
 
 <!-- AUTO:tools:list:START -->
 <!-- ⚙️ generato da `npm run sync:docs` (fonte: src/hub/data/registry.ts) — NON editare a mano -->
-Strumenti: **2** (Quadra v1.5.3).
+Strumenti: **2** (Quadra v1.6.0).
 
 - **Lavoro** — Dal progetto alla contabilità, in una schermata sola _(beta)_
 - **Amministrazione** — Centro di controllo dell'hub _(stabile)_
@@ -75,15 +89,20 @@ Come si usano, in pratica:
 
 ### Lavoro, passo per passo
 
-1. **Dati del lavoro** (in alto nell'albero): prima di tutto **opera pubblica o privata**, poi
-   l'anagrafica — oggetto, luogo, CUP e CIG, committente, RUP, tecnici, impresa con sede e
+1. **Dati del lavoro** (in alto nell'albero): prima di tutto **opera pubblica o privata** e
+   **il mio incarico** (tutto, solo il progetto, solo la direzione dei lavori, solo la sicurezza:
+   si vedono solo le fasi che servono), poi l'anagrafica — codice del progetto, oggetto, luogo, CUP e CIG, committente, RUP, tecnici, impresa con sede e
    rappresentante, atti di approvazione e di aggiudicazione. Nel privato CUP, CIG e RUP spariscono.
 2. **Contratto, tempi e pagamenti**: numero e data del contratto; consegna, giorni utili,
    sospensioni e proroghe (anche più d'una) con il termine vigente, ultimazione; anticipazione,
    ritenuta, penale, IVA; revisione dei prezzi e DURC (pubblico); dichiarazioni di chiusura.
 3. **Il computo**: «＋ Nuovo computo…» (PFTE, definitivo, esecutivo) o «⇩ Importa un computo
    XPWE…». Voci dall'elenco prezzi a destra o «＋ Voce libera»; misure come nel foglio di computo;
-   categorie e WBS, quadro economico. «✓ Consegna il progetto…» chiude la revisione (è la consegna
+   categorie e WBS. «⌸ Quadro economico…» con le somme a disposizione a righe libere (anche in
+   percentuale, e l'IVA per categoria) e i **corrispettivi professionali** dell'All. I.13;
+   **cronoprogramma** dal computo (fasi, durate, Gantt) e riepilogo per il PSC. Il computo può
+   nascere anche dal **modello BIM** (IFC o Archicad) o dalle **misure su una tavola PDF**.
+   «✓ Consegna il progetto…» chiude la revisione (è la consegna
    degli elaborati, non dei lavori); per cambiarla, «＋ Nuova revisione…».
 4. **Gara**: la lista delle lavorazioni da compilare (Excel senza prezzi), i preventivi da file e
    il confronto voce per voce.
@@ -94,18 +113,29 @@ Come si usano, in pratica:
    misure del precedente, e le misure nuove formano una nuova partita del libretto. «✓ Emetti…»
    lo chiude. La contabilità di un altro programma entra con «⇩ Importa una contabilità XPWE…».
 7. **Perizia di variante**: «＋ Perizia di variante…», i nuovi prezzi (NP), il confronto con il
-   contratto e il quinto d'obbligo; «✓ Approva…» la rende vigente.
+   contratto e, nel pubblico, i limiti dell'art. 120 (quinto d'obbligo, 15%, 50%); «✓ Approva…»
+   la rende vigente.
 8. **Chiusura**: «⚑ SAL finale…» (stato finale, senza certificato), conto finale, «＋ CRE…»
    con la relazione sul conto finale (pubblico). Il saldo, ritenute comprese, è lo stesso in tutti
    gli atti.
-9. **Documenti del lavoro** (CANTIERE): verbali di consegna, sospensione, ripresa, proroga e
-   ultimazione, atti di perizia, ordini di servizio. Tutti **facoltativi**, in anteprima o in
-   **Word**; le premesse ripercorrono la cronologia con i termini.
 10. **Cantiere**: giornale dei lavori, liste in economia, registro degli atti; nel pubblico anche
     riserve e scadenziario.
 
 **Le stampe** stanno sotto ogni tappa, nell'albero, e in «⎙ Stampa…»: PDF/A, Word, OpenDocument,
 Excel. «Aa Opzioni» nell'anteprima cambia foglio e contenuto. Una tappa non chiusa stampa in bozza.
+
+### La carta intestata e i modelli dello studio
+
+I modelli stanno nella **cartella dei modelli dello studio** (`Documenti/Modelli di Quadra`, o
+quella scelta), che si apre da **Dati del lavoro → Tecnico → «Apri la cartella dei modelli…»**.
+
+- **Carta intestata**: un Word chiamato esattamente `Carta intestata.docx`, con intestazione e
+  logo dello studio e `{{contenuto}}` nel corpo, dove va il testo. **Tutti i documenti** che
+  escono da Quadra ci escono sopra: le stampe di Lavoro
+  (computo, elenco prezzi, quadro economico, SAL, registri, certificati), in PDF e in Word.
+  I campi di Word del piè e dell'intestazione si aggiornano: numero di pagina, data di oggi. Quadra ne copia uno di partenza la prima volta: si sostituisce col
+  proprio, con lo stesso nome.
+- **I campi** si scrivono fra doppie graffe nell'intestazione e nel piè della carta: `{{oggetto}}`, `{{committente}}`, `{{tecnico.firma}}`, `{{oggi}}`.
 
 **Il tasto destro** funziona ovunque: sulle tappe dell'albero, sulla pagina, sulle voci, sulle
 righe di misura e sull'elenco prezzi.
@@ -161,6 +191,15 @@ programma si chiude male, al riavvio chiede se ripristinarla. Libreria delle voc
 modelli di struttura, dati dello studio (intestazione e logo) e prezzari importati sono dello
 studio: si spostano su un altro computer da *Impostazioni → Backup dati* (un file `.json`).
 I lavori si spostano copiando i loro file `.quadra`.
+
+**Lavorare in più persone sullo stesso lavoro.** Se i lavori stanno in una cartella condivisa
+dello studio (un NAS o un server; non Dropbox o iCloud), chi apre un lavoro lo prende **in
+modifica**. Un collega che lo apre dopo lo vede occupato («lo ha in modifica Anna, sul computer
+STUDIO-1, da oggi alle 10:32») e lo apre **in sola lettura**: una striscia in alto lo ricorda, il
+lavoro si aggiorna da solo ogni volta che Anna salva, e «Salva» propone solo una copia. Quando
+Anna chiude il lavoro, la striscia offre «Prendilo in modifica». Se il computer di Anna si è spento
+senza chiudere, dopo tre minuti il lavoro è di nuovo libero; si può anche prenderlo comunque, e
+Anna passa in sola lettura. Il nome che compare è quello della scheda del tecnico.
 
 ## 8. I miei dati si salvano? Servono account o internet?
 

@@ -7,6 +7,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { LAVORO_GUIDE } from '../../src/shared/guida/lavoro'
+import { CON_DOCUMENTI } from '../edizione'
 
 const radice = resolve(__dirname, '../..')
 const leggiCartella = (dir: string): string => readdirSync(resolve(radice, dir)).filter((f) => /\.(ts|js|html)$/.test(f)).map((f) => readFileSync(resolve(radice, dir, f), 'utf8')).join('\n')
@@ -16,7 +17,8 @@ const testoGuida = LAVORO_GUIDE.chapters.map((c) => c.bodyHtml).join('\n').repla
 describe('la guida di Lavoro', () => {
   it('ha una data di revisione e tutti i passaggi del flusso', () => {
     expect(LAVORO_GUIDE.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-    for (const id of ['pubblico-privato', 'dati', 'computo', 'contratto', 'sal', 'perizia', 'chiusura', 'documenti', 'cantiere', 'stampe', 'salvare']) {
+    // il capitolo «Gli atti sono in Documenti» c'è solo nell'edizione completa
+    for (const id of ['pubblico-privato', 'dati', 'computo', 'contratto', 'sal', 'perizia', 'chiusura', ...(CON_DOCUMENTI ? ['documenti'] : []), 'cantiere', 'stampe', 'salvare']) {
       expect(LAVORO_GUIDE.chapters.map((c) => c.id)).toContain(id)
     }
   })

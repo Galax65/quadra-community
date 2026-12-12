@@ -16,11 +16,12 @@ import {
 } from '../../shared/griglia'
 import {
   NOME_FASE, importiRevisione, importiContratto, importiAvanzamento, prezzoIn, quantitaVoce, quantitaEseguita, rigaDi, misurata, contratto,
-  numeroDi, revisione, sigla, strutturaDi, vociEccedenti, totaleSotto, quotaDaSotto, importiPerizia, contoFinale, vigente, offertaModificabile, ribassoArticolo, type ImportiPerizia, type Lavoro, type Revisione, type Voce, type Articolo, type Avanzamento, importoEseguito } from '../../shared/lavoro'
+  numeroDi, revisione, sigla, strutturaDi, vociEccedenti, totaleSotto, quotaDaSotto, importiPerizia, primoSuperato, contoFinale, vigente, offertaModificabile, ribassoArticolo, type ImportiPerizia, type Lavoro, type Revisione, type Voce, type Articolo, type Avanzamento, importoEseguito } from '../../shared/lavoro'
 import type { LavoroRecente } from '../../shared/bus'
 import { importoQta } from '../../shared/importo'
 import { CAT_SEP } from '../../shared/xpwe/xpwe'
 import { ordinaVoci } from '../../shared/ordine-computo'
+import { CON_DOCUMENTI } from './ponte-documenti'
 
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
 /** Un id dentro un attributo onclick tra apici singoli. */
@@ -133,7 +134,7 @@ function sottoComputoHtml(r: Revisione, v: Voce, a: Articolo, scrive: boolean): 
   return `<div class="lv-sc">
     <div class="ehb-mis-titolo">Sotto-computo del corpo d'opera — la quota del SAL si ricava da qui</div>
     ${sc.length ? `<table class="lv-ct-tab"><thead><tr><th>Codice</th><th>Lavorazione</th><th>U.M.</th><th>Quantità</th><th>€ unit.</th><th>Importo</th><th></th></tr></thead><tbody>
-      ${sc.map((x, i) => `<tr><td>${cella(i, 'codice', x.codice || '', 'style="width:80px"')}</td><td>${cella(i, 'descrizione', x.descrizione)}</td><td>${cella(i, 'um', x.um || '', 'style="width:50px"')}</td><td>${cella(i, 'qty', nIn(x.qty), 'inputmode="decimal" style="width:80px"')}</td><td>${cella(i, 'prezzo', nIn(x.prezzo), 'inputmode="decimal" style="width:80px"')}</td><td class="lv-ct-n">${eur((x.qty || 0) * (x.prezzo || 0))}</td><td>${scrive ? `<button class="ehb-icon-btn" title="Elimina" onclick="lvScTogli(${q(v.id)},${i})">✕</button>` : ''}</td></tr>`).join('')}
+      ${sc.map((x, i) => `<tr><td>${cella(i, 'codice', x.codice || '', 'style="width:80px"')}</td><td>${cella(i, 'descrizione', x.descrizione)}</td><td>${cella(i, 'um', x.um || '', 'style="width:50px"')}</td><td>${cella(i, 'qty', nIn(x.qty), 'inputmode="decimal" style="width:80px"')}</td><td>${cella(i, 'prezzo', nIn(x.prezzo), 'inputmode="decimal" style="width:80px"')}</td><td class="lv-ct-n">${eur((x.qty || 0) * (x.prezzo || 0))}</td><td>${scrive ? `<button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina" onclick="lvScTogli(${q(v.id)},${i})">✕</button>` : ''}</td></tr>`).join('')}
     </tbody></table>` : `<p class="lv-nota">${scrive ? 'Nessuna lavorazione: senza sotto-computo la quota del SAL si scrive a mano.' : 'Nessun sotto-computo.'}</p>`}
     ${scrive ? `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvScNuova(${q(v.id)})">＋ Lavorazione</button>` : ''}
     ${sc.length ? `<p class="lv-nota">Sotto-computo ${eur(tot)} su corpo ${eur(corpo)}${Math.abs(tot - corpo) >= 0.005 ? ` — <b>non quadra</b> (${tot > corpo ? '+' : '−'} ${eur(Math.abs(tot - corpo))}): la quota si misura sul sotto-computo` : ' — quadra'}</p>` : ''}
@@ -294,6 +295,8 @@ export function paginaRevisione(l: Lavoro, r: Revisione, vista: Vista, selbar = 
   })
   const perizia = r.tipo === 'perizia'
   const cfr = perizia ? importiPerizia(l, r.id) : undefined
+  // il limite dell'art. 120 più grave superato (nel privato non ce ne sono)
+  const limite = cfr ? primoSuperato(cfr.controlli) : null
   const ultimoAv = [...l.avanzamenti].sort((x, y) => x.ordine - y.ordine).pop()
   const salDopo = !ultimoAv || (ultimoAv.tipo === 'sal' && ultimoAv.stato === 'emesso')
   const extra = perizia
@@ -330,7 +333,7 @@ export function paginaRevisione(l: Lavoro, r: Revisione, vista: Vista, selbar = 
       { etichetta: '≡ Prezzi', attiva: !!vista.prezziAperti, titolo: vista.prezziAperti ? "Chiudi la colonna dei prezzi a destra" : "Apri a destra i prezzi da cui pescare: elenco del progetto, prezzario, altro progetto", onclick: 'lvPzAlterna()' },
       ...(scrive ? [{ etichetta: '＋ Voce libera', titolo: 'Una voce nuova: codice, descrizione e prezzo si scrivono con ✎', onclick: 'lvVoceLibera()' }, { etichetta: '★ Dalla libreria', titolo: 'Una voce salvata nella libreria dello studio', onclick: "lvLibInserisci('voci')" }] : []),
     ],
-    dati: scrive && (r.tipo === 'computo' || perizia) ? [{ etichetta: '⇩ XPWE', titolo: perizia ? 'Importa la perizia preparata con un altro programma (XPWE): i prezzi di contratto restano, gli articoli nuovi sono NP' : 'Importa un computo XPWE (da un altro programma) in questa revisione', onclick: 'lvImportaXpwe()', stile: 'ghost' }] : [],
+    dati: scrive && (r.tipo === 'computo' || perizia) ? [{ etichetta: '⇩ XPWE / Excel', titolo: perizia ? 'Importa la perizia preparata con un altro programma (XPWE o Excel): i prezzi di contratto restano, gli articoli nuovi sono NP' : 'Importa un computo XPWE o Excel (da un altro programma) in questa revisione: dall\'Excel le voci entrano con la quantità, senza le righe di misura', onclick: 'lvImportaXpwe()', stile: 'ghost' }] : [],
     strumenti: r.tipo === 'computo' && !contratto(l) ? [
       { etichetta: '⟳ Aggiorna prezzi…', titolo: scrive ? 'Porta l\'elenco prezzi a un prezzario (di solito il regionale dell\'anno nuovo), per codice: prima si vede che cosa cambia' : 'Una revisione nuova copiata da questa, coi prezzi portati al prezzario nuovo', onclick: 'lvPrezziDaPrezzario()', stile: 'ghost' },
     ] : perizia && scrive ? [
@@ -363,9 +366,9 @@ export function paginaRevisione(l: Lavoro, r: Revisione, vista: Vista, selbar = 
         valore: segno(cfr.lordo.differenza),
         sotto: [
           cfr.ribassoPct ? `al netto del ribasso ${fmt(cfr.ribassoPct, 4)}%: ${eur(cfr.prima)} → ${eur(cfr.dopo)} (${segno(cfr.differenza)})` : '',
-          `sul contratto originario ${cfr.variazionePct == null ? '—' : `${cfr.variazionePct >= 0 ? '+' : '−'}${fmt(Math.abs(cfr.variazionePct))}%`}${cfr.oltreQuinto ? " — oltre il quinto d'obbligo" : ''}`,
+          `sul contratto originario ${cfr.variazionePct == null ? '—' : `${cfr.variazionePct >= 0 ? '+' : '−'}${fmt(Math.abs(cfr.variazionePct))}%`}${limite ? ` — ${limite.titolo.toLowerCase()}: superato (${limite.norma})` : ''}`,
         ],
-        allarme: cfr.oltreQuinto,
+        allarme: !!limite,
       }, { id: 'lv-piede' })
     : ic
     ? piedeFaseHtml(FASE_CONTRATTO, {
@@ -393,36 +396,77 @@ function quando(ms: number, adesso = Date.now()): string {
 }
 
 /**
- * Il lavoro vuoto (anche all'avvio del programma): cominciare, o riprendere.
- * Cominciare: un computo (vuoto, copiato o da XPWE: «Parti da») o, per un lavoro
- * privato, la contabilità. Riprendere: un lavoro salvato, i recenti (solo app
- * desktop: li manda l'hub), o l'esempio per provare il programma.
+ * Il lavoro vuoto (anche all'avvio del programma): COME SI COMINCIA.
+ *
+ * Non si sceglie uno strumento, si sceglie da dove parte il lavoro: progettarlo,
+ * dirigerne i lavori, contabilizzare un lavoro privato, o mettere giù prima i
+ * dati. Il computo resta il centro — tre strade su quattro partono da lì — ma
+ * ogni strada dice anche quali documenti l'accompagnano, e li apre in Documenti
+ * sulla pagina giusta. Accanto alle strade: riprendere un lavoro salvato, i
+ * recenti (solo app desktop: li manda l'hub), o l'esempio per provare il programma.
+ * Tutto in una schermata: i recenti scorrono nel loro riquadro, la pagina no.
  */
-export function paginaVuota(l: Lavoro, recenti: LavoroRecente[] = []): string {
+export function paginaVuota(l: Lavoro, recenti: LavoroRecente[] = [], conDocumenti = CON_DOCUMENTI): string {
   const nuovo = !!l.dati.oggetto
   const elenco = recenti.length ? `
-      <h2 class="lv-vuoto__h">Lavori recenti</h2>
-      <ul class="lv-recenti">${recenti.map((x) => `
-        <li><button class="lv-recenti__b" onclick="lvApriLavoro(${esc(q(x.percorso))})" title="${esc(x.percorso)}">
-          <span class="lv-recenti__n">${esc(x.nome)}</span>
-          <span class="lv-recenti__d">${esc(x.cartella)}</span>
-          <span class="lv-recenti__t">${esc(quando(x.modificato))}</span>
-        </button></li>`).join('')}
-      </ul>` : ''
+          <h4 class="lv-vuoto__h">Lavori recenti</h4>
+          <ul class="lv-recenti">${recenti.map((x) => `
+            <li><button class="lv-recenti__b" onclick="lvApriLavoro(${esc(q(x.percorso))})" title="${esc(x.percorso)}">
+              <span class="lv-recenti__n">${esc(x.nome)}</span>
+              <span class="lv-recenti__d">${esc(x.cartella)}</span>
+              <span class="lv-recenti__t">${esc(quando(x.modificato))}</span>
+            </button></li>`).join('')}
+          </ul>` : ''
+  /** Una strada: chi sei in questo lavoro, le tappe che percorre, e i due primi passi. */
+  const strada = (titolo: string, cosa: string, tappe: string[], primo: string, poi: string): string => `
+        <article class="lv-strada" title="${esc(cosa)}">
+          <h3>${titolo}</h3>
+          <p>${cosa}</p>
+          <ol class="lv-strada__tappe">${tappe.map((t) => `<li>${t}</li>`).join('')}</ol>
+          <div class="lv-strada__az">${primo}${poi}</div>
+        </article>`
+  // senza Documenti (edizione community) niente rimandi, e niente tappe che sono solo sue
+  const doc = (pagina: string, testo: string, titolo: string): string => !conDocumenti ? '' :
+    `<button class="ehb-btn ehb-btn--ghost ehb-btn--sm" onclick="lvDocumenti(${esc(q(pagina))})" title="${esc(titolo)}">${testo} →</button>`
   return `<section class="lv-page lv-vuoto">
-    <div class="lv-vuoto__box">
-      <h1>${esc(nuovo ? String(l.dati.oggetto) : 'Quadra · computo e contabilità')}</h1>
-      <h2 class="lv-vuoto__h">Comincia</h2>
-      <p>Un computo (vuoto, copiato o importato da XPWE); per un lavoro privato anche la contabilità, senza computo.</p>
-      <div class="lv-vuoto__az">
-        <button class="ehb-btn ehb-btn--accent-soft" onclick="lvNuovoComputo()">＋ Nuovo computo…</button>
-        <button class="ehb-btn" onclick="lvContabilitaLibera()">＋ Contabilità senza computo…</button>
+    <div class="lv-vuoto__box lv-vuoto__box--strade">
+      <h1>${esc(nuovo ? [l.dati.codice, String(l.dati.oggetto)].filter(Boolean).join(' · ') : 'Quadra — lavori pubblici e privati')}</h1>
+      <p>${conDocumenti ? 'Da dove parte il lavoro? Il computo è al centro; gli elaborati e gli atti di ogni fase lo accompagnano, in Documenti, con gli stessi dati.' : 'Da dove parte il lavoro? Il computo è al centro: il quadro economico, il cronoprogramma, il contratto e la contabilità vengono da lì, con le loro stampe.'}</p>
+      <div class="lv-strade${conDocumenti ? '' : ' lv-strade--senza-documenti'}">${strada('Progetto l\'opera',
+          conDocumenti ? 'PFTE ed esecutivo: il computo dal prezzario, il quadro economico, e gli elaborati che il Codice chiede per ogni livello.' : 'PFTE ed esecutivo: il computo dal prezzario, il quadro economico, i corrispettivi e il cronoprogramma.',
+          conDocumenti ? ['Computo', 'Quadro economico', 'Elaborati', 'Capitolato'] : ['Computo', 'Quadro economico', 'Cronoprogramma'],
+          '<button class="ehb-btn ehb-btn--accent-soft ehb-btn--sm" onclick="lvNuovoComputo()">＋ Nuovo computo…</button>',
+          doc('fase:pfte', 'Elenco degli elaborati', 'In Documenti: gli elaborati del PFTE e dell\'esecutivo, con quelli già precompilati'))}${strada('Dirigo i lavori',
+          'Un progetto approvato: il computo del contratto (anche da XPWE), poi consegna, SAL, perizie e certificato finale.',
+          ['Computo di contratto', 'Consegna', 'SAL', 'CRE'],
+          '<button class="ehb-btn ehb-btn--accent-soft ehb-btn--sm" onclick="lvNuovoComputo(undefined,{perXpwe:true,fase:\'esecutivo\'})" title="Il computo esecutivo di contratto, preparato con un altro programma">⇪ Computo di contratto da XPWE…</button>',
+          '<button class="ehb-btn ehb-btn--ghost ehb-btn--sm" onclick="lvApriDati()" title="RUP, approvazione del progetto, aggiudicazione, impresa e rappresentante: li citano tutti gli atti">Dati del lavoro →</button>')}${strada('Lavoro privato',
+          'Tutto il lavoro, senza gara: progetto, direzione lavori e sicurezza. Prima il computo, poi il contratto fra privati e la contabilità. Per un piccolo lavoro senza computo, si misura quello che si fa.',
+          ['Computo', 'Contratto', 'SAL', 'Collaudo'],
+          '<button class="ehb-btn ehb-btn--accent-soft ehb-btn--sm" onclick="lvIniziaPrivato()" title="Opera privata, incarico completo (progetto, direzione lavori, sicurezza: si cambia nei Dati del lavoro), e il primo computo">＋ Nuovo computo privato…</button>',
+          '<button class="ehb-btn ehb-btn--ghost ehb-btn--sm" onclick="lvContabilitaLibera()" title="Un contratto a misura in vigore da subito: l\'elenco prezzi cresce dal SAL">Senza computo…</button>'
+            + doc('fase:affidamento', 'Contratto d\'appalto', 'In Documenti: il contratto fra privati (art. 1655 c.c.) e gli altri atti'))}${strada('Coordino la sicurezza',
+          conDocumenti ? 'Un\'opera progettata o diretta da altri: il computo dei soli costi della sicurezza, il cronoprogramma, poi PSC, fascicolo e i verbali del CSE. Si vedono solo queste fasi.' : 'Un\'opera progettata o diretta da altri: il computo dei soli costi della sicurezza, il cronoprogramma e il riepilogo per il PSC (durata, uomini-giorno, costi).',
+          conDocumenti ? ['Costi della sicurezza', 'Cronoprogramma', 'PSC e fascicolo', 'Verbali del CSE'] : ['Costi della sicurezza', 'Cronoprogramma', 'Riepilogo per il PSC'],
+          '<button class="ehb-btn ehb-btn--accent-soft ehb-btn--sm" onclick="lvIniziaSicurezza()" title="L\'incarico diventa CSP e CSE (si cambia nei Dati del lavoro) e si apre il computo dei costi della sicurezza">＋ Costi della sicurezza…</button>',
+          doc('fase:esecutivo', 'PSC e fascicolo', 'In Documenti: il piano di sicurezza e coordinamento e il fascicolo dell\'opera'))}${!conDocumenti ? '' : strada('Un documento solo',
+          'Solo un capitolato, una relazione CAM, un PSC, un piano di manutenzione: anche senza computo. Importi e lavorazioni si scrivono a mano; il computo, se arriva dopo, vince lui.',
+          ['Documento', 'Stima', 'Emissione'],
+          '<button class="ehb-btn ehb-btn--accent-soft ehb-btn--sm" onclick="lvUnDocumento()" title="Si sceglie il documento e l\'opera (pubblica o privata): Documenti apre la sua pagina, con l\'elenco della fase ridotto a lui">＋ Un documento…</button>',
+          '')}${strada('Prima i dati',
+          `Oggetto, committente, impresa, chi firma, il contratto: scritti una volta nei Dati del lavoro (anche dalla voce in cima alla sidebar), li leggono il computo, la contabilità e ${conDocumenti ? 'ogni documento' : 'ogni stampa'}.`,
+          ['Dati generali', 'Tecnico', 'Contratto'],
+          '<button class="ehb-btn ehb-btn--accent-soft ehb-btn--sm" onclick="lvApriDati()" title="Dati generali, tecnico, contratto tempi e pagamenti: una pagina sola">Dati del lavoro →</button>',
+          '<button class="ehb-btn ehb-btn--ghost ehb-btn--sm" onclick="lvApri(\'pagina:tecnico\')" title="Chi firma: per le asseverazioni e gli atti, salvato su questo computer">Tecnico →</button>')}
+
+        <article class="lv-strada lv-riprendi">
+          <h3>Riprendi</h3>
+          <div class="lv-strada__az">
+            <button class="ehb-btn ehb-btn--sm" onclick="lvApriLavoro()" title="Un lavoro salvato (.quadra): computo, contratto, contabilità e documenti insieme">⇪ Apri un lavoro…</button>
+            <button class="ehb-btn ehb-btn--ghost ehb-btn--sm" onclick="lvApriEsempio()" title="Un computo dimostrativo di 10 voci, per provare il programma: non tocca niente di tuo">◇ Apri l'esempio</button>
+          </div>${elenco}
+        </article>
       </div>
-      <h2 class="lv-vuoto__h">Riprendi</h2>
-      <div class="lv-vuoto__az">
-        <button class="ehb-btn" onclick="lvApriLavoro()" title="Un lavoro salvato (.quadra): computo, contratto e contabilità insieme">⇪ Apri un lavoro…</button>
-        <button class="ehb-btn ehb-btn--ghost" onclick="lvApriEsempio()" title="Un computo dimostrativo di 10 voci, per provare il programma: non tocca niente di tuo">◇ Apri l'esempio</button>
-      </div>${elenco}
     </div>
   </section>`
 }
@@ -572,14 +616,14 @@ export function paginaAvanzamento(l: Lavoro, a: Avanzamento, vista: Vista): stri
       }, { id: 'lv-piede' })
     : cf
     ? piedeHtml({
-        sintesi: `<b>${imp.misurate}</b> voci misurate su ${imp.voci}${vis.length !== imp.voci ? ` · ${vis.length} mostrate` : ''}<span class="ehb-piede__muto"> · già nei SAL ${eur(cf.neiSal)}</span>`,
+        sintesi: `<b>${imp.misurate}</b> ${imp.misurate === 1 ? 'voce misurata' : 'voci misurate'} su ${imp.voci}${vis.length !== imp.voci ? ` · ${vis.length} mostrate` : ''}<span class="ehb-piede__muto"> · già nei SAL ${eur(cf.neiSal)}</span>`,
         etichetta: 'Stato finale dei lavori',
         valore: eur(cf.lordo),
         sotto: [`di cui sicurezza ${eur(cf.sicurezza)} · netto ${eur(cf.netto)}${rib} · credito residuo ${eur(cf.credito)}`],
       }, { id: 'lv-piede' })
     // importi LORDI, ai prezzi di contratto; il netto del ribasso a parte
     : piedeHtml({
-        sintesi: `<b>${imp.misurate}</b> voci misurate su ${imp.voci}${vis.length !== imp.voci ? ` · ${vis.length} mostrate` : ''}`
+        sintesi: `<b>${imp.misurate}</b> ${imp.misurate === 1 ? 'voce misurata' : 'voci misurate'} su ${imp.voci}${vis.length !== imp.voci ? ` · ${vis.length} mostrate` : ''}`
           + (eccedenti.length ? ` · <span class="lv-eccede">${eccedenti.length} oltre il contratto</span>` : '')
           + (imp.economia ? `<span class="ehb-piede__muto"> · in economia ${eur(imp.economia)}</span>` : '')
           + (imp.detrazioni ? `<span class="ehb-piede__muto"> · detrazioni − ${eur(imp.detrazioni)}</span>` : '')

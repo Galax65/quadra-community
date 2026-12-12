@@ -55,14 +55,14 @@ export function paginaStruttura(r: Revisione, modelli: ModelloStruttura[]): stri
         <button class="ehb-icon-btn" title="Su" onclick="lvStrSposta(${pj(n.percorso)},-1)">↑</button>
         <button class="ehb-icon-btn" title="Giù" onclick="lvStrSposta(${pj(n.percorso)},1)">↓</button>
         ${n.livello < 2 ? `<button class="ehb-icon-btn" title="Un ramo dentro" onclick="lvStrNuova(${pj(n.percorso)})">＋</button>` : ''}
-        <button class="ehb-icon-btn" title="Elimina il ramo: le sue voci restano senza questa categoria" onclick="lvStrElimina(${pj(n.percorso)})">✕</button>` : ''}</td>
+        <button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina il ramo: le sue voci restano senza questa categoria" onclick="lvStrElimina(${pj(n.percorso)})">✕</button>` : ''}</td>
     </tr>`).join('')
   const w = alberoWbs(wbs, st.wbsNodi, importi)
   const righeWbs = w.map((n) => `<tr>
       <td style="padding-left:${8 + n.livello * 18}px">${scrive ? `<input value="${esc(n.codice)}" style="width:110px" onchange="lvWbsCodice(${q(n.codice)},this.value)" title="Cambiare il codice porta con sé i figli e le voci">` : esc(n.codice)}</td>
       <td>${scrive ? `<input value="${esc(n.descrizione)}" placeholder="${n.implicito ? 'nodo senza descrizione' : ''}" onchange="lvWbsDescr(${q(n.codice)},this.value)">` : esc(n.descrizione)}</td>
       <td class="lv-ct-n">${n.voci || '—'}</td><td class="lv-ct-n">${n.importo ? eur(n.importo) : '—'}</td>
-      <td class="lv-str-az">${scrive ? `<button class="ehb-icon-btn" title="Un nodo figlio" onclick="lvWbsNuovo(${q(n.codice)})">＋</button><button class="ehb-icon-btn" title="Elimina il nodo e i figli: le voci restano senza WBS" onclick="lvWbsElimina(${q(n.codice)})">✕</button>` : ''}</td>
+      <td class="lv-str-az">${scrive ? `<button class="ehb-icon-btn" title="Un nodo figlio" onclick="lvWbsNuovo(${q(n.codice)})">＋</button><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina il nodo e i figli: le voci restano senza WBS" onclick="lvWbsElimina(${q(n.codice)})">✕</button>` : ''}</td>
     </tr>`).join('')
   return `<section class="lv-page lv-dati">
     ${testataHtml({ titolo: 'Categorie e WBS', revisione: sigla(r.numero), sottotitolo: `${nodi.length} rami · ${w.length} nodi WBS${scrive ? '' : ' · in sola lettura'}`, pastiglie: [{ testo: 'struttura', tono: 'fase' }] })}

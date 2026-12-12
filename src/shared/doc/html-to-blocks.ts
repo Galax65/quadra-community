@@ -39,7 +39,8 @@ function firmeBlocks(container: Element): string[] {
 interface WalkState { sezioni: SimpleDocSection[]; titolo?: string; blocks: string[] }
 
 function flush(st: WalkState): void {
-  if (st.blocks.length) st.sezioni.push({ titolo: st.titolo, testo: st.blocks.join('\n\n') })
+  // anche un titolo senza testo sotto (un «Capitolo» seguito dal suo primo articolo) resta
+  if (st.blocks.length || st.titolo) st.sezioni.push({ titolo: st.titolo, testo: st.blocks.join('\n\n') })
   st.blocks = []
   st.titolo = undefined
 }

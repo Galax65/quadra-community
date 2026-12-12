@@ -59,7 +59,8 @@ Dopo la 1.0 il centro dello sviluppo è il **computo dal modello** e l'**assiste
 - [ ] Controlli di coerenza: unità di misura incompatibili, voci duplicate, lavorazioni senza le voci collegate.
 
 ### Computo dai disegni
-- [ ] **PDF vettoriali**: lettura di quote, superfici, lunghezze e conteggi con la scala della tavola; ogni misura proposta porta tavola e posizione, e si apre il disegno evidenziato per verificarla.
+- [x] **Misure su PDF**: la tavola nel programma, la scala per pagina (rapporto o taratura su una quota nota), lunghezze, aree e conteggi disegnati a mano; ogni misura diventa una riga di misura legata alla tavola e alla sua posizione, e si aggiorna quando la misura o la scala cambiano.
+- [ ] **PDF vettoriali, lettura assistita**: aggancio alle linee del disegno, lettura di quote, superfici e conteggi proposte da verificare.
 - [ ] **DWG / DXF**: layer, polilinee chiuse (aree), lunghezze, blocchi (conteggi), testi.
 - [ ] **Tavole scansionate**: riconoscimento assistito, solo come proposta da verificare.
 

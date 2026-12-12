@@ -177,3 +177,21 @@ describe('le detrazioni del SAL: nei conti della schermata e nel certificato', (
     expect(() => m.datiAvanzamento(l, s.id, { detrazioni: 1 })).toThrow(/emesso/)
   })
 })
+
+describe('la revisione dei prezzi con la tabella degli indici mensili', () => {
+  it("l'ISmo dal mese di aggiudicazione e l'ISpx di ogni SAL dalla tabella; lo scritto prevale", () => {
+    let { l } = catena()
+    // i SAL di catena() hanno la data 01/01/2026: il primo copre dicembre (dalla consegna) e gennaio, media 105; gli altri gennaio
+    l = impostaContabilita(l, { revisioneAttiva: true, meseAggiudicazione: '12/2025', dataConsegna: '01/12/2025', indiciMensili: { '2025-12': 100, '2026-01': 110 } })
+    const m = contabilitaMotore(l)!
+    expect(m.appalto.revisione?.indiceBase).toBe(100)
+    expect(m.sals.map((s) => s.indiceRevisione)).toEqual([105, 110, 110])
+    // un ISpx scritto nel SAL prevale
+    l = { ...l, avanzamenti: l.avanzamenti.map((a, i) => (i === 0 ? { ...a, indiceRevisione: 104 } : a)) }
+    expect(contabilitaMotore(l)!.sals[0].indiceRevisione).toBe(104)
+    // senza tabella e senza scritto, nessun indice: niente inventato
+    l = impostaContabilita(l, { indiciMensili: undefined, indiceBase: undefined })
+    expect(contabilitaMotore(l)!.sals[1].indiceRevisione).toBeUndefined()
+    expect(contabilitaMotore(l)!.appalto.revisione?.indiceBase).toBeNull()
+  })
+})

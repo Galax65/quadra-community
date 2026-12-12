@@ -10,16 +10,16 @@ import { hubSource } from '../hub/hub-src'
 
 /**
  * GOLDEN SET delle icone dei tool, VETTORIALI: squadra graduata = Computo,
- * registro = Contabilità, cursori = Amministrazione. Non sono caratteri di font
+ * registro = Contabilità, cursori = Amministrazione, foglio = Documenti. Non sono caratteri di font
  * (che cadevano su un ripiego diverso per ogni sistema) ma path SVG: coerenti
- * ovunque. I tool della suite sono TRE: nessuna icona per tool che non esistono.
+ * ovunque. I glifi sono QUATTRO: nessuna icona per tool che non esistono.
  */
 
 const SRC = resolve(__dirname, '../..')
 
 describe('path delle icone dei tool', () => {
-  it('espone i tre tool con path non vuoti e viewBox condiviso', () => {
-    for (const k of ['computo', 'amministrazione', 'contabilita'] as const) {
+  it('espone i quattro glifi con path non vuoti e viewBox condiviso', () => {
+    for (const k of ['computo', 'amministrazione', 'contabilita', 'documenti'] as const) {
       expect(TOOL_GLYPH_PATHS[k]).toMatch(/^M[\d.]/)
       expect(TOOL_GLYPH_PATHS[k].length).toBeGreaterThan(30)
     }
@@ -31,6 +31,7 @@ describe('path delle icone dei tool', () => {
     expect(TOOL_GLYPH_KEY.miu).toBe('computo')
     expect(TOOL_GLYPH_KEY.contabilita).toBe('contabilita')
     expect(TOOL_GLYPH_KEY.amministrazione).toBe('amministrazione')
+    expect(TOOL_GLYPH_KEY.documenti).toBe('documenti')
     // i tool ereditati e rimossi non hanno più un'icona
     expect(TOOL_GLYPH_KEY.delta).toBeUndefined()
     expect(TOOL_GLYPH_KEY.chi).toBeUndefined()

@@ -20,17 +20,31 @@ const GRANDE = process.env.E2E_GRANDE
 const NVOCI = Number(process.env.E2E_VOCI) || 2000
 if (!DATI) { console.error('E2E_DATI mancante'); process.exit(2) }
 app.setPath('userData', DATI)
+// anche «Documenti» nella cartella della prova: la cartella dei modelli dello studio va lì, non nel Mac vero
+app.setPath('documents', path.join(DATI, 'documenti'))
 app.commandLine.appendSwitch('disable-renderer-backgrounding')
 app.commandLine.appendSwitch('disable-background-timer-throttling')
 
 const attendi = (ms) => new Promise((r) => setTimeout(r, ms))
 const esiti = []
-const riporta = (e) => { esiti.push(e); console.log('E2E ' + JSON.stringify(e)) }
+// ogni esito va anche in un file della cartella della prova, scritto subito: su Windows lo
+// stdout verso una pipe è asincrono e, se la fase va oltre il tempo e viene chiusa, le righe
+// in coda andrebbero perse (esegui.mjs legge il file)
+const riporta = (e) => {
+  esiti.push(e); console.log('E2E ' + JSON.stringify(e))
+  try { fs.appendFileSync(path.join(DATI, `esiti-${FASE}.jsonl`), JSON.stringify(e) + '\n') } catch { /* resta lo stdout */ }
+}
 
+// le cartelle che l'app aprirebbe nel Finder: durante la prova no
+require('electron').shell.openPath = async () => ''
 // il programma vero: registra i suoi IPC e apre la sua finestra
 require(path.join(ROOT, 'main.js'))
 
+let principale = null
 app.on('browser-window-created', (_e, win) => {
+  // solo la finestra del programma: le altre (i PDF delle emissioni, nascoste) fanno da sé
+  if (principale) return
+  principale = win
   win.hide()
   // main.js apre «Quadra.html» relativo alla cartella dell'avvio (qui scripts/e2e): si apre quella vera
   setImmediate(async () => {
@@ -57,6 +71,22 @@ const PRE = `
   }
   const apri=(testo,nome)=>{ W.__file=new W.File([testo],nome) };
   const testo=()=>D.body.innerText;
+  // il testo del documento in anteprima: l'HTML del riquadro, o il PDF (con la carta
+  // intestata dello studio gli atti si mostrano già come PDF, disegnato su canvas)
+  const testoAnteprima=async()=>{
+    let a=null;
+    for(let k=0;k<120;k++){ a=D.getElementById('ehb-anteprima'); if(a&&a.dataset.tipo&&(a.dataset.tipo!=='pdf'||a.querySelector('.ehb-anteprima__pagina'))) break; await w(150) }
+    if(!a||!a.dataset.tipo) return '';
+    if(a.dataset.tipo!=='pdf'){ const fr=a.querySelector('iframe'); let t='';
+      for(let k=0;k<40&&!t;k++){ t=fr&&fr.contentDocument&&fr.contentDocument.body?fr.contentDocument.body.innerText:''; if(!t) await w(100) }
+      return t }
+    const lib=W.pdfjsLib; if(!lib) return '(pdf.js assente)';
+    const leggi=async()=>{
+      const doc=await lib.getDocument({data:new Uint8Array(await (await W.fetch(a.dataset.url)).arrayBuffer())}).promise; let t='';
+      for(let n=1;n<=doc.numPages;n++){ const c=await (await doc.getPage(n)).getTextContent(); t+=c.items.map(x=>x.str).join(' ')+' ' }
+      void doc.destroy(); return t };
+    // mai più di 20 secondi: un PDF che non si legge fa fallire il passo, non la prova
+    return Promise.race([leggi().catch((e)=>'(PDF non letto: '+(e&&e.message||e)+')'), w(20000).then(()=>'(PDF non letto in 20 s)')]) };
 `
 
 async function esegui(win) {
@@ -65,10 +95,23 @@ async function esegui(win) {
   for (let i = 0; i < 60; i++) { if (await win.webContents.executeJavaScript("!![...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.lvOffDaFile)")) break; await attendi(250) }
   await attendi(1000)
   const js = (code) => win.webContents.executeJavaScript(`(async()=>{${PRE}\n${code}})()`)
+  // E2E_FOTO=cartella: le immagini delle schermate, da guardare (il giro di tutte le pagine è più avanti)
+  const FOTO = process.env.E2E_FOTO
+  // la foto non ferma la prova: su Windows, a finestra nascosta e appena aperta, capturePage può non tornare mai
+  const foto = async (nome) => {
+    if (!FOTO) return
+    const img = await Promise.race([win.capturePage(), attendi(10000).then(() => null)])
+    if (!img) { console.log(`E2E-FOTO ${nome}: saltata (nessuna immagine in 10 s)`); return }
+    fs.mkdirSync(FOTO, { recursive: true }); fs.writeFileSync(path.join(FOTO, nome + '.png'), img.toPNG())
+  }
+  await foto('00-inizio')
   const passo = async (nome, code) => {
     const t0 = Date.now()
     try {
-      const r = await js(code)
+      // un passo bloccato fallisce da solo dopo 3 minuti: gli altri passi continuano
+      let t = null
+      const r = await Promise.race([js(code), new Promise((_, no) => { t = setTimeout(() => no(new Error('bloccato: oltre 3 minuti')), 180000) })])
+        .finally(() => clearTimeout(t))
       riporta({ passo: nome, ok: !!(r && r.ok), ms: Date.now() - t0, dettaglio: r && r.dettaglio })
     } catch (err) { riporta({ passo: nome, ok: false, ms: Date.now() - t0, dettaglio: String(err && err.message || err) }) }
   }
@@ -130,9 +173,10 @@ async function esegui(win) {
 
   await passo('larghezze a misura: colonna del codice ed elenco prezzi', `
     const trascina=async(m,dx)=>{ const r=m.getBoundingClientRect(); const x=r.left+r.width/2, y=r.top+r.height/2;
-      m.dispatchEvent(new W.MouseEvent('mousedown',{bubbles:true,button:0,clientX:x,clientY:y}));
-      D.dispatchEvent(new W.MouseEvent('mousemove',{bubbles:true,clientX:x+dx,clientY:y}));
-      D.dispatchEvent(new W.MouseEvent('mouseup',{bubbles:true,clientX:x+dx,clientY:y})); await w(150) };
+      const o={bubbles:true,pointerId:1,isPrimary:true,pointerType:'mouse',clientY:y};
+      m.dispatchEvent(new W.PointerEvent('pointerdown',{...o,button:0,clientX:x}));
+      D.dispatchEvent(new W.PointerEvent('pointermove',{...o,clientX:x+dx}));
+      D.dispatchEvent(new W.PointerEvent('pointerup',{...o,clientX:x+dx})); await w(150) };
     const th=D.querySelector('.ehb-gr th.ehb-gr-h--codice'); const w0=th.getBoundingClientRect().width;
     await trascina(th.querySelector('[data-ridimensiona]'),60);
     const w1=D.querySelector('.ehb-gr th.ehb-gr-h--codice').getBoundingClientRect().width;
@@ -145,8 +189,9 @@ async function esegui(win) {
     const w2=D.querySelector('.ehb-gr th.ehb-gr-h--codice').getBoundingClientRect().width;
     // doppio clic: si torna alla larghezza di partenza
     D.querySelector('.ehb-gr th.ehb-gr-h--codice [data-ridimensiona]').dispatchEvent(new W.MouseEvent('dblclick',{bubbles:true})); await w(150);
-    const w3=D.querySelector('.ehb-gr th.ehb-gr-h--codice').getBoundingClientRect().width;
+    // a pannello chiuso, come all'inizio: con i prezzi aperti la larghezza predefinita è più stretta (c'è meno posto)
     W.lvPzAlterna(); await w(200);
+    const w3=D.querySelector('.ehb-gr th.ehb-gr-h--codice').getBoundingClientRect().width;
     return { ok: Math.abs(w1-w0-60)<3 && Math.abs(p1-p0-80)<3 && Math.abs(w2-w1)<1 && Math.abs(w3-w0)<1, dettaglio: 'codice '+Math.round(w0)+'→'+Math.round(w1)+' px (resta '+Math.round(w2)+', doppio clic '+Math.round(w3)+'); prezzi '+Math.round(p0)+'→'+Math.round(p1)+' px' }`)
 
   // E2E_FOTO=cartella: un'immagine della schermata (vista per categorie, un ramo aperto, elenco prezzi aperto), da guardare
@@ -199,6 +244,34 @@ async function esegui(win) {
       return { ok: pagine>50 && t<60000, dettaglio: pagine+' pagine in '+t+' ms ('+nota+')' }`)
   }
 
+  // il cronoprogramma dal computo: le fasi dalle categorie, le durate dalla manodopera, il Gantt, la stampa
+  await passo('cronoprogramma e riepilogo PSC: fasi dal computo, durate, Gantt, sezioni 12 e 13, stampe', `
+    const prima=W.lvStato().corrente;
+    W.lvApri('pagina:cronoprogramma'); await w(500);
+    // la voce nella sidebar dell'hub, sotto COMPUTO
+    const nodo=/Cronoprogramma/.test(document.body.textContent||'');
+    W.lvCrSet('costoOrario','30'); await w(300); W.lvCrSet('inizio','02/03/2026'); await w(300);
+    const righe=D.querySelectorAll('.lv-crono__tab tbody tr').length;
+    // il computo di prova non ha la % di manodopera: la pagina lo dice, e si scrive a mano
+    const avvisi=D.querySelectorAll('.lv-crono__avviso').length;
+    for(let i=0;i<righe;i++){ const inp=D.querySelectorAll('.lv-crono__tab tbody tr')[i].querySelector('td:nth-child(5) input'); inp.value='30'; inp.dispatchEvent(new W.Event('change',{bubbles:true})); await w(150) }
+    const barre=D.querySelectorAll('.lv-gantt__barra').length;
+    W.lvCrNuova(); await w(300);
+    const dopo=D.querySelectorAll('.lv-crono__tab tbody tr').length;
+    const fine=(D.querySelector('.lv-crono__riep')||{}).textContent||'';
+    W.lvCrStampa(); const t=await testoAnteprima();
+    D.querySelector('#ehb-anteprima [data-az="chiudi"]')?.click(); await w(300);
+    // il riepilogo per il PSC: sezioni 12 e 13, dal computo e dal cronoprogramma
+    W.lvApri('pagina:psc'); await w(500);
+    const psc=D.body.textContent||'';
+    const pscOk=/Sezione 12/.test(psc) && /Sezione 13/.test(psc) && /tre stime/.test(psc);
+    W.lvPscStampa(); const t2=await testoAnteprima();
+    D.querySelector('#ehb-anteprima [data-az="chiudi"]')?.click(); await w(300);
+    const pscStampa=/Sezione 13/.test(t2);
+    W.lvApri(prima); await w(400);
+    const ok=pscOk && pscStampa && !!nodo && righe>0 && avvisi>0 && barre>0 && dopo===righe+1 && /Fine presunta\\s*\\d\\d\\/\\d\\d\\/\\d{4}/.test(fine) && /Notifica preliminare/.test(t) && /Cronoprogramma/.test(t);
+    return { ok, dettaglio: (nodo?'':'NIENTE VOCE NELLA SIDEBAR · ')+righe+' fasi ('+avvisi+' senza manodopera nel computo), '+barre+' barre nel Gantt · '+dopo+' righe dopo «＋ Fase» · stampa '+(/Notifica preliminare/.test(t)?'col riepilogo':'senza riepilogo')+' · PSC '+(pscOk?'pagina':'NIENTE PAGINA')+'/'+(pscStampa?'stampa':'NIENTE STAMPA')+' · '+((fine.match(/Fine presunta\\s*[^G]*/)||[''])[0].trim()) }`)
+
   await passo('contratto e SAL: consegna, contratto al 10%, misure, emissione, certificato', `
     W.lvConsegna(); await w(500); await premi(/^Consegna$/);
     W.lvPromuovi(); await w(500); campo('ribasso','10'); await premi(/Crea il contratto/); await w(800);
@@ -206,26 +279,198 @@ async function esegui(win) {
     if(!inp) return { ok:false, dettaglio:'nessun campo da misurare nel SAL' };
     inp.focus(); inp.value='10'; inp.dispatchEvent(new W.Event('input',{bubbles:true})); inp.dispatchEvent(new W.Event('change',{bubbles:true})); inp.blur(); await w(700);
     W.lvEmetti(); await w(600); await premi(/^Emetti$/); await w(800);
-    await premi(/Stampa/); const sel=modale().querySelector('select[name="tipo"]'); sel.value='certificato'; sel.dispatchEvent(new W.Event('change',{bubbles:true})); await premi(/^Continua$/); await w(1500);
-    const fr=D.querySelector('#ehb-anteprima iframe'); const doc=fr&&fr.contentDocument; const t=doc?doc.body.innerText:'';
+    await premi(/Stampa/); const sel=modale().querySelector('select[name="tipo"]'); sel.value='certificato'; sel.dispatchEvent(new W.Event('change',{bubbles:true})); await premi(/^Continua$/);
+    const t=await testoAnteprima();
     D.querySelector('#ehb-anteprima [data-az="chiudi"]')?.click();
     return { ok: /Certificato di Pagamento/i.test(t) && /CERTIFICA/.test(t), dettaglio: (t.match(/la rata di[^\\n]*/)||['certificato senza importo'])[0].slice(0,80) }`)
 
-  await passo('documenti del lavoro: verbali dai tempi, consegna in Word', `
-    W.lvCt('dataConsegna','02/03/2026'); W.lvCt('giorniUtili','90'); W.lvCt('rappresentante','Mario Prova'); await w(300);
-    W.lvApri('pagina:verbali'); await w(700);
-    const t=testo().toLowerCase();
-    W.__salvati.length=0; await W.lvDocAtto('v-consegna','docx'); await w(1000);
-    const b=W.__salvati.pop();
-    const ok=!!b && b.size>2000 && t.includes('documenti del lavoro') && t.includes('verbale di consegna dei lavori') && t.includes('si scrivono una volta nei dati del lavoro');
-    return { ok, dettaglio: (b ? Math.round(b.size/1024)+' kB in Word' : 'nessun file Word')+' · '+((t.match(/\\d+ document[oi]/)||['pagina non aperta'])[0]) }`)
+  // Documenti, lo strumento accanto: legge il lavoro che Lavoro condivide, gli chiede le
+  // modifiche (le parti tornano scritte solo se Lavoro le ha applicate) e prepara i verbali
+  await passo('Documenti: il lavoro condiviso, una modifica chiesta a Lavoro, consegna, schema di contratto, capitolato e sopralluogo del CSE in Word', `
+    W.lvCt('dataConsegna','02/03/2026'); W.lvCt('giorniUtili','90'); await w(300);
+    W.lvDocumenti(); let fd=null;
+    for(let i=0;i<40&&!fd;i++){ await w(250); fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcDoc) }
+    if(!fd) return { ok:false, dettaglio:'Documenti non si apre' };
+    const DW=fd.contentWindow, DD=fd.contentDocument; await w(800);
+    const cou=DW.URL.createObjectURL; const salvati=[]; DW.URL.createObjectURL=(b)=>{ salvati.push(b); return cou(b) };
+    // il Word di un documento esce dall'anteprima, dal menu «Esporta» (l'anteprima è l'unico ingresso)
+    const inWord=async(genera,istanza)=>{
+      await DW.dcDoc(genera,istanza); let es=null;
+      for(let k=0;k<60&&!es;k++){ await w(150); es=DD.querySelector('#ehb-anteprima [data-az="esporta"]') }
+      if(!es) return;
+      es.click(); await w(150);
+      const voce=[...DD.querySelectorAll('#ehb-menu .ehb-menu__v')].find(x=>/^Word/.test(x.textContent));
+      if(voce) voce.click();
+      // un documento con spazi da completare chiede conferma: si esporta lo stesso
+      for(let k=0;k<10;k++){ await w(100); const si=[...DD.querySelectorAll('.ehb-modal button, [role=dialog] button')].find(b=>/lo stesso/.test(b.textContent)); if(si){ si.click(); break } }
+      // il Word si salva da sé: si aspetta che ci sia, poi si chiude l'anteprima
+      const n=salvati.length; for(let k=0;k<40&&!salvati.slice(n).some(x=>/word|officedocument/.test(x.type||''));k++) await w(150);
+      const ch=DD.querySelector('#ehb-anteprima [data-az="chiudi"]'); if(ch) ch.click(); await w(200);
+      const ws=salvati.filter(x=>/word|officedocument/.test(x.type||'')); salvati.length=0; salvati.push(...ws) };
+    // una modifica chiesta a Lavoro; poi i dati del lavoro, una pagina sola in Lavoro, dalla voce fissa della sidebar
+    DW.dcCt('rappresentante','Anna Prova'); await w(900);
+    const voce=document.querySelector('#dati-lavoro .dati-lavoro'); if(voce) voce.click(); await w(900);
+    const oggetto=(D.querySelector('input[data-k="dato:oggetto"]')||{}).value||'';
+    const rapp=(D.querySelector('input[data-k="ct:rappresentante"]')||{}).value||'';
+    const schede=D.querySelectorAll('.lv-schede-dati .ehb-seg__b').length;
+    W.lvDocumenti('fase:esecuzione'); await w(900);
+    const elenco=DD.body.innerText;
+    await inWord('verbale','v-consegna'); await w(1000);
+    const b=salvati.pop();
+    // un elaborato che Documenti scrive da sé: lo schema di contratto, in Word
+    await inWord('schema-contratto','esecutivo.schema-contratto'); await w(1000);
+    const sc=salvati.pop();
+    // il capitolato: dal modello guidato della cartella dei modelli (scelta multipla); esce in Word
+    DW.dcApri('doc:esecutivo.capitolato'); await w(800);
+    // le opere stradali, dalla pagina del capitolato guidato: accendono le loro sezioni (i conglomerati bituminosi)
+    DW.dcCapOpera('stradali',true); await w(600);
+    const comp=DD.body.textContent;
+    await inWord('capitolato','esecutivo.capitolato'); await w(1500);
+    const ca=salvati.pop();
+    // il testo dei Word (sulla carta intestata dello studio, compressi: la dimensione non dice niente)
+    const testoW=async(bl)=>{ if(!bl) return ''; const z=await DW.JSZip.loadAsync(await bl.arrayBuffer()); return (await z.file('word/document.xml').async('string')).replace(/<[^>]+>/g,' ') };
+    const suCarta=async(bl)=>{ if(!bl) return false; const z=await DW.JSZip.loadAsync(await bl.arrayBuffer()); return !!z.file('word/header1.xml') };
+    const caT=await testoW(ca);
+    const capOk=/scelta multipla/i.test(comp) && /Le opere del capitolato/i.test(comp) && /conglomerati bituminosi/i.test(caT) && caT.length>15000;
+    // gli atti del coordinatore: la fase della sicurezza, e un verbale di sopralluogo in Word
+    W.lvDocumenti('fase:sicurezza'); await w(900);
+    const sic=DD.body.innerText;
+    await inWord('cse-sopralluogo','sicurezza.sopralluogo'); await w(1000);
+    const so=salvati.pop();
+    const sicOk=/sopralluogo/i.test(sic) && /POS/.test(sic) && /sopralluogo/i.test(await testoW(so));
+    const bT=await testoW(b), scT=await testoW(sc), carta=await suCarta(sc);
+    DW.dcVaiALavoro(); await w(600);
+    const ok=!!voce && schede===3 && !!oggetto && rapp==='Anna Prova' && /verbal/i.test(elenco) && /consegna/i.test(bT) && /contratto/i.test(scT) && scT.length>3000 && capOk && sicOk && carta;
+    return { ok, dettaglio: 'oggetto «'+oggetto.slice(0,30)+'» · rappresentante «'+rapp+'» · consegna '+(b ? Math.round(b.size/1024)+' kB' : 'mancante')+' · schema di contratto '+(sc ? Math.round(sc.size/1024)+' kB' : 'mancante')+' · capitolato '+(ca ? Math.round(ca.size/1024)+' kB' : 'mancante')+' in Word · sopralluogo CSE '+(so ? Math.round(so.size/1024)+' kB' : 'mancante')+(carta?' · su carta intestata':' · NON su carta intestata')+(capOk?'':' · capitolato incompleto ('+caT.length+' caratteri; guidato '+/scelta multipla/i.test(comp)+', stradali nella pagina '+/opere stradali/i.test(comp)+', opere nella pagina '+/Le opere del capitolato/i.test(comp)+', bitumi nel Word '+/conglomerati bituminosi/i.test(caT)+')') }`)
 
+  // NESSUNA CASELLA FUORI POSTO: tutte le pagine di Lavoro e di Documenti, dalla sidebar,
+  // alla larghezza normale e a quella minima della finestra. Una casella (input, select,
+  // textarea) non deve uscire dal riquadro che la contiene né dallo schermo.
+  const SBORDA = `
+    const sborda=(doc,win,pagina)=>{ const out=[]; const W=doc.documentElement.clientWidth;
+      for(const el of doc.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]),select,textarea')){
+        const r=el.getBoundingClientRect(); if(!r.width||!r.height) continue;
+        let p=el.parentElement, scorre=false;
+        while(p&&p!==doc.body){ const cs=win.getComputedStyle(p);
+          if(cs.overflowX==='auto'||cs.overflowX==='scroll'){ if(p.scrollWidth>p.clientWidth+1) scorre=true; break }
+          if(parseFloat(cs.borderRightWidth)>0&&cs.display!=='inline') break; p=p.parentElement }
+        if(scorre) continue;
+        const box=p&&p!==doc.body?p.getBoundingClientRect():{left:0,right:W};
+        const fuori=Math.max(r.right-Math.min(box.right,W), box.left-r.left);
+        if(fuori>1.5) out.push(pagina+' · '+(el.name||el.getAttribute('data-k')||el.placeholder||el.tagName.toLowerCase()).slice(0,40)+' +'+Math.round(fuori)+'px');
+      } return out };
+    const nodi=()=>[...document.querySelectorAll('.lv-nodo')];
+    const giro=async(app,frameDi)=>{ const errori=[]; let pagine=0;
+      launchApp(app); await w(1200);
+      const fr=frameDi(); if(!fr) return { errori:['non si apre '+app], pagine };
+      const n=nodi().length;
+      for(let i=0;i<n;i++){ const el=nodi()[i]; if(!el) break; const nome=el.querySelector('.rev-name')?.textContent.trim()||('nodo '+i);
+        el.click(); await w(450); pagine++;
+        errori.push(...sborda(fr.contentDocument, fr.contentWindow, app+' › '+nome)) }
+      return { errori, pagine } };
+    const lav=()=>[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.lvOffDaFile);
+    const doc=()=>[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcModello);
+    const tutte=async()=>{ const errori=[]; let pagine=0;
+      // i dati del lavoro: le tre schede
+      launchApp('lavoro'); await w(800);
+      const dati=document.querySelector('.dati-lavoro'); if(dati){ dati.click(); await w(700);
+        const L=lav(); const schede=L.contentDocument.querySelectorAll('.lv-schede-dati .ehb-seg__b');
+        for(let k=0;k<schede.length;k++){ L.contentDocument.querySelectorAll('.lv-schede-dati .ehb-seg__b')[k].click(); await w(500); pagine++;
+          errori.push(...sborda(L.contentDocument, L.contentWindow, 'dati del lavoro › scheda '+(k+1))) } }
+      for(const [app,f] of [['lavoro',lav],['documenti',doc]]){ const g=await giro(app,f); errori.push(...g.errori); pagine+=g.pagine }
+      launchApp('lavoro'); await w(600);
+      return { errori, pagine } };
+  `
+  for (const [larghezza, altezza] of [[1440, 900], [1024, 700]]) {
+    win.setSize(larghezza, altezza); await attendi(600)
+    await passo(`nessuna casella esce dal suo riquadro, a ${larghezza} px`, `${SBORDA}
+      const r=await tutte();
+      return { ok: r.pagine>20 && !r.errori.length, dettaglio: r.pagine+' pagine'+(r.errori.length ? ' · '+r.errori.length+' fuori posto: '+[...new Set(r.errori)].slice(0,12).join(' | ') : ', tutte a posto') }`)
+  }
+  win.setSize(1440, 900); await attendi(300)
+  // E2E_FOTO: ogni pagina di Lavoro e di Documenti dalla sidebar, a 1440 × 900, e le schede dei dati del lavoro
+  if (FOTO) {
+    const nomeFile = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50).toLowerCase()
+    const schede = await win.webContents.executeJavaScript(`(async()=>{ launchApp('lavoro'); await new Promise(r=>setTimeout(r,800)); const d=document.querySelector('.dati-lavoro'); if(!d) return 0; d.click(); await new Promise(r=>setTimeout(r,700)); const L=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.lvOffDaFile); return L.contentDocument.querySelectorAll('.lv-schede-dati .ehb-seg__b').length })()`)
+    for (let k = 0; k < schede; k++) {
+      await win.webContents.executeJavaScript(`(async()=>{ const L=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.lvOffDaFile); L.contentDocument.querySelectorAll('.lv-schede-dati .ehb-seg__b')[${k}].click(); await new Promise(r=>setTimeout(r,600)) })()`)
+      await foto(`dati-${k + 1}`)
+    }
+    for (const app of ['lavoro', 'documenti']) {
+      const n = await win.webContents.executeJavaScript(`(async()=>{ launchApp('${app}'); await new Promise(r=>setTimeout(r,1200)); return document.querySelectorAll('.lv-nodo').length })()`)
+      for (let i = 0; i < n; i++) {
+        const nome = await win.webContents.executeJavaScript(`(async()=>{ const el=document.querySelectorAll('.lv-nodo')[${i}]; if(!el) return ''; el.click(); await new Promise(r=>setTimeout(r,900)); return (el.querySelector('.rev-name')||el).textContent.trim() })()`)
+        await foto(`${app}-${String(i).padStart(2, '0')}-${nomeFile(nome)}`)
+      }
+    }
+    await win.webContents.executeJavaScript(`launchApp('lavoro')`); await attendi(600)
+  }
+  await passo('Documenti: consegnato un elaborato, il computo di riferimento della fase si fissa', `
+    W.lvDocumenti('fase:pfte'); let fd=null;
+    for(let i=0;i<40&&!fd;i++){ await w(250); fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcComputo) }
+    if(!fd) return { ok:false, dettaglio:'Documenti non si apre' };
+    const DW=fd.contentWindow, DD=fd.contentDocument; await w(600);
+    const prima=(DW.dcStato().stato.computi||{}).pfte||'';
+    DW.dcScheda('pfte.relazione-generale','stato','consegnato'); await w(600);
+    const pag=DD.body.innerText;
+    const dopo=(DW.dcStato().stato.computi||{}).pfte||'';
+    const scelta=DD.querySelector('select[onchange^="dcComputo"]');
+    const ok=!prima && !!dopo && /Computo di riferimento/i.test(pag) && !!scelta && scelta.value===dopo;
+    DW.dcScheda('pfte.relazione-generale','stato',''); DW.dcComputo('pfte',''); await w(300);
+    DW.dcVaiALavoro(); await w(500);
+    return { ok, dettaglio: 'prima '+(prima||'niente')+', fissato '+(dopo||'niente')+(scelta ? ', nella pagina '+(scelta.value||'automatico') : ', manca la scelta')+(/Computo di riferimento/i.test(pag)?'':', manca la sezione') }`)
+  await passo('codice progetto: nei dati, nel nome dei file e nelle stampe', `
+    W.lvDato('codice','FSC4'); await w(500);
+    const nomi=[]; const clk=W.HTMLAnchorElement.prototype.click;
+    W.HTMLAnchorElement.prototype.click=function(){ if(this.download) nomi.push(this.download); return clk.call(this) };
+    await W.lvListaDaCompilare(W.__rev); await w(500);
+    W.HTMLAnchorElement.prototype.click=clk;
+    const nav=[...document.querySelectorAll('*')].some(e=>e.children.length===0 && /FSC4 · /.test(e.textContent||''));
+    W.lvDato('codice',''); await w(400);
+    const ok=nomi.length===1 && /^FSC4 \\d{6} Lista delle lavorazioni e forniture rev\\.\\d{2}\\.xlsx$/.test(nomi[0]) && nav;
+    return { ok, dettaglio: (nomi[0]||'nessun file')+(nav?', nella barra laterale':', manca nella barra laterale') }`)
+  // un modello Word dello studio, di fantasia, con un segnaposto spezzato fra due run come fa Word
+  const JSZip = require(path.join(ROOT, 'node_modules/jszip'))
+  const docx = new JSZip()
+  docx.file('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
+  docx.file('word/document.xml', '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Oggetto: {{ogg</w:t></w:r><w:r><w:t>etto}} — CUP {{cup}}</w:t></w:r></w:p></w:body></w:document>')
+  const modelloDocx = await docx.generateAsync({ type: 'nodebuffer' })
+  await passo('modelli dello studio: la cartella, con i modelli di partenza', `
+    W.lvDocumenti(); let fd=null;
+    for(let i=0;i<40&&!fd;i++){ await w(250); fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcModello) }
+    if(!fd) return { ok:false, dettaglio:'Documenti non si apre' };
+    const DW=fd.contentWindow, DD=fd.contentDocument;
+    const cou=DW.URL.createObjectURL; const salvati=[]; DW.URL.createObjectURL=(b)=>{ salvati.push(b); return cou(b) };
+    DW.dcApri('modelli'); await w(1200);
+    const pag=DD.body.textContent;
+    const elenco=await window.ehubNative.modelli('elenco');
+    return { ok: /Lettera al committente/.test(pag) && /\{\{tecnico\.firma\}\}/.test(pag) && (elenco.file||[]).length>=6 && /Modelli di Quadra$/.test(elenco.percorso||''), dettaglio: (elenco.file||[]).length+' file in '+String(elenco.percorso||'').split('/').slice(-2).join('/') }`)
+  fs.writeFileSync(path.join(DATI, 'documenti', 'Modelli di Quadra', 'Lettera di prova.docx'), modelloDocx)
+  await passo('modelli dello studio: compilati coi dati del lavoro', `
+    const fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcModello);
+    const DW=fd.contentWindow, DD=fd.contentDocument;
+    const salvati=[]; const cou=DW.URL.createObjectURL; DW.URL.createObjectURL=(b)=>{ salvati.push(b); return cou(b) };
+    await DW.dcModelliCartella('rileggi'); await w(600);
+    const visto=/Lettera di prova/.test(DD.body.innerText);
+    // un campo che il lavoro non ha: Documenti chiede se salvarlo lo stesso, e si risponde sì
+    const conferma=async(pr)=>{ let fatto=false; const t=(async()=>{ for(let k=0;k<40&&!fatto;k++){ await w(100); const si=[...DD.querySelectorAll('.ehb-modal button, [role=dialog] button')].find(b=>/lo stesso/.test(b.textContent)); if(si){ si.click(); break } } })(); await pr; fatto=true; await t };
+    await conferma(DW.dcModello('Lettera di prova.docx','docx')); await w(1200);
+    const b=salvati.pop();
+    let xml='';
+    if(b){ const z=await DW.JSZip.loadAsync(await b.arrayBuffer()); xml=await z.file('word/document.xml').async('string') }
+    await conferma(DW.dcModello('Lettera al committente.docx','docx')); await w(1500);
+    const h=salvati.pop();
+    // il valore sta in un controllo del Word (si aggiorna da sé): si legge il testo, senza i tag
+    xml=xml.replace(/<[^>]+>/g,'');
+    const ok=visto && !!b && !/\{\{/.test(xml) && /Oggetto: [^<{]{4,}/.test(xml) && !!h && h.size>1000;
+    DW.dcVaiALavoro(); await w(600);
+    return { ok, dettaglio: 'Word: '+((xml.match(/Oggetto: [^<]*/)||[''])[0].slice(0,60))+' · lettera al committente in Word '+(h ? Math.round(h.size/1024)+' kB' : 'mancante') }`)
   await passo('guida: il «?» di Lavoro apre la sua sezione', `
     W.lvAiuto(); await w(500);
     const g=D.querySelector('.ehb-guide'); const t=g?g.innerText:'';
     const capitoli=g?g.querySelectorAll('.ehb-guide__nav a, .ehb-guide__nav button').length:0;
     if(g){ D.dispatchEvent(new W.KeyboardEvent('keydown',{key:'Escape',bubbles:true})); await w(200); }
-    return { ok: !!g && /Opera pubblica o privata/i.test(t) && /Documenti del lavoro/i.test(t), dettaglio: g ? capitoli+' voci nell’indice' : 'la guida non si apre' }`)
+    return { ok: !!g && /Opera pubblica o privata/i.test(t) && /Gli atti sono in Documenti/i.test(t), dettaglio: g ? capitoli+' voci nell’indice' : 'la guida non si apre' }`)
 
   // il backup dei dati dello studio: quello che NON sta nel file .quadra (dati dello
   // studio, prezzari importati) esce in un file e rientra su un computer «vuoto»
@@ -275,6 +520,196 @@ async function esegui(win) {
     const ok=/SAL 1/.test(t) && pulito && r2.length===1 && r2[0].percorso===r1[0].percorso;
     W.lvCt('rappresentante','Mario Prova bis'); await w(300);
     return { ok, dettaglio: r1[0].nome+' in '+r1[0].cartella.split('/').pop()+(pulito?', riaperto':' riaperto ma segnato da salvare')+', '+r2.length+' recente dopo il secondo salvataggio' }`)
+
+  // «MODIFICA»: il testo della relazione generale si scrive in pagina; le parti «da scrivere» spariscono dalla verifica
+  await passo('Documenti: «Modifica» — la relazione generale si scrive in pagina', `
+    W.lvDocumenti('fase:pfte'); let fd=null;
+    for(let i=0;i<40&&!fd;i++){ await w(250); fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcModifica) }
+    if(!fd) return { ok:false, dettaglio:'Documenti non si apre' };
+    const DW=fd.contentWindow, DD=fd.contentDocument; await w(600);
+    const primaV=DD.body.innerText.match(/Relazione generale[^\\n]*parti da scrivere/i);
+    DW.dcModifica('relazione-generale','pfte.relazione-generale');
+    let ed=null; for(let i=0;i<40&&!ed;i++){ await w(150); const fr=DD.getElementById('dc-editor'); const z=fr&&fr.contentDocument&&fr.contentDocument.querySelector('[contenteditable="true"]'); if(z) ed=z }
+    if(!ed) return { ok:false, dettaglio:'editor non acceso' };
+    const nd=[...ed.querySelectorAll('i.nd')];
+    // si scrive come una persona: clic sulla parte da scrivere (la seleziona), poi il testo la sostituisce
+    for(const x of nd){ x.click(); ed.ownerDocument.execCommand('insertText', false, 'Testo scritto dal progettista in prova.') }
+    const resta=ed.querySelectorAll('i.nd').length;
+    // un testo tipo dello studio (cartella dei modelli), inserito in fondo e compilato coi dati del lavoro
+    const sel=DD.getElementById('dc-tipo'); const opz=sel?[...sel.options].map(o=>o.value):[];
+    const cam=opz.find(v=>/Criteri ambientali/.test(v));
+    if(cam){ sel.value=cam; const r=ed.ownerDocument.createRange(); r.selectNodeContents(ed); r.collapse(false); ed.ownerDocument.getSelection().removeAllRanges(); ed.ownerDocument.getSelection().addRange(r); DW.dcTestoTipoInserisci(); await w(200) }
+    const tipo=/criteri ambientali minimi pertinenti/.test(ed.innerText) && !/\{\{/.test(ed.innerHTML);
+    window.__e2eMod={ nd:nd.length, resta, primaV:!!primaV, tipi:opz.length, tipo };
+    return { ok:true, dettaglio:'scritto' }`)
+  if (process.env.E2E_FOTO) {
+    fs.mkdirSync(process.env.E2E_FOTO, { recursive: true })
+    fs.writeFileSync(path.join(process.env.E2E_FOTO, 'modifica-relazione.png'), (await win.capturePage()).toPNG())
+  }
+  await passo('Documenti: «Modifica» — salvata, la verifica non la segnala più, il testo vale', `
+    const fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcModifica);
+    const DW=fd.contentWindow, DD=fd.contentDocument;
+    const {nd:ndN, resta, primaV, tipi, tipo}=window.__e2eMod||{};
+    DW.dcModificaSalva(); await w(600);
+    const t=(DW.dcStato().stato.testi||{})['relazione-generale:pfte.relazione-generale'];
+    W.lvDocumenti('fase:pfte'); await w(900);
+    const dopoV=/Relazione generale[^\\n]*parti da scrivere/i.test(DD.body.innerText);
+    DW.dcApri('doc:pfte.relazione-generale'); await w(600);
+    const badge=/testo modificato/i.test(DD.body.innerText);
+    DW.dcVaiALavoro(); await w(400);
+    const ok=!!primaV && ndN>0 && resta===0 && !!t && /Testo scritto dal progettista in prova/.test(t.html) && !/class="nd"/.test(t.html) && !dopoV && badge && tipi>0 && tipo && /criteri ambientali minimi/.test(t.html);
+    return { ok, dettaglio: ndN+' parti da scrivere, '+resta+' rimaste, '+tipi+' testi tipo'+(tipo?' (uno inserito)':' (NON inserito)')+(t?', testo salvato':', testo NON salvato')+(dopoV?', la verifica le segnala ancora':', verifica pulita')+(badge?', «testo modificato» nella pagina':'')+(primaV?'':' (prima non segnalate?)') }`)
+
+  // TAPPA 4: una stampa di Lavoro chiesta da Documenti, dal computo di riferimento, con la copertina
+  await passo('Documenti: anteprima del computo del PFTE, chiesta a Lavoro, con la copertina', `
+    const fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcAnteprimaLavoro);
+    if(!fd) return { ok:false, dettaglio:'Documenti non pronto' };
+    const DW=fd.contentWindow, DD=fd.contentDocument;
+    DW.dcApri('doc:pfte.computo'); await w(500);
+    const bottone=[...DD.querySelectorAll('button')].some(b=>/Anteprima/.test(b.textContent)&&/dcAnteprimaLavoro/.test(b.getAttribute('onclick')||''));
+    DW.dcAnteprimaLavoro('pfte.computo');
+    let pag=[]; for(let k=0;k<60&&pag.length<2;k++){ await w(250); pag=[...DD.querySelectorAll('#ehb-anteprima .ehb-anteprima__pagina')] }
+    const titolo=(DD.querySelector('#ehb-anteprima')||{}).textContent||'';
+    const chiudi=DD.querySelector('#ehb-anteprima [data-az="chiudi"]'); if(chiudi) chiudi.click(); await w(300);
+    return { ok: bottone && pag.length>=2 && /Computo/.test(titolo), dettaglio: (bottone?'pulsante nella pagina, ':'pulsante assente, ')+pag.length+' pagine (copertina compresa)' }`)
+
+  // I DOCUMENTI A SCELTA MULTIPLA: le prime indicazioni per la sicurezza, una risposta e una sezione spenta
+  await passo('Documenti: prime indicazioni per la sicurezza a scelta multipla — risposta, sezione spenta', `
+    try {
+    const fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcCmp);
+    if(!fd) return { ok:false, dettaglio:'Documenti non pronto' };
+    const DW=fd.contentWindow, DD=fd.contentDocument;
+    DW.dcApri('doc:pfte.sicurezza'); await w(600);
+    const campo=DD.querySelector('[data-k="cmp:pfte.sicurezza:ospedale"]');
+    const sezioni=DD.querySelectorAll('[onchange*="dcCmpSezione"]').length;
+    DW.dcCmp('pfte.sicurezza|psc-pfte|ospedale','Ospedale civile di prova e2e'); await w(400);
+    DW.dcCmpSezione('pfte.sicurezza|psc-pfte|interferenze', false); await w(400);
+    const comp=(DW.dcStato().stato.composti||{})['pfte.sicurezza']||{};
+    const dopo=DD.querySelector('[data-k="cmp:pfte.sicurezza:ospedale"]');
+    const ok=!!campo && sezioni>3 && (comp.risposte||{}).ospedale==='Ospedale civile di prova e2e' && (comp.scelte||{}).interferenze===false && !!dopo && dopo.value==='Ospedale civile di prova e2e';
+    return { ok, dettaglio: (campo?'domande nella pagina, ':'domande assenti, ')+sezioni+' sezioni, risposta '+((comp.risposte||{}).ospedale?'salvata':'NON salvata')+', interferenze '+((comp.scelte||{}).interferenze===false?'spente':'accese') }
+    } catch(e) { return { ok:false, dettaglio:'errore: '+e.message } }`)
+
+  // IL PSC DAL MODELLO GUIDATO: il Word «PSC - modello guidato.docx» della cartella dei modelli
+  await passo('Documenti: il PSC dell\'esecutivo composto dal modello guidato in Word', `
+    try {
+    const fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcCmp);
+    if(!fd) return { ok:false, dettaglio:'Documenti non pronto' };
+    const DW=fd.contentWindow, DD=fd.contentDocument;
+    DW.dcApri('doc:esecutivo.psc'); await w(800);
+    const capitoli=[...DD.querySelectorAll('details.dc-capitolo')];
+    const sez7=capitoli.find(d=>/Sezione 7/.test(d.textContent||''));
+    if(sez7){ sez7.open=true; await w(600) }
+    const aperto=[...DD.querySelectorAll('details.dc-capitolo[open]')].find(d=>/Sezione 7/.test(d.textContent||''));
+    const varianti=aperto ? aperto.querySelectorAll('select').length : 0;
+    DW.dcApri('modelli'); await w(800);
+    const inUso=/Piano di sicurezza e coordinamento[\\s\\S]{0,120}in uso/.test(DD.body.innerText);
+    const ok=capitoli.length>10 && !!aperto && varianti>3 && inUso;
+    return { ok, dettaglio: capitoli.length+' capitoli, '+varianti+' scelte nella Sezione 7, modello '+(inUso?'in uso':'NON in uso') }
+    } catch(e) { return { ok:false, dettaglio:'errore: '+e.message } }`)
+
+  // L'EMISSIONE: il lavoro è salvato, Documenti scrive tutti gli elaborati della fase accanto al
+  // suo file. Con la copia di lavoro (passa anche con errori di verifica): PDF, Word, stampe di Lavoro.
+  await passo('Documenti: copia di lavoro del PFTE, i file nella cartella accanto al lavoro', `
+    W.lvDato('codice','FSC4'); W.lvDato('oggetto','Lavori di prova e2e'); await w(600);
+    await window.__quadraSalva(); await w(500);
+    W.lvDocumenti('fase:pfte'); let fd=null;
+    for(let i=0;i<40&&!fd;i++){ await w(250); fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcEmetti) }
+    if(!fd) return { ok:false, dettaglio:'Documenti non si apre' };
+    const DW=fd.contentWindow, DD=fd.contentDocument; await w(800);
+    const percorso=/Il percorso della fase/i.test(DD.body.innerText);
+    const emetti=[...DD.querySelectorAll('button')].find(b=>/^Emetti/.test(b.textContent.trim()));
+    const p=DW.dcEmetti('pfte',true);
+    let m=null; for(let i=0;i<20&&!m;i++){ await w(200); m=DD.querySelector('.ehb-modal, [role=dialog]') }
+    if(!m) return { ok:false, dettaglio:'nessuna conferma' };
+    [...m.querySelectorAll('button')].find(b=>/copia di lavoro/i.test(b.textContent)).click();
+    await p; await w(500);
+    const avviso=(DD.getElementById('dc-toast')||{}).textContent||'';
+    const e=(DW.dcStato().stato.emissioni||[]).find(x=>x.bozza&&x.fase==='pfte');
+    DW.dcVaiALavoro(); await w(400);
+    if(!e) return { ok:false, dettaglio:'emissione non registrata'+(percorso?'':', manca il percorso')+' — '+avviso };
+    window.__e2eEmissione={ cartella:e.cartella, file:e.elaborati.flatMap(x=>x.file) };
+    return { ok: percorso && !!emetti && e.elaborati.length>0, dettaglio: e.elaborati.length+' elaborati in '+e.cartella+', «Emetti» '+(emetti&&emetti.disabled?'bloccato dalla verifica':'disponibile') }`)
+  {
+    const em = await win.webContents.executeJavaScript('window.__e2eEmissione || null')
+    const base = path.join(cartella, fs.readdirSync(cartella).find((d) => / - Documenti$/.test(d)) || '?')
+    const dir = em ? path.join(base, em.cartella) : ''
+    const su = dir && fs.existsSync(dir) ? fs.readdirSync(dir) : []
+    const nomiOk = su.length > 0 && su.every((n) => /^FSC4_\d{2} \d{6} /.test(n))
+    const mancano = em ? em.file.filter((f) => !su.includes(f)) : ['?']
+    const pdf = su.filter((n) => n.endsWith('.pdf')), docx = su.filter((n) => n.endsWith('.docx'))
+    const pieni = su.every((n) => fs.statSync(path.join(dir, n)).size > 1000)
+    // la carta intestata di partenza è nella cartella dei modelli: il Word ci esce sopra
+    let carta = 'nessun Word'
+    if (docx.length) {
+      const JSZipC = require(path.join(ROOT, 'node_modules/jszip'))
+      const z = await JSZipC.loadAsync(fs.readFileSync(path.join(dir, docx[0])))
+      const d = await z.file('word/document.xml').async('string')
+      carta = z.file('word/header1.xml') && !/\{\{\s*contenuto/.test(d) && /w:headerReference/.test(d) ? 'su carta intestata' : 'NON su carta intestata'
+      // la relazione esce col testo scritto con «Modifica»
+      const rel = docx.find((n) => / A Relazione generale\.docx$/.test(n))
+      if (rel) {
+        const zr = await JSZipC.loadAsync(fs.readFileSync(path.join(dir, rel)))
+        if (!/Testo scritto dal progettista in prova/.test(await zr.file('word/document.xml').async('string'))) carta += ', MA la relazione senza il testo scritto'
+      }
+    }
+    riporta({ passo: 'emissione: i file sul disco, coi nomi giusti, su carta intestata', ok: !!em && nomiOk && !mancano.length && pdf.length > 0 && docx.length > 0 && pieni && carta === 'su carta intestata',
+      dettaglio: `${pdf.length} PDF, ${docx.length} Word ${carta}, in ${dir ? path.relative(cartella, dir) : 'nessuna cartella'}${mancano.length ? `, mancano ${mancano.join(', ')}` : ''}${nomiOk ? '' : `, nomi: ${su.slice(0, 3).join(' | ')}`}${pieni ? '' : ', file vuoti'}` })
+  }
+
+  // IL LAVORO IN PIÙ PERSONE: il lavoro aperto è nostro (blocco accanto al file); un collega lo
+  // prende: il salvataggio non sovrascrive il suo file, si passa in sola lettura. Gli elaborati
+  // si prendono in carico lo stesso (cartella «In lavorazione»), e si completano.
+  {
+    const lavoro = fs.readdirSync(cartella).find((n) => /\.quadra$/.test(n))
+    const file = path.join(cartella, lavoro || '?')
+    const fileBlocco = path.join(cartella, `.${lavoro}.blocco`)
+    const nostro = fs.existsSync(fileBlocco) ? JSON.parse(fs.readFileSync(fileBlocco, 'utf8')) : null
+    const adesso = new Date().toISOString()
+    fs.writeFileSync(fileBlocco, JSON.stringify({ sessione: 'collega-e2e', chi: 'Collega Prova', computer: 'ALTRO-PC', da: adesso, battito: adesso }))
+    const prima = fs.existsSync(file) ? fs.statSync(file).mtimeMs : 0
+    const dirLav = path.join(cartella, `${(lavoro || '').replace(/\.quadra$/, '')} - Documenti`, 'In lavorazione')
+    await passo('lavoro in più persone: un collega lo prende, si passa in sola lettura, il suo file non si tocca', `
+      W.lvCt('rappresentante','Mario Prova ter'); await w(400);
+      const p=window.__quadraSalva();
+      let m=null; for(let i=0;i<30&&!m;i++){ await w(200); m=[...document.querySelectorAll('.ehb-modal, [role=dialog]')].find(x=>/passato a un collega/i.test(x.textContent)) }
+      const nome=m&&/Collega Prova/.test(m.textContent);
+      if(m) [...m.querySelectorAll('button')].find(b=>/Ho capito/.test(b.textContent)).click();
+      await p; await w(400);
+      const s=document.getElementById('sola-lettura');
+      const striscia=!!s && !s.hidden && /Sola lettura/.test(s.textContent) && /Collega Prova/.test(s.textContent) && /ALTRO-PC/.test(s.textContent);
+      return { ok: !!m && nome && striscia, dettaglio: (m?'avvisato':'NESSUN avviso')+(striscia?', striscia «Sola lettura — Collega Prova»':', striscia assente') }`)
+    const dopo = fs.existsSync(file) ? fs.statSync(file).mtimeMs : -1
+    riporta({ passo: 'lavoro in più persone: il blocco era nostro, e il file del collega è intatto', ok: !!nostro && nostro.sessione !== 'collega-e2e' && prima === dopo,
+      dettaglio: `${nostro ? `blocco di ${nostro.chi || '?'} su ${nostro.computer || '?'}` : 'NESSUN blocco all\'apertura'}, file ${prima === dopo ? 'non toccato' : 'SOVRASCRITTO'}` })
+    await passo('lavoro in più persone: in sola lettura si prende in carico la relazione generale, Word in «In lavorazione»', `
+      W.lvDocumenti('doc:pfte.relazione-generale'); let fd=null;
+      for(let i=0;i<40&&!fd;i++){ await w(250); fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcCaricoPrendi) }
+      if(!fd) return { ok:false, dettaglio:'Documenti non si apre' };
+      const DW=fd.contentWindow, DD=fd.contentDocument; await w(800);
+      const sezione=/In lavorazione/.test(DD.body.innerText) && [...DD.querySelectorAll('button')].some(b=>/Prendi in carico/.test(b.textContent));
+      // «Modifica» in sola lettura rimanda alla presa in carico
+      DW.dcModifica('relazione-generale','pfte.relazione-generale'); await w(300);
+      const rimanda=/sola lettura/i.test((DD.getElementById('dc-toast')||{}).textContent||'');
+      await DW.dcCaricoPrendi('pfte.relazione-generale'); await w(600);
+      return { ok: sezione && rimanda && /in corso/.test(DD.body.innerText), dettaglio: (sezione?'sezione nella pagina':'sezione ASSENTE')+(rimanda?', «Modifica» rimanda alla presa in carico':', «Modifica» NON rimanda')+', '+(/in corso/.test(DD.body.innerText)?'in corso':'NON in corso') }`)
+    const schede = fs.existsSync(dirLav) ? fs.readdirSync(dirLav) : []
+    const word = schede.find((n) => /Relazione generale\.docx$/.test(n))
+    const scheda = schede.find((n) => /^\..*\.json$/.test(n))
+    if (word) { const t = Date.now() / 1000 + 5; fs.writeFileSync(path.join(dirLav, word.replace(/\.docx$/, '.pdf')), '%PDF-1.4 prova e2e'); fs.utimesSync(path.join(dirLav, word.replace(/\.docx$/, '.pdf')), t, t) }
+    await passo('lavoro in più persone: «Completato», col PDF salvato da Word accanto', `
+      const fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcCaricoStato);
+      const DW=fd.contentWindow, DD=fd.contentDocument;
+      await DW.dcCaricoStato('pfte.relazione-generale','completato'); await w(600);
+      const t=DD.body.innerText;
+      DW.dcVaiALavoro(); await w(300);
+      return { ok: /Completato da/.test(t) && /PDF accanto/.test(t), dettaglio: (/Completato da/.test(t)?'completato':'NON completato')+(/PDF accanto/.test(t)?', PDF accanto':', PDF non visto') }`)
+    const sk = scheda ? JSON.parse(fs.readFileSync(path.join(dirLav, scheda), 'utf8')) : null
+    riporta({ passo: 'lavoro in più persone: la cartella «In lavorazione» sul disco', ok: !!word && fs.statSync(path.join(dirLav, word)).size > 1000 && !!sk && sk.stato === 'completato' && !!sk.base,
+      dettaglio: `${word || 'NESSUN Word'}${word ? ` (${Math.round(fs.statSync(path.join(dirLav, word)).size / 1024)} kB)` : ''}, scheda ${sk ? `${sk.stato}, di ${sk.chi} su ${sk.computer}` : 'ASSENTE'}` })
+    // il collega chiude: il blocco si toglie (la ripresa dopo il crash non deve trovarlo)
+    try { fs.unlinkSync(fileBlocco) } catch { /* già tolto */ }
+  }
 
   // la copia di recupero, poi un «crash»: si esce senza salvare
   const copia = await win.webContents.executeJavaScript('window.__quadraCopiaRecupero()')

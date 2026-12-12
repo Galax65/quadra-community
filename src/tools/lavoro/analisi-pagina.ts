@@ -29,7 +29,7 @@ export function paginaAnalisi(l: Lavoro, a: AnalisiPrezzi, aperta: Revisione | n
       <td>${cella(i, 'quantita', num(r.quantita), 'inputmode="decimal" style="width:80px"')}</td>
       <td>${cella(i, 'prezzoUnitario', num(r.prezzoUnitario), 'inputmode="decimal" style="width:90px"')}</td>
       <td class="lv-ct-n">${eur((r.quantita || 0) * (r.prezzoUnitario || 0))}</td>
-      <td><button class="ehb-icon-btn" title="Elimina la riga" onclick="lvApRigaTogli(${q(id)},${i})">✕</button></td>
+      <td><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina la riga" onclick="lvApRigaTogli(${q(id)},${i})">✕</button></td>
     </tr>`).join('')
   const usi = usiAnalisi(l, id)
   const quadro = `<table class="lv-cfr lv-ct-quadro"><tbody>

@@ -1,19 +1,19 @@
 {
   "name": "quadra",
-  "version": "1.5.3",
-  "description": "Quadra — computo metrico, elenco prezzi e contabilità dei lavori pubblici, offline-first (derivato da Open E.Hub)",
+  "version": "1.6.0",
+  "description": "Quadra community: computo metrico e contabilità dei lavori pubblici e privati, offline-first",
   "main": "main.js",
   "author": "Galax65 (basato su Open E.Hub di Davide Bottura)",
   "license": "MIT",
   "private": false,
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Galax65/quadra.git"
+    "url": "git+https://github.com/Galax65/quadra-community.git"
   },
   "bugs": {
-    "url": "https://github.com/Galax65/quadra/issues"
+    "url": "https://github.com/Galax65/quadra-community/issues"
   },
-  "homepage": "https://github.com/Galax65/quadra#readme",
+  "homepage": "https://github.com/Galax65/quadra-community#readme",
   "engines": {
     "node": ">=24.15.0"
   },
@@ -58,7 +58,7 @@
   "devDependencies": {
     "@types/jsdom": "^30.0.0",
     "@types/three": "^0.187.0",
-    "electron": "^45.6.1",
+    "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
     "fast-xml-parser": "^5.12.1",
     "jsdom": "^31.0.1",
@@ -67,7 +67,7 @@
     "stylelint": "^18.2.0",
     "three": "^0.187.0",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vite-node": "^6.0.0",
     "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^5.1.2",
@@ -76,8 +76,8 @@
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "build": {
-    "appId": "it.galax65.quadra",
-    "productName": "Quadra",
+    "appId": "it.galax65.quadra.community",
+    "productName": "Quadra Community",
     "directories": {
       "output": "dist"
     },
@@ -85,15 +85,19 @@
       "*.html",
       "versions.js",
       "main.js",
+      "blocco.js",
+      "in-lavorazione.js",
+      "caratteri.js",
       "preload.js",
       "vendor/**",
       "assets/**",
-      "prezzari/_bundle/**"
+      "prezzari/_bundle/**",
+      "modelli/**"
     ],
     "mac": {
       "category": "public.app-category.productivity",
       "icon": "assets/icon.png",
-      "artifactName": "${productName}-${version}-${arch}.${ext}",
+      "artifactName": "Quadra-Community-${version}-${arch}.${ext}",
       "target": [
         "dmg",
         "zip"
@@ -114,7 +118,7 @@
       "icon": "assets/icon.png",
       "category": "Office",
       "synopsis": "Computo metrico e contabilità dei lavori",
-      "artifactName": "${productName}-${version}-${arch}.${ext}",
+      "artifactName": "Quadra-Community-${version}-${arch}.${ext}",
       "target": [
         {
           "target": "AppImage",
@@ -134,7 +138,8 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Quadra-Community-Setup-${version}.${ext}"
     }
   },
   "dependencies": {

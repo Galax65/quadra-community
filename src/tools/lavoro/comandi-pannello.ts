@@ -15,6 +15,7 @@ import { openModal } from '../../shared/ui/components/modal'
 import { loadXLSX } from '../../shared/vendor'
 import { type PriceRow } from '../computo/engine/types'
 import { assegnaArticoloBim, bimSenzaScelta, inAssegnazioneBim } from './comandi-bim'
+import { assegnaArticoloPdf, inAssegnazionePdf, pdfSenzaScelta } from './comandi-tavole'
 import { copiaAppunti, incollaAppunti, selezionate } from './comandi-selezione'
 import { finestraVoce, misuraNelSalLibero } from './comandi-voci'
 import { lvPrezziDaPrezzario } from './comandi-prezzi'
@@ -120,6 +121,8 @@ async function sostituisciCon(a: string | Omit<Articolo, 'id'>, prezzario?: { id
 export function prendi(a: Omit<Articolo, 'id'>, prezzario?: { id: string; nome: string; regione?: string; anno?: string }): void {
   if (inAssegnazioneBim()) { void assegnaArticoloBim(a, prezzario); return }
   if (bimSenzaScelta()) return
+  if (inAssegnazionePdf()) { void assegnaArticoloPdf(a, prezzario); return }
+  if (pdfSenzaScelta()) return
   if (vociDaSostituire().length) { void sostituisciCon(a, prezzario); return }
   // su una pagina di analisi, la voce diventa una riga dell'analisi
   if (av() && contratto(L)?.contratto?.libero) {
@@ -157,6 +160,8 @@ export function prendi(a: Omit<Articolo, 'id'>, prezzario?: { id: string; nome: 
 export function lvPzVoceDaArticolo(artId: string): void {
   if (inAssegnazioneBim()) { void assegnaArticoloBim(artId); return }
   if (bimSenzaScelta()) return
+  if (inAssegnazionePdf()) { void assegnaArticoloPdf(artId); return }
+  if (pdfSenzaScelta()) return
   const a = av()
   if (a) {
     // nel SAL l'articolo di contratto c'è già: si porta la sua voce nel libretto, con le misure aperte

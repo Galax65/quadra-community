@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { renderDocPage, ehubBrand, escHtml, DOC_CSS, QUADRA_BRAND_CSS } from '../../src/shared/doc'
+import { marcaBozza, renderDocPage, ehubBrand, escHtml, DOC_CSS, QUADRA_BRAND_CSS } from '../../src/shared/doc'
 
 /**
  * Sistema documentale unificato: il layer condiviso garantisce
@@ -100,5 +100,16 @@ describe('documenti: il marchio ε sta nel piè di pagina, non in testa', () => 
     const foot = pagina.slice(pagina.indexOf('<footer'))
     expect(foot).toContain('df-lockup')
     expect(foot).toContain('Computo')
+  })
+})
+
+describe('marcaBozza — la copia di lavoro', () => {
+  const pagina = renderDocPage({ tool: 'computo', kicker: 'Prova', title: 'Prova', bodyHTML: '<p>corpo</p>', footer: { fields: [], disc: '' } })
+  it('mette filigrana e riga nel cartiglio, anche se il CSS nomina già la filigrana', () => {
+    expect(pagina).toContain('doc-filigrana') // il CSS del documento
+    const b = marcaBozza(pagina, 'prova')
+    expect(b).toContain('<div class="doc-filigrana"')
+    expect(b).toContain('df-bozza')
+    expect(marcaBozza(b)).toBe(b) // una volta sola
   })
 })

@@ -9,6 +9,7 @@ import { resolve } from 'node:path'
 // Nomi file STABILI (senza versione): la versione vive in versions.js.
 const MAP = [
   ['dist/web/lavoro/src/tools/lavoro/index.html', 'Lavoro.html'],
+  ['dist/web/documenti/src/tools/documenti/index.html', 'Documenti.html'],
   ['dist/web/amministrazione/src/tools/amministrazione/index.html', 'Amministrazione.html'],
   ['dist/web/hub/src/hub/index.html', 'Quadra.html'],
 ]

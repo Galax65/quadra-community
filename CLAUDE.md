@@ -133,6 +133,14 @@ In sintesi (checklist di quel doc, quattro-cinque liste che devono restare allin
 - **Niente breaking change silenziosi**: se un test esistente sembra "nel modo", capisci
   perché esiste prima di modificarlo o cancellarlo — spesso è lì proprio per una
   regressione già successa una volta.
+- **I dati veri restano fuori dal repo** (che è privato, ad uso dello studio): prezzari e
+  lavori reali vivono sul Mac in cartelle ignorate da git. Test ed esempi usano solo dati di
+  fantasia.
+- **La carta intestata sta nella cartella dei modelli dello studio.** Nel repo, [modelli/](modelli/)
+  tiene solo `Carta intestata.docx` di partenza, con i **segnaposti** `{{campo}}` di
+  [src/shared/studio/modelli.ts](src/shared/studio/modelli.ts), mai con dati veri. L'app desktop la
+  copia la prima volta nella cartella dei modelli (`ehub:modelli` in main.js); le stampe di Lavoro
+  escono su quella carta.
 - **"Niente sostituzioni"**: se rimuovi la fonte dati di una funzione (es. un dataset
   proprietario), rimuovi la funzione o il suo pezzo di UI in modo pulito — non
   fabbricare dati finti/hardcoded per farla sembrare ancora funzionante.

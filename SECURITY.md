@@ -3,7 +3,7 @@
 ## Segnalare una vulnerabilità
 
 **Non aprire una issue pubblica.** Usa
-[GitHub Security Advisories](https://github.com/Galax65/quadra/security/advisories/new)
+[GitHub Security Advisories](https://github.com/Galax65/quadra-community/security/advisories/new)
 (*Security* → *Report a vulnerability*): la segnalazione resta privata finché non c'è una
 correzione.
 
@@ -43,7 +43,7 @@ workflow di release) e un checksum SHA-256.
 ```bash
 # Provenienza: conferma che il file è uscito da QUESTO repository, da questo
 # workflow, a partire da quel commit — cosa che una firma Developer ID non dice.
-gh attestation verify <file-scaricato> --repo Galax65/quadra
+gh attestation verify <file-scaricato> --repo Galax65/quadra-community
 
 # Integrità: confronta il digest con quello pubblicato accanto agli artefatti.
 shasum -a 256 -c SHA256SUMS-macos.txt

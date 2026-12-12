@@ -10,6 +10,8 @@
  * costruttore di form DOM (`formDatiGenerali`) usato dentro il modal condiviso.
  */
 
+import { codiceConEmissione, emissioneProgetto } from './codice-progetto'
+
 /** Il computo PROMOSSO A CONTRATTO: come i prezzi di progetto sono diventati
  *  prezzi contrattuali. Viaggia con i dati generali verso la Contabilità. */
 export interface ContrattoDatiGenerali {
@@ -22,6 +24,8 @@ export interface ContrattoDatiGenerali {
 }
 
 export interface DatiGenerali {
+  /** Codice del progetto dello studio (es. «FSC4»): apre il nome dei file esportati e sta nelle stampe. */
+  codice: string
   oggetto: string
   /** Comune (o località) dei lavori. */
   comune: string
@@ -49,6 +53,7 @@ export interface DatiGenerali {
 export type CampoDatiGenerali = Exclude<keyof DatiGenerali, 'contratto'>
 
 export const CAMPI_DATI_GENERALI: { chiave: CampoDatiGenerali; etichetta: string; gruppo: string; segnaposto?: string }[] = [
+  { chiave: 'codice', etichetta: 'Codice progetto', gruppo: 'Opera', segnaposto: 'FSC4' },
   { chiave: 'oggetto', etichetta: 'Oggetto dei lavori', gruppo: 'Opera', segnaposto: 'Lavori di …' },
   { chiave: 'comune', etichetta: 'Comune / località', gruppo: 'Opera', segnaposto: 'Comune' },
   { chiave: 'provincia', etichetta: 'Provincia', gruppo: 'Opera', segnaposto: 'UD' },
@@ -87,6 +92,7 @@ export function intestazioneStampa(dg: Partial<DatiGenerali>, dataStampa: string
   const luogo = [dg.comune, dg.provincia ? `(${dg.provincia})` : ''].filter(Boolean).join(' ')
   const codici = [dg.cup ? `CUP ${dg.cup}` : '', dg.cig ? `CIG ${dg.cig}` : ''].filter(Boolean).join(' — ')
   return [
+    dg.codice ? `CODICE PROGETTO: ${codiceConEmissione(dg.codice, emissioneProgetto())}` : '',
     dg.oggetto ? `OGGETTO: ${dg.oggetto}` : '',
     luogo ? `LUOGO: ${luogo}` : '',
     codici,

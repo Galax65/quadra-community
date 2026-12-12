@@ -10,6 +10,12 @@
  *
  * Sono preferenze di chi stampa, non dati del lavoro: vivono nel programma e
  * non entrano nel file di progetto.
+ *
+ * Fa eccezione la DESCRIZIONE delle stampe di progetto diverse dal computo
+ * (elenco prezzi, stima, incidenze, lista delle lavorazioni…): ognuna ha la
+ * sua, perché l'elenco prezzi è un documento del contratto e va per intero,
+ * mentre la stima si legge con la sola descrizione breve. Si sceglie nel
+ * pannello «Opzioni» della sua anteprima, come quella del computo.
  */
 import { STILE_STAMPA_DEFAULT, type StileStampa } from '../doc/stile-stampa'
 
@@ -40,7 +46,32 @@ export interface PreferenzeStampa {
   copertina: boolean
   /** Foglio, margini, carattere, testata e cartiglio. */
   stile: StileStampa
+  /** La descrizione delle altre stampe di progetto, una per stampa (chiave: il tipo, es. 'elenco-prezzi'). */
+  perStampa?: Record<string, Partial<DescrizioneStampa>>
 }
+
+/** Quanto testo della voce: le scelte di descrizione di una stampa. */
+export type DescrizioneStampa = Pick<PreferenzeStampa, 'descrizione' | 'righeMax' | 'righeFinali' | 'conRidotta'>
+
+/** Come nasce la descrizione di ogni stampa di progetto, finché non la si cambia. */
+export const DESCRIZIONE_DI_STAMPA: Record<string, DescrizioneStampa> = {
+  'elenco-prezzi': { descrizione: 'estesa', righeMax: 3, righeFinali: 2, conRidotta: false },
+  'elenco-np': { descrizione: 'estesa', righeMax: 3, righeFinali: 2, conRidotta: false },
+  'verbale-np-computo': { descrizione: 'estesa', righeMax: 3, righeFinali: 2, conRidotta: false },
+  'lista-lavorazioni': { descrizione: 'estesa', righeMax: 3, righeFinali: 2, conRidotta: false },
+  'stima-lavori': { descrizione: 'ridotta', righeMax: 3, righeFinali: 2, conRidotta: false },
+  'incidenza-manodopera': { descrizione: 'ridotta', righeMax: 2, righeFinali: 0, conRidotta: false },
+  'incidenza-sicurezza': { descrizione: 'ridotta', righeMax: 3, righeFinali: 0, conRidotta: false },
+}
+
+/** La descrizione di una stampa: la sua, se ne ha una propria; altrimenti quella comune (computo e atti). */
+export function descrizioneDi(p: PreferenzeStampa, stampa?: string): DescrizioneStampa {
+  const comune: DescrizioneStampa = { descrizione: p.descrizione, righeMax: p.righeMax, righeFinali: p.righeFinali, conRidotta: p.conRidotta }
+  const base = stampa ? DESCRIZIONE_DI_STAMPA[stampa] : undefined
+  return base ? { ...base, ...(p.perStampa?.[stampa!] || {}) } : comune
+}
+/** Una stampa ha una descrizione sua (non quella comune)? */
+export const haDescrizionePropria = (stampa?: string): boolean => !!stampa && stampa in DESCRIZIONE_DI_STAMPA
 
 export const PREFERENZE_STAMPA_DEFAULT: PreferenzeStampa = {
   descrizione: 'compatta', righeMax: 3, righeFinali: 2, conRidotta: true,

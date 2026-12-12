@@ -5,10 +5,11 @@
 import { leggiNumeroTesto } from '../../shared/campo-numero'
 import { oggiISO } from '../../shared/date-it'
 import { applicaStileStampa } from '../../shared/doc/stile-stampa'
-import { type EsitoRiserva, type ListaEconomia, type TipoAttoLibero, aggiungiAtto, aggiungiGiorno, aggiungiLista, aggiungiRiserva, attiDi, modificaAtto, modificaGiorno, modificaLista, modificaRiserva, togliAtto, togliGiorno, togliLista, togliRiserva, verbaliDi } from '../../shared/lavoro'
+import { type EsitoRiserva, type ListaEconomia, aggiungiGiorno, aggiungiLista, aggiungiRiserva, attiDi, modificaGiorno, modificaLista, modificaRiserva, togliGiorno, togliLista, togliRiserva } from '../../shared/lavoro'
 import { leggiPreferenzeStampa } from '../../shared/stampe/preferenze'
-import { anteprimaHTML } from '../../shared/ui/anteprima-pdf'
-import { giornaleHTML, listaEconomiaHTML, scadenze, scadenziarioHTML, verbaleHTML } from '../contabilita/engine'
+import { anteprimaHTML, usciteEditabili } from '../../shared/ui/anteprima-pdf'
+import { salvaEditabile } from './comandi-stampe'
+import { giornaleHTML, listaEconomiaHTML, scadenze, scadenziarioHTML } from '../contabilita/engine'
 import { prospettoRiserveHTML } from './cantiere'
 import { lvRegistroAttiStampa } from './comandi-contabilita'
 import { lvApStampa } from './comandi-elenco-analisi'
@@ -32,18 +33,6 @@ export function prossimoGiorno(): string {
 export function lvGioNuovo(): void { aggiorna((l) => aggiungiGiorno(l, { data: attiDi(l).giornale.some((x) => x.data === oggi()) ? prossimoGiorno() : oggi() }).lavoro) }
 export function lvGio(id: string, campo: string, testo: string): void { aggiorna((l) => modificaGiorno(l, id, { [campo]: String(testo).trim() || (campo === 'data' ? undefined : '') })) }
 export function lvGioTogli(id: string): void { aggiorna((l) => togliGiorno(l, id)) }
-
-export function lvAttoNuovo(tipo: string): void {
-  let id = ''
-  aggiorna((l) => { const a = aggiungiAtto(l, tipo as TipoAttoLibero, oggi()); id = a.id; return a.lavoro })
-  if (id) requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.lv-atto:last-child input:not(.lv-ct-data)')?.focus())
-}
-export function lvAtto(id: string, campo: string, testo: string): void {
-  const t = String(testo).trim()
-  if (campo === 'data' && !dataOk(t)) { toast('Data non valida: gg/mm/aaaa'); render(); return }
-  aggiorna((l) => modificaAtto(l, id, { [campo]: t || undefined }))
-}
-export function lvAttoTogli(id: string): void { aggiorna((l) => togliAtto(l, id)) }
 
 export function lvRisNuova(): void { aggiorna((l) => aggiungiRiserva(l, { oggetto: 'Riserva', data: oggi() }).lavoro) }
 export function lvRis(id: string, campo: string, testo: string): void {
@@ -91,8 +80,8 @@ export function lvEcoRigaTogli(id: string, gruppo: GruppoEco, i: number): void {
 
 /** Le stampe del cantiere: le fa il motore, come gli atti contabili. */
 export function stampaHtml(titolo: string, html: string): void {
-  const nomeFile = titolo.replace(/[^\w.àèéìòù-]+/gi, '-')
-  anteprimaHTML(applicaStileStampa(html, leggiPreferenzeStampa().stile), { titolo, nomeFile, estensione: 'html', rifai: async () => applicaStileStampa(html, leggiPreferenzeStampa().stile) })
+  const nomeFile = titolo
+  anteprimaHTML(applicaStileStampa(html, leggiPreferenzeStampa().stile), { titolo, nomeFile, estensione: 'html', rifai: async () => applicaStileStampa(html, leggiPreferenzeStampa().stile), esporta: usciteEditabili((f) => salvaEditabile(html, nomeFile, f)) })
 }
 export function motoreOAvviso(): ReturnType<typeof contabilitaMotore> {
   const m = contabilitaMotore(L)
@@ -110,12 +99,6 @@ export async function stampaPagina(p: string): Promise<void> {
 export function lvGioStampa(): void { void stampaPagina('giornale') }
 export function lvRisStampa(): void { void stampaPagina('riserve') }
 export function lvScadStampa(): void { void stampaPagina('scadenze') }
-export function lvAttoStampa(id: string): void {
-  const m = motoreOAvviso(); if (!m) return
-  const v = m.verbali.find((x) => x.id === id); if (!v) return
-  const titolo = verbaliDi(L).find((x) => x.id === id)
-  stampaHtml(`${titolo?.tipo === 'ordine' ? 'Ordine di servizio' : 'Verbale'} ${v.numero ?? ''} ${v.data ?? ''}`.trim(), verbaleHTML(m.appalto, v, m.partite, m.verbali))
-}
 export function lvEcoStampa(id: string): void {
   const m = motoreOAvviso(); if (!m) return
   const x = m.liste.find((e) => e.id === id); if (!x) return

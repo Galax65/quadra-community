@@ -217,7 +217,7 @@ export function relazioneFinaleHTML(appalto: Appalto, partite: Partita[], sals: 
     ${sez(++n, 'Riserve dell\'esecutore')}
     ${riserveTxt}
     ${sez(++n, 'Dichiarazioni')}
-    <p class="note">Fatti che la contabilità non registra: si scrivono in «Contratto, tempi e pagamenti» → Dichiarazioni di chiusura, e valgono anche per il certificato di regolare esecuzione.</p>
+    <p class="note">Fatti che la contabilità non registra: si scrivono in Documenti, fase «Conto finale e CRE» → Dichiarazioni di chiusura, e valgono anche per il certificato di regolare esecuzione.</p>
     ${dichiarazioniChiusura(appalto).map((x) => voce(x.etichetta, x.testo ? `${escHtml(x.testo)}${/[.;]$/.test(x.testo) ? '' : '.'}` : daCompletare)).join('')}
     ${appalto.privato ? '' : voce('Assicurazione degli operai', appalto.durc?.data ? `l'impresa risulta in regola con gli obblighi assicurativi e previdenziali (DURC ${appalto.durc.regolare === false ? '<b>non regolare</b>' : 'regolare'} del ${escHtml(appalto.durc.data)}).` : daCompletare)}
     ${voce('Direzione dei lavori', `i lavori sono stati diretti da ${orTodo(appalto.direttoreLavori)}.`)}

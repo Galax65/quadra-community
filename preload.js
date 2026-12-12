@@ -58,6 +58,18 @@ contextBridge.exposeInMainWorld('ehubNative', {
   apriProgetto() {
     return ipcRenderer.invoke('ehub:apri-progetto')
   },
+  /**
+   * Il lavoro in più persone (main.js, blocco.js). azione: 'prendi' ({ percorso, chi, forza? })
+   * → { ok } | { occupato: { chi, computer, da, battito } }; 'rinnova' → { ok } | { perso };
+   * 'lascia'; 'stato' → { blocco, mio }; 'osserva' (il file cambia → onProgettoCambiato); 'smetti'.
+   */
+  blocco(azione, argomenti) {
+    return ipcRenderer.invoke('ehub:blocco', { azione, ...(argomenti || {}) })
+  },
+  /** Il file del lavoro osservato è cambiato su disco (un altro ha salvato). */
+  onProgettoCambiato(cb) {
+    ipcRenderer.on('ehub:progetto-cambiato', (_e, dati) => { try { cb(dati) } catch (err) { /* il callback non rompe il preload */ } })
+  },
   /** Un lavoro recente, dal percorso. Ritorna { path, content } | { error, mancante? }. */
   leggiProgetto(absPath) {
     return ipcRenderer.invoke('ehub:leggi-progetto', { path: absPath })
@@ -65,6 +77,27 @@ contextBridge.exposeInMainWorld('ehubNative', {
   /** I lavori aperti o salvati di recente: [{ percorso, nome, cartella, modificato }]. */
   recenti() {
     return ipcRenderer.invoke('ehub:recenti')
+  },
+  /**
+   * La cartella dei modelli dello studio (vedi main.js). azione: 'elenco' →
+   * { percorso, file:[{nome,dimensione,modificato}] }; 'leggi' (nome) → { testo } per
+   * l'HTML, { base64 } per gli altri; 'apri' (nome), 'apri-cartella', 'scegli-cartella';
+   * 'scrivi-testo-tipo' (nome, testo): un testo tipo nuovo, mai sopra uno che c'è.
+   */
+  modelli(azione, nome, testo) {
+    return ipcRenderer.invoke('ehub:modelli', { azione, nome, testo })
+  },
+  /**
+   * I documenti emessi di un lavoro, nella cartella accanto al suo file (vedi
+   * main.js). azione: 'pdf' ({ html, intestazione?, piede? }) → { dati } (i byte
+   * del PDF); 'scrivi' ({ progetto, cartella, nome, dati }) → { percorso };
+   * 'esiste' ({ progetto, cartella }) → { esiste }; 'apri' ({ progetto, cartella? });
+   * 'leggi' ({ progetto, cartella, nome }) → { dati }; 'scegli-allegato' ({ progetto }) → { nome }
+   * (copiato in «Allegati»); 'apri-allegato' ({ progetto, file }); 'copia-allegato'
+   * ({ progetto, file, cartella, nome }): il file di un elaborato fatto altrove in un'emissione.
+   */
+  documenti(azione, argomenti) {
+    return ipcRenderer.invoke('ehub:documenti', { azione, ...(argomenti || {}) })
   },
   /**
    * Un comando dell'interfaccia JSON di Archicad aperto (vedi

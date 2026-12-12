@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { APP_REGISTRY, type AppDef } from '../../src/hub/data/registry'
 import { filterApps, parseVersionFromFilename, resolveFiles } from '../../src/hub/engine'
+import { CON_DOCUMENTI, STRUMENTI } from '../edizione'
 
 describe('parseVersionFromFilename', () => {
   it('estrae la versione dai filename dei tool', () => {
@@ -59,8 +60,8 @@ describe('resolveFiles', () => {
     expect(byId['lavoro'].resolvedFile).toBe('Lavoro.html')
   })
 
-  it('Computo e Contabilità non ci sono più: «Lavoro» li ha presi in sé (tappa 8)', () => {
-    expect(APP_REGISTRY.map((a) => a.id)).toEqual(['lavoro', 'amministrazione'])
+  it('Computo e Contabilità non ci sono più: «Lavoro» li ha presi in sé (tappa 8); gli elaborati e gli atti stanno in «Documenti»', () => {
+    expect(APP_REGISTRY.map((a) => a.id)).toEqual([...STRUMENTI, 'amministrazione'])
   })
 })
 
@@ -97,7 +98,9 @@ describe('filterApps', () => {
 
   it('match sul nome dello strumento', () => {
     expect(filterApps(APP_REGISTRY, 'computo').map((a) => a.id)).toEqual(['lavoro'])
-    expect(filterApps(APP_REGISTRY, 'lavoro').map((a) => a.id)).toEqual(['lavoro'])
+    // «Documenti» è «elaborati e atti del lavoro»: la ricerca lo trova insieme a Lavoro
+    expect(filterApps(APP_REGISTRY, 'lavoro').map((a) => a.id)).toEqual(STRUMENTI)
+    if (CON_DOCUMENTI) expect(filterApps(APP_REGISTRY, 'documenti').map((a) => a.id)).toEqual(['documenti'])
     expect(filterApps(APP_REGISTRY, 'amministrazione').map((a) => a.id)).toEqual(['amministrazione'])
   })
 })

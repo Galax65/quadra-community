@@ -3,10 +3,10 @@
  * (Diviso da main.ts: vedi l'intestazione di main.ts.)
  */
 import { leggiNumeroTesto } from '../../shared/campo-numero'
-import { impostaOfferte, impostaQE, promuoviAContratto, revisione, sigla } from '../../shared/lavoro'
+import { categorieQE, corrispettiviDi, impostaOfferte, impostaQE, promuoviAContratto, revisione, righeCorrispettiviQE, sigla } from '../../shared/lavoro'
 import { type Offerta, leggiColonnaPrezzi } from '../../shared/offerte'
 import { abbinaPreventivo, leggiPreventivo, listaDaCompilareAOA, nomeDaFile, offerenteDalFoglio } from '../../shared/preventivi'
-import { type RigaQE, normalizzaQE } from '../../shared/quadro-economico'
+import { type RigaQE, accodaRighe, normalizzaQE, righeBTipiche, righeIvaPerCategoria } from '../../shared/quadro-economico'
 import { openModal } from '../../shared/ui/components/modal'
 import { salvaFile } from '../../shared/ui/scarica'
 import { loadXLSX } from '../../shared/vendor'
@@ -37,6 +37,32 @@ export function lvQENuova(revId: string): void {
   aggiorna((l) => impostaQE(l, revId, { ...qe, righeB: [...qe.righeB, riga] }))
 }
 export function lvQETogli(revId: string, i: number): void { const qe = qeDi(revId); aggiorna((l) => impostaQE(l, revId, { ...qe, righeB: qe.righeB.filter((_, j) => j !== i) })) }
+/** Sposta una riga su (−1) o giù (+1): una base che rimanda a una riga dopo lo segnala la pagina. */
+export function lvQESposta(revId: string, i: number, d: number): void {
+  const qe = qeDi(revId); const j = i + d
+  if (j < 0 || j >= qe.righeB.length) return
+  const righe = [...qe.righeB]; [righe[i], righe[j]] = [righe[j], righe[i]]
+  aggiorna((l) => impostaQE(l, revId, { ...qe, righeB: righe }))
+}
+/** Le righe tipiche, in coda e rinumerate: da cambiare o togliere. */
+export function lvQETipiche(revId: string): void {
+  const qe = qeDi(revId)
+  aggiorna((l) => impostaQE(l, revId, { ...qe, righeB: accodaRighe(qe.righeB, righeBTipiche()) }), 'Righe tipiche aggiunte in coda: cambiale o toglile')
+}
+/** Una riga di IVA per ogni categoria del computo, al 10%: l'aliquota si cambia riga per riga. */
+export function lvQEIvaCat(revId: string): void {
+  const qe = qeDi(revId)
+  const cat = categorieQE(revisione(L, revId))
+  if (!Object.keys(cat).length) { toast('Le voci del computo non hanno categorie'); return }
+  aggiorna((l) => impostaQE(l, revId, { ...qe, righeB: accodaRighe(qe.righeB, righeIvaPerCategoria(cat)) }), 'Una riga di IVA per categoria, al 10%: cambia l\'aliquota dove serve')
+}
+/** Le spese tecniche come rimando ai corrispettivi del lavoro (CORR), con cassa e IVA. */
+export function lvQECorr(revId: string): void {
+  const qe = qeDi(revId)
+  const righe = righeCorrispettiviQE(qe, corrispettiviDi(L))
+  if (!righe) { toast('Il quadro ha già una riga sui corrispettivi (base CORR)'); return }
+  aggiorna((l) => impostaQE(l, revId, { ...qe, righeB: righe }), 'Spese tecniche dai corrispettivi: seguono il calcolo da sole')
+}
 
 export const offerteDi = (revId: string): Offerta[] => JSON.parse(JSON.stringify(revisione(L, revId).offerte || []))
 export function lvOffNuova(revId: string): void {
@@ -133,7 +159,7 @@ export async function lvListaDaCompilare(revId?: string): Promise<void> {
   const ws = X.utils.aoa_to_sheet(aoa as unknown[][])
   ws['!cols'] = colonne.map((wch) => ({ wch }))
   X.utils.book_append_sheet(wb, ws, 'Preventivo')
-  salvaFile(`lista-lavorazioni-${sigla(r.numero)}.xlsx`, X.write(wb, { type: 'array', bookType: 'xlsx' }))
+  salvaFile(`Lista delle lavorazioni e forniture ${sigla(r.numero)}.xlsx`, X.write(wb, { type: 'array', bookType: 'xlsx' }))
   toast('Lista da compilare salvata: si manda alle imprese, e il file compilato si rilegge con «⇩ Preventivo da file»')
 }
 

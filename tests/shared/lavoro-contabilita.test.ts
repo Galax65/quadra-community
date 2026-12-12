@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  nuovoLavoro, impostaContabilita, aggiungiSospensione, modificaSospensione, aggiungiProroga, tempiLavoro, datiContabilita, alberoLavoro,
+  nuovoLavoro, impostaContabilita, aggiungiSospensione, modificaSospensione, aggiungiProroga, tempiLavoro, datiContabilita, alberoLavoro, notaTempi,
 } from '../../src/shared/lavoro'
 import { paginaContabilita } from '../../src/tools/lavoro/contabilita'
 
@@ -36,12 +36,11 @@ describe('i tempi del lavoro', () => {
 })
 
 describe('la pagina e la sidebar', () => {
-  it('sotto DATI DEL LAVORO: contratto, tempi e pagamenti, con il termine vigente', () => {
+  it('la voce fissa «Dati del lavoro» dice il termine vigente, o che i lavori sono sospesi (e l\'albero non la ripete)', () => {
     const l = impostaContabilita(nuovoLavoro(), { dataConsegna: '01/03/2026', giorniUtili: 100 })
-    const dati = alberoLavoro(l).find((s) => s.id === 'dati')!
-    expect(dati.nodi[1]).toMatchObject({ apre: { cosa: 'contabilita' }, etichetta: 'Contratto, tempi e pagamenti', nota: 'termine 09/06/2026' })
-    const s = aggiungiSospensione(l, { dal: '01/04/2026' })
-    expect(alberoLavoro(s).find((x) => x.id === 'dati')!.nodi[1].nota).toBe('lavori sospesi')
+    expect(notaTempi(l)).toBe('termine 09/06/2026')
+    expect(notaTempi(aggiungiSospensione(l, { dal: '01/04/2026' }))).toBe('lavori sospesi')
+    expect(alberoLavoro(l).some((s) => s.id === 'dati')).toBe(false)
   })
 
   it('la pagina: i tre riquadri, il quadro dei tempi, la penale col ritardo', () => {

@@ -53,9 +53,9 @@ describe('categorie e WBS', () => {
     expect(s.wbs[0].etichetta).toContain('Opere edili')
   })
 
-  it('la pagina sta nella sidebar, sotto DATI DEL LAVORO', () => {
+  it('la pagina sta nella sidebar, sotto COMPUTO', () => {
     const { l, rev } = lavoro()
-    const dati = alberoLavoro(l).find((x) => x.id === 'dati')!
+    const dati = alberoLavoro(l).find((x) => x.id === 'computo')!
     expect(dati.nodi.some((n) => n.apre.cosa === 'pagina' && n.apre.id === `struttura:${rev}` && n.etichetta === 'Categorie e WBS')).toBe(true)
   })
 })

@@ -14,11 +14,15 @@
  * nella schermata unica, una pagina dei dati, un documento): chi disegna la
  * sidebar non decide niente.
  */
+import { haRuolo, ruoliAttivi } from './incarico'
 import { NOME_FASE, catena, sigla, type Lavoro, type Revisione, type Avanzamento } from './modello'
 import { tempiLavoro, datiContabilita } from './contabilita'
-import { attiDi, verbaliDi } from './atti'
+import { attiDi } from './atti'
 import { analisiDi } from './analisi'
 import { calcolaAnalisi } from '../compositore/analisi-prezzi'
+import { cronoLavoro } from './cronoprogramma'
+import { corrispettiviLavoro } from './qe-lavoro'
+import { riepilogoPsc } from './psc'
 
 export type IdSezione = 'dati' | 'analisi' | 'prezzi' | 'computo' | 'contratto' | 'contabilita' | 'cantiere'
 
@@ -64,11 +68,9 @@ const DOC: Record<string, DocumentoNodo[]> = {
     { tipo: 'lista-lavorazioni', titolo: 'Lista delle lavorazioni' },
   ],
   perizia: [
-    { tipo: 'fascicolo-perizia', titolo: 'Atti della perizia (fascicolo unico)' },
-    { tipo: 'perizia', titolo: 'Perizia di variante' },
+    // relazione di perizia, nuovi prezzi e atto di sottomissione: in Documenti
     { tipo: 'quadro-comparativo', titolo: 'Quadro comparativo' },
-    { tipo: 'verbale-np', titolo: 'Verbale di concordamento nuovi prezzi' },
-    { tipo: 'atto-sottomissione', titolo: 'Atto di sottomissione' },
+    { tipo: 'elenco-np', titolo: 'Elenco dei nuovi prezzi' },
   ],
   sal: [
     { tipo: 'fascicolo', titolo: 'Atti del SAL (fascicolo unico)' },
@@ -88,8 +90,9 @@ const DOC: Record<string, DocumentoNodo[]> = {
   ],
   cre: [
     { tipo: 'consuntivo-pdf', titolo: 'Computo consuntivo' },
-    { tipo: 'cre', titolo: 'Certificato di regolare esecuzione' },
-    { tipo: 'relazione-conto-finale', titolo: 'Relazione sul conto finale' },
+    // il CRE e la relazione sul conto finale: in Documenti
+    { tipo: 'svincolo', titolo: 'Svincolo della ritenuta di garanzia' },
+    { tipo: 'penale', titolo: 'Ritardo e penale' },
   ],
 }
 
@@ -127,6 +130,21 @@ function nodoStruttura(l: Lavoro): NodoAlbero[] {
   return [{ apre: { cosa: 'pagina', id: `struttura:${r.id}` }, etichetta: 'Categorie e WBS', sigla: sigla(r.numero), nota: r.stato === 'aperta' ? 'si ordinano e si creano qui' : 'si consultano' }]
 }
 
+/** Il cronoprogramma e il riepilogo per il PSC (sezioni 12 e 13): dal computo. */
+function nodoCrono(l: Lavoro): NodoAlbero[] {
+  if (!l.revisioni.length) return []
+  const e = cronoLavoro(l)
+  const nota = !e ? undefined : e.fine ? `fine ${e.fine}` : e.giorniLavorativi ? `${e.giorniLavorativi} giorni lavorativi` : 'dalle categorie del computo'
+  const sic = riepilogoPsc(l)
+  const corr = corrispettiviLavoro(l)
+  const notaPsc = !sic ? undefined : sic.costi.voci.length ? `sicurezza € ${sic.costi.totale.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · ${sic.ug.adottata} u-g` : `${sic.ug.adottata} uomini-giorno`
+  return [
+    { apre: { cosa: 'pagina', id: 'cronoprogramma' }, etichetta: 'Cronoprogramma', nota },
+    { apre: { cosa: 'pagina', id: 'psc' }, etichetta: 'Riepilogo per il PSC', nota: notaPsc },
+    { apre: { cosa: 'pagina', id: 'corrispettivi' }, etichetta: 'Corrispettivi professionali', nota: corr ? `€ ${corr.totale.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} oltre cassa e IVA` : 'All. I.13' },
+  ]
+}
+
 /** L'elenco prezzi del lavoro, a tutta pagina: quello dell'ultima revisione (le altre si scelgono dalla pagina). */
 function nodoElenco(l: Lavoro): NodoAlbero[] {
   const ult = [...l.revisioni].sort((a, b) => a.ordine - b.ordine).pop()
@@ -141,13 +159,13 @@ function npDellUltima(l: Lavoro): number {
   return ult ? ult.articoli.filter((a) => a.origine === 'np' || a.origine === 'analisi').length : 0
 }
 
-/** Sotto «Contratto, tempi e pagamenti»: il termine vigente, o che i lavori sono sospesi. */
-function notaTempi(l: Lavoro): string | undefined {
+/** Sotto la voce fissa «Dati del lavoro»: il termine vigente, o che i lavori sono sospesi. */
+export function notaTempi(l: Lavoro): string | undefined {
   const t = tempiLavoro(l)
   return t.sospensioneAperta ? 'lavori sospesi' : t.termineVigente ? `termine ${t.termineVigente}` : undefined
 }
 
-/** Giornale, verbali, riserve, liste in economia, scadenziario: pagine, con quanto c'è dentro. */
+/** Giornale, riserve, liste in economia, scadenziario, registro degli atti: pagine, con quanto c'è dentro (i verbali sono in Documenti). */
 function nodiCantiere(l: Lavoro): NodoAlbero[] {
   const a = attiDi(l)
   const conta = (n: number, uno: string, molti: string): string | undefined => (n ? `${n} ${n === 1 ? uno : molti}` : undefined)
@@ -155,7 +173,6 @@ function nodiCantiere(l: Lavoro): NodoAlbero[] {
   const pub = !datiContabilita(l).privato
   return [
     { apre: { cosa: 'pagina', id: 'giornale' }, etichetta: 'Giornale dei lavori', nota: conta(a.giornale.length, 'giorno', 'giorni') },
-    { apre: { cosa: 'pagina', id: 'verbali' }, etichetta: 'Documenti del lavoro', nota: conta(verbaliDi(l).length, 'verbale', 'verbali') },
     // riserve e scadenze di legge sono procedure del Codice: nel lavoro privato non ci sono
     ...(pub ? [{ apre: { cosa: 'pagina' as const, id: 'riserve' }, etichetta: 'Riserve', nota: a.riserve.length ? `${a.riserve.length} · ${aperte} apert${aperte === 1 ? 'a' : 'e'}` : undefined }] : []),
     { apre: { cosa: 'pagina', id: 'economie' }, etichetta: 'Liste in economia', nota: conta(a.economie.length, 'lista', 'liste') },
@@ -170,6 +187,13 @@ function nodoModello(l: Lavoro): NodoAlbero {
   return { apre: { cosa: 'pagina', id: 'modello' }, etichetta: 'Modello BIM', nota: m ? `${m.elementi.length} elementi · ${m.fonte === 'archicad' ? 'Archicad' : 'IFC'}` : 'da un file IFC o da Archicad' }
 }
 
+/** Le tavole PDF su cui si misura: lunghezze, aree e conteggi che diventano righe di misura. */
+function nodoTavole(l: Lavoro): NodoAlbero {
+  const t = l.tavole ?? []
+  const n = t.reduce((s, x) => s + x.misure.length, 0)
+  return { apre: { cosa: 'pagina', id: 'tavole' }, etichetta: 'Misure da PDF e DXF', nota: t.length ? `${t.length} ${t.length === 1 ? 'tavola' : 'tavole'} · ${n} ${n === 1 ? 'misura' : 'misure'}` : 'da una tavola PDF o un DXF' }
+}
+
 /** L'albero intero, nell'ordine in cui il lavoro accade. */
 export function alberoLavoro(l: Lavoro): SezioneAlbero[] {
   const tappe = catena(l)
@@ -177,13 +201,12 @@ export function alberoLavoro(l: Lavoro): SezioneAlbero[] {
   const contr = tappe.filter((t): t is Revisione & { famiglia: 'revisione' } => t.famiglia === 'revisione' && t.tipo === 'contratto')
   // in contabilità SAL e perizie stanno insieme, nell'ordine dei fatti
   const conta = tappe.filter((t) => t.famiglia === 'avanzamento' || t.tipo === 'perizia')
-  const titolo = l.dati.oggetto ? String(l.dati.oggetto) : 'Dati generali'
+  // i dati del lavoro (dati generali, tecnico, contratto tempi e pagamenti) non sono
+  // nell'albero: sono la voce fissa in cima alla sidebar, la stessa da ogni strumento.
+  // Contratto, contabilità e cantiere sono di chi dirige o collauda i lavori (incarico.ts):
+  // chi fa solo il progetto o la sicurezza ha il computo, il cronoprogramma, il riepilogo per il PSC
+  const contabile = haRuolo(ruoliAttivi(l), 'dl', 'collaudatore')
   return [
-    { id: 'dati', titolo: 'DATI DEL LAVORO', nodi: [
-      { apre: { cosa: 'dati' }, etichetta: titolo },
-      { apre: { cosa: 'contabilita' }, etichetta: 'Contratto, tempi e pagamenti', nota: notaTempi(l) },
-      ...nodoStruttura(l),
-    ] },
     // le analisi del lavoro, una pagina ciascuna; poi i nuovi prezzi della revisione, nel pannello
     { id: 'analisi', titolo: 'ANALISI PREZZI', nodi: [
       ...analisiDi(l).map((a): NodoAlbero => {
@@ -193,10 +216,12 @@ export function alberoLavoro(l: Lavoro): SezioneAlbero[] {
       ...(npDellUltima(l) ? [{ apre: { cosa: 'analisi' as const }, etichetta: 'Nuovi prezzi della revisione', nota: `${npDellUltima(l)} articol${npDellUltima(l) === 1 ? 'o' : 'i'}` }] : []),
     ] },
     { id: 'prezzi', titolo: 'ELENCO PREZZI', nodi: [...nodoElenco(l), ...l.prezzari.map((p) => ({ apre: { cosa: 'prezzario' as const, id: p.id }, etichetta: p.nome, nota: ((n) => (n && n !== p.nome ? n : undefined))([p.regione, p.anno].filter(Boolean).join(' ')) }))] },
-    { id: 'computo', titolo: 'COMPUTO', nodi: [...computi.map(nodoRevisione), nodoModello(l)] },
-    { id: 'contratto', titolo: 'CONTRATTO', nodi: contr.map(nodoRevisione) },
-    { id: 'contabilita', titolo: 'CONTABILITÀ', nodi: conta.map((t) => (t.famiglia === 'avanzamento' ? nodoAvanzamento(l, t) : nodoRevisione(t))) },
-    // gli atti del cantiere: da quando c'è un contratto
-    ...(contr.length ? [{ id: 'cantiere' as const, titolo: 'CANTIERE', nodi: nodiCantiere(l) }] : []),
+    { id: 'computo', titolo: 'COMPUTO', nodi: [...computi.map(nodoRevisione), ...nodoStruttura(l), ...nodoCrono(l), nodoModello(l), nodoTavole(l)] },
+    ...(contabile ? [
+      { id: 'contratto' as const, titolo: 'CONTRATTO', nodi: contr.map(nodoRevisione) },
+      { id: 'contabilita' as const, titolo: 'CONTABILITÀ', nodi: conta.map((t) => (t.famiglia === 'avanzamento' ? nodoAvanzamento(l, t) : nodoRevisione(t))) },
+      // gli atti del cantiere: da quando c'è un contratto
+      ...(contr.length ? [{ id: 'cantiere' as const, titolo: 'CANTIERE', nodi: nodiCantiere(l) }] : []),
+    ] : []),
   ]
 }

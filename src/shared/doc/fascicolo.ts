@@ -7,7 +7,9 @@
  * con lo stesso testo e le stesse tabelle.
  */
 import { htmlDocToSimpleDoc } from './html-to-blocks'
-import { buildSimpleDocxParts, DOCX_MIME } from './ooxml'
+import { DOCX_MIME } from './ooxml'
+import { pacchettoWord, type CarattereWord } from './html-docx'
+import { leggiPreferenzeStampa } from '../stampe/preferenze'
 import { buildOdtParts, ODT_MIME, ODT_MIMETYPE_ENTRY } from './odt'
 
 /** Unisce più atti in un solo documento da stampare, uno per pagina. */
@@ -32,14 +34,23 @@ export function fondiAtti(pagine: string[]): string {
 
 interface ZipLike { file: (path: string, content: string | Blob, opts?: { compression?: string }) => void; generateAsync: (o: { type: string; mimeType?: string }) => Promise<Blob> }
 
-/** Un atto HTML in DOCX o ODT (la libreria JSZip la passa chi chiama, caricata a richiesta). */
+/** Il carattere delle stampe (Impostazioni di stampa), per il Word. */
+function carattereStampe(): CarattereWord {
+  try { const c = leggiPreferenzeStampa().stile.carattere; return c === 'serif' || c === 'mono' ? c : 'sans' } catch { return 'sans' }
+}
+
+/**
+ * Un atto HTML in DOCX o ODT (la libreria JSZip la passa chi chiama, caricata a
+ * richiesta). Il Word conserva la forma della pagina (html-docx.ts); l'ODT resta
+ * il testo a blocchi.
+ */
 export async function esportaEditabile(html: string, formato: 'docx' | 'odt', JSZip: new () => ZipLike): Promise<Blob> {
-  const doc = htmlDocToSimpleDoc(html)
   const z = new JSZip()
   if (formato === 'docx') {
-    for (const [path, content] of Object.entries(buildSimpleDocxParts(doc))) z.file(path, content)
+    for (const [path, content] of Object.entries(pacchettoWord(html, { carattere: carattereStampe() }))) z.file(path, content)
     return z.generateAsync({ type: 'blob', mimeType: DOCX_MIME })
   }
+  const doc = htmlDocToSimpleDoc(html)
   for (const [path, content] of Object.entries(buildOdtParts(doc))) z.file(path, content, path === ODT_MIMETYPE_ENTRY ? { compression: 'STORE' } : undefined)
   return z.generateAsync({ type: 'blob', mimeType: ODT_MIME })
 }

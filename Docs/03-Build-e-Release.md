@@ -241,7 +241,7 @@ giusto. Il workflow di release colma il vuoto con due cose, entrambe gratuite:
 
 - **Attestazione di provenienza** (`actions/attest-build-provenance`, Sigstore): lega ogni
   installer al commit e al workflow che l'hanno prodotto. Si verifica con
-  `gh attestation verify <file> --repo Galax65/quadra`.
+  `gh attestation verify <file> --repo Galax65/quadra-community`.
 - **`SHA256SUMS-macos.txt` / `SHA256SUMS-windows.txt`** allegati alla release, per il
   controllo di integrità (`shasum -a 256 -c`).
 

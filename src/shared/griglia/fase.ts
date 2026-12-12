@@ -186,7 +186,7 @@ export const FASE_SAL: DescrittoreFase<ValoriSal> = {
   ],
   /* Importi al lordo del ribasso, come nel registro: qui si misura, non si liquida. */
   calce: (v, eur) => ({
-    sintesi: `<b>${v.misurate}</b> voci misurate su ${v.quante}${v.mostrate !== v.quante ? ` · ${v.mostrate} mostrate` : ''}`
+    sintesi: `<b>${v.misurate}</b> ${v.misurate === 1 ? 'voce misurata' : 'voci misurate'} su ${v.quante}${v.mostrate !== v.quante ? ` · ${v.mostrate} mostrate` : ''}`
       + (v.inQuestoSal != null ? `<span class="ehb-piede__muto"> · in questo SAL ${eur(v.inQuestoSal)}</span>` : ''),
     etichetta: `Totale contabilizzato a tutto il SAL n. ${v.salN}`,
     valore: eur(v.lordo),

@@ -58,8 +58,25 @@ export function openModal(opts: ModalOptions = {}): Promise<unknown> {
       backdrop.remove()
       resolve(value)
     }
+    // l'azione principale (l'ultima in evidenza): Invio in un campo la sceglie
+    const principale = [...actions].reverse().find((a) => a.variant === 'accent')
     const onKey = (e: KeyboardEvent) => {
-      if (dismissible && e.key === 'Escape') close(undefined)
+      if (dismissible && e.key === 'Escape') { e.preventDefault(); close(undefined); return }
+      // Tab resta dentro la finestra: dall'ultimo comando si torna al primo campo
+      if (e.key === 'Tab') {
+        const fuochi = [...modal.querySelectorAll<HTMLElement>('input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')]
+        if (!fuochi.length) return
+        const primo = fuochi[0], ultimo = fuochi[fuochi.length - 1]
+        if (!modal.contains(document.activeElement)) { e.preventDefault(); primo.focus() }
+        else if (e.shiftKey && document.activeElement === primo) { e.preventDefault(); ultimo.focus() }
+        else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primo.focus() }
+        return
+      }
+      const t = e.target as HTMLElement | null
+      if (e.key === 'Enter' && principale && !e.defaultPrevented && !e.isComposing && !e.shiftKey && t && modal.contains(t)
+        && (t instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'file'].includes(t.type) || t instanceof HTMLSelectElement)) {
+        e.preventDefault(); close(principale.value)
+      }
     }
 
     if (actions.length) {
@@ -83,6 +100,15 @@ export function openModal(opts: ModalOptions = {}): Promise<unknown> {
     }
     document.addEventListener('keydown', onKey)
     document.body.appendChild(backdrop)
+    // il cursore subito nel primo campo (una supercategoria nuova: si scrive il nome e basta);
+    // senza campi, sull'azione principale, così Invio conferma
+    const campo = modal.querySelector<HTMLElement>('[autofocus], input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([disabled]):not([readonly]), textarea:not([disabled]), select:not([disabled])')
+    const bottone = principale ? [...modal.querySelectorAll<HTMLButtonElement>('button.ehb-btn--accent')].pop() : null
+    const fuoco = campo ?? bottone
+    if (fuoco) {
+      fuoco.focus({ preventScroll: true })
+      if (fuoco instanceof HTMLInputElement) { try { fuoco.select() } catch { /* tipo senza selezione */ } }
+    }
   })
 }
 

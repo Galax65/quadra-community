@@ -9,6 +9,7 @@
  * Modulo PURO (nessun DOM), condiviso accanto a `cart-item.ts`/`analisi-prezzi.ts`.
  */
 import { importoQta } from '../importo'
+import type { LegamePdf } from '../tavole/tavole'
 
 export interface MisurazioneRiga {
   descrizione?: string
@@ -47,6 +48,11 @@ export interface MisurazioneRiga {
    * modello» rilegge da qui la quantità.
    */
   bim?: { guid: string; strato?: string; metodo: string; col?: ('n' | 'l1' | 'l2' | 'h')[]; nota?: string }
+  /**
+   * La riga viene da una MISURA SU UNA TAVOLA PDF (shared/tavole/tavole.ts): si
+   * rilegge da sola quando la misura si ritocca o la scala della pagina cambia.
+   */
+  pdf?: LegamePdf
 }
 
 /** Le partite del libretto di una voce: gruppi di righe consecutive (vedi `nuovaPartita`). */

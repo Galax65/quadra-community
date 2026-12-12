@@ -21,9 +21,13 @@
  * approvazione di una perizia, emissione di un SAL — e anche riaprire: non si
  * riapre ciò su cui poggia qualcosa di già chiuso.
  */
+import type { Cronoprogramma } from './cronoprogramma'
+import type { Corrispettivi } from '../corrispettivi/calcolo'
+import { type ControlloModifica, controlliArt120 } from './limiti-modifiche'
 import type { MisurazioneRiga } from '../compositore/misurazioni'
 import { sommaMisurazioni, importoMisure } from '../compositore/misurazioni'
 import type { ModelloBim } from '../bim/modello'
+import type { Tavola } from '../tavole/tavole'
 import { risolviVediVoce, type QtyVoce } from '../compositore/misure-edit'
 import { importoQta } from '../importo'
 import type { DatiGenerali } from '../dati-generali'
@@ -216,6 +220,15 @@ export interface Lavoro {
    * «Aggiorna dal modello» sa da dove rileggere.
    */
   bim?: ModelloBim
+  /** Il cronoprogramma: le fasi dal computo, squadre, precedenze, calendario (cronoprogramma.ts). */
+  cronoprogramma?: Cronoprogramma
+  /** I corrispettivi professionali (All. I.13 D.Lgs. 36/2023): opere, prestazioni, spese (qe-lavoro.ts). */
+  corrispettivi?: Corrispettivi
+  /**
+   * Le TAVOLE PDF su cui si è misurato (shared/tavole): nome e impronta del
+   * file, la scala di ogni pagina, le misure. Il PDF resta sul computer.
+   */
+  tavole?: Tavola[]
 }
 
 export type Tappa = (Revisione & { famiglia: 'revisione' }) | (Avanzamento & { famiglia: 'avanzamento' })
@@ -1082,6 +1095,8 @@ export interface ImportiPerizia {
   variazionePct: number | null
   /** Oltre il quinto d'obbligo (art. 120 c. 9 d.lgs. 36/2023): serve l'atto di sottomissione. */
   oltreQuinto: boolean
+  /** I limiti dell'art. 120: quinto, 15%, 50% (limiti-modifiche.ts). Vuoto nel lavoro privato. */
+  controlli: ControlloModifica[]
   /** Le voci variate per id, con il loro importo prima e dopo. */
   perVoce: Map<string, { prima: number; dopo: number; qPrima: number | null }>
   /**
@@ -1136,6 +1151,7 @@ export function importiPerizia(l: Lavoro, id: string): ImportiPerizia {
     prima, dopo, differenza: r2(dopo - prima), originario,
     variazionePct: originario ? r2((dopo - originario) / originario * 100) : null,
     oltreQuinto: originario > 0 && Math.abs(dopo - originario) > originario / 5 + 0.005,
+    controlli: l.contabilita?.privato ? [] : controlliArt120(originario, prima, dopo),
     perVoce,
     lordo: { prima: primaL, dopo: dopoL, differenza: r2(dopoL - primaL), aumenti: r2(aumentiL), diminuzioni: r2(diminuzioniL) },
     ribassoPct: rib,

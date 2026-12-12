@@ -9,14 +9,14 @@ perizie di variante, stato finale e CRE. Produce gli atti contabili del **D.Lgs.
 delle imprese voce per voce, scambia i dati in formato **XPWE** con gli altri programmi del
 settore, **computa dal modello BIM** (file IFC o collegamento diretto con Archicad) e gira **tutto in locale**: niente account, niente cloud, niente abbonamento.
 
-[![Ultima versione](https://img.shields.io/github/v/release/Galax65/quadra?label=versione)](https://github.com/Galax65/quadra/releases/latest)
+[![Ultima versione](https://img.shields.io/github/v/release/Galax65/quadra-community?label=versione)](https://github.com/Galax65/quadra-community/releases/latest)
 [![Licenza MIT](https://img.shields.io/badge/licenza-MIT-blue)](LICENSE)
-[![CI](https://github.com/Galax65/quadra/actions/workflows/ci.yml/badge.svg)](https://github.com/Galax65/quadra/actions/workflows/ci.yml)
+[![CI](https://github.com/Galax65/quadra-community/actions/workflows/ci.yml/badge.svg)](https://github.com/Galax65/quadra-community/actions/workflows/ci.yml)
 
-![Il computo di un lavoro in Quadra: a sinistra l'albero del lavoro, al centro le voci, a destra l'elenco prezzi](Docs/screenshots/lavoro-computo.png)
+![La pagina iniziale: da dove parte il lavoro — progetto, direzione lavori, lavoro privato, sicurezza, un documento solo](Docs/screenshots/inizio.png)
 
-> **Stato: versione 1.** Il programma è completo nelle funzioni di computo e
-> contabilità e i conti sono coperti da oltre 1300 test automatici. Gli importi sono stati
+> **Stato: versione 2.** Il programma è completo nelle funzioni di computo, contabilità ed
+> elaborati, e i conti sono coperti da oltre 1500 test automatici. Gli importi sono stati
 > verificati al centesimo rifacendo in Quadra un lavoro pubblico già chiuso (computo, perizia,
 > due SAL, stato finale, CRE), ma nessuna opera è ancora stata condotta per intero in Quadra.
 > Gli elaborati vanno sempre verificati dal tecnico che li firma. Vedi [a che punto siamo](#a-che-punto-siamo).
@@ -38,17 +38,17 @@ usare, studiare, modificare e redistribuire, anche in uno studio o in un ente.
 
 ## ⬇️ Scarica
 
-Dalla pagina [**Releases**](https://github.com/Galax65/quadra/releases/latest):
+Dalla pagina [**Releases**](https://github.com/Galax65/quadra-community/releases/latest):
 
 | Sistema | File |
 |---|---|
-| Mac con chip Apple (M1–M4) | `Quadra-<versione>-arm64.dmg` |
-| Mac con processore Intel | `Quadra-<versione>-x64.dmg` |
-| Windows | `Quadra Setup <versione>.exe` |
-| Linux (PC Intel/AMD) | `Quadra-<versione>-x86_64.AppImage` (oppure il `.tar.gz`) |
-| Linux (ARM) | `Quadra-<versione>-arm64.AppImage` |
+| Mac con chip Apple (M1–M4) | `Quadra-Community-<versione>-arm64.dmg` |
+| Mac con processore Intel | `Quadra-Community-<versione>-x64.dmg` |
+| Windows | `Quadra-Community-Setup-<versione>.exe` |
+| Linux (PC Intel/AMD) | `Quadra-Community-<versione>-x86_64.AppImage` (oppure il `.tar.gz`) |
+| Linux (ARM) | `Quadra-Community-<versione>-arm64.AppImage` |
 
-Sul Mac apri il `.dmg` e trascina **Quadra** in **Applicazioni**. Su Linux rendi eseguibile
+Sul Mac apri il `.dmg` e trascina **Quadra Community** in **Applicazioni**. Su Linux rendi eseguibile
 l'AppImage (`chmod +x Quadra-*.AppImage`) e aprila; su Ubuntu 22.04 e successive può servire
 `sudo apt install libfuse2`.
 
@@ -60,7 +60,7 @@ un'azienda), quindi il sistema chiede una conferma la prima volta.
 
 - **macOS**: *Impostazioni di Sistema → Privacy e sicurezza*, scorri fino al messaggio su
   Quadra e premi **Apri comunque**. Se macOS dice che l'app «è danneggiata», apri il
-  Terminale e scrivi `xattr -cr /Applications/Quadra.app`, poi riaprila.
+  Terminale e scrivi `xattr -cr "/Applications/Quadra Community.app"`, poi riaprila.
 - **Windows**: se compare «Windows ha protetto il PC», premi **Ulteriori informazioni →
   Esegui comunque**.
 
@@ -71,7 +71,8 @@ un'azienda), quindi il sistema chiede una conferma la prima volta.
 Nella cartella [`esempi/`](esempi/) ci sono un **computo** e una **contabilità** dimostrativi
 in formato XPWE e un **modello IFC** di una piccola casa (tutti con dati inventati).
 
-1. Quadra si apre su **Lavoro**: nella colonna a sinistra scegli **⇩ Importa un computo XPWE…**
+1. Quadra si apre su **Lavoro**, sulla pagina iniziale (oppure **◇ Apri l'esempio** per un
+   computo pronto). Nella colonna a sinistra scegli **⇩ Importa un computo XPWE…**
    → `Computo-dimostrativo.xpwe`.
 2. **✓ Consegna il progetto…**, poi **→ Contratto…** con un ribasso (per esempio 12,35%).
 3. Sotto CONTABILITÀ, **⇩ Importa una contabilità XPWE…** → `Contabilita-dimostrativa.xpwe`:
@@ -92,7 +93,16 @@ in formato XPWE e un **modello IFC** di una piccola casa (tutti con dati inventa
 Un lavoro è **un albero** (a sinistra) e **una griglia** (al centro): ogni tappa si apre nella
 stessa pagina, con lo stesso elenco prezzi a destra, lo stesso tasto destro e la stessa
 finestra di stampa. Le tappe chiuse restano leggibili ma non si modificano più. La **guida**
-completa è dentro il programma: il pulsante **?** nella barra di Lavoro, o **F1**.
+completa è dentro il programma, per Lavoro: **Guida** nella barra laterale, il
+pulsante **?** nella barra di Lavoro, o **F1**.
+
+**Come si comincia**
+- La pagina iniziale chiede **da dove parte il lavoro**: *Progetto l'opera*, *Dirigo i lavori*,
+  *Lavoro privato*, *Coordino la sicurezza*, *Prima i dati*, o *Riprendi*
+  un lavoro salvato (con i recenti e l'esempio). Sta tutta in una schermata.
+- **L'incarico**: lo studio può fare tutto il lavoro o una parte sola (solo il progetto, solo la
+  direzione dei lavori, solo il coordinamento della sicurezza). Si vedono solo le fasi e gli
+  elaborati dei propri ruoli; cambiarlo non cancella niente.
 
 **Opera pubblica o privata**
 - È la prima scelta nei *Dati del lavoro*, e decide il resto. Nell'opera **pubblica** valgono
@@ -130,13 +140,24 @@ completa è dentro il programma: il pulsante **?** nella barra di Lavoro, o **F1
   o da un altro lavoro (⌘/Ctrl+C, ⌘/Ctrl+V), per esempio per riprendere voci intere del
   computo esecutivo in una perizia. Un computo nuovo può partire da uno che c'è già: di questo
   lavoro, di un altro file Quadra o da un XPWE.
-- **Revisioni**: PFTE, definitivo, esecutivo, ciascuna congelata alla consegna, con il quadro
-  comparativo tra una e l'altra. Quadro economico.
+- **Computo da Excel** di un altro programma: l'export «a stampa» (Nr., Tariffa, Designazione,
+  SOMMANO) o la tabella una riga per voce; le voci entrano con le quantità e le categorie.
+- **Revisioni**: PFTE ed esecutivo (e definitivo nei lavori privati), ciascuna congelata alla
+  consegna, con il quadro comparativo tra una e l'altra.
+- **Quadro economico** con le somme a disposizione a righe libere: importi o percentuali dei
+  lavori, di altre righe o delle categorie del computo (IVA per categoria). **Corrispettivi
+  professionali** secondo l'All. I.13 del D.Lgs. 36/2023, richiamati nel quadro economico.
+- **Cronoprogramma** dal computo: le fasi sono le categorie, la durata viene da importo e
+  manodopera, con precedenze, festività e chiusure del cantiere; Gantt, uomini-giorno e
+  riepilogo per il PSC, che può prendere le lavorazioni da un computo e i costi della sicurezza
+  da un altro (anche un computo dei soli costi della sicurezza, o un XPWE).
 - **Offerte e preventivi**: la **lista delle lavorazioni da compilare in Excel** (senza prezzi)
   si manda alle imprese; i preventivi tornano **da file** (Excel o CSV, anche impaginati a modo
   loro) e si abbinano alle voci per codice o per descrizione. Il **confronto voce per voce**
   evidenzia il prezzo più basso, calcola gli importi sulle stesse quantità e fa la graduatoria;
   dall'offerta scelta nasce il contratto.
+
+![Il computo di un lavoro in Quadra: a sinistra l'albero del lavoro, al centro le voci, a destra l'elenco prezzi](Docs/screenshots/lavoro-computo.png)
 
 **Computo dal modello BIM**
 - Il modello arriva da un **file IFC** (da qualunque programma BIM) o **direttamente da
@@ -181,8 +202,8 @@ completa è dentro il programma: il pulsante **?** nella barra di Lavoro, o **F1
   subito in vigore. Si può anche aprire una **contabilità senza computo**.
 - **SAL** con l'eseguito a tutto il SAL; le voci che superano la quantità di contratto si
   vedono in blu. Importi in calce **lordi**, il ribasso a parte.
-- **Perizie di variante** con il confronto sul contratto vigente e su quello originario, il
-  **quinto d'obbligo**, i nuovi prezzi ribassati o no voce per voce, l'atto di sottomissione.
+- **Perizie di variante** con il confronto sul contratto vigente e su quello originario, i
+  limiti dell'**art. 120** (quinto d'obbligo, 15%, 50%), i nuovi prezzi ribassati o no voce per voce, l'atto di sottomissione.
 - **SAL finale**, stato finale, conto finale e **certificato di regolare esecuzione** con i
   contenuti dell'art. 28 All. II.14 e il controllo dei tre mesi dall'ultimazione. Lo stato
   finale non ha certificato di pagamento: il saldo, ritenute comprese, è lo stesso in stato
@@ -194,13 +215,6 @@ completa è dentro il programma: il pulsante **?** nella barra di Lavoro, o **F1
   anticipazione, ritenute, penali, pagamenti.
 - Cantiere: giornale dei lavori, lavori in economia e registro degli atti; nell'opera pubblica
   anche riserve e scadenziario di legge. Firma dei SAL con l'**impronta** del documento.
-- **Documenti del lavoro**, tutti facoltativi, in anteprima o in Word da ritoccare: verbale di
-  consegna e inizio, sospensioni e riprese, proroghe, certificato di ultimazione, ordini di
-  servizio; per ogni perizia relazione, quadro comparativo, nuovi prezzi e atto di
-  sottomissione. Si scrivono da soli: le premesse ripercorrono consegna, proroghe e
-  sospensioni con i termini che ne risultano. Nel lavoro privato restano solo quelli che
-  servono, senza RUP né atto di sottomissione.
-
 **Stampe ed export**
 - PDF in **PDF/A-2b**: computo, computo consuntivo, elenco prezzi, stima dei lavori, analisi;
   **libretto delle misure, registro di contabilità, sommario, stato d'avanzamento,
@@ -224,13 +238,30 @@ completa è dentro il programma: il pulsante **?** nella barra di Lavoro, o **F1
 
 ---
 
+**Misure da PDF e da DXF**
+- Si apre una **tavola di progetto in PDF** (meglio vettoriale, esportata dal CAD), si dà la
+  **scala** a ogni pagina — il rapporto (1:100) se il PDF è in scala, o la **taratura** su una
+  quota nota — e ci si disegnano sopra **lunghezze, aree e conteggi**, con l'aggancio ai vertici
+  vicini e Maiusc per i tratti orizzontali e verticali.
+- Le misure scelte diventano le **righe di misura di una voce**: la lunghezza in LUNG., l'area e
+  i pezzi in PAR.UG., il correttivo in H/PESO (l'altezza di un muro misurato in pianta, lo
+  spessore di un massetto). Una misura può essere una **detrazione**.
+- **Le righe seguono le misure**: ritoccando una misura, o cambiando la scala, le righe del
+  computo in lavorazione si aggiornano da sole; il correttivo resta.
+- Il PDF resta sul computer: il lavoro conserva le misure, il nome e l'impronta del file.
+- Da un **DXF** le misure si leggono dal disegno, layer per layer: le polilinee chiuse diventano
+  aree, linee e polilinee aperte lunghezze, i blocchi conteggi per nome; con le unità del file,
+  senza scala da dare. Il lettore DXF viene da [Open-E.Hub](https://github.com/bbossolo/Open-E.Hub) (MIT).
+
+![Le misure lette da un DXF di prova: le stanze come aree, i muri come lunghezze, le porte contate per blocco](Docs/screenshots/misure-dxf.png)
+
 ## A che punto siamo
 
 | | |
 |---|---|
-| ✅ Fatto | Computo, contratto, SAL, perizie, stato finale e CRE nella stessa schermata; opera pubblica o privata; tutte le stampe contabili con i riferimenti dell'art. 12 All. II.14; documenti del lavoro (verbali e atti di perizia) anche in Word; revisione prezzi (art. 60); preventivi da file e confronto voce per voce; voci in gruppo e copiate con le misure, aggiornamento al prezzario nuovo; computo dal modello BIM (IFC e Archicad 29) con misure composte e correttivi; XPWE in lettura e scrittura; PDF/A; guida nel programma; Mac, Windows e Linux. |
+| ✅ Fatto | Computo, contratto, SAL, perizie, stato finale e CRE nella stessa schermata; opera pubblica o privata; incarico per una parte sola del lavoro; tutte le stampe contabili con i riferimenti dell'art. 12 All. II.14; quadro economico, corrispettivi e cronoprogramma; revisione prezzi (art. 60); preventivi da file e confronto voce per voce; voci in gruppo e copiate con le misure, aggiornamento al prezzario nuovo; computo dal modello BIM (IFC e Archicad 29) con misure composte e correttivi; misure da PDF con scala e taratura e da DXF per layer; computo da Excel; XPWE in lettura e scrittura; PDF/A; guida nel programma; Mac, Windows e Linux. |
 | 🔜 Prossimo | Un'opera reale condotta per intero in Quadra e le correzioni che ne escono; prova dell'installatore su Windows (la prova dell'app vera ci gira già in automatico); backup dei dati provato su un secondo computer; validazione PDF/A; documentazione allineata. |
-| 🌱 Più avanti | Proposta assistita delle voci di prezzario, misure da PDF e DXF; firma del codice, libretto dei ferri, cronoprogramma, versione iPad. |
+| 🌱 Più avanti | Proposta assistita delle voci di prezzario; firma del codice, libretto dei ferri, versione iPad. |
 
 Il dettaglio è nella [roadmap](ROADMAP.md); le novità di ogni versione nel
 [CHANGELOG](CHANGELOG.md).
@@ -245,11 +276,11 @@ usino** e ci dicano dove sbaglia, più che codice. In ordine di utilità:
 1. **Provalo su un lavoro vero** (progettisti, direttori dei lavori, RUP, uffici tecnici).
    Rifai in Quadra un computo o un SAL che hai già chiuso con un altro programma e confronta
    gli importi: ogni differenza, anche di un centesimo, è una
-   [segnalazione preziosa](https://github.com/Galax65/quadra/issues/new?template=bug.yml).
+   [segnalazione preziosa](https://github.com/Galax65/quadra-community/issues/new?template=bug.yml).
    Basta un file XPWE con dati di fantasia per riprodurla: **non allegare mai dati di un
    progetto reale**.
 2. **Il tuo prezzario regionale non viene letto?** Apri una
-   [issue](https://github.com/Galax65/quadra/issues/new?template=proposta.yml) indicando la
+   [issue](https://github.com/Galax65/quadra-community/issues/new?template=proposta.yml) indicando la
    Regione, l'anno e il link al portale ufficiale da cui si scarica. Se sai programmare, un
    lettore nuovo è un file in
    [`src/tools/computo/engine/parsers/`](src/tools/computo/engine/parsers/) più una riga di
@@ -262,11 +293,11 @@ usino** e ci dicano dove sbaglia, più che codice. In ordine di utilità:
 5. **Stampe.** Un modello di atto usato dalla tua stazione appaltante, con le sue colonne e le
    sue diciture, aiuta a rendere le stampe accettabili ovunque.
 6. **Codice.** TypeScript, motori puri e testati, nessun framework pesante. Guarda le issue con
-   l'etichetta [`good first issue`](https://github.com/Galax65/quadra/labels/good%20first%20issue)
+   l'etichetta [`good first issue`](https://github.com/Galax65/quadra-community/labels/good%20first%20issue)
    e leggi [CONTRIBUTING](CONTRIBUTING.md).
 
 Per domande e idee che non sono un errore usa le
-[Discussions](https://github.com/Galax65/quadra/discussions).
+[Discussions](https://github.com/Galax65/quadra-community/discussions).
 
 ---
 
@@ -275,7 +306,7 @@ Per domande e idee che non sono un errore usa le
 Serve [**Node.js**](https://nodejs.org) 24.15 o superiore.
 
 ```bash
-git clone https://github.com/Galax65/quadra.git
+git clone https://github.com/Galax65/quadra-community.git
 cd quadra
 npm install           # una volta sola
 npm start             # apre l'app desktop
@@ -300,13 +331,13 @@ CDN, niente rete.
 | [Panoramica e architettura](Docs/01-Panoramica-e-Architettura.md) | come sono incastrati i pezzi |
 | [Build e release](Docs/03-Build-e-Release.md) | installer, versioni, CI |
 | [Un lavoro, un modulo](Docs/07-Un-lavoro-un-modulo.md) | il disegno dello strumento Lavoro |
-| [CONTRIBUTING](CONTRIBUTING.md) · [CLAUDE.md](CLAUDE.md) | contribuire, a mano o con un assistente AI |
+| [CONTRIBUTING](CONTRIBUTING.md) · [CLAUDE.md](CLAUDE.md) | lavorarci, a mano o con un assistente AI |
 | [Tutta la documentazione](Docs/README.md) | indice |
 
 Le release si costruiscono da sole su GitHub Actions a ogni tag `v*`.
 
 <!-- VERSIONS:START — auto-generato da versions.js (`npm run sync:readme`). NON editare a mano. -->
-**Quadra v1.5.3**
+**Quadra v1.6.0**
 <!-- VERSIONS:END -->
 
 ---

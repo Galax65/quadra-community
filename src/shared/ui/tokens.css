@@ -353,6 +353,7 @@
 :root,
 [data-tool="hub"]    { --accent: #9fb0c6; --accent-h: #bcc8d8; --on-accent: #000000; } /* Quadra  grigio-azzurro NEUTRO · nero 9.5:1 */
 [data-tool="computo"]    { --accent: #1ca371; --accent-h: #2fc78d; --on-accent: #000000; } /* Computo      verde    · nero 6.5:1 */
+[data-tool="documenti"]  { --accent: #c4841d; --accent-h: #d99a35; --on-accent: #000000; } /* Documenti    ocra     · nero 7.3:1 — il colore della carta degli atti */
 [data-tool="contabilita"]   { --accent: #b02a7a; --accent-h: #c74f9a; --on-accent: #ffffff; } /* Contabilità      porpora  · bianco 5.4:1 (nero fallisce, 3.9:1) — atti contabili appalti pubblici */
 /* Amministrazione — accento NEUTRO nero/bianco, non un colore fisso: segue il tema (dark→quasi-bianco,
    light→quasi-nero), coerente col ruolo di "centro di controllo" fuori dalla palette prodotto. */

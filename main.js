@@ -1,6 +1,12 @@
 const { app, BrowserWindow, Menu, shell, ipcMain, dialog, screen } = require('electron')
 const path = require('path')
 const fs = require('fs')
+const os = require('os')
+const crypto = require('crypto')
+const blocco = require('./blocco')
+const inLavorazione = require('./in-lavorazione')
+const caratteri = require('./caratteri')
+const { execFile } = require('child_process')
 
 // ── Progetto Quadra: cartella di salvataggio ricordata (scelta la prima volta) ──
 function configPath() {
@@ -87,6 +93,63 @@ ipcMain.handle('ehub:leggi-progetto', async (_e, { path: p }) => {
   try { return leggiProgetto(p) } catch (err) { return { error: String((err && err.message) || err) } }
 })
 
+/* IL LAVORO IN PIÙ PERSONE (blocco.js): chi apre un lavoro lo prende in modifica;
+   gli altri lo aprono in sola lettura e lo vedono aggiornarsi quando chi lo
+   modifica salva. Ogni avvio di Quadra è una SESSIONE: il blocco è della
+   sessione, non della persona (la stessa persona su due computer è due sessioni). */
+const SESSIONE = crypto.randomUUID()
+const tenuti = new Set() // i lavori presi in modifica da questa sessione: si lasciano all'uscita
+const osservati = new Map() // percorso → funzione dell'osservatore
+const io = (chi) => ({ sessione: SESSIONE, chi: String(chi || '').trim() || os.userInfo().username, computer: os.hostname().replace(/\.local$/i, '') })
+let chiUltimo = ''
+ipcMain.handle('ehub:blocco', async (e, { azione, percorso, chi, forza } = {}) => {
+  try {
+    if (azione === 'smetti') { for (const [p, f] of osservati) fs.unwatchFile(p, f); osservati.clear(); return { ok: true } }
+    if (!eProgetto(percorso) || !path.isAbsolute(percorso)) return { error: 'percorso non valido' }
+    if (chi) chiUltimo = chi
+    const me = io(chi || chiUltimo)
+    if (azione === 'prendi') {
+      const r = blocco.prendi(percorso, me, { forza: !!forza })
+      if (r.ok) tenuti.add(percorso)
+      return r
+    }
+    if (azione === 'rinnova') {
+      const r = blocco.rinnova(percorso, me)
+      if (!r.ok) tenuti.delete(percorso)
+      return r
+    }
+    if (azione === 'lascia') { blocco.lascia(percorso, me); tenuti.delete(percorso); return { ok: true } }
+    if (azione === 'stato') {
+      const b = blocco.leggi(percorso)
+      // stessoComputer: il blocco rimasto da una sessione di Quadra chiusa male su QUESTO computer (crash)
+      return { blocco: b && blocco.vivo(b) ? b : null, mio: !!b && b.sessione === SESSIONE, stessoComputer: !!b && b.computer === me.computer }
+    }
+    // il file cambia (chi lo modifica ha salvato): lo si dice alla finestra. Sul NAS fs.watch
+    // non è affidabile: si guarda la data del file ogni due secondi.
+    if (azione === 'osserva') {
+      for (const [p, f] of osservati) { if (p !== percorso) { fs.unwatchFile(p, f); osservati.delete(p) } }
+      if (!osservati.has(percorso)) {
+        const wc = e.sender
+        const f = (cur, prev) => { if (cur.mtimeMs !== prev.mtimeMs && !wc.isDestroyed()) wc.send('ehub:progetto-cambiato', { percorso }) }
+        fs.watchFile(percorso, { interval: 2000 }, f)
+        osservati.set(percorso, f)
+      }
+      return { ok: true }
+    }
+    return { error: 'azione sconosciuta' }
+  } catch (err) { return { error: String((err && err.message) || err) } }
+})
+/** Prima di scrivere un lavoro: se un altro lo ha in modifica, no. */
+function bloccatoDaAltri(p) {
+  if (blocco.puoScrivere(p, io(chiUltimo))) return null
+  const b = blocco.leggi(p)
+  return `Il lavoro è in modifica da ${b.chi || 'un altro'}${b.computer ? ` (${b.computer})` : ''}: in sola lettura non si sovrascrive. Usa «Salva con nome» per farne una copia.`
+}
+app.on('will-quit', () => {
+  for (const p of tenuti) { try { blocco.lascia(p, io(chiUltimo)) } catch { /* cartella non raggiungibile */ } }
+  for (const [p, f] of osservati) fs.unwatchFile(p, f)
+})
+
 /* LA COPIA DI RECUPERO: il lavoro non ancora salvato, scritto ogni minuto
    dall'hub nella cartella dati di Quadra. Il «Salva» la cancella; al riavvio,
    se c'è, l'hub chiede se ripristinarla. */
@@ -111,6 +174,7 @@ ipcMain.handle('ehub:save-project', async (_e, { filename, content }) => {
     }
     const safe = path.basename(String(filename || 'progetto.quadra'))
     const full = path.join(dir, safe)
+    const occupato = bloccatoDaAltri(full); if (occupato) return { error: occupato }
     scriviSicuro(full, content)
     ricordaRecente(full)
     return { path: full }
@@ -135,6 +199,7 @@ ipcMain.handle('ehub:save-project-as', async (_e, { filename, content }) => {
     })
     if (res.canceled || !res.filePath) return { canceled: true }
     const full = res.filePath.toLowerCase().endsWith('.quadra') ? res.filePath : res.filePath + '.quadra'
+    const occupato = bloccatoDaAltri(full); if (occupato) return { error: occupato }
     scriviSicuro(full, content)
     writeConfig({ ...readConfig(), projectDir: path.dirname(full) })
     ricordaRecente(full)
@@ -149,6 +214,7 @@ ipcMain.handle('ehub:save-project-to', async (_e, { path: p, content }) => {
   try {
     if (!p || typeof p !== 'string' || !p.toLowerCase().endsWith('.quadra')) return { error: 'percorso non valido' }
     if (!fs.existsSync(path.dirname(p))) return { error: 'cartella non trovata' }
+    const occupato = bloccatoDaAltri(p); if (occupato) return { error: occupato, occupato: true }
     scriviSicuro(p, content)
     ricordaRecente(p)
     return { path: p }
@@ -224,12 +290,295 @@ ipcMain.handle('ehub:archicad', async (_e, { comando, parametri }) => {
   } catch (e) { return { error: String(e && e.message || e) } }
 })
 
+/* LA CARTELLA DEI MODELLI DELLO STUDIO: carta intestata, lettere, schemi con i
+   segnaposti {{campo}}, che Documenti compila con i dati del lavoro. Sta fuori
+   dai lavori (Documenti/Modelli di Quadra, o quella scelta) ed è la stessa per
+   tutti. La prima volta ci si copiano i modelli di partenza di `modelli/`.
+   Si legge solo dentro la cartella: niente percorsi, solo nomi di file. */
+/* i modelli di partenza arrivati dopo il registro dei modelli dati (config.modelliPartenza) */
+const MODELLI_DOPO_IL_REGISTRO = ['Carta intestata.docx',
+  "Testo tipo - Premessa, l'incarico.html", 'Testo tipo - Stato di fatto, sopralluoghi e rilievi.html', 'Testo tipo - Aspetti normativi, conformità e pareri.html',
+  'Testo tipo - Criteri ambientali minimi.html', 'Testo tipo - Sicurezza, prime indicazioni.html', 'Testo tipo - Tempi e fasi dei lavori.html',
+  'PSC - modello guidato.docx', "Fascicolo dell'opera - modello guidato.docx", 'Lettera al committente.docx', 'Relazione tecnica - schema.docx',
+  'Capitolato speciale - modello guidato.docx', 'Schema di contratto - modello guidato.docx', 'Piano di manutenzione - modello guidato.docx',
+  'Relazione CAM - modello guidato.docx', 'Relazione di sostenibilità - modello guidato.docx']
+/* i modelli di partenza rifatti in una versione: quello che lo studio ha già si sposta in
+   «Versioni precedenti» (con la versione nel nome: le sue modifiche restano lì) e arriva il nuovo,
+   una volta sola (config.modelliRifatti). La chiave è la versione che lo ha rifatto. */
+const MODELLI_RIFATTI = {
+  'Capitolato speciale - modello guidato.docx': '2.16',
+  'Relazione CAM - modello guidato.docx': '2.16',
+  'Relazione di sostenibilità - modello guidato.docx': '2.16',
+}
+const MODELLI_ESTENSIONI = /\.(html?|docx|odt|doc|rtf|txt|md)$/i
+function cartellaModelli() {
+  const cfg = readConfig()
+  const dir = cfg.modelliDir && fs.existsSync(cfg.modelliDir) ? cfg.modelliDir : path.join(app.getPath('documents'), 'Modelli di Quadra')
+  const nuova = !fs.existsSync(dir)
+  if (nuova) fs.mkdirSync(dir, { recursive: true })
+  // i modelli di partenza: tutti la prima volta; dopo, solo quelli nuovi di una
+  // versione nuova, una volta sola (uno che lo studio ha tolto non torna)
+  const partenza = path.join(__dirname, 'modelli')
+  if (fs.existsSync(partenza)) {
+    const dati = readConfig()
+    const giaDati = new Set(Array.isArray(dati.modelliPartenza) ? dati.modelliPartenza : [])
+    const tutti = fs.readdirSync(partenza).filter((n) => MODELLI_ESTENSIONI.test(n))
+    let cambiato = false
+    for (const n of tutti) {
+      if (!nuova && giaDati.has(n)) continue
+      // una cartella che c'era prima di questo registro: i modelli di allora li ha già avuti
+      const vecchio = !nuova && !Array.isArray(dati.modelliPartenza) && !MODELLI_DOPO_IL_REGISTRO.includes(n)
+      if (!vecchio && !fs.existsSync(path.join(dir, n))) fs.copyFileSync(path.join(partenza, n), path.join(dir, n))
+      if (!giaDati.has(n)) { giaDati.add(n); cambiato = true }
+    }
+    // i modelli rifatti: il vecchio da parte, il nuovo al suo posto
+    const rifatti = { ...(dati.modelliRifatti || {}) }
+    for (const [n, versione] of Object.entries(MODELLI_RIFATTI)) {
+      if (rifatti[n] === versione || !tutti.includes(n)) continue
+      const qui = path.join(dir, n)
+      if (!nuova && fs.existsSync(qui)) {
+        const da = path.join(dir, 'Versioni precedenti')
+        fs.mkdirSync(da, { recursive: true })
+        let dove = path.join(da, n.replace(/(\.\w+)$/, ` (prima della ${versione})$1`))
+        for (let k = 2; fs.existsSync(dove); k++) dove = path.join(da, n.replace(/(\.\w+)$/, ` (prima della ${versione}, ${k})$1`))
+        fs.renameSync(qui, dove)
+        fs.copyFileSync(path.join(partenza, n), qui)
+      }
+      rifatti[n] = versione; cambiato = true
+    }
+    if (cambiato) writeConfig({ ...readConfig(), modelliPartenza: [...giaDati], modelliRifatti: rifatti })
+  }
+  return dir
+}
+const fileModello = (nome) => {
+  const safe = path.basename(String(nome || ''))
+  if (!safe || !MODELLI_ESTENSIONI.test(safe)) throw new Error('Non è un modello: ' + safe)
+  return path.join(cartellaModelli(), safe)
+}
+ipcMain.handle('ehub:modelli', async (_e, { azione, nome, testo } = {}) => {
+  try {
+    if (azione === 'elenco') {
+      const dir = cartellaModelli()
+      const file = fs.readdirSync(dir, { withFileTypes: true })
+        .filter((d) => d.isFile() && MODELLI_ESTENSIONI.test(d.name) && !d.name.startsWith('~$') && !d.name.startsWith('.'))
+        .map((d) => { const st = fs.statSync(path.join(dir, d.name)); return { nome: d.name, dimensione: st.size, modificato: st.mtimeMs } })
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'it'))
+      return { percorso: dir, file }
+    }
+    if (azione === 'leggi') {
+      const f = fileModello(nome)
+      return /\.html?$/i.test(f) ? { testo: fs.readFileSync(f, 'utf8') } : { base64: fs.readFileSync(f).toString('base64') }
+    }
+    if (azione === 'apri') { const err = await shell.openPath(fileModello(nome)); return err ? { error: err } : { ok: true } }
+    // un testo tipo nuovo, scritto dall'editor di Documenti: solo «Testo tipo - ….html», mai sopra un file che c'è
+    if (azione === 'scrivi-testo-tipo') {
+      const f = fileModello(nome)
+      if (!/^Testo tipo - .+\.html$/.test(path.basename(f))) throw new Error('Non è un testo tipo: ' + path.basename(f))
+      if (fs.existsSync(f)) throw new Error('C\'è già un testo tipo con questo nome')
+      fs.writeFileSync(f, String(testo || ''), 'utf8')
+      return { ok: true }
+    }
+    if (azione === 'apri-cartella') { const err = await shell.openPath(cartellaModelli()); return err ? { error: err } : { ok: true } }
+    if (azione === 'scegli-cartella') {
+      const res = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), { title: 'La cartella dei modelli dello studio', defaultPath: cartellaModelli(), properties: ['openDirectory', 'createDirectory'] })
+      if (res.canceled || !res.filePaths || !res.filePaths.length) return { canceled: true }
+      writeConfig({ ...readConfig(), modelliDir: res.filePaths[0] })
+      return { percorso: res.filePaths[0] }
+    }
+    return { error: 'azione sconosciuta' }
+  } catch (err) { return { error: String((err && err.message) || err) } }
+})
+
+/* I DOCUMENTI EMESSI DI UN LAVORO: stanno in una cartella accanto al suo file
+   («Lavoro.quadra» → «Lavoro - Documenti/»), divisa per fase ed emissione
+   (Documenti, shared/documenti/emissioni.ts). Si scrive solo lì dentro: la
+   cartella interna arriva come percorso relativo e non può uscirne.
+   Il PDF di un documento HTML si fa qui, con il motore di stampa di Chromium,
+   in una finestra nascosta: lo stesso foglio dell'anteprima, senza finestre di dialogo. */
+function cartellaDocumenti(progetto, rel) {
+  const p = String(progetto || '')
+  if (!p || !/\.quadra$/i.test(p) || !path.isAbsolute(p)) throw new Error('Il lavoro non è ancora salvato: salvalo, poi riprova.')
+  const base = path.join(path.dirname(p), path.basename(p).replace(/\.quadra$/i, '') + ' - Documenti')
+  const dentro = path.resolve(base, String(rel || '.'))
+  if (dentro !== base && !dentro.startsWith(base + path.sep)) throw new Error('Cartella non valida: ' + rel)
+  return dentro
+}
+const nomeFileSicuro = (n) => {
+  const s = path.basename(String(n || '')).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim()
+  if (!s || s === '.' || s === '..') throw new Error('Nome di file non valido')
+  return s
+}
+async function pdfDaHtml(html, o = {}) {
+  const dir = path.join(app.getPath('temp'), 'Quadra-stampe')
+  fs.mkdirSync(dir, { recursive: true })
+  const f = path.join(dir, `doc-${Date.now()}-${Math.random().toString(36).slice(2)}.html`)
+  // i caratteri della carta che il sistema ha ma Chromium non vede (Century Gothic…): incorporati
+  let c = { html: String(html), stile: '' }
+  try { c = caratteri.conCaratteri(html, o.intestazione, o.piede) } catch { /* senza: ripiega su Arial */ }
+  const ff = c.stile
+  fs.writeFileSync(f, c.html, 'utf8')
+  const w = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true } })
+  try {
+    await w.loadFile(f)
+    const testa = typeof o.intestazione === 'string' && o.intestazione ? ff + o.intestazione : ''
+    const piede = typeof o.piede === 'string' && o.piede ? ff + o.piede : ''
+    const dati = await w.webContents.printToPDF({
+      // come «Stampa» di Chrome: niente sfondi, salvo quelli che il documento chiede (print-color-adjust:exact)
+      printBackground: false, preferCSSPageSize: true,
+      ...(testa || piede ? { displayHeaderFooter: true, headerTemplate: testa || '<span></span>', footerTemplate: piede || '<span></span>' } : {}),
+    })
+    return dati
+  } finally {
+    w.destroy()
+    try { fs.unlinkSync(f) } catch { /* già tolto */ }
+  }
+}
+const IN_LAVORAZIONE = 'In lavorazione'
+/** Word → PDF con LibreOffice, se è installato (null altrimenti: il PDF lo si salva da Word). */
+function pdfConLibreOffice(docx) {
+  const candidati = ['/Applications/LibreOffice.app/Contents/MacOS/soffice', 'C:\\Program Files\\LibreOffice\\program\\soffice.exe', '/usr/bin/soffice', '/usr/local/bin/soffice']
+  const soffice = candidati.find((c) => { try { return fs.existsSync(c) } catch { return false } })
+  if (!soffice || !fs.existsSync(docx)) return Promise.resolve(null)
+  const out = fs.mkdtempSync(path.join(app.getPath('temp'), 'Quadra-pdf-'))
+  return new Promise((ok) => {
+    execFile(soffice, ['--headless', '--convert-to', 'pdf', '--outdir', out, docx], { timeout: 120000 }, (err) => {
+      const f = path.join(out, path.basename(docx).replace(/\.[^.]+$/, '') + '.pdf')
+      let dati = null
+      if (!err && fs.existsSync(f)) { try { dati = fs.readFileSync(f) } catch { dati = null } }
+      try { fs.rmSync(out, { recursive: true, force: true }) } catch { /* temporanea */ }
+      ok(dati)
+    })
+  })
+}
+ipcMain.handle('ehub:documenti', async (_e, a = {}) => {
+  try {
+    if (a.azione === 'pdf') return { dati: new Uint8Array(await pdfDaHtml(a.html, a)) }
+    if (a.azione === 'scrivi') {
+      const dir = cartellaDocumenti(a.progetto, a.cartella)
+      fs.mkdirSync(dir, { recursive: true })
+      // un Word aperto non si riscrive: al salvataggio Word lo rimetterebbe com'era
+      if (a.seChiuso && inLavorazione.apertoInWord(dir, a.nome)) return { aperto: true }
+      const p = path.join(dir, nomeFileSicuro(a.nome))
+      const tmp = p + '.' + process.pid + '.tmp'
+      fs.writeFileSync(tmp, Buffer.from(a.dati))
+      fs.renameSync(tmp, p)
+      return { percorso: p }
+    }
+    // i Word di una cartella dei documenti (le copie compilate dei modelli): nome, data, se Word li tiene aperti
+    if (a.azione === 'elenca') {
+      const dir = cartellaDocumenti(a.progetto, a.cartella)
+      if (!fs.existsSync(dir)) return { file: [] }
+      const file = fs.readdirSync(dir).filter((n) => /\.docx$/i.test(n) && !n.startsWith('~$') && !n.startsWith('.'))
+        .map((n) => ({ nome: n, modificato: fs.statSync(path.join(dir, n)).mtimeMs, aperto: inLavorazione.apertoInWord(dir, n) }))
+      return { file }
+    }
+    // GLI ELABORATI FATTI ALTROVE: il file si sceglie e si copia in «Allegati» (la cartella del
+    // lavoro resta completa anche se l'originale si sposta); da lì entra nelle emissioni
+    if (a.azione === 'scegli-allegato') {
+      const res = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), { title: String(a.titolo || 'Il file dell\'elaborato'), properties: ['openFile'] })
+      if (res.canceled || !res.filePaths || !res.filePaths.length) return { canceled: true }
+      const dir = cartellaDocumenti(a.progetto, 'Allegati')
+      fs.mkdirSync(dir, { recursive: true })
+      const origine = res.filePaths[0]
+      const ext = path.extname(origine)
+      const base = nomeFileSicuro(path.basename(origine, ext))
+      let nome = base + ext, n = 2
+      // un file con lo stesso nome già in Allegati: se è lo stesso file si riusa, se no si numera
+      while (fs.existsSync(path.join(dir, nome)) && path.resolve(path.join(dir, nome)) !== path.resolve(origine)) {
+        const st1 = fs.statSync(path.join(dir, nome)), st2 = fs.statSync(origine)
+        if (st1.size === st2.size && Buffer.compare(fs.readFileSync(path.join(dir, nome)), fs.readFileSync(origine)) === 0) break
+        nome = `${base} (${n++})${ext}`
+      }
+      const dest = path.join(dir, nome)
+      if (path.resolve(dest) !== path.resolve(origine) && !fs.existsSync(dest)) fs.copyFileSync(origine, dest)
+      return { nome }
+    }
+    if (a.azione === 'apri-allegato') {
+      const f = path.join(cartellaDocumenti(a.progetto, 'Allegati'), nomeFileSicuro(a.file))
+      if (!fs.existsSync(f)) return { error: 'Il file non c\'è più in «Allegati»: ' + path.basename(f) }
+      const err = await shell.openPath(f)
+      return err ? { error: err } : { ok: true }
+    }
+    if (a.azione === 'copia-allegato') {
+      const da = a.da === IN_LAVORAZIONE ? IN_LAVORAZIONE : 'Allegati'
+      const f = path.join(cartellaDocumenti(a.progetto, da), nomeFileSicuro(a.file))
+      if (!fs.existsSync(f)) throw new Error(`Il file dell'elaborato non c'è più in «${da}»: ` + path.basename(f))
+      const dir = cartellaDocumenti(a.progetto, a.cartella)
+      fs.mkdirSync(dir, { recursive: true })
+      fs.copyFileSync(f, path.join(dir, nomeFileSicuro(a.nome)))
+      return { ok: true }
+    }
+    // GLI ELABORATI IN LAVORAZIONE (in-lavorazione.js): chi ha in carico che cosa, e il suo Word.
+    // Non toccano il .quadra: anche chi ha il lavoro in sola lettura prende e completa un elaborato.
+    if (a.azione === 'carichi') return { elenco: inLavorazione.elenco(cartellaDocumenti(a.progetto, IN_LAVORAZIONE)), ...io(a.chi) }
+    if (a.azione === 'prendi-carico') {
+      return inLavorazione.prendi(cartellaDocumenti(a.progetto, IN_LAVORAZIONE), String(a.voce), io(a.chi), { file: a.file, dati: a.dati, base: a.base, titolo: a.titolo, campi: a.campi, forza: !!a.forza })
+    }
+    // i dati del lavoro nel Word: si legge il file, Documenti riscrive i controlli contenuto, si riscrive
+    if (a.azione === 'leggi-in-lavorazione') {
+      const dir = cartellaDocumenti(a.progetto, IN_LAVORAZIONE)
+      const s = inLavorazione.leggiScheda(dir, String(a.voce))
+      if (!s) return { error: 'L\'elaborato non è in carico a nessuno' }
+      const f = path.join(dir, nomeFileSicuro(s.file))
+      if (!fs.existsSync(f)) return { error: `Il file non c'è più in «${IN_LAVORAZIONE}»: ` + s.file }
+      return { dati: new Uint8Array(fs.readFileSync(f)), aperto: inLavorazione.apertoInWord(dir, s.file) }
+    }
+    if (a.azione === 'aggiorna-word') return inLavorazione.aggiornaWord(cartellaDocumenti(a.progetto, IN_LAVORAZIONE), String(a.voce), io(a.chi), a.dati, a.campi, { forza: !!a.forza })
+    if (a.azione === 'imposta-carico') return inLavorazione.imposta(cartellaDocumenti(a.progetto, IN_LAVORAZIONE), String(a.voce), io(a.chi), a.stato, { forza: !!a.forza })
+    if (a.azione === 'lascia-carico') return inLavorazione.lascia(cartellaDocumenti(a.progetto, IN_LAVORAZIONE), String(a.voce), io(a.chi), { forza: !!a.forza })
+    if (a.azione === 'apri-in-lavorazione') {
+      const dir = cartellaDocumenti(a.progetto, IN_LAVORAZIONE)
+      const f = a.file ? path.join(dir, nomeFileSicuro(a.file)) : dir
+      if (a.file && !fs.existsSync(f)) return { error: `Il file non c'è più in «${IN_LAVORAZIONE}»: ` + path.basename(f) }
+      if (!a.file) fs.mkdirSync(dir, { recursive: true })
+      const err = await shell.openPath(f)
+      return err ? { error: err } : { ok: true }
+    }
+    // il PDF di un elaborato completato in Word: quello salvato da Word accanto al file, o fatto con LibreOffice se c'è
+    if (a.azione === 'pdf-in-lavorazione') {
+      const dir = cartellaDocumenti(a.progetto, IN_LAVORAZIONE)
+      const accanto = inLavorazione.pdfAccanto(dir, a.file)
+      if (accanto) return { dati: new Uint8Array(fs.readFileSync(accanto)) }
+      const fatto = await pdfConLibreOffice(path.join(dir, nomeFileSicuro(a.file)))
+      if (fatto) return { dati: new Uint8Array(fatto) }
+      return { error: `Manca il PDF di «${path.basename(String(a.file))}»: in Word, File › Salva con nome › PDF, nella stessa cartella e con lo stesso nome.` }
+    }
+    if (a.azione === 'esiste') return { esiste: fs.existsSync(cartellaDocumenti(a.progetto, a.cartella)) }
+    if (a.azione === 'leggi') return { dati: new Uint8Array(fs.readFileSync(path.join(cartellaDocumenti(a.progetto, a.cartella), nomeFileSicuro(a.nome)))) }
+    if (a.azione === 'apri') {
+      const dir = cartellaDocumenti(a.progetto, a.cartella)
+      fs.mkdirSync(dir, { recursive: true })
+      const f = a.nome ? path.join(dir, nomeFileSicuro(a.nome)) : dir
+      if (a.nome && !fs.existsSync(f)) return { error: 'Il file non c\'è più: ' + path.basename(f) }
+      const err = await shell.openPath(f)
+      return err ? { error: err } : { ok: true, percorso: dir }
+    }
+    return { error: 'azione sconosciuta' }
+  } catch (err) { return { error: String((err && err.message) || err) } }
+})
+
 ipcMain.handle('ehub:choose-project-dir', async () => {
   const dir = await pickProjectDir()
   if (!dir) return { canceled: true }
   writeConfig({ ...readConfig(), projectDir: dir })
   return { path: dir }
 })
+
+/**
+ * Lo zoom del menu Vista: se in un riquadro c'è un'anteprima di stampa aperta,
+ * ingrandisce il documento (shared/ui/anteprima-pdf.ts, __quadraZoomAnteprima);
+ * altrimenti tutta la finestra.
+ */
+async function zoomVista(w, verso) {
+  const wc = w && w.webContents
+  if (!wc) return
+  const js = `(()=>{try{return !!(window.__quadraZoomAnteprima&&window.__quadraZoomAnteprima(${JSON.stringify(verso)}))}catch(_){return false}})()`
+  for (const f of wc.mainFrame.framesInSubtree) {
+    try { if (await f.executeJavaScript(js)) return } catch { /* riquadro non pronto */ }
+  }
+  if (verso === 'adatta') wc.setZoomLevel(0)
+  else wc.setZoomLevel(wc.getZoomLevel() + (verso === 'piu' ? 0.5 : -0.5))
+}
 
 function buildMenu() {
   const isMac = process.platform === 'darwin'
@@ -280,9 +629,12 @@ function buildMenu() {
         { role: 'reload', label: 'Ricarica' },
         { role: 'forceReload', label: 'Ricarica forzata' },
         { type: 'separator' },
-        { role: 'resetZoom', label: 'Zoom 100%' },
-        { role: 'zoomIn', label: 'Aumenta zoom' },
-        { role: 'zoomOut', label: 'Riduci zoom' },
+        // con un'anteprima di stampa aperta ⌘+ ⌘− ⌘0 ingrandiscono il documento, come in un visore PDF;
+        // altrimenti la finestra, come prima
+        { label: 'Zoom 100%', accelerator: 'CmdOrCtrl+0', click: (_i, w) => zoomVista(w, 'adatta') },
+        { label: 'Aumenta zoom', accelerator: 'CmdOrCtrl+Plus', click: (_i, w) => zoomVista(w, 'piu') },
+        { label: 'Aumenta zoom', accelerator: 'CmdOrCtrl+=', visible: false, acceleratorWorksWhenHidden: true, click: (_i, w) => zoomVista(w, 'piu') },
+        { label: 'Riduci zoom', accelerator: 'CmdOrCtrl+-', click: (_i, w) => zoomVista(w, 'meno') },
         { type: 'separator' },
         { role: 'togglefullscreen', label: 'Schermo intero' },
         { role: 'toggleDevTools', label: 'Strumenti sviluppatore' }

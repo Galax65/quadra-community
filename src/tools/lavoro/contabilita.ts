@@ -6,12 +6,13 @@
  * Modulo PURO: riceve il lavoro e la data di lettura, restituisce HTML. Ogni
  * campo salva da solo (lvCt, lvSosp, lvProroga in main.ts).
  */
-import { testataHtml } from '../../shared/griglia'
+import { testataDati } from './dati-pagina'
 import {
   contratto, datiContabilita, importiContratto, offertaModificabile, sigla, tempiLavoro,
   type Lavoro,
 } from '../../shared/lavoro'
 import { eur, fmt } from './schermata'
+import { indiceBaseDi, indiciInTesto, meseInParole } from '../../shared/lavoro/indici-revisione'
 
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
 const q = (s: string): string => `'${String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
@@ -27,13 +28,30 @@ const dataCF = (chiave: string, etichetta: string, valore?: string): string =>
   `<label class="lv-f"><span>${esc(etichetta)}</span><input value="${esc(valore || '')}" placeholder="gg/mm/aaaa" style="width:120px" onchange="lvCtCF('${chiave}',this.value)"></label>`
 
 /** Una riga del prospetto della revisione prezzi (calcolata dal motore della contabilità). */
-export interface RigaRevisione { numero: number; data: string; indice: number | null; variazionePct: number | null; base: number; importo: number }
+export interface RigaRevisione { numero: number; data: string; indice: number | null; daTabella?: boolean; periodo?: string; variazionePct: number | null; base: number; importo: number }
 
-export function paginaContabilita(l: Lavoro, oggi: string, revisioni: RigaRevisione[] = []): string {
+/** Le somme del QE per la revisione (art. 60 c. 5 lett. a), da `fondoRevisione()`. */
+export interface FondoRevisione { accantonate: number; imprevisti: number; totale: number; fonte: string }
+
+/** Il fondo per la revisione contro il maturato: avviso all'80% (All. II.2-bis art. 15 c. 4). */
+function avvisoFondo(f: FondoRevisione | null, maturato: number): string {
+  if (!f) return '<p class="lv-nota">Le somme per la revisione si leggono dal quadro economico del computo (art. 60 c. 5 lett. a): il lavoro non ne ha uno.</p>'
+  const comp = `${f.accantonate ? `accantonate ${eur(f.accantonate)}` : 'nessuna riga accantonata apposta'}${f.imprevisti ? ` + metà degli imprevisti ${eur(f.imprevisti)}` : ''}`
+  if (!f.totale) return `<p class="lv-nota lv-ct-avviso">Il quadro economico (${esc(f.fonte)}) non ha somme per la revisione dei prezzi: né una riga accantonata apposta né imprevisti. Si aggiunge con «＋ Righe tipiche» nel quadro economico del computo.${maturato > 0 ? ` Maturato finora: <b>${eur(maturato)}</b>.` : ''}</p>`
+  const pct = maturato > 0 ? maturato / f.totale * 100 : 0
+  const stato = pct > 100 ? ` <b>Le somme sono superate</b>: servono le altre fonti dell'art. 60 c. 5 (ribassi d'asta, somme di interventi ultimati) o un nuovo stanziamento.`
+    : pct >= 80 ? ` <b>Raggiunto l'80%</b>: la stazione appaltante avvia il reintegro delle somme (All. II.2-bis, art. 15 c. 4).` : ''
+  return `<p class="lv-nota${pct >= 80 ? ' lv-ct-avviso' : ''}">Somme per la revisione nel quadro economico (${esc(f.fonte)}): ${comp} = <b>${eur(f.totale)}</b> (art. 60 c. 5 lett. a). Maturato: <b>${eur(Math.max(0, maturato))}</b>, il ${fmt(pct, 1)}%.${stato}</p>`
+}
+
+export function paginaContabilita(l: Lavoro, oggi: string, revisioni: RigaRevisione[] = [], fondo: FondoRevisione | null = null): string {
   const d = datiContabilita(l)
   const t = tempiLavoro(l, oggi)
   const c = contratto(l)
   const ic = c ? importiContratto(c) : null
+  const base = indiceBaseDi(d)
+  const mesiIndici = Object.keys(d.indiciMensili || {}).sort()
+  const nIndici = mesiIndici.length
 
   const offerta = c && ic ? `<p class="lv-nota">Contratto ${esc(sigla(c.numero))} del ${esc(c.data)}: ${ic.ribassoPct != null ? `ribasso <b>${fmt(ic.ribassoPct, 4)}%</b>` : '<b>offerta a prezzi unitari</b>'} · importo contrattuale <b>${eur(ic.contrattuale)}</b> (sicurezza ${eur(ic.sicurezza)}).
       <button class="lv-pz-link" onclick="lvApri('${c.id}')">${offertaModificabile(l) ? "Apri il contratto: l'offerta si corregge finché nessun SAL è emesso" : 'Apri il contratto'}</button></p>`
@@ -44,14 +62,14 @@ export function paginaContabilita(l: Lavoro, oggi: string, revisioni: RigaRevisi
       <td><input value="${esc(s.al || '')}" placeholder="in corso" onchange="lvSosp(${q(s.id)},'al',this.value)"></td>
       <td><input value="${esc(s.motivo || '')}" placeholder="motivo (es. condizioni meteo)" onchange="lvSosp(${q(s.id)},'motivo',this.value)"></td>
       <td class="lv-ct-n">${s.giorni == null ? '<i>in corso</i>' : giorni(s.giorni)}</td>
-      <td><button class="ehb-icon-btn" title="Elimina" onclick="lvSospTogli(${q(s.id)})">✕</button></td>
+      <td><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina" onclick="lvSospTogli(${q(s.id)})">✕</button></td>
     </tr>`).join('')
   const prg = d.proroghe.map((p) => `<tr>
       <td><input value="${esc(p.data || '')}" placeholder="gg/mm/aaaa" onchange="lvProroga(${q(p.id)},'data',this.value)"></td>
       <td><input value="${num(p.giorni)}" inputmode="numeric" onchange="lvProroga(${q(p.id)},'giorni',this.value)"></td>
       <td><input value="${esc(p.motivo || '')}" placeholder="motivo" onchange="lvProroga(${q(p.id)},'motivo',this.value)"></td>
       <td class="lv-ct-n">${giorni(Math.max(0, Math.round(p.giorni || 0)))}</td>
-      <td><button class="ehb-icon-btn" title="Elimina" onclick="lvProrogaTogli(${q(p.id)})">✕</button></td>
+      <td><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina" onclick="lvProrogaTogli(${q(p.id)})">✕</button></td>
     </tr>`).join('')
 
   const quadro = `<table class="lv-cfr lv-ct-quadro"><tbody>
@@ -66,13 +84,13 @@ export function paginaContabilita(l: Lavoro, oggi: string, revisioni: RigaRevisi
     ${t.ritardo && d.penalePerMille && ic ? `<p class="lv-nota">Penale: ${fmt(d.penalePerMille, 2)}‰ × ${giorni(t.ritardo)} × ${eur(ic.contrattuale)} = <b>${eur(Math.min(ic.contrattuale * d.penalePerMille / 1000 * t.ritardo, ic.contrattuale * 0.1))}</b>${ic.contrattuale * d.penalePerMille / 1000 * t.ritardo > ic.contrattuale * 0.1 ? ' (al massimo il 10% del contratto)' : ''}.</p>` : ''}`
 
   return `<section class="lv-page lv-dati">
-    ${testataHtml({ titolo: 'Contratto, tempi e pagamenti', sottotitolo: 'i dati della contabilità: si salvano da soli', pastiglie: [{ testo: 'contabilità', tono: 'fase' }] })}
+    ${testataDati('§contabilita', 'contratto, tempi e pagamenti · si salvano da soli')}
     <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">
      <div class="lv-colonne">
       <div class="lv-colonna">
       <section class="lv-ct">
         <h2>Il contratto</h2>
-        <p class="lv-nota">${d.privato ? '<b>Opera privata</b>' : '<b>Opera pubblica</b>'}: si sceglie nei <a href="#" onclick="lvApri('dati');return false">Dati del lavoro</a>, con l'anagrafica delle parti.</p>
+        <p class="lv-nota">${d.privato ? '<b>Opera privata</b>' : '<b>Opera pubblica</b>'}: si sceglie nella scheda <a href="#" onclick="lvApri('dati');return false">Dati generali</a>, con l'anagrafica delle parti.</p>
         ${offerta}
         <div class="lv-righe">
           ${campo('numeroContratto', 'Numero / repertorio', d.numeroContratto || '', 'style="width:160px"')}
@@ -127,15 +145,21 @@ export function paginaContabilita(l: Lavoro, oggi: string, revisioni: RigaRevisi
         <label class="lv-f lv-f--spunta"><input type="checkbox"${d.revisioneAttiva ? ' checked' : ''} onchange="lvCt('revisioneAttiva',this.checked?'1':'')"><span>Il contratto ha la clausola di revisione dei prezzi (obbligatoria negli appalti pubblici: art. 60 c. 1)</span></label>
         ${d.revisioneAttiva ? `
         <div class="lv-righe">
-          ${campo('indiceBase', 'Indice del mese di aggiudicazione (ISmo)', num(d.indiceBase), 'inputmode="decimal" style="width:150px"')}
+          ${campo('indiceBase', 'Indice del mese di aggiudicazione (ISmo)', num(d.indiceBase), `inputmode="decimal" style="width:150px"${base?.daTabella ? ` placeholder="${num(base.valore)} dalla tabella"` : ''}`)}
           ${campo('meseAggiudicazione', 'Mese di aggiudicazione', d.meseAggiudicazione || '', 'placeholder="mm/aaaa" style="width:120px"')}
           ${campo('indiceDescrizione', 'Indice usato', d.indiceDescrizione || '', 'placeholder="indice sintetico revisionale (TOL, Tab. A)" style="width:300px"')}
         </div>
+        <div class="lv-ct-indici">
+          <label class="lv-f"><span>Gli indici pubblicati, mese per mese (una riga per mese: «03/2026&nbsp;&nbsp;104,7»)</span><textarea rows="5" style="width:300px" placeholder="01/2026	103,9&#10;02/2026	104,2" onchange="lvCtIndici(this.value)">${esc(indiciInTesto(d.indiciMensili))}</textarea></label>
+          <div><button class="ehb-btn ehb-btn--ghost ehb-btn--sm" onclick="lvCtIndiciFile()" title="Un CSV o un Excel con il mese in una colonna e l'indice in un'altra: si aggiungono a quelli scritti">Da un file (CSV o Excel)…</button>
+          <p class="lv-nota">${nIndici ? `${nIndici} mesi, da ${meseInParole(mesiIndici[0])} a ${meseInParole(mesiIndici[nIndici - 1])}.` : 'Nessun indice ancora.'} Gli indici sono quelli pubblicati (MIT, sentito l'ISTAT): si scaricano e si incollano qui, o si importa il file. Da qui Quadra ricava l'ISmo del mese di aggiudicazione e l'ISpx di ogni SAL: il più aggiornato del periodo del SAL, la media se il SAL copre più mesi (All. II.2-bis, Tab. B punti 2 e 6). Un indice scritto a mano nel campo sopra o nei dati del SAL prevale.</p></div>
+        </div>
         <p class="lv-nota">Lavori: se la variazione (ISpx − ISmo) / ISmo supera il <b>3%</b>, il SAL revisionale è <b>SALc × 0,9 × (variazione − 3%)</b>, in aumento o in diminuzione (art. 60 c. 2 lett. a; All. II.2-bis, Tab. B). SALc è l'importo maturato nel periodo del SAL ai prezzi contrattuali, compresa la sicurezza; la variazione si arrotonda alla quarta cifra decimale. L'indice di ogni SAL si scrive nei suoi dati («Dati del SAL»); il SAL revisionale entra nel SAL e nel certificato di pagamento.</p>
         ${revisioni.length ? `<table class="lv-ct-tab"><thead><tr><th>SAL</th><th>Data</th><th class="lv-ct-n">Indice ISpx</th><th class="lv-ct-n">Variazione</th><th class="lv-ct-n">Maturato nel periodo (SALc)</th><th class="lv-ct-n">SAL revisionale</th></tr></thead><tbody>
-          ${revisioni.map((r) => `<tr><td>n. ${r.numero}</td><td>${esc(r.data)}</td><td class="lv-ct-n">${r.indice != null ? num(r.indice) : '<i>da scrivere</i>'}</td><td class="lv-ct-n">${r.variazionePct != null ? `${fmt(r.variazionePct)}%` : '—'}</td><td class="lv-ct-n">${eur(r.base)}</td><td class="lv-ct-n">${r.importo ? `<b>${eur(r.importo)}</b>` : (r.variazionePct != null ? 'sotto soglia' : '—')}</td></tr>`).join('')}
+          ${revisioni.map((r) => `<tr><td>n. ${r.numero}</td><td>${esc(r.data)}</td><td class="lv-ct-n"${r.periodo ? ` title="${esc(r.periodo)}"` : ''}>${r.indice != null ? `${num(r.indice)}${r.daTabella ? ' <span class="lv-nota">dalla tabella</span>' : ''}` : '<i>da scrivere</i>'}</td><td class="lv-ct-n">${r.variazionePct != null ? `${fmt(r.variazionePct)}%` : '—'}</td><td class="lv-ct-n">${eur(r.base)}</td><td class="lv-ct-n">${r.importo ? `<b>${eur(r.importo)}</b>` : (r.variazionePct != null ? 'sotto soglia' : '—')}</td></tr>`).join('')}
           <tr><td colspan="5"><b>Totale revisione prezzi</b></td><td class="lv-ct-n"><b>${eur(revisioni.reduce((t, r) => t + r.importo, 0))}</b></td></tr>
-        </tbody></table>` : '<p class="lv-nota">Nessun SAL ancora.</p>'}` : ''}
+        </tbody></table>` : '<p class="lv-nota">Nessun SAL ancora.</p>'}
+        ${avvisoFondo(fondo, revisioni.reduce((t, r) => t + r.importo, 0))}` : ''}
       </section>`}
       </div>
      </div>
@@ -150,13 +174,7 @@ export function paginaContabilita(l: Lavoro, oggi: string, revisioni: RigaRevisi
           ${dataCF('dataFirma', 'Firmato il (o termine scaduto)', d.contoFinale?.dataFirma)}
           ${d.privato ? '' : `<label class="lv-f"><span>Esito</span><select onchange="lvCtCF('esito',this.value)">${[['', '—'], ['firmatoConConferma', 'firmato, riserve confermate'], ['firmatoSenzaConferma', 'firmato senza confermarle (accettato)'], ['nonFirmato', 'non firmato nel termine (accettato)']].map(([v, t]) => `<option value="${v}"${(d.contoFinale?.esito || '') === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`}
         </div>
-        <h3>Dichiarazioni di chiusura <span class="lv-nota">— facoltative: vanno nel CRE e nella relazione sul conto finale; vuote, l'atto le lascia da completare</span></h3>
-        <div class="lv-righe">
-          ${campo('infortuni', 'Infortuni durante i lavori', d.infortuni || '', 'placeholder="nessuno"')}
-          ${campo('occupazioniDanni', 'Occupazioni permanenti e danni', d.occupazioniDanni || '', 'placeholder="nessuno"')}
-          ${d.privato ? '' : `${campo('cessioniCredito', 'Cessioni di credito', d.cessioniCredito || '', 'placeholder="nessuna"')}
-          ${campo('avvisiCreditori', 'Avvisi ai creditori', d.avvisiCreditori || '', 'placeholder="pubblicati il …, nessuna richiesta"')}`}
-        </div>
+        <p class="lv-nota">Le dichiarazioni di chiusura (infortuni, danni, cessioni di credito, avvisi ai creditori) vanno nel CRE: si scrivono in <a href="#" onclick="lvDocumenti();return false">Documenti →</a></p>
         ${d.privato ? '' : `<h3>DURC</h3>
         <div class="lv-righe">
           <label class="lv-f lv-f--spunta"><input type="checkbox"${d.durcRegolare ? ' checked' : ''} onchange="lvCt('durcRegolare',this.checked?'1':'')"><span>Regolarità contributiva verificata</span></label>
@@ -170,7 +188,7 @@ export function paginaContabilita(l: Lavoro, oggi: string, revisioni: RigaRevisi
           const max = aq.importoMassimo || 0
           return `<div class="lv-righe"><label class="lv-f"><span>Importo massimo €</span><input value="${num(aq.importoMassimo)}" inputmode="decimal" style="width:160px" onchange="lvAqMax(this.value)"></label></div>
             ${aq.applicativi.length ? `<table class="lv-ct-tab"><thead><tr><th>N.</th><th>Data</th><th>Oggetto</th><th>Importo €</th><th></th></tr></thead><tbody>
-              ${aq.applicativi.map((x, i) => `<tr><td>${x.numero}</td><td><input value="${esc(x.data || '')}" placeholder="gg/mm/aaaa" class="lv-ct-data" onchange="lvAqApp(${i},'data',this.value)"></td><td><input value="${esc(x.oggetto || '')}" onchange="lvAqApp(${i},'oggetto',this.value)"></td><td><input value="${num(x.importo)}" inputmode="decimal" style="width:120px" onchange="lvAqApp(${i},'importo',this.value)"></td><td><button class="ehb-icon-btn" title="Elimina" onclick="lvAqTogli(${i})">✕</button></td></tr>`).join('')}
+              ${aq.applicativi.map((x, i) => `<tr><td>${x.numero}</td><td><input value="${esc(x.data || '')}" placeholder="gg/mm/aaaa" class="lv-ct-data" onchange="lvAqApp(${i},'data',this.value)"></td><td><input value="${esc(x.oggetto || '')}" onchange="lvAqApp(${i},'oggetto',this.value)"></td><td><input value="${num(x.importo)}" inputmode="decimal" style="width:120px" onchange="lvAqApp(${i},'importo',this.value)"></td><td><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina" onclick="lvAqTogli(${i})">✕</button></td></tr>`).join('')}
             </tbody></table>` : '<p class="lv-nota">Nessun contratto applicativo.</p>'}
             <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvAqNuovo()">＋ Contratto applicativo</button>
             <p class="lv-nota${max && impegnato > max ? ' lv-eccede' : ''}">Impegnato ${eur(impegnato)}${max ? ` su ${eur(max)} (${fmt(impegnato / max * 100)}%) · residuo ${eur(max - impegnato)}${impegnato > max ? ' — <b>oltre l\'importo massimo</b>' : ''}` : ''}</p>`
@@ -186,7 +204,7 @@ export function paginaContabilita(l: Lavoro, oggi: string, revisioni: RigaRevisi
               <td><input value="${num(f.importo)}" inputmode="decimal" style="width:100px" onchange="lvFatt(${q(f.id)},'importo',this.value)"></td>
               <td><input value="${esc(f.vistoData || '')}" placeholder="non vistata" class="lv-ct-data" onchange="lvFatt(${q(f.id)},'vistoData',this.value)"></td>
               <td><input value="${esc(f.rilievi || '')}" onchange="lvFatt(${q(f.id)},'rilievi',this.value)"></td>
-              <td><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" title="Il visto sulla fattura" onclick="lvFattStampa(${q(f.id)})">⎙</button><button class="ehb-icon-btn" title="Elimina" onclick="lvFattTogli(${q(f.id)})">✕</button></td>
+              <td><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" title="Il visto sulla fattura" onclick="lvFattStampa(${q(f.id)})">⎙</button><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina" onclick="lvFattTogli(${q(f.id)})">✕</button></td>
             </tr>`).join('')}</tbody></table>` : '<p class="lv-nota">Nessuna fattura.</p>'}
           <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvFattNuova()">＋ Fattura</button>` : ''}`}
       </section>

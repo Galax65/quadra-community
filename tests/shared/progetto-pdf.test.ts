@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as lib from 'pdf-lib'
 import { elencoPrezziPdf, interoInLettere, prezzoInLettere, quadroEconomicoPdf, stimaLavoriPdf, vociElenco } from '../../src/shared/stampa/progetto-pdf'
-import { calcolaQE, normalizzaQE, righeBPredefinite } from '../../src/shared/quadro-economico'
+import { accodaRighe, calcolaQE, normalizzaQE, righeBTipiche, righeIvaPerCategoria } from '../../src/shared/quadro-economico'
 import type { VoceComputo } from '../../src/shared/xpwe/xpwe'
 
 const VOCI: VoceComputo[] = [
@@ -40,8 +40,28 @@ describe('quadro economico', () => {
     expect(r.b).toBe(2308.8)
     expect(r.totale).toBe(12708.8)
   })
-  it('senza dati propone le somme a disposizione tipiche', () => {
-    expect(normalizzaQE(undefined).righeB).toEqual(righeBPredefinite())
+  it('senza dati nessuna riga fissa: le righe tipiche si aggiungono a richiesta, rinumerate', () => {
+    expect(normalizzaQE(undefined).righeB).toEqual([])
+    const r = accodaRighe([{ codice: 'B1', descrizione: 'Mia', tipo: 'importo', valore: 5 }], righeBTipiche())
+    expect(r.map(x => x.codice)).toEqual(['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8', 'B9', 'B10'])
+    // la cassa era «% di B2», ora la sua riga è B3: il rimando la segue
+    expect(r.find(x => x.descrizione.startsWith('Contributo'))!.base).toBe('B3')
+    expect(r.find(x => x.descrizione.startsWith('IVA sulle spese'))!.base).toBe('B3+B4')
+  })
+  it('IVA per categoria e rimandi che non tornano', () => {
+    const cat = { 'Opere edili': 6000, Impianti: 4000 }
+    const righe = accodaRighe([], righeIvaPerCategoria(cat))
+    righe[1].valore = 22
+    const qe = normalizzaQE({ righeB: [...righe,
+      { codice: 'B3', descrizione: 'Spese', tipo: 'percentuale', valore: 100, base: 'CORR' },
+      { codice: 'B4', descrizione: 'Rotta', tipo: 'percentuale', valore: 10, base: 'B5+cat:Nessuna' },
+      { codice: 'B5', descrizione: 'Dopo', tipo: 'importo', valore: 1 },
+    ] })
+    const r = calcolaQE(qe, 10_000, 0, { categorie: cat, valori: { CORR: 1500 } })
+    expect(r.righeB.map(x => x.importo)).toEqual([600, 880, 1500, 0, 1])
+    expect(r.avvisi.map(a => a.codice)).toEqual(['B4'])
+    expect(r.avvisi[0].testo).toMatch(/viene dopo/)
+    expect(r.avvisi[0].testo).toMatch(/Nessuna/)
   })
 })
 

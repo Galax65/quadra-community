@@ -62,8 +62,13 @@ const qtaVoce = (v: VoceComputo): number =>
   v.misurazioni?.length ? r2(v.misurazioni.reduce((s, m) => s + (m.quantita || 0), 0)) : r2(v.qty ?? 0)
 
 export interface OpzioniStampaProgetto {
-  /** Descrizione: estesa (default) o ridotta. */
-  descrizione?: 'estesa' | 'ridotta'
+  /** Descrizione: estesa, ridotta (la breve) o compatta (inizio e fine); ogni stampa ha la sua di partenza. */
+  descrizione?: 'estesa' | 'ridotta' | 'compatta'
+  /** Con 'compatta': righe all'inizio e alla fine della declaratoria. */
+  righeMax?: number
+  righeFinali?: number
+  /** La descrizione breve in grassetto sopra l'estesa, se aggiunge qualcosa. */
+  conRidotta?: boolean
   /** Titolo del documento (es. «ELENCO DEI NUOVI PREZZI»); default «ELENCO PREZZI UNITARI». */
   titolo?: string
 }
@@ -71,13 +76,35 @@ export interface OpzioniStampaProgetto {
 const testoVoce = (v: VoceComputo, o: OpzioniStampaProgetto): string =>
   ((o.descrizione === 'ridotta' ? (v.desc_short || v.declaratoria) : (v.declaratoria || v.desc_short)) || v.codice).trim()
 
+/**
+ * Le righe della descrizione di una voce, come nel computo: il testo scelto
+ * (con il taglio di «inizio e fine»), e sopra, se chiesto, la descrizione breve
+ * in grassetto. `celle` sono le altre colonne della riga (numeri e importi);
+ * `base` è la descrizione della stampa quando non se ne sceglie un'altra.
+ */
+function righeVoce(v: VoceComputo, o: OpzioniStampaProgetto, base: 'estesa' | 'ridotta', celle: Record<string, string>, extra: Partial<RigaTabella> = {}, suffisso = ''): RigaTabella[] {
+  const modo = o.descrizione ?? base
+  const testo = testoVoce(v, { descrizione: modo === 'ridotta' ? 'ridotta' : 'estesa' })
+  const ridotta = (v.desc_short || '').trim()
+  const titolo = o.conRidotta && modo !== 'ridotta' && ridotta && ridotta !== testo && !testo.toLowerCase().startsWith(ridotta.toLowerCase()) ? ridotta : ''
+  const taglio: Partial<RigaTabella> = modo === 'compatta' ? { maxRighe: Math.max(1, o.righeMax ?? 3), righeFinali: Math.max(0, o.righeFinali ?? 2) } : {}
+  const { maxRighe, righeFinali, ...resto } = extra
+  // il limite di righe della stampa vale solo con la breve: l'estesa si stampa intera
+  const riga: RigaTabella = { ...resto, ...(modo === 'ridotta' && maxRighe ? { maxRighe, righeFinali } : {}), ...taglio, celle: { ...celle, desc: testo + suffisso } }
+  if (!titolo) return [riga]
+  return [
+    { celle: { n: celle.n ?? '', tariffa: celle.tariffa ?? '', desc: titolo }, grassetto: true, legaASeguente: true },
+    { ...riga, celle: { ...celle, n: '', tariffa: '', desc: testo + suffisso } },
+  ]
+}
+
 /** ELENCO PREZZI UNITARI: tariffa, descrizione, unità di misura, prezzo in cifre e in lettere. */
 export async function elencoPrezziPdf(lib: unknown, voci: VoceComputo[], dg: Partial<DatiGenerali> = {}, o: OpzioniStampaProgetto = {}): Promise<{ bytes: Uint8Array; pagine: number; n: number }> {
   const elenco = vociElenco(voci)
   const righe: RigaTabella[] = []
   elenco.forEach((v, i) => {
     const origine = v.np ? [v.codiceOrig ? `derivato dall'articolo ${v.codiceOrig}` : '', v.analisiPrezzi ? 'prezzo determinato con analisi' : ''].filter(Boolean).join('; ') : ''
-    righe.push({ celle: { n: String(i + 1), tariffa: v.codice, desc: testoVoce(v, o) + (origine && o.titolo ? ` (${origine})` : '') + (v.sicurezza ? ' [oneri della sicurezza]' : '') }, legaASeguente: true })
+    righe.push(...righeVoce(v, o, 'estesa', { n: String(i + 1), tariffa: v.codice }, { legaASeguente: true }, (origine && o.titolo ? ` (${origine})` : '') + (v.sicurezza ? ' [oneri della sicurezza]' : '')))
     righe.push({
       celle: { desc: `euro (${prezzoInLettere(v.prezzo ?? 0)})`, um: v.um ?? '', prezzo: fmtNum(v.prezzo ?? 0) },
       corsivo: true, spazioDopo: 1.5,
@@ -114,7 +141,7 @@ export function calcolaIncidenzaMdo(voci: VoceComputo[]): { righe: { v: VoceComp
   return { righe, totale, mdo, incidenza: totale ? r2(mdo / totale * 100) : 0, senzaDato: righe.filter((x) => x.pct == null && x.importo).length }
 }
 
-export interface OpzioniIncidenzaMdo {
+export interface OpzioniIncidenzaMdo extends Omit<OpzioniStampaProgetto, 'titolo'> {
   /** Titoli dei gruppi come nel computo: per categorie (default), per WBS o nessuno. */
   raggruppa?: ModoOrdine
   /** Riepiloghi in fondo: per categorie, per WBS, entrambi (default) o nessuno. */
@@ -179,13 +206,10 @@ export async function incidenzaManodoperaPdf(lib: unknown, voci: VoceComputo[], 
       })
     })
     prec = tit
-    righe.push({
-      celle: {
-        n: String(i + 1), tariffa: x.v.codice, desc: x.v.desc_short || x.v.declaratoria || '', um: x.v.um ?? '',
-        qta: fmtNum(x.v.qty ?? 0), imp: fmtNum(x.importo), pct: x.pct != null ? fmtNum(x.pct) : '—', mdo: x.pct != null ? fmtNum(x.mdo) : '',
-      },
-      importo: x.mdo, maxRighe: 2, spazioDopo: 1,
-    })
+    righe.push(...righeVoce(x.v, opz, 'ridotta', {
+      n: String(i + 1), tariffa: x.v.codice, um: x.v.um ?? '',
+      qta: fmtNum(x.v.qty ?? 0), imp: fmtNum(x.importo), pct: x.pct != null ? fmtNum(x.pct) : '—', mdo: x.pct != null ? fmtNum(x.mdo) : '',
+    }, { importo: x.mdo, maxRighe: 2, spazioDopo: 1 }))
   })
   righe.push({ celle: { desc: 'TOTALE', imp: fmtEuro(c.totale), mdo: fmtEuro(c.mdo) }, grassetto: true, lineaSopra: true, evidenzia: true, legaASeguente: true })
   righe.push({ celle: { desc: 'INCIDENZA DELLA MANODOPERA SUI LAVORI', pct: fmtNum(c.incidenza) + ' %' }, grassetto: true, legaASeguente: c.senzaDato > 0, spazioDopo: c.senzaDato ? 0 : 4 })
@@ -230,7 +254,7 @@ export async function incidenzaManodoperaPdf(lib: unknown, voci: VoceComputo[], 
  * VERBALE DI CONCORDAMENTO DEI NUOVI PREZZI: i soli NP, con codice d'origine, descrizione,
  * unità di misura e prezzo in cifre e in lettere; in chiusura la formula e le firme.
  */
-export async function verbaleNuoviPrezziPdf(lib: unknown, voci: VoceComputo[], dg: Partial<DatiGenerali> = {}): Promise<{ bytes: Uint8Array; pagine: number; n: number }> {
+export async function verbaleNuoviPrezziPdf(lib: unknown, voci: VoceComputo[], dg: Partial<DatiGenerali> = {}, o: OpzioniStampaProgetto = {}): Promise<{ bytes: Uint8Array; pagine: number; n: number }> {
   const elenco = vociElenco(voci)
   const righe: RigaTabella[] = [{
     celle: { desc: 'I sottoscritti Direttore dei Lavori e rappresentante dell\'Impresa, per l\'esecuzione di lavorazioni non previste nel contratto, concordano i nuovi prezzi seguenti, determinati come indicato per ciascuno. Ai nuovi prezzi si applica il ribasso contrattuale.' },
@@ -238,7 +262,7 @@ export async function verbaleNuoviPrezziPdf(lib: unknown, voci: VoceComputo[], d
   }]
   elenco.forEach((v, i) => {
     const origine = [v.codiceOrig ? `derivato dall'articolo ${v.codiceOrig} del prezzario` : '', v.analisiPrezzi ? 'prezzo determinato con analisi' : ''].filter(Boolean).join('; ')
-    righe.push({ celle: { n: String(i + 1), tariffa: v.codice, desc: testoVoce(v, {}) + (origine ? ` (${origine})` : '') }, legaASeguente: true })
+    righe.push(...righeVoce(v, o, 'estesa', { n: String(i + 1), tariffa: v.codice }, { legaASeguente: true }, origine ? ` (${origine})` : ''))
     righe.push({ celle: { desc: `euro (${prezzoInLettere(v.prezzo ?? 0)})`, um: v.um ?? '', prezzo: fmtNum(v.prezzo ?? 0) }, corsivo: true, spazioDopo: 1.5 })
   })
   righe.push({ celle: { desc: 'Letto, confermato e sottoscritto.' }, spazioDopo: 6 })
@@ -267,16 +291,13 @@ export async function verbaleNuoviPrezziPdf(lib: unknown, voci: VoceComputo[], d
 export async function stimaLavoriPdf(lib: unknown, voci: VoceComputo[], dg: Partial<DatiGenerali> = {}, o: OpzioniStampaProgetto = {}): Promise<{ bytes: Uint8Array; pagine: number; totale: number }> {
   const totale = r2(voci.reduce((s, v) => s + importoVoce(v), 0))
   const sic = r2(voci.filter(v => v.sicurezza).reduce((s, v) => s + importoVoce(v), 0))
-  const righe: RigaTabella[] = voci.map((v, i) => {
+  const righe: RigaTabella[] = voci.flatMap((v, i) => {
     const imp = importoVoce(v)
-    return {
-      celle: {
-        n: String(i + 1), tariffa: v.codice, desc: (o.descrizione === 'estesa' ? testoVoce(v, o) : (v.desc_short || v.declaratoria || v.codice)),
-        um: v.um ?? '', qta: fmtNum(qtaVoce(v)), unit: fmtNum(v.prezzo ?? 0), tot: fmtNum(imp),
-        inc: totale ? fmtNum(imp / totale * 100, 2) : '',
-      },
-      importo: imp,
-    }
+    return righeVoce(v, o, 'ridotta', {
+      n: String(i + 1), tariffa: v.codice,
+      um: v.um ?? '', qta: fmtNum(qtaVoce(v)), unit: fmtNum(v.prezzo ?? 0), tot: fmtNum(imp),
+      inc: totale ? fmtNum(imp / totale * 100, 2) : '',
+    }, { importo: imp })
   })
   righe.push({ celle: { desc: 'T O T A L E  euro', tot: fmtEuro(totale) }, grassetto: true, lineaSopra: true, spazioDopo: 3 })
   if (sic > 0) {
@@ -305,6 +326,10 @@ export async function stimaLavoriPdf(lib: unknown, voci: VoceComputo[], dg: Part
 }
 
 /** QUADRO ECONOMICO: A) lavori, B) somme a disposizione, totale dell'intervento. */
+/** La base di una riga, come la legge chi stampa: «categoria Opere edili», «corrispettivi». */
+const baseLeggibile = (base: string | undefined): string => (base || 'A').split('+').map(t => t.trim())
+  .map(t => (/^cat:/i.test(t) ? `categoria ${t.slice(4).trim()}` : t.toUpperCase() === 'CORR' ? 'corrispettivi professionali' : t)).join(' + ')
+
 export async function quadroEconomicoPdf(lib: unknown, qe: RisultatoQE, dg: Partial<DatiGenerali> = {}, privato = false): Promise<{ bytes: Uint8Array; pagine: number }> {
   const righe: RigaTabella[] = [
     { celle: { cod: 'A', desc: 'LAVORI' }, grassetto: true, evidenzia: true, unisci: { da: 'cod', a: 'desc' }, legaASeguente: true },
@@ -315,7 +340,7 @@ export async function quadroEconomicoPdf(lib: unknown, qe: RisultatoQE, dg: Part
     ...qe.righeB.map(r => ({
       celle: {
         cod: r.codice,
-        desc: r.descrizione + (r.tipo === 'percentuale' ? ` (${fmtNum(r.valore, r.valore % 1 ? 2 : 0)}% di ${r.base || 'A'})` : ''),
+        desc: r.descrizione + (r.tipo === 'percentuale' ? ` (${fmtNum(r.valore, r.valore % 1 ? 2 : 0)}% di ${baseLeggibile(r.base)})` : ''),
         parz: fmtEuro(r.importo),
       },
     } as RigaTabella)),
@@ -355,10 +380,7 @@ export async function listaLavorazioniPdf(lib: unknown, voci: VoceComputo[], dg:
     if (o.destinatario) righe.push({ celle: { desc: `Spett.le ${o.destinatario}` }, grassetto: true, legaASeguente: true })
     righe.push({ celle: { desc: `Si chiede di formulare l'offerta indicando i prezzi unitari delle lavorazioni e forniture seguenti${o.scadenza ? `, entro il ${o.scadenza}` : ''}.` }, corsivo: true, spazioDopo: 3 })
   }
-  lavori.forEach((v, i) => righe.push({
-    celle: { n: String(i + 1), tariffa: v.codice, desc: testoVoce(v, o), um: v.um ?? '', qta: fmtNum(qtaVoce(v)), cifre: '', lettere: '', tot: '' },
-    spazioDopo: 1.5,
-  }))
+  lavori.forEach((v, i) => righe.push(...righeVoce(v, o, 'estesa', { n: String(i + 1), tariffa: v.codice, um: v.um ?? '', qta: fmtNum(qtaVoce(v)), cifre: '', lettere: '', tot: '' }, { spazioDopo: 1.5 })))
   righe.push({ celle: { desc: 'PREZZO COMPLESSIVO OFFERTO (in cifre)', tot: '' }, grassetto: true, lineaSopra: true, legaASeguente: true, spazioDopo: 3 })
   righe.push({ celle: { desc: 'PREZZO COMPLESSIVO OFFERTO (in lettere) ____________________________________________' }, grassetto: true, legaASeguente: true, spazioDopo: 3 })
   righe.push({ celle: { desc: 'RIBASSO PERCENTUALE sull\'importo a base di gara ________ %' }, grassetto: true, spazioDopo: 3 })
@@ -395,12 +417,9 @@ export async function incidenzaSicurezzaPdf(lib: unknown, voci: VoceComputo[], d
   const sv = voci.filter((v) => v.sicurezza)
   const sic = r2(sv.reduce((x, v) => x + importoVoce(v), 0))
   const inc = totale ? r2(sic / totale * 100) : 0
-  const righe: RigaTabella[] = sv.map((v, i) => {
+  const righe: RigaTabella[] = sv.flatMap((v, i) => {
     const imp = importoVoce(v)
-    return {
-      celle: { n: String(i + 1), tariffa: v.codice, desc: testoVoce(v, { descrizione: o.descrizione ?? 'ridotta' }), um: v.um ?? '', qta: fmtNum(qtaVoce(v)), unit: fmtNum(v.prezzo ?? 0), tot: fmtNum(imp) },
-      importo: imp, maxRighe: 3, spazioDopo: 1,
-    }
+    return righeVoce(v, o, 'ridotta', { n: String(i + 1), tariffa: v.codice, um: v.um ?? '', qta: fmtNum(qtaVoce(v)), unit: fmtNum(v.prezzo ?? 0), tot: fmtNum(imp) }, { importo: imp, maxRighe: 3, spazioDopo: 1 })
   })
   righe.push({ celle: { desc: 'TOTALE ONERI DELLA SICUREZZA (non soggetti a ribasso)', tot: fmtEuro(sic) }, grassetto: true, lineaSopra: true, evidenzia: true, legaASeguente: true })
   righe.push({ celle: { desc: 'Importo complessivo dei lavori', tot: fmtEuro(totale) }, legaASeguente: true })

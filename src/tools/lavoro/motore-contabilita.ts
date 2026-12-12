@@ -21,12 +21,14 @@
  */
 import type { Appalto, Partita, Perizia, Sal, RigaSal, ListaEconomia, Verbale, Riserva, RigaGiornale, Consegna } from '../contabilita/engine/types'
 import {
-  contratto, datiContabilita, attiDi, verbaliDi, tempiLavoro, importiContratto, importiRevisione, prezzoIn, quantitaVoce, ribassoArticolo,  sigla,
+  contratto, datiContabilita, attiDi, verbaliDi, tempiLavoro, importiContratto, importiRevisione, prezzoIn, quantitaVoce, ribassoArticolo, sigla, qeRevisione, contestoQE,
   type Articolo, type Lavoro, type Revisione, type Voce,
 } from '../../shared/lavoro'
 import { sommaMisurazioni } from '../../shared/compositore/misurazioni'
 import { importoQta } from '../../shared/importo'
 import { calcolaQE, normalizzaQE } from '../../shared/quadro-economico'
+import { indiciDeiSal, indiceBaseDi } from '../../shared/lavoro/indici-revisione'
+import type { QuadriPerizia } from '../contabilita/engine/perizia-atto'
 
 export interface ContabilitaMotore {
   appalto: Appalto
@@ -77,6 +79,8 @@ export function contabilitaMotore(l: Lavoro): ContabilitaMotore | null {
   const dc = datiContabilita(l)
   const ic = importiContratto(c)
   const ordinati = [...l.avanzamenti].filter((a) => a.tipo !== 'cre').sort((x, y) => x.ordine - y.ordine)
+  // la revisione dei prezzi: l'ISpx di ogni SAL (scritto, o dalla tabella degli indici)
+  const ispx = indiciDeiSal(l.avanzamenti, dc.indiciMensili, dc.dataConsegna)
   const cre = l.avanzamenti.find((a) => a.tipo === 'cre')
   const ultimoN = ordinati.length ? ordinati[ordinati.length - 1].n : 0
 
@@ -141,14 +145,14 @@ export function contabilitaMotore(l: Lavoro): ContabilitaMotore | null {
     ...(a.tipo === 'salFinale' ? { finale: true } : {}),
     // il certificato di pagamento porta la data di EMISSIONE del SAL
     ...(a.stato === 'emesso' && a.emessoIl && a.tipo !== 'salFinale' ? { dataCertificato: a.emessoIl } : {}),
-    ...(a.indiceRevisione != null ? { indiceRevisione: a.indiceRevisione } : {}),
+    ...(ispx[a.id] ? { indiceRevisione: ispx[a.id]!.valore } : {}),
     ...(a.impronta ? { impronta: a.impronta, improntaAlgo: 'SHA-256', ...(a.improntaTs ? { improntaTs: a.improntaTs } : {}) } : {}),
   }))
 
   // dai dati del progetto: le somme a disposizione dal quadro economico (l'ultimo fino al contratto),
   // la manodopera dall'incidenza scritta negli articoli del contratto. Se mancano, gli atti lo dicono.
   const revQe = [...l.revisioni].filter((r) => r.tipo !== 'perizia' && r.qe && r.ordine <= c.ordine).sort((a, b) => b.ordine - a.ordine)[0]
-  const sommeADisposizione = revQe ? (() => { const imp = importiRevisione(revQe); return calcolaQE(normalizzaQE(revQe.qe), imp.totale, imp.sicurezza).b })() : null
+  const sommeADisposizione = revQe ? qeRevisione(l, revQe).b : null
   let mdo = 0, conMdo = false
   for (const v of c.voci) {
     const a = artC.get(v.articolo)
@@ -198,7 +202,7 @@ export function contabilitaMotore(l: Lavoro): ContabilitaMotore | null {
     ...(dc.anticipazionePct != null ? { anticipazionePct: dc.anticipazionePct } : {}),
     ...(dc.arrotondamentoCertificato ? { arrotondamentoCertificato: dc.arrotondamentoCertificato } : {}),
     ...(dc.articoloCapitolato ? { articoloCapitolato: dc.articoloCapitolato } : {}),
-    ...(dc.revisioneAttiva ? { revisione: { attiva: true, indiceBase: dc.indiceBase ?? null, ...(dc.indiceDescrizione ? { descrizioneIndice: dc.indiceDescrizione } : {}) } } : {}),
+    ...(dc.revisioneAttiva ? { revisione: { attiva: true, indiceBase: indiceBaseDi(dc)?.valore ?? null, ...(dc.indiceDescrizione ? { descrizioneIndice: dc.indiceDescrizione } : {}) } } : {}),
     ...(dc.contoFinale ? { contoFinale: { ...dc.contoFinale } } : {}),
     ...(dc.durcRegolare != null || dc.durcData ? { durc: { regolare: !!dc.durcRegolare, ...(dc.durcData ? { data: dc.durcData } : {}) } } : {}),
     ...(dc.semplificata ? { contabilitaSemplificata: true } : {}),
@@ -230,3 +234,23 @@ export function contabilitaMotore(l: Lavoro): ContabilitaMotore | null {
   return { appalto, partite, sals, perizie, liste, verbali, riserve, giornale, consegne }
 }
 
+
+/**
+ * I quadri economici per la relazione di perizia, se il lavoro li ha: quello del
+ * progetto (l'ultimo computo con le somme a disposizione) e quello della perizia,
+ * con i lavori al netto del ribasso come nell'atto. Puro: lo usano Lavoro e Documenti.
+ */
+export function quadriPeriziaDi(l: Lavoro, r: Revisione): QuadriPerizia {
+  const prog = [...l.revisioni].filter((x) => x.tipo !== 'perizia' && x.ordine < r.ordine && x.qe).sort((a, b) => b.ordine - a.ordine)[0]
+  const out: QuadriPerizia = {}
+  if (prog) out.progetto = qeRevisione(l, prog)
+  if (r.qe) {
+    const imp = importiRevisione(r)
+    const rib = r.contratto?.prezziOfferti ? 0 : (r.contratto?.ribassoPct ?? l.revisioni.find((x) => x.tipo === 'contratto')?.contratto?.ribassoPct ?? 0)
+    const netto = Math.round(imp.lavori * (1 - rib / 100) * 100) / 100
+    // le categorie seguono i lavori al netto del ribasso, come A
+    out.perizia = calcolaQE(normalizzaQE(r.qe), netto + imp.sicurezza, imp.sicurezza, contestoQE(l, r, imp.totale ? (netto + imp.sicurezza) / imp.totale : 1))
+    if (rib) out.periziaRibasso = { pct: rib, lordo: imp.lavori }
+  }
+  return out
+}
