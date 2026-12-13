@@ -50,6 +50,7 @@ const VIA = [
   /^Docs\/10-Manuale-d-uso\.md$/,          // il manuale segue anche Documenti: la community avrà il suo
   /^scripts\/genera-modelli\//,
   /^scripts\/modelli-guidati\.ts$/,
+  /^superati\//,                           // i modelli e i generatori messi da parte
   /^scripts\/e2e\/foto-readme\.cjs$/,
   /^modelli\/(?!Carta intestata\.docx$)/,   // i modelli dello studio restano privati; la carta intestata serve alle stampe
   /^edizione-community\//,                   // si sovrappone, non si copia com'è

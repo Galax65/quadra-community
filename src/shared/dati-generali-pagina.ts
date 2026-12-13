@@ -14,7 +14,7 @@
  * è in src/shared/ui/components.css (`.dg-*`).
  */
 import { CAMPI_DATI_GENERALI, normalizzaDatiGenerali, type CampoDatiGenerali } from './dati-generali'
-import { type Lavoro, type Ruolo, PROFILI, RUOLI, TITOLI_ABILITATIVI, datiContabilita, descriviIncarico, incaricoDi, profiloDi, titoloAbilitativoDi } from './lavoro'
+import { type Lavoro, type Ruolo, DESTINAZIONI, PROFILI, RUOLI, TIPI_INTERVENTO, TITOLI_ABILITATIVI, datiContabilita, descriviIncarico, incaricoDi, interventoDi, profiloDi, titoloAbilitativoDi } from './lavoro'
 import type { CampoContabilitaDocumenti } from './lavoro/richieste'
 import { CAMPI_PROFILO, type CampoProfilo, type ProfiloTecnico } from './studio/profilo'
 
@@ -30,6 +30,8 @@ export interface ComandiDatiGenerali {
   titolo?: string
   /** L'incarico: un ruolo acceso o spento, un profilo, tutte le fasi (assente: la sezione non c'è). */
   incarico?: { ruolo: (r: Ruolo) => string; profilo: string; tutte: string }
+  /** L'intervento: un tipo o una destinazione accesi o spenti (`this.checked`), vincolato, in uso (assente: la sezione non c'è). */
+  intervento?: { voce: (campo: 'interventi' | 'destinazioni', id: string) => string; spunta: (campo: 'vincolato' | 'inUso') => string }
 }
 
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
@@ -103,6 +105,20 @@ export function corpoDatiGenerali(l: Lavoro, cmd: ComandiDatiGenerali): string {
       <div class="dg-righe">${RUOLI.map((r) => `<label class="dg-f dg-f--spunta"><input type="checkbox"${mie.has(r.id) ? ' checked' : ''} onchange="${esc(cmd.incarico!.ruolo(r.id))}"><span><b>${esc(r.etichetta)}</b>: ${esc(r.nota)}</span></label>`).join('')}</div>
       ${inc ? `<div class="dg-righe"><label class="dg-f dg-f--spunta"><input type="checkbox"${inc.tutte ? ' checked' : ''} onchange="${esc(cmd.incarico.tutte)}"><span>Mostra anche le fasi degli altri (l'incarico resta questo)</span></label></div>` : ''}
     </section>` : ''
+  const iv = interventoDi(l)
+  const scelta = (on: boolean, cmdx: string, testo: string): string => `<label class="dg-scelta"><input type="checkbox"${on ? ' checked' : ''} onchange="${esc(cmdx)}"><span>${testo}</span></label>`
+  const intervento = cmd.intervento ? `<section class="dg-sez dg-sez--natura">
+      <h2>L'intervento</h2>
+      <p class="dg-nota">Che lavoro è e per che cosa: il capitolato speciale propone gli articoli che valgono per questo intervento (quelli degli altri restano, spenti). Senza risposta li propone tutti.</p>
+      <h3>Tipo di intervento (art. 3 D.P.R. 380/2001)</h3>
+      <div class="dg-scelte">${TIPI_INTERVENTO.map((t) => scelta(iv.tipi.includes(t.id), cmd.intervento!.voce('interventi', t.id), esc(t.etichetta))).join('')}</div>
+      <h3>Destinazione d'uso (art. 23-ter D.P.R. 380/2001)</h3>
+      <div class="dg-scelte">${DESTINAZIONI.map((t) => scelta(iv.destinazioni.includes(t.id), cmd.intervento!.voce('destinazioni', t.id), esc(t.etichetta))).join('')}</div>
+      <div class="dg-scelte">
+        ${scelta(iv.vincolato, cmd.intervento.spunta('vincolato'), '<b>Immobile vincolato</b> (D.Lgs. 42/2004)')}
+        ${scelta(iv.inUso, cmd.intervento.spunta('inUso'), '<b>Edificio in uso</b> durante i lavori')}
+      </div>
+    </section>` : ''
   const riquadri = gruppi.map((g) => {
     const campi = CAMPI_DATI_GENERALI.filter((c) => c.gruppo === g && (pub || !SOLO_PUBBLICO.has(c.chiave))).map((c) => {
       const etichetta = !pub && c.chiave === 'committente' ? 'Committente' : c.etichetta
@@ -120,7 +136,7 @@ export function corpoDatiGenerali(l: Lavoro, cmd: ComandiDatiGenerali): string {
       </section>`
   }).join('')
   return `<p class="dg-nota dg-nota--testa">Scritti una volta, valgono per tutto il lavoro: il computo, la contabilità, le stampe e ogni documento. Ogni campo si salva da solo uscendone.</p>
-    ${natura}${incarico}<div class="dg-colonne">${riquadri}</div>`
+    ${natura}${incarico}${intervento}<div class="dg-colonne">${riquadri}</div>`
 }
 
 /** Il sottotitolo della scheda dei dati generali. */

@@ -38,3 +38,6 @@ prova-archicad/
 
 # Note di lavoro locali, mai nel repository
 .tmp/
+
+# la biblioteca del capitolato, generata (npx vite-node scripts/genera-modelli/biblioteca/genera.ts)
+scripts/genera-modelli/biblioteca/*.docx

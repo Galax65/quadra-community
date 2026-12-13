@@ -301,7 +301,9 @@ const MODELLI_DOPO_IL_REGISTRO = ['Carta intestata.docx',
   'Testo tipo - Criteri ambientali minimi.html', 'Testo tipo - Sicurezza, prime indicazioni.html', 'Testo tipo - Tempi e fasi dei lavori.html',
   'PSC - modello guidato.docx', "Fascicolo dell'opera - modello guidato.docx", 'Lettera al committente.docx', 'Relazione tecnica - schema.docx',
   'Capitolato speciale - modello guidato.docx', 'Schema di contratto - modello guidato.docx', 'Piano di manutenzione - modello guidato.docx',
-  'Relazione CAM - modello guidato.docx', 'Relazione di sostenibilità - modello guidato.docx']
+  'Relazione CAM - modello guidato.docx', 'Relazione di sostenibilità - modello guidato.docx',
+  'Capitolato speciale - biblioteca lavori edili e stradali.docx', 'Disciplinare descrittivo e prestazionale - modello guidato.docx',
+  'Relazione barriere architettoniche - modello guidato.docx', 'Relazione a strutture ultimate - modello guidato.docx']
 /* i modelli di partenza rifatti in una versione: quello che lo studio ha già si sposta in
    «Versioni precedenti» (con la versione nel nome: le sue modifiche restano lì) e arriva il nuovo,
    una volta sola (config.modelliRifatti). La chiave è la versione che lo ha rifatto. */
@@ -309,6 +311,25 @@ const MODELLI_RIFATTI = {
   'Capitolato speciale - modello guidato.docx': '2.16',
   'Relazione CAM - modello guidato.docx': '2.16',
   'Relazione di sostenibilità - modello guidato.docx': '2.16',
+  // liberi (CC BY): PSC e fascicolo riscritti, contratto sulla biblioteca, manutenzione con le parti nuove
+  'PSC - modello guidato.docx': '2.21',
+  "Fascicolo dell'opera - modello guidato.docx": '2.21',
+  'Schema di contratto - modello guidato.docx': '2.21',
+  'Piano di manutenzione - modello guidato.docx': '2.21',
+}
+/* i modelli di partenza ritirati: quello che lo studio ha si sposta in «Versioni precedenti»,
+   una volta sola (config.modelliRitirati); se lo rimette nella cartella, resta. */
+const MODELLI_RITIRATI = {
+  // lo sostituisce la biblioteca del capitolato
+  'Capitolato speciale - modello guidato.docx': '2.21',
+}
+/** Sposta un modello dello studio in «Versioni precedenti», col nome della versione. */
+function mettiDaParte(dir, n, versione) {
+  const da = path.join(dir, 'Versioni precedenti')
+  fs.mkdirSync(da, { recursive: true })
+  let dove = path.join(da, n.replace(/(\.\w+)$/, ` (prima della ${versione})$1`))
+  for (let k = 2; fs.existsSync(dove); k++) dove = path.join(da, n.replace(/(\.\w+)$/, ` (prima della ${versione}, ${k})$1`))
+  fs.renameSync(path.join(dir, n), dove)
 }
 const MODELLI_ESTENSIONI = /\.(html?|docx|odt|doc|rtf|txt|md)$/i
 function cartellaModelli() {
@@ -337,16 +358,19 @@ function cartellaModelli() {
       if (rifatti[n] === versione || !tutti.includes(n)) continue
       const qui = path.join(dir, n)
       if (!nuova && fs.existsSync(qui)) {
-        const da = path.join(dir, 'Versioni precedenti')
-        fs.mkdirSync(da, { recursive: true })
-        let dove = path.join(da, n.replace(/(\.\w+)$/, ` (prima della ${versione})$1`))
-        for (let k = 2; fs.existsSync(dove); k++) dove = path.join(da, n.replace(/(\.\w+)$/, ` (prima della ${versione}, ${k})$1`))
-        fs.renameSync(qui, dove)
+        mettiDaParte(dir, n, versione)
         fs.copyFileSync(path.join(partenza, n), qui)
       }
       rifatti[n] = versione; cambiato = true
     }
-    if (cambiato) writeConfig({ ...readConfig(), modelliPartenza: [...giaDati], modelliRifatti: rifatti })
+    // i modelli ritirati: da parte, una volta sola
+    const ritirati = { ...(dati.modelliRitirati || {}) }
+    for (const [n, versione] of Object.entries(MODELLI_RITIRATI)) {
+      if (ritirati[n] === versione) continue
+      if (!nuova && fs.existsSync(path.join(dir, n))) mettiDaParte(dir, n, versione)
+      ritirati[n] = versione; cambiato = true
+    }
+    if (cambiato) writeConfig({ ...readConfig(), modelliPartenza: [...giaDati], modelliRifatti: rifatti, modelliRitirati: ritirati })
   }
   return dir
 }

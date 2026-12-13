@@ -11,6 +11,7 @@ import { testataHtml } from '../../shared/griglia'
 import { corpoDatiGenerali, corpoTecnico, sottotitoloDatiGenerali } from '../../shared/dati-generali-pagina'
 import type { ProfiloTecnico } from '../../shared/studio/profilo'
 import type { Lavoro } from '../../shared/lavoro'
+import { CON_DOCUMENTI } from './ponte-documenti'
 
 /** Le schede, nell'ordine: la chiave è quella di `apri` (lvApri). */
 export const SCHEDE_DATI = [
@@ -66,6 +67,8 @@ export function paginaDati(l: Lavoro): string {
     natura: (privato) => `lvCt('privato','${privato ? '1' : ''}')`,
     titolo: "lvCt('titoloAbilitativo',this.value)",
     incarico: { ruolo: (r) => `lvIncaricoRuolo('${r}',this.checked)`, profilo: 'lvIncaricoProfilo(this.value)', tutte: 'lvIncaricoTutte(this.checked)' },
+    // l'intervento serve ai documenti composti (il capitolato): senza Documenti non c'è
+    ...(CON_DOCUMENTI ? { intervento: { voce: (campo, id) => `lvIntervento('${campo}','${id}',this.checked)`, spunta: (campo) => `lvCt('${campo}',this.checked?'1':'')` } } : {}),
   })
   return `<section class="lv-page lv-dati">
     ${testataDati('§dati', sottotitoloDatiGenerali(l))}

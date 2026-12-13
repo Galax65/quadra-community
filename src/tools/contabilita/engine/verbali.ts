@@ -187,6 +187,7 @@ function corpoDi(appalto: Appalto, v: Verbale, verbali: Verbale[], partite?: Par
         <p class="prose">rilevato che le parti risultano presenti e che si può quindi procedere alla consegna,</p>
         <p class="prose" style="text-align:center"><b>IL DIRETTORE DEI LAVORI</b></p>
         <p class="prose">alla continua presenza delle parti, procede${mod} alla consegna dei lavori all'impresa affidataria, attenendosi alle prescrizioni ${pub ? "del capitolato speciale d'appalto e del D.Lgs. 36/2023" : 'del contratto'}. Riscontra le misure, i tracciamenti e le altre circostanze di fatto relative ai lavori, e fornisce le spiegazioni richieste e quelle ritenute opportune.</p>
+        <p class="prose">Indica all'esecutore i capisaldi e i tracciamenti di riferimento, e le aree, i locali, le cave e le discariche a sua disposizione per l'esecuzione dei lavori: ${orTodo('')}.</p>
         <p class="prose">Con la sottoscrizione del presente verbale le parti dichiarano che l'area su cui devono eseguirsi i lavori è libera da persone e cose e che lo stato dei luoghi è tale da non impedire l'avvio e la prosecuzione dei lavori.</p>
         <p class="prose">L'esecutore dichiara di essere pienamente edotto delle circostanze di fatto e di luogo che possono influire sull'esecuzione dei lavori e degli obblighi assunti ${pub ? 'con la partecipazione alla gara' : 'con il contratto'}, e accetta la consegna come sopra effettuata${v.consegnaMod === 'urgenza' ? '' : ', senza avanzare riserve o eccezioni'}.</p>
         ${inizioDiverso ? '' : "<p class=\"prose\">L'esecutore dà inizio ai lavori in data odierna.</p>"}
@@ -216,8 +217,10 @@ function corpoDi(appalto: Appalto, v: Verbale, verbali: Verbale[], partite?: Par
           ${t.termineVigente && v.data ? metaRow('Giorni residui al termine', `${escHtml(String((giorniTraIt(v.data, t.termineVigente) ?? 0) + 1))} giorni`) : ''}
           ${v.statoLavori ? metaRow('Stato di avanzamento dei lavori', escHtml(v.statoLavori)) : ''}
           ${v.cautele ? metaRow('Cautele adottate per la ripresa senza oneri', escHtml(v.cautele)) : ''}
+          ${metaRow('Personale e mezzi d\'opera presenti in cantiere', orTodo(''))}
         </tbody></table>
         <p class="prose">Con successivo verbale il direttore dei lavori comunicherà all'impresa il giorno della ripresa dei lavori, non appena cessate le cause della sospensione.</p>
+        ${pub ? '<p class="prose">Il presente verbale è trasmesso al Responsabile unico del progetto entro cinque giorni dalla sua redazione (art. 121 D.Lgs. 36/2023).</p>' : ''}
         ${riserve}
         <p class="prose">Fatto in duplice esemplare, letto, approvato e sottoscritto dalle parti.</p>`
     }

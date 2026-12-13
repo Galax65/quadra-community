@@ -1,5 +1,15 @@
 # Novità di Quadra
 
+## 1.7.0 — 13 dicembre 2026
+
+**Verbali della direzione dei lavori più completi**
+
+- Nel **verbale di consegna** c'è lo spazio per i capisaldi e i tracciamenti di riferimento e per
+  le aree, i locali, le cave e le discariche messi a disposizione dell'esecutore.
+- Nel **verbale di sospensione** si annotano il personale e i mezzi d'opera presenti in cantiere;
+  nel lavoro pubblico il verbale ricorda l'invio al RUP entro cinque giorni.
+- I test girano anche dove manca un `DOMParser` (impostazione comune in `tests/setup-dom.ts`).
+
 ## 1.6.0 — 12 dicembre 2026
 
 **Computo e contabilità, con tutto quello che è cresciuto intorno**

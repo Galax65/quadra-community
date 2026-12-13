@@ -329,7 +329,8 @@ async function esegui(win) {
     const sc=salvati.pop();
     // il capitolato: dal modello guidato della cartella dei modelli (scelta multipla); esce in Word
     DW.dcApri('doc:esecutivo.capitolato'); await w(800);
-    // le opere stradali, dalla pagina del capitolato guidato: accendono le loro sezioni (i conglomerati bituminosi)
+    // le opere stradali, dalla pagina del capitolato guidato: accendono le loro sezioni (i conglomerati bituminosi
+    // nel capitolato guidato; nella biblioteca, che vince quando c'è, le norme della strada, sempre accese con le opere stradali)
     DW.dcCapOpera('stradali',true); await w(600);
     const comp=DD.body.textContent;
     await inWord('capitolato','esecutivo.capitolato'); await w(1500);
@@ -338,7 +339,7 @@ async function esegui(win) {
     const testoW=async(bl)=>{ if(!bl) return ''; const z=await DW.JSZip.loadAsync(await bl.arrayBuffer()); return (await z.file('word/document.xml').async('string')).replace(/<[^>]+>/g,' ') };
     const suCarta=async(bl)=>{ if(!bl) return false; const z=await DW.JSZip.loadAsync(await bl.arrayBuffer()); return !!z.file('word/header1.xml') };
     const caT=await testoW(ca);
-    const capOk=/scelta multipla/i.test(comp) && /Le opere del capitolato/i.test(comp) && /conglomerati bituminosi/i.test(caT) && caT.length>15000;
+    const capOk=/scelta multipla/i.test(comp) && /Le opere del capitolato/i.test(comp) && /conglomerati bituminosi|classificazione della strada/i.test(caT) && caT.length>15000;
     // gli atti del coordinatore: la fase della sicurezza, e un verbale di sopralluogo in Word
     W.lvDocumenti('fase:sicurezza'); await w(900);
     const sic=DD.body.innerText;
@@ -348,7 +349,7 @@ async function esegui(win) {
     const bT=await testoW(b), scT=await testoW(sc), carta=await suCarta(sc);
     DW.dcVaiALavoro(); await w(600);
     const ok=!!voce && schede===3 && !!oggetto && rapp==='Anna Prova' && /verbal/i.test(elenco) && /consegna/i.test(bT) && /contratto/i.test(scT) && scT.length>3000 && capOk && sicOk && carta;
-    return { ok, dettaglio: 'oggetto «'+oggetto.slice(0,30)+'» · rappresentante «'+rapp+'» · consegna '+(b ? Math.round(b.size/1024)+' kB' : 'mancante')+' · schema di contratto '+(sc ? Math.round(sc.size/1024)+' kB' : 'mancante')+' · capitolato '+(ca ? Math.round(ca.size/1024)+' kB' : 'mancante')+' in Word · sopralluogo CSE '+(so ? Math.round(so.size/1024)+' kB' : 'mancante')+(carta?' · su carta intestata':' · NON su carta intestata')+(capOk?'':' · capitolato incompleto ('+caT.length+' caratteri; guidato '+/scelta multipla/i.test(comp)+', stradali nella pagina '+/opere stradali/i.test(comp)+', opere nella pagina '+/Le opere del capitolato/i.test(comp)+', bitumi nel Word '+/conglomerati bituminosi/i.test(caT)+')') }`)
+    return { ok, dettaglio: 'oggetto «'+oggetto.slice(0,30)+'» · rappresentante «'+rapp+'» · consegna '+(b ? Math.round(b.size/1024)+' kB' : 'mancante')+' · schema di contratto '+(sc ? Math.round(sc.size/1024)+' kB' : 'mancante')+' · capitolato '+(ca ? Math.round(ca.size/1024)+' kB' : 'mancante')+' in Word · sopralluogo CSE '+(so ? Math.round(so.size/1024)+' kB' : 'mancante')+(carta?' · su carta intestata':' · NON su carta intestata')+(capOk?'':' · capitolato incompleto ('+caT.length+' caratteri; guidato '+/scelta multipla/i.test(comp)+', stradali nella pagina '+/opere stradali/i.test(comp)+', opere nella pagina '+/Le opere del capitolato/i.test(comp)+', stradali nel Word '+/conglomerati bituminosi|classificazione della strada/i.test(caT)+')') }`)
 
   // NESSUNA CASELLA FUORI POSTO: tutte le pagine di Lavoro e di Documenti, dalla sidebar,
   // alla larghezza normale e a quella minima della finestra. Una casella (input, select,
@@ -587,14 +588,17 @@ async function esegui(win) {
     if(!fd) return { ok:false, dettaglio:'Documenti non pronto' };
     const DW=fd.contentWindow, DD=fd.contentDocument;
     DW.dcApri('doc:pfte.sicurezza'); await w(600);
-    const campo=DD.querySelector('[data-k="cmp:pfte.sicurezza:ospedale"]');
+    // il testo è quello del PSC libero: i capitoli si aprono uno alla volta (la Sezione 8 e la 11)
+    for (const t of ['Sezione 8 –','Sezione 11 –']) { const d=[...DD.querySelectorAll('details.dc-capitolo')].find(x=>(x.querySelector('summary')||{}).textContent.includes(t)); if(d&&!d.open){ d.open=true; await w(500) } }
+    const K='sezione-11.c1';
+    const campo=DD.querySelector('[data-k="cmp:pfte.sicurezza:'+K+'"]');
     const sezioni=DD.querySelectorAll('[onchange*="dcCmpSezione"]').length;
-    DW.dcCmp('pfte.sicurezza|psc-pfte|ospedale','Ospedale civile di prova e2e'); await w(400);
-    DW.dcCmpSezione('pfte.sicurezza|psc-pfte|interferenze', false); await w(400);
+    DW.dcCmp('pfte.sicurezza|psc-pfte|'+K,'Ospedale civile di prova e2e'); await w(400);
+    DW.dcCmpSezione('pfte.sicurezza|psc-pfte|8.1', false); await w(400);
     const comp=(DW.dcStato().stato.composti||{})['pfte.sicurezza']||{};
-    const dopo=DD.querySelector('[data-k="cmp:pfte.sicurezza:ospedale"]');
-    const ok=!!campo && sezioni>3 && (comp.risposte||{}).ospedale==='Ospedale civile di prova e2e' && (comp.scelte||{}).interferenze===false && !!dopo && dopo.value==='Ospedale civile di prova e2e';
-    return { ok, dettaglio: (campo?'domande nella pagina, ':'domande assenti, ')+sezioni+' sezioni, risposta '+((comp.risposte||{}).ospedale?'salvata':'NON salvata')+', interferenze '+((comp.scelte||{}).interferenze===false?'spente':'accese') }
+    const dopo=DD.querySelector('[data-k="cmp:pfte.sicurezza:'+K+'"]');
+    const ok=!!campo && sezioni>3 && (comp.risposte||{})[K]==='Ospedale civile di prova e2e' && (comp.scelte||{})['8.1']===false && !!dopo && dopo.value==='Ospedale civile di prova e2e';
+    return { ok, dettaglio: (campo?'domande nella pagina, ':'domande assenti, ')+sezioni+' sezioni, risposta '+((comp.risposte||{})[K]?'salvata':'NON salvata')+', interferenze '+((comp.scelte||{})['8.1']===false?'spente':'accese') }
     } catch(e) { return { ok:false, dettaglio:'errore: '+e.message } }`)
 
   // IL PSC DAL MODELLO GUIDATO: il Word «PSC - modello guidato.docx» della cartella dei modelli
@@ -605,14 +609,15 @@ async function esegui(win) {
     const DW=fd.contentWindow, DD=fd.contentDocument;
     DW.dcApri('doc:esecutivo.psc'); await w(800);
     const capitoli=[...DD.querySelectorAll('details.dc-capitolo')];
-    const sez7=capitoli.find(d=>/Sezione 7/.test(d.textContent||''));
-    if(sez7){ sez7.open=true; await w(600) }
-    const aperto=[...DD.querySelectorAll('details.dc-capitolo[open]')].find(d=>/Sezione 7/.test(d.textContent||''));
+    // la Sezione 5 (organizzazione del cantiere) ha sempre le sue varianti: recinzione, servizi, terra, sollevamento
+    const sez5=capitoli.find(d=>/Sezione 5 –/.test(d.textContent||''));
+    if(sez5){ sez5.open=true; await w(600) }
+    const aperto=[...DD.querySelectorAll('details.dc-capitolo[open]')].find(d=>/Sezione 5 –/.test(d.textContent||''));
     const varianti=aperto ? aperto.querySelectorAll('select').length : 0;
     DW.dcApri('modelli'); await w(800);
     const inUso=/Piano di sicurezza e coordinamento[\\s\\S]{0,120}in uso/.test(DD.body.innerText);
     const ok=capitoli.length>10 && !!aperto && varianti>3 && inUso;
-    return { ok, dettaglio: capitoli.length+' capitoli, '+varianti+' scelte nella Sezione 7, modello '+(inUso?'in uso':'NON in uso') }
+    return { ok, dettaglio: capitoli.length+' capitoli, '+varianti+' scelte nella Sezione 5, modello '+(inUso?'in uso':'NON in uso') }
     } catch(e) { return { ok:false, dettaglio:'errore: '+e.message } }`)
 
   // L'EMISSIONE: il lavoro è salvato, Documenti scrive tutti gli elaborati della fase accanto al

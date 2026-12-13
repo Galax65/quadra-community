@@ -23,7 +23,7 @@ import { L, aggiorna, oggi, render, rev, toast, vista } from './stato'
 
 export const DATE_CT = new Set(['dataStipula', 'dataConsegna', 'dataUltimazione', 'dataInizioLavori'])
 export const NUMERI_CT = new Set(['giorniUtili', 'anticipazionePct', 'penalePerMille', 'ivaPct', 'importoMinimoSal', 'arrotondamentoCertificato', 'indiceBase', 'ritenutaPct', 'importoOfferta', 'giorniCompletamento'])
-export const SPUNTE_CT = new Set(['durcRegolare', 'semplificata', 'revisioneAttiva', 'privato', 'giornoConsegnaIncluso'])
+export const SPUNTE_CT = new Set(['durcRegolare', 'semplificata', 'revisioneAttiva', 'privato', 'giornoConsegnaIncluso', 'vincolato', 'inUso'])
 export const dataValida = (t: string): boolean => /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(t)
 
 /** Un campo della pagina: date gg/mm/aaaa, numeri con la virgola, testo. Vuoto lo toglie. */
@@ -38,6 +38,14 @@ export function lvCt(chiave: string, testo: string): void {
     v = n ?? undefined
   }
   aggiorna((l) => impostaContabilita(l, { [chiave]: v } as Partial<DatiContabilita>))
+}
+/** L'intervento: un tipo o una destinazione d'uso accesi o spenti (scelta multipla). */
+export function lvIntervento(campo: 'interventi' | 'destinazioni', id: string, on: boolean): void {
+  aggiorna((l) => {
+    const prima = datiContabilita(l)[campo] ?? []
+    const dopo = on ? [...new Set([...prima, id])] : prima.filter((x) => x !== id)
+    return impostaContabilita(l, { [campo]: dopo.length ? dopo : undefined })
+  })
 }
 export function lvCtCF(chiave: string, testo: string): void {
   const t = String(testo).trim()

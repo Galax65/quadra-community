@@ -884,3 +884,5 @@ body.is-ridimensiona iframe { pointer-events: none; }
 .dg-f--largo { flex-basis: 100%; }
 .dg-f--spunta { flex: 1 1 100%; flex-direction: row; align-items: flex-start; gap: 8px; }
 .dg-f--spunta > span { color: var(--text); font-size: var(--fs-sm); line-height: 1.45; }
+.dg-scelte { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.dg-scelta { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--text); }

@@ -133,6 +133,15 @@ export interface DatiContabilita {
   stima?: StimaSenzaComputo
   /** Lavoro privato: il titolo abilitativo dell'intervento (D.P.R. 380/2001). Decide i documenti proposti. */
   titoloAbilitativo?: TitoloAbilitativo
+  /* L'intervento (intervento.ts): decide gli articoli proposti dai modelli guidati. */
+  /** Tipi di intervento (art. 3 D.P.R. 380/2001), anche più d'uno. */
+  interventi?: string[]
+  /** Destinazioni d'uso (art. 23-ter D.P.R. 380/2001). */
+  destinazioni?: string[]
+  /** Immobile vincolato (D.Lgs. 42/2004). */
+  vincolato?: boolean
+  /** L'edificio resta in uso durante i lavori. */
+  inUso?: boolean
 }
 
 /**
