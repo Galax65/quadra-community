@@ -3,7 +3,7 @@
  * lavorazioni omogenee (categoria): importo contrattuale, importo a tutto il SAL
  * corrente, importo dei SAL precedenti, importo nel SAL corrente (differenza).
  */
-import { renderDocPage, escHtml } from '../../../shared/doc/doc'
+import { renderDocPage, escHtml, codiceSpezzabile } from '../../../shared/doc/doc'
 import { eur, num } from '../../../shared/format'
 import type { Appalto, Partita, Sal, ListaEconomia } from './types'
 import { calcolaSals, importoContrattualePartita, voceVisibileInSal } from './contabilita'
@@ -110,7 +110,7 @@ function vociHTML(appalto: Appalto, partite: Partita[], sals: Sal[], numero: num
       const fin = prog.get(numero)?.get(p.id) ?? { q: 0, imp: 0 }
       parziale = round2(parziale + fin.imp)
       return `<tr>
-        <td class="num">${n || ''}</td><td class="code">${escHtml(p.codice)}</td>
+        <td class="num">${n || ''}</td><td class="code">${codiceSpezzabile(p.codice)}</td>
         <td>${testoVoceHTML(p, opz)}</td>
         <td></td><td class="num"></td><td class="num"></td><td class="num"></td>
       </tr>${rif.join('')}<tr class="somma">

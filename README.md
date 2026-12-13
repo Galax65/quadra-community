@@ -311,6 +311,7 @@ cd quadra
 npm install           # una volta sola
 npm start             # apre l'app desktop
 npm run serve         # oppure: nel browser, all'indirizzo che compare
+                      # (dopo npm run build:web basta anche aprire Quadra.html col doppio clic)
 npm test              # i test
 npm run build:mac     # il .dmg in dist/ (su macOS); build:win su Windows, build:linux per Linux
 ```
@@ -337,7 +338,7 @@ CDN, niente rete.
 Le release si costruiscono da sole su GitHub Actions a ogni tag `v*`.
 
 <!-- VERSIONS:START — auto-generato da versions.js (`npm run sync:readme`). NON editare a mano. -->
-**Quadra v1.7.0**
+**Quadra v1.8.0**
 <!-- VERSIONS:END -->
 
 ---

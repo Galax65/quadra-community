@@ -393,6 +393,33 @@ export function riapri(l: Lavoro, id: string): Lavoro {
   return { ...l, revisioni, avanzamenti }
 }
 
+/** Perché una revisione non si può eliminare, o null se si può. */
+export function motivoNonSiElimina(l: Lavoro, id: string): string | null {
+  const r = revisione(l, id)
+  if (r.tipo !== 'computo') return 'Si eliminano solo le revisioni di computo'
+  if (r.stato !== 'aperta') return 'La revisione è consegnata: per eliminarla va prima riaperta'
+  const figlia = l.revisioni.find((x) => x.da === id)
+  if (figlia) return `Da questa revisione è stata copiata ${figlia.tipo === 'contratto' ? 'il contratto' : sigla(figlia.numero)}`
+  if (l.avanzamenti.some((a) => a.leggeDa === id)) return 'Un SAL ne legge i prezzi'
+  return null
+}
+
+/**
+ * Elimina una revisione di computo aperta, su cui niente poggia (vedi
+ * motivoNonSiElimina). Il cronoprogramma e il riepilogo per il PSC che la
+ * leggevano tornano alla revisione proposta da sé.
+ */
+export function eliminaRevisione(l: Lavoro, id: string): Lavoro {
+  const no = motivoNonSiElimina(l, id)
+  if (no) throw new Error(no)
+  let cronoprogramma = l.cronoprogramma
+  if (cronoprogramma && (cronoprogramma.revisione === id || cronoprogramma.revisioneCosti === id)) {
+    const { revisione: r0, revisioneCosti: r1, ...resto } = cronoprogramma
+    cronoprogramma = { ...resto, ...(r0 && r0 !== id ? { revisione: r0 } : {}), ...(r1 && r1 !== id ? { revisioneCosti: r1 } : {}) }
+  }
+  return { ...l, revisioni: l.revisioni.filter((x) => x.id !== id), ...(cronoprogramma ? { cronoprogramma } : {}) }
+}
+
 /* ── Il contratto ─────────────────────────────────────────────────────── */
 
 /**

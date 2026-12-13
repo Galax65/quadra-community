@@ -54,7 +54,7 @@ import { lvListaDaCompilare, lvOff, lvOffContratto, lvOffDaFile, lvOffNuova, lvO
 import { _pp, lvPzSostAnnulla, aggiornaPrezzari, destinazionePrezzario, fileAltro, filePrezzario, lvPpAltre, lvPpApri, lvPpCerca, lvPpCopia, lvPpFiltro, lvPpNuova, lvPpPrendi, lvPpScegli, lvPpSet, lvPpTogli, lvPpTogliPrezzario, lvPpVoce, lvPzAlterna, lvPzApri, lvPzApriAltro, lvPzCerca, lvPzChiudi, lvPzDaAltro, lvPzDaPrezzario, lvPzFiltro, lvPzImportaXpwe, lvPzModificaArticolo, lvPzRevAltro, lvPzQuestoLavoro, lvPzAltroVedi, lvPzVoceDaAltro, lvPzVociDaAltro, lvPzScegli, lvPzScheda, lvPzSoloNp, lvPzVoceDaArticolo } from './comandi-pannello'
 import { lvConfrontaCodice, lvLibInserisci, lvLibSalvaAnalisi, lvLibSalvaVoce, lvPrezziDaPrezzario, lvRendiNP, lvVariaPrezzi } from './comandi-prezzi'
 import { barraSelezioneHtml, lvIncolla, lvSelCopia, lvSelGiu, lvSelNessuna, lvSelSposta, lvSelStruttura, lvSelSu, lvSelTogli, lvSelTutte, lvSeleziona } from './comandi-selezione'
-import { lvConsegna, lvDescrivi, lvNuovaDaQuesta, lvIniziaPrivato, lvIniziaSicurezza, lvNuovoComputo, lvRiapri } from './comandi-revisioni'
+import { lvConsegna, lvDescrivi, lvNuovaDaQuesta, lvIniziaPrivato, lvIniziaSicurezza, lvNuovoComputo, lvRiapri, lvEliminaRevisione } from './comandi-revisioni'
 import { lvDocumenti, lvUnDocumento } from './ponte-documenti'
 import { lvCre, lvDatiSal, lvEmetti, lvMostra, lvNuovaPerizia, lvNuovoSal, lvPrezziUnitari, lvPromuovi, lvRibasso, lvRibassoNp, lvSalFinale, lvSalQta, lvSalQuota, lvSc, lvScEseg, lvScNuova, lvScTogli, lvSetOfferto } from './comandi-sal'
 import { copertinaPer, documentoContabile, fileContabile, fileRevisione, lvAiuto, lvFormatoAperto, lvStampa, pdfRevisione, stampaDocumento, vociPerStampa } from './comandi-stampe'
@@ -199,7 +199,7 @@ function eseguiAzioneTappa(comando: string): void {
   if (corrente !== id) apri(id)
   const fa: Record<string, () => unknown> = {
     apri: () => undefined, stampa: lvStampa, consegna: lvConsegna, voce: lvVoceLibera, xpwe: lvImportaXpwe,
-    promuovi: lvPromuovi, 'nuova-da': lvNuovaDaQuesta, riapri: lvRiapri, descrivi: lvDescrivi,
+    promuovi: lvPromuovi, 'nuova-da': lvNuovaDaQuesta, riapri: lvRiapri, elimina: lvEliminaRevisione, descrivi: lvDescrivi,
     ribasso: lvRibasso, 'prezzi-unitari': lvPrezziUnitari, sal: lvNuovoSal, 'ribasso-np': lvRibassoNp,
     'varia-prezzi': lvVariaPrezzi, 'prezzi-prezzario': lvPrezziDaPrezzario,
     qe: () => apri(`pagina:qe:${id}`), offerte: () => apri(`pagina:offerte:${id}`), struttura: () => apri(`pagina:struttura:${id}`), elenco: () => apri(`pagina:elenco:${id}`),

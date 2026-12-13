@@ -74,6 +74,15 @@ contextBridge.exposeInMainWorld('ehubNative', {
   leggiProgetto(absPath) {
     return ipcRenderer.invoke('ehub:leggi-progetto', { path: absPath })
   },
+  /** Il file .quadra con cui si è aperto Quadra (doppio clic), se c'è: { percorso } | null. Una volta sola. */
+  async fileDaAprire() {
+    const p = await ipcRenderer.invoke('ehub:file-da-aprire')
+    return p ? { percorso: p } : null
+  },
+  /** Un file .quadra aperto col doppio clic mentre Quadra è già aperto. */
+  onApriFile(cb) {
+    ipcRenderer.on('ehub:apri-file', (_e, dati) => { try { cb(dati) } catch (err) { /* il callback non rompe il preload */ } })
+  },
   /** I lavori aperti o salvati di recente: [{ percorso, nome, cartella, modificato }]. */
   recenti() {
     return ipcRenderer.invoke('ehub:recenti')

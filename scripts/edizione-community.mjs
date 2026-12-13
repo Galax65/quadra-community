@@ -48,6 +48,9 @@ const VIA = [
   /^tests\/docs\/guida-documenti\.test\.ts$/,
   /^Docs\/09-Documenti\.md$/,
   /^Docs\/10-Manuale-d-uso\.md$/,          // il manuale segue anche Documenti: la community avrà il suo
+  /^Docs\/manuale\//,                      // il manuale in PDF (sorgente e schermate): idem
+  /^scripts\/manuale\//,
+  /^scripts\/e2e\/tabelle\.(mjs|cjs)$/,      // le tabelle impaginate: le genera tabelle-genera.ts, che legge Documenti
   /^scripts\/genera-modelli\//,
   /^scripts\/modelli-guidati\.ts$/,
   /^superati\//,                           // i modelli e i generatori messi da parte
@@ -155,7 +158,27 @@ pj.build = { ...pj.build, appId: `${pj.build?.appId ?? 'it.galax65.quadra'}.comm
 for (const k of ['mac', 'linux']) if (pj.build[k]) pj.build[k] = { ...pj.build[k], artifactName: 'Quadra-Community-${version}-${arch}.${ext}' }
 pj.build.nsis = { ...(pj.build.nsis ?? {}), artifactName: 'Quadra-Community-Setup-${version}.${ext}' }
 for (const k of Object.keys(pj.scripts ?? {})) if (/documenti|genera-modelli|modelli-guidati/.test(k + pj.scripts[k])) delete pj.scripts[k]
+// un comando che lancia uno script tolto non serve più (test:tabelle)
+for (const k of Object.keys(pj.scripts ?? {})) for (const f of pj.scripts[k].match(/scripts\/[\w./-]+\.(?:mjs|cjs|js|ts)/g) ?? []) if (!existsSync(join(DEST, f))) { delete pj.scripts[k]; break }
 writeFileSync(join(DEST, 'package.json'), JSON.stringify(pj, null, 2) + '\n')
+
+// il README.txt della release: i nomi dell'app community (file, applicazione, cartella dei dati)
+const readmeRelease = join(DEST, 'Docs/README-release.txt')
+if (existsSync(readmeRelease)) {
+  let t = readFileSync(readmeRelease, 'utf8')
+  for (const [da, a] of [
+    ['QUADRA - COME AVVIARE', 'QUADRA COMMUNITY - COME AVVIARE'],
+    ['xattr -cr /Applications/Quadra.app', 'xattr -cr "/Applications/Quadra Community.app"'],
+    ['Quadra-<versione>-', 'Quadra-Community-<versione>-'],
+    ['Quadra Setup <versione>.exe', 'Quadra-Community-Setup-<versione>.exe'],
+    ['Quadra-*.AppImage', 'Quadra-Community-*.AppImage'],
+    ['Application Support/Quadra', 'Application Support/Quadra Community'],
+    ['%APPDATA%\\Quadra', '%APPDATA%\\Quadra Community'],
+    ['~/.config/Quadra', '~/.config/Quadra Community'],
+    ['trascina Quadra nella cartella Applicazioni', 'trascina Quadra Community nella cartella Applicazioni'],
+  ]) t = t.split(da).join(a)
+  writeFileSync(readmeRelease, t)
+}
 
 // i blocchi AUTO dei doc (elenco degli strumenti, indice) secondo questa edizione
 // (in una cartella senza dipendenze installate, per questo passo si prendono in prestito quelle di qui)

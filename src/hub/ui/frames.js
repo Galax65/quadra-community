@@ -54,11 +54,30 @@ export function makeElectronFolder() {
    del tool e all'apertura «Nessun file trovato» — pur essendo il file nel deploy.
    Così ogni tool registrato è risolvibile per costruzione. */
 export const WEB_TOOL_FILES = ['Quadra.html', ...APP_REGISTRY.map(a => a.file)];
+/* Quadra.html aperto col doppio clic (file://): i browser non lasciano leggere con
+   fetch un altro file del disco, ma caricano uno <script> accanto. Per questo la build
+   scrive accanto a ogni strumento anche «<nome>.html.js» (scripts/place-builds.mjs),
+   che mette la sua pagina in window.QUADRA_STRUMENTI[nome]. */
+export function leggiDaScript(n, inietta = (src) => new Promise((ok, ko) => {
+  const s = document.createElement('script');
+  s.src = src; s.onload = () => ok(); s.onerror = () => ko(new Error('manca ' + src));
+  document.head.appendChild(s);
+})) {
+  const gia = (window.QUADRA_STRUMENTI || {})[n];
+  if (typeof gia === 'string') return Promise.resolve(gia);
+  return inietta(encodeURI(n) + '.js').then(() => {
+    const html = (window.QUADRA_STRUMENTI || {})[n];
+    if (typeof html !== 'string') throw new Error(`${n}.js non contiene lo strumento: rifai «npm run build:web»`);
+    return html;
+  });
+}
 export function makeBrowserFolder() {
+  const daDisco = location.protocol === 'file:';
   return {
     name: 'Quadra (web)',
     listHtml: async () => WEB_TOOL_FILES,
     readText: async (n) => {
+      if (daDisco) return leggiDaScript(n);
       const res = await fetch(n);
       if (!res.ok) throw new Error(`HTTP ${res.status} su ${n}`);
       return res.text();

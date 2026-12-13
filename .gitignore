@@ -10,6 +10,7 @@ dist/
 # Bundle HTML dei tool: sono l'OUTPUT di `npm run build:web`, non sorgenti.
 # Si rigenerano con un comando; gli installer pronti stanno nelle GitHub Releases.
 /*.html
+/*.html.js
 
 # Prezzari — qui c'è la pipeline, non i dati. I prezzari regionali e i listini di
 # fornitore non sono ridistribuibili: ogni studio mette i propri grezzi in
@@ -41,3 +42,6 @@ prova-archicad/
 
 # la biblioteca del capitolato, generata (npx vite-node scripts/genera-modelli/biblioteca/genera.ts)
 scripts/genera-modelli/biblioteca/*.docx
+
+# il manuale in PDF si genera (scripts/manuale/pdf.cjs): la release lo allega con la sua versione
+/Docs/Manuale-Quadra.pdf

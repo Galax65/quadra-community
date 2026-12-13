@@ -69,10 +69,14 @@ export const DOC_CSS = `
 
   /* ===== Tabella documenti ===== */
   .dtable { width:100%; max-width:100%; border-collapse:collapse; font:400 3mm/1.35 var(--sans); }
-  /* il testo lungo va a capo (niente colonne che sforano e si tagliano in stampa) */
-  .dtable td, .dtable th { overflow-wrap:anywhere; word-break:break-word; }
-  .dtable .num, .dtable .code { word-break:normal; }   /* numeri/codici restano interi */
-  .dtable thead th { text-align:left; font:600 2.4mm/1.2 var(--mono); letter-spacing:.1em; text-transform:uppercase; color:var(--ink-faint); padding:2mm 2.5mm; border-bottom:.5mm solid var(--accent); white-space:nowrap; }
+  /* Il testo va a capo fra le parole; una parola si spezza solo se da sola non
+     entra nella colonna. NON overflow-wrap:anywhere: conta anche per la larghezza
+     minima della colonna, e il browser restringe a un dito le colonne di testo
+     (le parole spezzate a metà nella relazione CAM, nel fascicolo, nelle date).
+     Per la stessa ragione le intestazioni vanno a capo: una lunga su una riga
+     sola si prendeva lo spazio delle colonne di testo. */
+  .dtable td, .dtable th { overflow-wrap:break-word; }
+  .dtable thead th { text-align:left; font:600 2.4mm/1.2 var(--mono); letter-spacing:.1em; text-transform:uppercase; color:var(--ink-faint); padding:2mm 2.5mm; border-bottom:.5mm solid var(--accent); }
   .dtable tbody td { padding:2mm 2.5mm; border-bottom:.3mm solid var(--line); vertical-align:top; }
   .dtable tbody tr:nth-child(even) td { background:color-mix(in srgb, var(--accent) 3.5%, transparent); }
   .dtable .num, .dtable th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
@@ -86,6 +90,11 @@ export const DOC_CSS = `
      sui libretti veri — riga di totale per voce, non totale generale. */
   .dtable tr.somma td { border-top:.3mm solid var(--ink-soft); border-bottom:.5mm solid var(--line-strong); background:transparent; padding-top:1.2mm; padding-bottom:1.6mm; }
   .dtable tr.somma td:nth-child(3) { text-align:right; font:600 2.7mm/1.2 var(--mono); letter-spacing:.04em; }
+  /* Relazione CAM, applicabilità dei criteri (modello MASE, tabella 1): sette
+     colonne, larghezze dal <colgroup>; le intestazioni più piccole e senza spaziatura per starci. */
+  .dtable.cam { table-layout:fixed; }
+  .dtable.cam thead th { font-size:2.1mm; letter-spacing:0; padding:1.5mm 1.5mm; vertical-align:bottom; }
+  .dtable.cam tbody td { padding:1.6mm 1.5mm; }
   /* Sommario: sette colonne su una pagina stretta — larghezze fisse, altrimenti
      la declaratoria si prende tutto e gli importi escono dal foglio. */
   .dtable.som { table-layout:fixed; }
@@ -96,7 +105,8 @@ export const DOC_CSS = `
   .dtable.som th:nth-child(5), .dtable.som td:nth-child(5) { width:10%; }
   .dtable.som th:nth-child(6), .dtable.som td:nth-child(6) { width:11%; }
   .dtable.som th:nth-child(7), .dtable.som td:nth-child(7) { width:11%; }
-  .dtable.som td { overflow-wrap:anywhere; }
+  /* i codici di tariffa lunghi (FVG.2025.E.01.001.0001) vanno a capo dopo un punto (<wbr>) */
+  .dtable.som td.code { white-space:normal; }
   .dtable.som thead th { font-size:2.1mm; letter-spacing:.06em; white-space:normal; padding:2mm 1.5mm; }
   .dtable.som tbody td { padding:1.6mm 1.5mm; }
   .dtable.som .code { white-space:normal; }

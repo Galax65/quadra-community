@@ -57,6 +57,15 @@ jobs:
       - name: Build installer macOS (non firmato, arm64 + Intel)
         run: npm run build:mac -- --arm64 --x64 --publish never
 
+      # Il manuale d'uso in PDF, con la versione di questa release (scripts/manuale/pdf.cjs,
+      # dalla sorgente Docs/manuale/). Nell'edizione community non c'è: il passo si salta.
+      # Se non riesce, la release esce lo stesso, senza manuale.
+      - name: Manuale d'uso (PDF)
+        if: hashFiles('Docs/manuale/manuale.html') != ''
+        continue-on-error: true
+        timeout-minutes: 10
+        run: MANUALE_PDF="$PWD/dist/Manuale-Quadra.pdf" npx electron scripts/manuale/pdf.cjs
+
       # Checksum: gli installer non sono firmati, quindi questo è ciò che permette
       # a chi scarica di verificare che il file sia integro e non manomesso.
       # Nome distinto per piattaforma: i due job caricano sulla STESSA release e
@@ -98,12 +107,17 @@ jobs:
           files: |
             dist/*.dmg
             dist/*.zip
+            dist/Manuale-Quadra.pdf
             dist/SHA256SUMS-macos.txt
           body: |
             ${{ steps.novita.outputs.testo }}
+            Se Quadra non parte, leggi **`README.txt`** fra i file qui sotto: come avviarla su ogni sistema e cosa fare se non si apre.
+            ${{ hashFiles('Docs/manuale/manuale.html') != '' && 'Il manuale d''uso completo, con le schermate, è **`Manuale-Quadra.pdf`**: tutte le funzioni, i percorsi di lavoro, gli errori comuni e i limiti.' || '' }}
+
             Build desktop **non firmate** (nessun certificato di firma codice):
             - **macOS**: scarica il file con `arm64` nel nome se hai un Mac Apple Silicon (M1/M2/M3/M4), quello con `x64` se hai un Mac Intel. Apri il `.dmg` e trascina Quadra in Applicazioni. Al primo avvio macOS la blocca perché non è firmata: Impostazioni di Sistema → Privacy e sicurezza → "Apri comunque". Se dice che l'app è "danneggiata", nel Terminale: `xattr -cr /Applications/Quadra.app` e riaprila.
             - **Windows**: SmartScreen avvisa dell'app non riconosciuta — "Ulteriori informazioni" → "Esegui comunque".
+            - **Browser, senza installare**: scarica `Quadra-web-….zip`, estrailo e apri `Quadra.html` con un doppio clic (Chrome, Edge, Safari o Firefox). «Salva» scarica il progetto; niente cartella dei modelli, blocco in più persone né Archicad (vedi `LEGGIMI.txt`).
             - **Linux**: scarica l'`.AppImage` (`x86_64` per PC Intel/AMD, `arm64` per ARM), rendilo eseguibile (`chmod +x Quadra-*.AppImage`) e aprilo. Se non parte, su Ubuntu 22.04+ serve `libfuse2` (`sudo apt install libfuse2`). C'è anche il `.tar.gz` da estrarre e avviare con `./quadra`.
 
             ### Verificare che il file scaricato sia autentico
@@ -219,10 +233,18 @@ jobs:
       - name: Build Linux (AppImage + tar.gz, x64 + arm64)
         run: npm run build:linux -- --publish never
 
+      # La versione per browser: una cartella zippata con Quadra.html da aprire col
+      # doppio clic, senza installare nulla (scripts/pacchetto-web.mjs).
+      - name: Versione per browser (zip)
+        run: npm run build:pacchetto-web
+
+      # le istruzioni per avviare Quadra, e cosa fare se non parte: un file accanto agli installatori
+      - name: README.txt della release
+        run: cp Docs/README-release.txt dist/README.txt
       - name: Checksum SHA-256
         working-directory: dist
         run: |
-          for f in *.AppImage *.tar.gz; do
+          for f in *.AppImage *.tar.gz Quadra-web-*.zip; do
             printf '%s  %s\n' "$(sha256sum "$f" | cut -d' ' -f1)" "${f// /.}"
           done > SHA256SUMS-linux.txt
           cat SHA256SUMS-linux.txt
@@ -236,6 +258,8 @@ jobs:
           files: |
             dist/*.AppImage
             dist/*.tar.gz
+            dist/Quadra-web-*.zip
+            dist/README.txt
             dist/SHA256SUMS-linux.txt
 
       - name: Attestazione di provenienza
@@ -245,3 +269,4 @@ jobs:
           subject-path: |
             dist/*.AppImage
             dist/*.tar.gz
+            dist/Quadra-web-*.zip

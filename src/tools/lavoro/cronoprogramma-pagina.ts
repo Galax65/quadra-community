@@ -270,7 +270,7 @@ export function cronoHTML(l: Lavoro, e: EsitoCrono, r: Revisione | null, oggi: s
       <td class="num">${x.fase.gruppo ? fmt(x.importo) : ''}</td><td class="num">${x.incidenza != null ? num(x.incidenza) : ''}</td>
       <td class="num">${x.squadra}</td><td class="num">${x.durata ?? '—'}</td>
       <td class="num">${x.dopoN ?? '—'}${x.fase.sfasamento ? ` (${x.fase.sfasamento > 0 ? '+' : ''}${x.fase.sfasamento})` : ''}</td>
-      <td>${esc(x.inizio || (x.da != null ? `g. ${x.da + 1}` : '—'))}</td><td>${esc(x.fine || (x.a != null ? `g. ${x.a + 1}` : '—'))}</td>
+      <td style="white-space:nowrap">${esc(x.inizio || (x.da != null ? `g. ${x.da + 1}` : '—'))}</td><td style="white-space:nowrap">${esc(x.fine || (x.a != null ? `g. ${x.a + 1}` : '—'))}</td>
       <td class="num">${x.uominiGiorno || ''}</td>
     </tr>`).join('')
   const c = l.cronoprogramma

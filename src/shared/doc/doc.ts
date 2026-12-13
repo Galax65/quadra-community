@@ -105,6 +105,11 @@ export function escHtml(s: unknown): string {
 const pad2 = (n: number): string => String(n).padStart(2, '0')
 
 /** Data/ora in formato italiano dd/mm/yyyy HH:MM (deterministico, no Intl). */
+/** Un codice (tariffa, articolo) con i punti in cui può andare a capo: dopo «.», «-», «/» e «_». */
+export function codiceSpezzabile(s: unknown): string {
+  return escHtml(s).replace(/([./_-])(?=.)/g, '$1<wbr>')
+}
+
 export function fmtDateTime(now?: number | Date): string {
   const d = now == null ? new Date() : now instanceof Date ? now : new Date(now)
   return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`

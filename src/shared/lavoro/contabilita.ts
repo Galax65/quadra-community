@@ -44,6 +44,12 @@ export interface DatiContabilita {
    * finale), senza RUP, DURC, ritenuta di legge e riferimenti normativi.
    */
   privato?: boolean
+  /**
+   * PFTE ED ESECUTIVO IN FASE UNICA (opera pubblica): il progetto si redige in
+   * un livello solo. I contenuti sono quelli dell'esecutivo; cambia il nome della
+   * fase nelle intestazioni (documenti/catalogo.ts, titoloFase).
+   */
+  faseUnica?: boolean
   /** L'incarico dello studio in questo lavoro (incarico.ts): assente = tutto. */
   incarico?: Incarico
   /** Ritenuta di garanzia % sul progressivo: vuota = 0,50 di legge nel pubblico, nessuna nel privato. */

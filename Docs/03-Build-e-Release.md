@@ -142,6 +142,8 @@ git push origin main   # ora invia anche il commit di release + il tag
 Il push del tag fa partire [release.yml](../.github/workflows/release.yml): dopo qualche
 minuto, su **GitHub → Releases**, la release `vX.Y.Z` ha allegati sia il `.dmg`/`.zip` macOS
 che l'`.exe` Windows, pronti da scaricare.
+Accanto agli installatori ci sono `README.txt` (come avviare Quadra e cosa fare se non parte,
+da [Docs/README-release.txt](README-release.txt)) e lo zip per il browser.
 
 > 💡 **Override esplicito**: `npm run release -- major|minor|patch|rc|finale` forza il tipo di
 > rilascio (serve per la **X**, che non si alza mai da sola, e per aprire o chiudere la release
@@ -207,6 +209,7 @@ Tutti i comandi disponibili, generati da [package.json](../package.json):
 | Build | `npm run build:win` | `electron-builder --win` |
 | Build | `npm run build:linux` | `electron-builder --linux` |
 | Build | `npm run build:all` | `electron-builder --mac --win --linux` |
+| Build | `npm run build:pacchetto-web` | `node scripts/pacchetto-web.mjs` |
 | Dati e asset | `npm run bundle:prezzari` | `node scripts/bundle-prezzari.mjs` |
 | Versioni e documentazione | `npm run bump` | `node scripts/bump.mjs` |
 | Versioni e documentazione | `npm run release` | `node scripts/release.mjs` |

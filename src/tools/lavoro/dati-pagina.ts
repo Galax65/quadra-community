@@ -66,6 +66,8 @@ export function paginaDati(l: Lavoro): string {
     parte: (k) => `lvCt('${k}',this.value)`,
     natura: (privato) => `lvCt('privato','${privato ? '1' : ''}')`,
     titolo: "lvCt('titoloAbilitativo',this.value)",
+    // la fase unica la scrivono le copertine e le intestazioni di Documenti: senza Documenti non c'è
+    ...(CON_DOCUMENTI ? { faseUnica: "lvCt('faseUnica',this.checked?'1':'')" } : {}),
     incarico: { ruolo: (r) => `lvIncaricoRuolo('${r}',this.checked)`, profilo: 'lvIncaricoProfilo(this.value)', tutte: 'lvIncaricoTutte(this.checked)' },
     // l'intervento serve ai documenti composti (il capitolato): senza Documenti non c'è
     ...(CON_DOCUMENTI ? { intervento: { voce: (campo, id) => `lvIntervento('${campo}','${id}',this.checked)`, spunta: (campo) => `lvCt('${campo}',this.checked?'1':'')` } } : {}),

@@ -101,9 +101,11 @@ export async function copiaDiRecupero() {
 /* gancio per i test end-to-end (scripts/e2e): scrive la copia senza aspettare il minuto */
 window.__quadraCopiaRecupero = () => copiaDiRecupero();
 
-/** All'avvio: se c'è una copia di lavoro non salvato, si chiede se ripristinarla; poi la copia periodica. */
-export async function avviaRecupero() {
+/** All'avvio: se c'è una copia di lavoro non salvato, si chiede se ripristinarla; poi la copia periodica.
+ *  Con `chiedi: false` (Quadra aperto col doppio clic su un file) la domanda aspetta il prossimo avvio. */
+export async function avviaRecupero({ chiedi = true } = {}) {
   setInterval(() => { if (projectDirty && Date.now() - _ultimaCopia >= OGNI_MS - 1000) copiaDiRecupero(); }, OGNI_MS);
+  if (!chiedi) return;
   let c = null;
   try { const t = await leggiRecupero(); c = t ? JSON.parse(t) : null; } catch (e) { c = null; }
   if (!c || !c.bundle) return;
@@ -311,6 +313,20 @@ export async function apriRecente(percorso) {
   if (res && res.content != null) { await apriTesto(res.content, res.path); return; }
   hubToast(res && res.mancante ? 'Il file non c\'è più: è stato spostato o cancellato' : 'Impossibile aprire il file' + (res && res.error ? ': ' + res.error : ''), { warn: true });
   inviaRecenti();
+}
+
+/* IL DOPPIO CLIC SU UN FILE .quadra (app desktop, vedi main.js): il file con cui
+   si è avviato Quadra si apre appena Lavoro è pronto, come con «Apri»; quelli
+   aperti dopo, a programma avviato, arrivano qui da soli. Ritorna true se
+   all'avvio c'era un file da aprire. */
+export async function apriFileDelSistema() {
+  const n = window.ehubNative;
+  if (!n || typeof n.fileDaAprire !== 'function') return false;
+  if (typeof n.onApriFile === 'function') n.onApriFile((d) => { if (d && d.percorso) apriRecente(d.percorso); });
+  const f = await n.fileDaAprire();
+  if (!f || !f.percorso) return false;
+  await apriRecente(f.percorso);
+  return true;
 }
 
 async function apriTesto(testo, percorso, o = {}) {

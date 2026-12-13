@@ -23,7 +23,7 @@ import { L, aggiorna, oggi, render, rev, toast, vista } from './stato'
 
 export const DATE_CT = new Set(['dataStipula', 'dataConsegna', 'dataUltimazione', 'dataInizioLavori'])
 export const NUMERI_CT = new Set(['giorniUtili', 'anticipazionePct', 'penalePerMille', 'ivaPct', 'importoMinimoSal', 'arrotondamentoCertificato', 'indiceBase', 'ritenutaPct', 'importoOfferta', 'giorniCompletamento'])
-export const SPUNTE_CT = new Set(['durcRegolare', 'semplificata', 'revisioneAttiva', 'privato', 'giornoConsegnaIncluso', 'vincolato', 'inUso'])
+export const SPUNTE_CT = new Set(['durcRegolare', 'semplificata', 'revisioneAttiva', 'privato', 'faseUnica', 'giornoConsegnaIncluso', 'vincolato', 'inUso'])
 export const dataValida = (t: string): boolean => /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(t)
 
 /** Un campo della pagina: date gg/mm/aaaa, numeri con la virgola, testo. Vuoto lo toglie. */

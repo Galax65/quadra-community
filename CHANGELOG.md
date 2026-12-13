@@ -1,5 +1,18 @@
 # Novità di Quadra
 
+## 1.8.0 — 13 dicembre 2026
+
+**Si apre col doppio clic, anche senza installare**
+
+- Il **doppio clic su un file `.quadra`** apre quel lavoro (prima apriva un lavoro vuoto).
+- **«Elimina revisione»**: una revisione del computo ancora in lavorazione si può togliere.
+- **Versione per browser pronta da scaricare**: ogni release allega `Quadra-web-….zip`; si estrae
+  e si apre `Quadra.html` con un doppio clic, senza server né installazione.
+- Ogni release allega anche **`README.txt`**: come avviare Quadra Community su macOS, Windows,
+  Linux e nel browser, e cosa fare se non parte.
+- Nelle stampe le **tabelle non spezzano più le parole a metà** (sommario della contabilità,
+  cronoprogramma).
+
 ## 1.7.0 — 13 dicembre 2026
 
 **Verbali della direzione dei lavori più completi**

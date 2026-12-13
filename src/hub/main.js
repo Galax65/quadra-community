@@ -27,7 +27,7 @@ import { closeSession, goHome, initFolder, launchApp, lavoroDisponibile, reloadA
 import { apriAtto, apriDatiLavoro, apriRamo, apriRevisione, comandoAlbero, espandiRami, renderRevisioni, toggleSezioneLavoro, toggleDocLavoro, apriNodoLavoro, apriDocumentoLavoro, menuNodoLavoro, menuSezioneLavoro, menuDocLavoro } from './ui/revisioni-nav.js'
 import { closeAppearance, closeCredits, closeGuide, closeLegal, initHubExtras, openAppearance, openCredits, openGuide, openLegal, startHubTour } from './ui/guida.js'
 import { apriLavoro, filterList, renderList, renderWelcomeCards } from './ui/navigazione.js'
-import { newProgettoQuadra, onEhubFile, openProgettoQuadra, saveProgettoQuadra, saveProgettoQuadraAs, avviaRecupero } from './ui/progetto.js'
+import { newProgettoQuadra, onEhubFile, openProgettoQuadra, saveProgettoQuadra, saveProgettoQuadraAs, avviaRecupero, apriFileDelSistema } from './ui/progetto.js'
 import { hubToast, toggleSidebar } from './ui/shell.js'
 import { applyContextTheme, closeFontMenu, closePaletteMenu, closeSettings, setContextTool, setPalette, setTheme, toggleSettings, toggleTheme } from './ui/tema.js'
 initAnalytics()
@@ -66,8 +66,13 @@ document.addEventListener('DOMContentLoaded', () => {
   initFolder().then(() => {
     if (lavoroDisponibile() && enabledApps().some(a => a.id === 'lavoro')) apriLavoro();
     else document.getElementById('welcome').classList.remove('hidden');
-    // la domanda sul lavoro non salvato arriva quando Lavoro è pronto a riceverlo
-    setTimeout(() => { avviaRecupero(); }, 1500);
+    // la domanda sul lavoro non salvato arriva quando Lavoro è pronto a riceverlo;
+    // aperto col doppio clic su un file .quadra, si apre quel file (e la domanda aspetta)
+    setTimeout(async () => {
+      let daFile = false;
+      try { daFile = await apriFileDelSistema(); } catch (e) { daFile = false; }
+      avviaRecupero({ chiedi: !daFile });
+    }, 1500);
   }).catch(() => document.getElementById('welcome').classList.remove('hidden'));
 
   // Densità UI applicata all'avvio + stato attivo dei controlli settings.

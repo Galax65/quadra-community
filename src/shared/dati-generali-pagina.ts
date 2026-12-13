@@ -28,6 +28,8 @@ export interface ComandiDatiGenerali {
   natura: (privato: boolean) => string
   /** Lavoro privato: il titolo abilitativo (`this.value`). Assente: la scelta non c'è. */
   titolo?: string
+  /** Opera pubblica: PFTE ed esecutivo in fase unica (`this.checked`). Assente: la scelta non c'è. */
+  faseUnica?: string
   /** L'incarico: un ruolo acceso o spento, un profilo, tutte le fasi (assente: la sezione non c'è). */
   incarico?: { ruolo: (r: Ruolo) => string; profilo: string; tutte: string }
   /** L'intervento: un tipo o una destinazione accesi o spenti (`this.checked`), vincolato, in uso (assente: la sezione non c'è). */
@@ -88,6 +90,9 @@ export function corpoDatiGenerali(l: Lavoro, cmd: ComandiDatiGenerali): string {
         <label class="dg-f dg-f--spunta"><input type="radio" name="dg-natura"${pub ? ' checked' : ''} onchange="${esc(cmd.natura(false))}"><span><b>Opera pubblica</b>: si applica il Codice dei contratti (D.Lgs. 36/2023). Progetto su due livelli, PFTE ed esecutivo; RUP, CUP e CIG; gli atti e le scadenze di legge.</span></label>
         <label class="dg-f dg-f--spunta"><input type="radio" name="dg-natura"${pub ? '' : ' checked'} onchange="${esc(cmd.natura(true))}"><span><b>Opera privata</b>: il Codice non si applica. Il computo può avere anche la fase del progetto definitivo; gli atti sono quelli essenziali fra committente e impresa; la pratica edilizia e l'agibilità seguono il titolo abilitativo.</span></label>
       </div>
+      ${pub && cmd.faseUnica ? `<div class="dg-righe">
+        <label class="dg-f dg-f--spunta"><input type="checkbox"${datiContabilita(l).faseUnica ? ' checked' : ''} onchange="${esc(cmd.faseUnica)}"><span><b>PFTE ed esecutivo in fase unica</b>: il progetto si redige in un livello solo. I contenuti sono quelli dell'esecutivo; le copertine, le intestazioni e la lettera di trasmissione dicono «progetto di fattibilità tecnica ed economica ed esecutivo in fase unica».</span></label>
+      </div>` : ''}
       ${!pub && cmd.titolo ? `<div class="dg-righe">
         <label class="dg-f dg-f--largo"><span>Titolo abilitativo</span><select class="ehb-select" onchange="${esc(cmd.titolo)}"><option value=""${titolo ? '' : ' selected'}>— da scegliere: Documenti propone tutto —</option>${TITOLI_ABILITATIVI.map((t) => `<option value="${t.id}"${titolo === t.id ? ' selected' : ''}>${esc(t.etichetta)} (${esc(t.norma)})</option>`).join('')}</select></label>
       </div>

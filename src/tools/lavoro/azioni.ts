@@ -49,6 +49,7 @@ export function azioniTappa(L: Lavoro, id: string): AzioneTappa[] {
       'sep',
       t('descrivi', r.tipo === 'contratto' ? '✎ Numero, nome e data…' : '✎ Numero, fase, nome e data…'),
       ...(!aperta && r.tipo !== 'contratto' ? [t('riapri', '↺ Riapri', 'Torna in lavorazione, se niente ci poggia sopra', true)] : []),
+      ...(aperta && r.tipo === 'computo' ? [t('elimina', '✕ Elimina revisione…', 'Toglie questa revisione dal lavoro, se niente ci poggia sopra', true)] : []),
     ]
   }
   const a = L.avanzamenti.find((x) => x.id === id)

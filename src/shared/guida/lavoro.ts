@@ -49,7 +49,7 @@ export const LAVORO_GUIDE: GuideSection = {
       title: 'Opera pubblica o privata',
       bodyHtml: `<p>È la prima scelta, in cima ai <b>Dati generali</b>, e decide il resto.</p>
       <ul>
-        <li><b>Opera pubblica</b>: si applica il Codice dei contratti (D.Lgs. 36/2023 e Allegato II.14). RUP, CUP e CIG, registro e sommario, certificati di pagamento con la ritenuta dello 0,50%, perizie con l'atto di sottomissione, riserve, scadenziario di legge, revisione dei prezzi (art. 60), conto finale, relazione e CRE.</li>
+        <li><b>Opera pubblica</b>: si applica il Codice dei contratti (D.Lgs. 36/2023 e Allegato II.14). RUP, CUP e CIG, registro e sommario, certificati di pagamento con la ritenuta dello 0,50%, perizie con l'atto di sottomissione, riserve, scadenziario di legge, revisione dei prezzi (art. 60), conto finale, relazione e CRE. Se il progetto si redige in un livello solo, «<b>PFTE ed esecutivo in fase unica</b>»: i contenuti sono quelli dell'esecutivo, e copertine, intestazioni e lettera di trasmissione lo dicono.</li>
         <li><b>Opera privata</b>: il Codice non si applica; Il computo può avere anche la fase del progetto definitivo. Restano gli atti che servono fra committente, impresa e direttore dei lavori — libretto, SAL e certificato, varianti, verbali di cantiere, conto finale e CRE — senza RUP, CUP, CIG, riserve, scadenze di legge, DURC né atto di sottomissione. Chi firma per il committente è il committente; la ritenuta è quella del contratto.</li>
       </ul>
       <p>La scelta si può cambiare quando si vuole: schermate, albero e stampe si adeguano subito.</p>`,
@@ -98,6 +98,7 @@ export const LAVORO_GUIDE: GuideSection = {
         <li>Dal menu della pagina (tasto destro): «⌸ Quadro economico…», «⌸ Offerte e gara…», «％ Varia i prezzi…», «⟳ Aggiorna i prezzi a un prezzario…».</li>
         <li><b>XPWE</b>: dalle stampe, «Computo in XPWE» esporta il computo intero — voci nel loro ordine, misure con formule e detrazioni, categorie e WBS con i nomi, lavori a corpo con il sotto-computo, sicurezza, nuovi prezzi, analisi — e lo stesso file si rilegge senza perdite. Gli altri programmi ne leggono anche le analisi.</li>
         <li><b>«✓ Consegna il progetto…»</b> consegna gli elaborati (non i lavori: la consegna dei lavori si scrive nei tempi). Da lì la revisione si legge e non si modifica; per cambiarla si fa «＋ Nuova revisione…».</li>
+        <li><b>«✕ Elimina revisione…»</b> (tasto destro sulla revisione): toglie dal lavoro un computo ancora in lavorazione, per esempio una revisione nuova aperta per sbaglio. Non vale per una revisione consegnata, per il contratto, né per una revisione da cui ne è stata copiata un'altra o da cui un SAL legge i prezzi. Finché non salvi, si torna indietro riaprendo il file senza salvare.</li>
       </ul>`,
     },
     {

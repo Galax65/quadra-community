@@ -28,7 +28,7 @@ function computo(): { l: Lavoro; id: string; voce: string } {
 describe('le azioni di ogni tappa, per il suo stato', () => {
   it('computo aperto: voce, import, consegna; consegnato: contratto, nuova revisione, riapri', () => {
     const { l, id } = computo()
-    expect(azioni(l, id)).toEqual(['apri', 'stampa', 'elenco', 'struttura', 'qe', 'offerte', 'voce', 'xpwe', 'varia-prezzi', 'prezzi-prezzario', 'consegna', 'descrivi'])
+    expect(azioni(l, id)).toEqual(['apri', 'stampa', 'elenco', 'struttura', 'qe', 'offerte', 'voce', 'xpwe', 'varia-prezzi', 'prezzi-prezzario', 'consegna', 'descrivi', 'elimina'])
     const c = chiudi(l, id, D)
     expect(azioni(c, id)).toEqual(['apri', 'stampa', 'elenco', 'struttura', 'qe', 'offerte', 'promuovi', 'nuova-da', 'prezzi-prezzario', 'descrivi', 'riapri'])
   })

@@ -93,6 +93,36 @@ ipcMain.handle('ehub:leggi-progetto', async (_e, { path: p }) => {
   try { return leggiProgetto(p) } catch (err) { return { error: String((err && err.message) || err) } }
 })
 
+/* IL DOPPIO CLIC SU UN FILE .quadra (Finder, Esplora risorse). Su Mac il file
+   arriva con l'evento «open-file», anche PRIMA che il programma sia pronto
+   (è il file che l'ha avviato); su Windows e Linux arriva tra gli argomenti,
+   all'avvio o, se Quadra è già aperto, alla seconda istanza. Il file resta in
+   attesa finché una finestra non è pronta a riceverlo: la finestra lo chiede
+   all'avvio (ehub:file-da-aprire) e, dopo, lo riceve con ehub:apri-file. */
+const fileInAttesa = []
+const finestrePronte = new Set() // webContents id delle finestre che hanno già chiesto
+const fileDagliArgomenti = (argv) => argv.slice(1).filter((a) => eProgetto(a) && !a.startsWith('-') && fs.existsSync(a)).map((a) => path.resolve(a))
+function consegnaFile(p) {
+  if (!eProgetto(p)) return
+  const win = BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0]
+  if (win && !win.webContents.isDestroyed() && finestrePronte.has(win.webContents.id)) {
+    if (win.isMinimized()) win.restore()
+    win.focus()
+    win.webContents.send('ehub:apri-file', { percorso: p })
+    return
+  }
+  fileInAttesa.push(p)
+  // Quadra aperto senza finestre (può succedere un attimo su Mac): se ne apre una
+  if (app.isReady() && !win) createWindow()
+}
+app.on('open-file', (e, p) => { e.preventDefault(); consegnaFile(p) })
+fileInAttesa.push(...fileDagliArgomenti(process.argv))
+ipcMain.handle('ehub:file-da-aprire', async (e) => {
+  finestrePronte.add(e.sender.id)
+  e.sender.once('destroyed', () => finestrePronte.delete(e.sender.id))
+  return fileInAttesa.shift() || null
+})
+
 /* IL LAVORO IN PIÙ PERSONE (blocco.js): chi apre un lavoro lo prende in modifica;
    gli altri lo aprono in sola lettura e lo vedono aggiornarsi quando chi lo
    modifica salva. Ogni avvio di Quadra è una SESSIONE: il blocco è della
@@ -800,7 +830,22 @@ function createWindow() {
   })
 }
 
+/* Una sola istanza: il secondo doppio clic (Windows, Linux) non apre un altro
+   Quadra, consegna il file a quello aperto. */
+const primaIstanza = app.requestSingleInstanceLock()
+if (!primaIstanza) {
+  app.quit()
+} else {
+  app.on('second-instance', (_e, argv) => {
+    const files = fileDagliArgomenti(argv)
+    if (files.length) { for (const f of files) consegnaFile(f); return }
+    const win = BrowserWindow.getAllWindows()[0]
+    if (win) { if (win.isMinimized()) win.restore(); win.focus() }
+  })
+}
+
 app.whenReady().then(() => {
+  if (!primaIstanza) return
   buildMenu()
   createWindow()
 

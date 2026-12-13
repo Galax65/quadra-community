@@ -2,7 +2,7 @@
  * COMANDI — le revisioni: nuovo computo, nuova da questa, descrizione, consegna, riapertura.
  * (Diviso da main.ts: vedi l'intestazione di main.ts.)
  */
-import { type Fase, NOME_FASE, chiudi, impostaContabilita, fasiProgetto, contratto, descrivi, importiContratto, importiPerizia, numeroProposto, nuovoComputo, revisione, riapri, riapriAvanzamento, rinumera, sigla } from '../../shared/lavoro'
+import { type Fase, NOME_FASE, chiudi, impostaContabilita, fasiProgetto, contratto, descrivi, eliminaRevisione, motivoNonSiElimina, importiContratto, importiPerizia, numeroProposto, nuovoComputo, revisione, riapri, riapriAvanzamento, rinumera, sigla } from '../../shared/lavoro'
 import { openModal } from '../../shared/ui/components/modal'
 import { campo, finestra, opzFasi, scelta } from './finestre'
 import { aggiornaPrezzari, computoDaFile } from './comandi-pannello'
@@ -113,6 +113,22 @@ export async function lvRiapri(): Promise<void> {
   const r = rev(); if (!r) return
   const ok = await openModal({ title: `Riaprire ${sigla(r.numero)}?`, message: 'Torna in lavorazione e si può modificare. Se la revisione è già stata consegnata a qualcuno, meglio farne una nuova.', actions: [{ label: 'Annulla', variant: 'ghost', value: false }, { label: 'Riapri', variant: 'accent', value: true }] })
   if (ok === true) aggiorna((l) => riapri(l, r.id), `${sigla(r.numero)} di nuovo in lavorazione`)
+}
+
+/** «Elimina revisione»: un computo aperto su cui niente poggia; si chiede prima. */
+export async function lvEliminaRevisione(): Promise<void> {
+  const r = rev(); if (!r) return
+  const no = motivoNonSiElimina(L, r.id)
+  if (no) { toast(`${sigla(r.numero)} non si elimina: ${no.charAt(0).toLowerCase()}${no.slice(1)}`); return }
+  const voci = r.voci.length
+  const ok = await openModal({
+    title: `Eliminare ${sigla(r.numero)}${r.nome ? ` «${r.nome}»` : ''}?`,
+    message: `La revisione esce dal lavoro${voci ? ` con ${voci === 1 ? 'la sua voce' : `le sue ${voci} voci`}, le misure, il quadro economico e le offerte` : ''}. Le altre revisioni restano com'erano. Finché non salvi, si torna indietro riaprendo il file senza salvare.`,
+    actions: [{ label: 'Annulla', variant: 'ghost', value: false }, { label: 'Elimina', variant: 'accent', value: true }],
+  })
+  if (ok !== true) return
+  const prima = [...L.revisioni].filter((x) => x.id !== r.id && x.ordine < r.ordine).sort((a, b) => b.ordine - a.ordine)[0]
+  if (aggiorna((l) => eliminaRevisione(l, r.id), `${sigla(r.numero)} eliminata`)) apri(prima?.id ?? L.revisioni[0]?.id ?? null)
 }
 
 /**
