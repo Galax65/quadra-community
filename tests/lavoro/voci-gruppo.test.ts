@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   nuovoLavoro, nuovoComputo, aggiungiArticolo, aggiungiVoce, modificaVoce, revisione, chiudi, cambiaStruttura,
-  assegnaStruttura, spostaVoci, spostaVociDi, eliminaVoci, copiaVoci, incollaVoci, confrontaListino, aggiornaAlListino,
+  assegnaStruttura, spostaVoci, spostaVociDi, eliminaVoci, copiaVoci, incollaVoci, appuntiDaArticolo, posizioneDiArrivo, confrontaListino, aggiornaAlListino,
   type Lavoro,
 } from '../../src/shared/lavoro'
 
@@ -93,6 +93,43 @@ describe('voci in gruppo — copia e incolla con le misure', () => {
     expect(r.articoli).toHaveLength(3)
     expect(r.voci[1].articolo).toBe(r.voci[0].articolo)
     expect(r.voci.map((x) => x.id).slice(0, 1)).toEqual([v[0]])
+  })
+
+  it('trascinando: le voci entrano prima di quella dove si lasciano, anche in cima', () => {
+    const { l, rev, v } = computo()
+    const out = incollaVoci(l, rev, copiaVoci(l, rev, [v[2]]), { primaDi: v[0] })
+    const r = revisione(out.lavoro, rev)
+    expect(r.voci.map((x) => x.id)).toEqual([out.ids[0], v[0], v[1], v[2]])
+    const mezzo = revisione(incollaVoci(l, rev, copiaVoci(l, rev, [v[0]]), { primaDi: v[2] }).lavoro, rev)
+    expect(mezzo.voci.map((x) => x.id).filter((id) => !v.includes(id))).toHaveLength(1)
+    expect(mezzo.voci[2].misure[0]).toMatchObject({ descrizione: 'misura A.01' })
+    expect(mezzo.voci[3].id).toBe(v[2])
+  })
+
+  it('dove cade una voce trascinata: prima, dopo, sulla testata di un ramo, in fondo', () => {
+    const { l, rev, v } = computo()
+    const r = revisione(l, rev)
+    expect(posizioneDiArrivo(r, { voce: v[1], testa: true, metaAlta: true })).toBe(v[1])
+    expect(posizioneDiArrivo(r, { voce: v[1], testa: true, metaAlta: false })).toBe(v[2])
+    // su una riga di misura: dopo la sua voce
+    expect(posizioneDiArrivo(r, { voce: v[0], testa: false, metaAlta: true })).toBe(v[1])
+    expect(posizioneDiArrivo(r, { voce: v[2], testa: true, metaAlta: false })).toBeNull()
+    expect(posizioneDiArrivo(r, { testa: true, metaAlta: true, primaDelRamo: v[1] })).toBe(v[1])
+    expect(posizioneDiArrivo(r, null)).toBeNull()
+  })
+
+  it('un articolo trascinato dal pannello: una voce con una riga di misura vuota; se il codice c\'è già, vale quello', () => {
+    const { l, rev, a } = computo()
+    const gia = revisione(l, rev).articoli.find((x) => x.id === a[1])!
+    const { id: _id, ...art } = gia
+    void _id
+    const out = incollaVoci(l, rev, appuntiDaArticolo({ ...art, prezzo: 1 }, 'prezzario'), { primaDi: null })
+    const r = revisione(out.lavoro, rev)
+    expect(out.articoliRiusati).toBe(1)
+    expect(r.voci.at(-1)).toMatchObject({ articolo: a[1], misure: [{ descrizione: '', quantita: 0 }] })
+    const nuovo = incollaVoci(l, rev, appuntiDaArticolo({ codice: 'Z.09', descrizione: 'Nuovo', um: 'm2', prezzo: 3, origine: 'prezzario' }, 'prezzario', { id: 'pz1', nome: 'Friuli 2026' }))
+    expect(revisione(nuovo.lavoro, rev).articoli.find((x) => x.codice === 'Z.09')).toMatchObject({ prezzo: 3 })
+    expect(nuovo.lavoro.prezzari.map((p) => p.nome)).toContain('Friuli 2026')
   })
 
   it('un «vedi voce» resta legato se la voce richiamata viene con lei, altrimenti si scioglie', () => {

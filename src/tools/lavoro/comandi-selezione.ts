@@ -140,15 +140,16 @@ export function lvIncolla(dopo?: string): void {
   const a = leggiAppunti(); if (!a) { toast('Non ci sono voci copiate: selezionale e «⧉ Copia» (⌘/Ctrl+C)'); return }
   incollaAppunti(r, a, dopo ?? selezionate(r).at(-1) ?? null)
 }
-export function incollaAppunti(r: Revisione, a: AppuntiVoci, dopo: string | null = null): void {
+export function incollaAppunti(r: Revisione, a: AppuntiVoci, dopo: string | null = null, primaDi?: string | null): string[] {
   let esito: ReturnType<typeof incollaVoci> | null = null
-  const ok = aggiorna((l) => { esito = incollaVoci(l, r.id, a, { dopo }); return esito.lavoro })
-  if (!ok || !esito) return
+  const ok = aggiorna((l) => { esito = incollaVoci(l, r.id, a, { dopo, primaDi }); return esito.lavoro })
+  if (!ok || !esito) return []
   const e = esito as ReturnType<typeof incollaVoci>
   vista.sel = new Set(e.ids); vista.ancora = e.ids.at(-1)
   render()
   toast(`${e.ids.length} voc${e.ids.length === 1 ? 'e incollata' : 'i incollate'} da ${a.da}${e.articoliRiusati ? ` · ${e.articoliRiusati} con un articolo già in elenco (vale il suo prezzo)` : ''}${r.tipo === 'perizia' && e.articoliNuovi ? ` · ${e.articoliNuovi} articol${e.articoliNuovi === 1 ? 'o nuovo è un NP' : 'i nuovi sono NP'}` : ''}`, 6000)
   requestAnimationFrame(() => document.querySelector(`[data-voce="${CSS.escape(e.ids[0] || '')}"]`)?.scrollIntoView({ block: 'center' }))
+  return e.ids
 }
 
 /** La striscia delle voci selezionate, sopra la griglia. */

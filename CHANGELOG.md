@@ -1,5 +1,22 @@
 # Novità di Quadra
 
+## 1.9.0 — 15 dicembre 2026
+
+**Due computi affiancati, come in PriMus**
+
+- **File → Affianca le finestre** (⌘⌥A): le finestre di Quadra una accanto all'altra, a metà
+  schermo; con una finestra sola si apre la seconda (File → Nuova finestra, ⌘⇧N).
+- Una voce, o le voci selezionate, si **trascina da una finestra all'altra**: arriva con articolo,
+  misure, categoria e WBS dove la lasci, e una linea dice dove cadrà. Se il codice è già
+  nell'elenco vale il suo prezzo; in perizia un articolo nuovo è un NP.
+- Dal **pannello prezzi** (elenco del progetto, prezzario, altro progetto) le righe si trascinano
+  nel computo: la voce nasce nel punto in cui la lasci, con la riga di misura aperta.
+- Il **▸** davanti alla descrizione, nel pannello prezzi, la apre per intero, con la descrizione
+  estesa del prezzario.
+- **Una copia di recupero per finestra**: con due finestre aperte, dopo una chiusura improvvisa
+  si ritrova il lavoro non salvato di tutte e due, e il «Salva» di una non cancella più la copia
+  dell'altra.
+
 ## 1.8.0 — 13 dicembre 2026
 
 **Si apre col doppio clic, anche senza installare**

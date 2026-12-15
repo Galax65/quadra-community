@@ -172,8 +172,10 @@ function rigaVoce(r: Revisione, v: Voce, a: Articolo, vista: Vista, n: number, c
       ? `<span class="lv-chip" title="Prezzo di progetto">progetto ${eur(a.prezzo ?? 0)}</span>`
       : '<span class="lv-chip is-oltre" title="Manca il prezzo offerto: vale quello di progetto">prezzo offerto mancante</span>')
   }
-  // l'ordine manuale si cambia trascinando la voce
-  const trascina = scrive && vista.ordine === 'manuale' ? ` draggable="true" ondragstart="lvDragVoce(event,${q(v.id)})" ondragover="lvDragSopra(event)" ondrop="lvDropVoce(event,${q(v.id)})" ondragend="lvDragFine(event)"` : ''
+  // la voce si trascina: nell'ordine manuale cambia posto, in un'altra finestra di Quadra
+  // arriva con le misure (trascina.ts ascolta gli eventi sul documento)
+  const sposta = scrive && vista.ordine === 'manuale'
+  const trascina = ' draggable="true"'
   const importo: Cella = { tipo: 'numero', testo: fmt(importoQta(qty, prezzoIn(r, a), a.um)), id: `lv-i-${v.id}` }
   const testa: RigaVoce['celle'] = {
     codice: { tipo: 'codice', codice: a.codice, senza: '✎ libera', tono: a.origine === 'np' ? 'np' : !a.codice ? 'libera' : undefined, ...(a.origine === 'np' ? { etichetta: 'NP' } : {}) },
@@ -190,7 +192,7 @@ function rigaVoce(r: Revisione, v: Voce, a: Articolo, vista: Vista, n: number, c
   return {
     classe: `${aperta ? 'lv-voce is-foglio' : 'lv-voce'}${vista.sel?.has(v.id) ? ' is-sel' : ''}`,
     attributi: `data-voce="${esc(v.id)}" oncontextmenu="lvMenuVoce(event,${q(v.id)})" onclick="lvSeleziona(event,${q(v.id)})" ondblclick="lvVoceDoppioClic(event,${q(v.id)})"${trascina}`,
-    sel: `<span class="lv-n" role="checkbox" aria-checked="${!!vista.sel?.has(v.id)}" onclick="lvSeleziona(event,${q(v.id)},true)" title="Clic: seleziona la voce · ⇧ un tratto · ⌘/Ctrl una per una${trascina ? ' · trascina per spostarla' : ''}"${trascina ? ' style="cursor:grab"' : ''}>${n}</span><button class="lv-piega" onclick="lvToggleMisure(${q(v.id)})" title="${aperta ? 'Nascondi' : 'Mostra'} le misure" aria-expanded="${aperta}">${aperta ? '▾' : '▸'}</button>`,
+    sel: `<span class="lv-n" role="checkbox" aria-checked="${!!vista.sel?.has(v.id)}" onclick="lvSeleziona(event,${q(v.id)},true)" title="Clic: seleziona la voce · ⇧ un tratto · ⌘/Ctrl una per una · trascina ${sposta ? 'per spostarla, o ' : ''}in un'altra finestra per copiarla con le misure" style="cursor:grab">${n}</span><button class="lv-piega" onclick="lvToggleMisure(${q(v.id)})" title="${aperta ? 'Nascondi' : 'Mostra'} le misure" aria-expanded="${aperta}">${aperta ? '▾' : '▸'}</button>`,
     celle: aperta ? testa : { ...testa, quantita, prezzo, importo },
     dopo: aperta
       ? righeFoglioHtml(FASE_PROGETTO, {

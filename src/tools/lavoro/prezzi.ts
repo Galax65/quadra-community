@@ -56,7 +56,12 @@ export interface Pannello {
   assegnaBim?: true
   /** Misure da PDF: ＋ crea la voce con una riga per ogni misura scelta sulla tavola (comandi-tavole.ts). */
   assegnaPdf?: true
+  /** Le righe aperte, con la descrizione intera (chiave: codice|descrizione). */
+  estese?: Set<string>
 }
+
+/** La chiave di una riga del pannello aperta per intero. */
+export const chiaveEstesa = (codice: string, descrizione: string): string => `${codice}|${descrizione}`
 
 /** Le voci del prezzario che passano i filtri. */
 export function filtraPrezzario(righe: PriceRow[], f: Pannello['filtri'] = {}): PriceRow[] {
@@ -85,9 +90,16 @@ function evidenziato(testo: string, query: string): string {
   return out + esc(testo.slice(da))
 }
 
-const riga = (o: { codice: string; descrizione: string; estesa?: string; cerca?: string; um: string; prezzo: number | null; usi?: number; np?: boolean; sic?: boolean; aggiungi?: string; modifica?: string }): string => `
-  <div class="lv-pz-riga${o.aggiungi ? ' is-prendibile' : ''}"${o.aggiungi ? ` ondblclick="${esc(o.aggiungi)}"` : ''} title="${esc(o.estesa || o.descrizione)}"
-    data-codice="${esc(o.codice)}" data-descrizione="${esc(o.descrizione)}" oncontextmenu="lvPzMenu(event,this)">
+/**
+ * Una riga del pannello. trascina: la chiave per trascinarla nel computo (trascina.ts);
+ * aperta: la descrizione per intero (e l'estesa, se dice di più), come in PriMus.
+ */
+const riga = (o: { codice: string; descrizione: string; estesa?: string; cerca?: string; um: string; prezzo: number | null; usi?: number; np?: boolean; sic?: boolean; aggiungi?: string; modifica?: string; trascina?: string; aperte?: Set<string> }): string => {
+  const estesa = o.estesa && o.estesa.trim() !== (o.descrizione || '').trim() ? o.estesa : ''
+  const aperta = !!o.aperte?.has(chiaveEstesa(o.codice, o.descrizione))
+  return `
+  <div class="lv-pz-riga${o.aggiungi ? ' is-prendibile' : ''}${aperta ? ' is-aperta' : ''}"${o.aggiungi ? ` ondblclick="${esc(o.aggiungi)}"` : ''}${aperta ? '' : ` title="${esc(o.estesa || o.descrizione)}"`}
+    data-codice="${esc(o.codice)}" data-descrizione="${esc(o.descrizione)}" oncontextmenu="lvPzMenu(event,this)"${o.trascina ? ` draggable="true" data-pz-trascina="${esc(o.trascina)}"` : ''}>
     <div class="lv-pz-riga__su">
       <span class="lv-pz-cod">${esc(o.codice || '—').replace(/([./_-])/g, '$1<wbr>')}${o.np ? ' <span class="lv-pz-tag">NP</span>' : ''}${o.sic ? ' <span class="lv-pz-tag is-sic">sic.</span>' : ''}</span>
       <span class="lv-pz-um">${esc(o.um)}</span>
@@ -96,8 +108,10 @@ const riga = (o: { codice: string; descrizione: string; estesa?: string; cerca?:
       ${o.modifica ? `<button class="ehb-icon-btn lv-pz-cmd" onclick="${esc(o.modifica)}" title="Modifica l'articolo">✎</button>` : ''}
       ${o.aggiungi ? `<button class="ehb-btn ehb-btn--sm ehb-btn--accent-soft lv-pz-cmd" onclick="${esc(o.aggiungi)}" title="Una voce nuova di questo articolo (anche doppio clic)">＋</button>` : ''}
     </div>
-    <div class="lv-pz-desc">${o.descrizione ? evidenziato(o.descrizione, o.cerca ?? '') : '(senza descrizione)'}</div>
+    <div class="lv-pz-desc">${estesa || (o.descrizione || '').length > 80 ? `<button class="lv-piega lv-pz-piega" onclick="lvPzEstesa(this)" aria-expanded="${aperta}" title="${aperta ? 'Riduci la descrizione' : 'La descrizione per intero'}">${aperta ? '▾' : '▸'}</button>` : ''}${o.descrizione ? evidenziato(o.descrizione, o.cerca ?? '') : '(senza descrizione)'}</div>
+    ${aperta && estesa ? `<div class="lv-pz-estesa">${evidenziato(estesa, o.cerca ?? '')}</div>` : ''}
   </div>`
+}
 
 function schedaProgetto(r: Revisione | null, p: Pannello, o: OpzioniPannello): string {
   if (!r) return '<p class="lv-pz-vuoto">Apri una revisione dalla sidebar: qui compare il suo elenco prezzi.</p>'
@@ -112,6 +126,7 @@ function schedaProgetto(r: Revisione | null, p: Pannello, o: OpzioniPannello): s
     cerca: p.q,
     aggiungi: scrive ? `lvPzVoceDaArticolo(${q(a.id)})` : undefined,
     modifica: scrive && !o.inSal ? `lvPzModificaArticolo(${q(a.id)})` : undefined,
+    trascina: `prog:${a.id}`, aperte: p.estese,
   })).join('')
   return `
     <p class="lv-pz-nota">${p.soloNp ? 'Nuovi prezzi e prezzi da analisi' : `L'elenco prezzi di ${esc(sigla(r.numero))}`}: ${art.length} articol${art.length === 1 ? 'o' : 'i'}.${p.soloNp ? ` <button class="lv-pz-link" onclick="lvPzSoloNp(false)">Mostra tutti</button>` : ''}</p>
@@ -134,6 +149,7 @@ function schedaPrezzario(r: Revisione | null, p: Pannello, o: OpzioniPannello): 
     return testa + riga({
       codice: x.codice, descrizione: x.desc_short || x.declaratoria, estesa: x.declaratoria, um: x.um, prezzo: x.prezzo, cerca: p.q,
       aggiungi: scrive ? `lvPzDaPrezzario(${i})` : undefined,
+      trascina: `pzr:${i}`, aperte: p.estese,
     })
   }).join('')
   const f = p.filtri || {}
@@ -171,7 +187,7 @@ function schedaAltro(r: Revisione | null, p: Pannello, o: OpzioniPannello): stri
     </div>`
   if (!voci) {
     const art = src ? src.articoli.filter((a) => !s || `${a.codice} ${a.descrizione}`.toLowerCase().includes(s)) : []
-    return intesta + (art.map((a) => riga({ codice: a.codice, descrizione: a.descrizione, estesa: a.estesa, um: a.um, prezzo: a.prezzo, np: a.origine === 'np', sic: a.sicurezza, aggiungi: scrive ? `lvPzDaAltro(${q(a.id)})` : undefined })).join('') || '<p class="lv-pz-vuoto">Nessun articolo.</p>')
+    return intesta + (art.map((a) => riga({ codice: a.codice, descrizione: a.descrizione, estesa: a.estesa, um: a.um, prezzo: a.prezzo, np: a.origine === 'np', sic: a.sicurezza, aggiungi: scrive ? `lvPzDaAltro(${q(a.id)})` : undefined, trascina: `alta:${a.id}`, aperte: p.estese })).join('') || '<p class="lv-pz-vuoto">Nessun articolo.</p>')
   }
   const art = new Map((src?.articoli || []).map((a) => [a.id, a]))
   const tutte = (src?.voci || []).map((v, i) => ({ v, n: i + 1, a: art.get(v.articolo) })).filter((x) => x.a)
@@ -180,6 +196,7 @@ function schedaAltro(r: Revisione | null, p: Pannello, o: OpzioniPannello): stri
     codice: `${x.n}. ${x.a!.codice}`, descrizione: `${x.a!.descrizione}${x.v.categoria ? ` — ${x.v.categoria}` : ''}${x.v.misure.length ? ` (${x.v.misure.length} rig${x.v.misure.length === 1 ? 'a' : 'he'} di misura)` : ''}`,
     estesa: x.a!.estesa, um: `${fmt(quantitaVoce(x.v))} ${x.a!.um}`, prezzo: x.a!.prezzo, np: x.a!.origine === 'np', sic: x.a!.sicurezza,
     aggiungi: scrive ? `lvPzVoceDaAltro(${q(x.v.id)})` : undefined,
+    trascina: `altv:${x.v.id}`, aperte: p.estese,
   })).join('')
   return `${intesta}
     ${scrive && vis.length ? `<div class="lv-pz-piede"><button class="ehb-btn ehb-btn--sm ehb-btn--accent-soft" onclick="lvPzVociDaAltro()" title="Tutte le voci elencate qui (quelle della ricerca, se c'è), con le misure, in fondo alla revisione aperta">＋ ${vis.length === tutte.length ? 'Tutte le' : 'Le'} ${vis.length} voc${vis.length === 1 ? 'e' : 'i'}</button>

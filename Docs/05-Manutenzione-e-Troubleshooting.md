@@ -130,7 +130,7 @@ Avviso (non blocco) per app non firmate scaricate.
 1. **Esegui comunque:** clicca *Ulteriori informazioni → Esegui comunque*.
 2. **Sblocca il file** prima di aprirlo (PowerShell, nella cartella dell'`.exe`):
    ```powershell
-   Unblock-File ".\Quadra Setup 1.2.0.exe"
+   Unblock-File ".\Quadra.Setup.1.2.0.exe"
    ```
 3. **Build locale** sul terminale Windows (doc 03 §3A): nessun avviso.
 

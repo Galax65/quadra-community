@@ -267,23 +267,6 @@ export function lvVoceSposta(voceId: string, delta: number): void {
   const primaDi = delta < 0 ? r.voci[j].id : (r.voci[j + 1]?.id ?? null)
   aggiorna((l) => spostaVoce(l, r.id, voceId, primaDi))
 }
-export let _trascinata = ''
-export function lvDragVoce(ev: DragEvent, voceId: string): void { _trascinata = voceId; ev.dataTransfer?.setData('text/plain', voceId); if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move'; (ev.currentTarget as HTMLElement).classList.add('is-trascinata') }
-export function lvDragSopra(ev: DragEvent): void { if (_trascinata) { ev.preventDefault(); if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move' } }
-export function lvDragFine(ev: DragEvent): void { (ev.currentTarget as HTMLElement).classList.remove('is-trascinata'); _trascinata = '' }
-export function lvDropVoce(ev: DragEvent, sopra: string): void {
-  ev.preventDefault()
-  const r = rev(); const id = _trascinata; _trascinata = ''
-  if (!r || !id || id === sopra) return
-  // sopra la metà alta della riga: prima; sotto: dopo
-  const box = (ev.currentTarget as HTMLElement).getBoundingClientRect()
-  const dopo = ev.clientY > box.top + box.height / 2
-  const k = r.voci.findIndex((v) => v.id === sopra)
-  const primaDi = dopo ? (r.voci.filter((v) => v.id !== id)[r.voci.filter((v) => v.id !== id).findIndex((v) => v.id === sopra) + 1]?.id ?? null) : sopra
-  if (k < 0) return
-  aggiorna((l) => spostaVoce(l, r.id, id, primaDi))
-}
-
 /** Invio: il campo dopo, come Tab (dall'ultimo la riga sotto, o una nuova in fondo); ⇧Invio indietro. Esc: annulla. */
 export function lvMisTasti(ev: KeyboardEvent, voceId: string, i: number, c: string): void {
   const x = misureDi(voceId); if (!x) return

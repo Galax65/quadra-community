@@ -170,7 +170,7 @@ if (existsSync(readmeRelease)) {
     ['QUADRA - COME AVVIARE', 'QUADRA COMMUNITY - COME AVVIARE'],
     ['xattr -cr /Applications/Quadra.app', 'xattr -cr "/Applications/Quadra Community.app"'],
     ['Quadra-<versione>-', 'Quadra-Community-<versione>-'],
-    ['Quadra Setup <versione>.exe', 'Quadra-Community-Setup-<versione>.exe'],
+    ['Quadra.Setup.<versione>.exe', 'Quadra-Community-Setup-<versione>.exe'],
     ['Quadra-*.AppImage', 'Quadra-Community-*.AppImage'],
     ['Application Support/Quadra', 'Application Support/Quadra Community'],
     ['%APPDATA%\\Quadra', '%APPDATA%\\Quadra Community'],

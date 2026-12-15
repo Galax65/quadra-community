@@ -6,6 +6,7 @@ const crypto = require('crypto')
 const blocco = require('./blocco')
 const inLavorazione = require('./in-lavorazione')
 const caratteri = require('./caratteri')
+const recupero = require('./recupero')
 const { execFile } = require('child_process')
 
 // ── Progetto Quadra: cartella di salvataggio ricordata (scelta la prima volta) ──
@@ -182,9 +183,11 @@ app.on('will-quit', () => {
 
 /* LA COPIA DI RECUPERO: il lavoro non ancora salvato, scritto ogni minuto
    dall'hub nella cartella dati di Quadra. Il «Salva» la cancella; al riavvio,
-   se c'è, l'hub chiede se ripristinarla. */
-const fileRecupero = () => path.join(app.getPath('userData'), 'recupero.quadra')
-ipcMain.handle('ehub:recupero', async (_e, { azione, content }) => {
+   se c'è, l'hub chiede se ripristinarla. Una per finestra (recupero.js): ogni
+   finestra ha il suo posto e scrive, legge e cancella solo la sua copia. */
+const postiFinestre = new Map() // webContents id → posto della finestra
+ipcMain.handle('ehub:recupero', async (e, { azione, content }) => {
+  const fileRecupero = () => recupero.fileCopia(app.getPath('userData'), postiFinestre.get(e.sender.id) || 1)
   try {
     if (azione === 'scrivi') { scriviSicuro(fileRecupero(), String(content)); return { ok: true } }
     if (azione === 'leggi') return fs.existsSync(fileRecupero()) ? { content: fs.readFileSync(fileRecupero(), 'utf8') } : {}
@@ -647,6 +650,7 @@ function buildMenu() {
     label: 'File',
     submenu: [
       { label: 'Nuova finestra', accelerator: 'CmdOrCtrl+Shift+N', click: () => createWindow() },
+      { label: 'Affianca le finestre', accelerator: 'CmdOrCtrl+Alt+A', click: () => affiancaFinestre() },
       { type: 'separator' },
       { role: 'close', label: 'Chiudi finestra' },
     ],
@@ -699,12 +703,37 @@ function buildMenu() {
       submenu: [
         { role: 'minimize', label: 'Riduci a icona' },
         { role: 'zoom', label: 'Ingrandisci' },
+        { label: 'Affianca le finestre', click: () => affiancaFinestre() },
         { role: 'front', label: 'Porta tutte in primo piano' }
       ]
     }] : [])
   ]
 
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}
+
+/* Le finestre di Quadra una accanto all'altra, come «Affianca verticalmente» di
+   PriMus: colonne uguali sullo schermo della finestra in uso, quella in uso a
+   sinistra. Due computi a metà schermo stanno sotto la larghezza minima di una
+   finestra sola: per queste la minima scende alla colonna. */
+function affiancaFinestre() {
+  const attiva = BrowserWindow.getFocusedWindow()
+  // le finestre nascoste (quella che fa i PDF) non contano
+  const tutte = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.isVisible())
+  // con una finestra sola si apre la seconda, e si affiancano
+  if (tutte.length === 1) { const nuova = createWindow({ affiancata: true }); if (nuova && !tutte.includes(nuova)) tutte.push(nuova) }
+  if (tutte.length < 2) return
+  const fuori = tutte.find((w) => w.isFullScreen())
+  if (fuori) { fuori.once('leave-full-screen', () => setTimeout(affiancaFinestre, 100)); fuori.setFullScreen(false); return }
+  const ordine = attiva && tutte.includes(attiva) ? [attiva, ...tutte.filter((w) => w !== attiva)] : tutte
+  const area = screen.getDisplayMatching((attiva || ordine[0]).getBounds()).workArea
+  const larga = Math.floor(area.width / ordine.length)
+  ordine.forEach((w, i) => {
+    if (w.isMinimized()) w.restore()
+    if (w.isMaximized()) w.unmaximize()
+    w.setMinimumSize(Math.min(1024, larga), 600)
+    w.setBounds({ x: area.x + i * larga, y: area.y, width: i === ordine.length - 1 ? area.width - i * larga : larga, height: area.height })
+  })
 }
 
 // ── Dimensione e posizione della finestra: si ricordano all'uscita ──────────
@@ -739,8 +768,10 @@ function salvaFinestra(win) {
   } catch (e) { /* non bloccare l'uscita */ }
 }
 
-function createWindow() {
+function createWindow(o = {}) {
   const ricordata = leggiFinestra()
+  // il posto della sua copia di recupero: quello dato (al riavvio, per una copia rimasta) o il primo libero
+  const posto = o.posto || recupero.postoLibero(postiFinestre.values())
   // La seconda finestra non si sovrappone alla prima: si sposta di un filo, così
   // si affiancano subito senza doverle inseguire.
   const aperte = BrowserWindow.getAllWindows().length
@@ -770,8 +801,9 @@ function createWindow() {
     }
   })
 
-  if (ricordata && ricordata.massimizzata) win.maximize()
-  if (ricordata && ricordata.schermoIntero) win.setFullScreen(true)
+  // una finestra che nasce per stare affiancata non si allarga a tutto schermo
+  if (ricordata && ricordata.massimizzata && !o.affiancata) win.maximize()
+  if (ricordata && ricordata.schermoIntero && !o.affiancata) win.setFullScreen(true)
   // si salva quando la si sposta o ridimensiona (con calma) e comunque alla chiusura
   let timer = null
   const salvaDopo = () => { clearTimeout(timer); timer = setTimeout(() => salvaFinestra(win), 800) }
@@ -818,6 +850,10 @@ function createWindow() {
       .catch(() => { chiusuraConfermata = true; win.destroy() })
   })
 
+  const idContenuti = win.webContents.id
+  postiFinestre.set(idContenuti, posto)
+  win.on('closed', () => postiFinestre.delete(idContenuti))
+
   win.loadFile('Quadra.html')
 
   // Apri i link esterni nel browser di sistema, non in una finestra Electron.
@@ -828,6 +864,7 @@ function createWindow() {
     }
     return { action: 'allow' }
   })
+  return win
 }
 
 /* Una sola istanza: il secondo doppio clic (Windows, Linux) non apre un altro
@@ -848,6 +885,11 @@ app.whenReady().then(() => {
   if (!primaIstanza) return
   buildMenu()
   createWindow()
+  // le copie di recupero delle altre finestre (un crash con più finestre aperte):
+  // una finestra per ognuna, al suo posto, e ognuna chiede se ripristinare la sua
+  const altre = recupero.postiConCopia(app.getPath('userData')).filter((n) => n > 1)
+  for (const n of altre) createWindow({ posto: n, affiancata: true })
+  if (altre.length) affiancaFinestre()
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

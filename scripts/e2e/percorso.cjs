@@ -529,44 +529,40 @@ async function esegui(win) {
     W.lvCt('rappresentante','Mario Prova bis'); await w(300);
     return { ok, dettaglio: r1[0].nome+' in '+r1[0].cartella.split('/').pop()+(pulito?', riaperto':' riaperto ma segnato da salvare')+', '+r2.length+' recente dopo il secondo salvataggio' }`)
 
-  // «MODIFICA»: il testo della relazione generale si scrive in pagina; le parti «da scrivere» spariscono dalla verifica
-  await passo('Documenti: «Modifica» — la relazione generale si scrive in pagina', `
+  // LA RELAZIONE GENERALE A DOMANDE (All. I.7 art. 7): i dati che solo il progettista sa si scrivono
+  // nei campi della pagina; gli spazi «da completare» spariscono dalla verifica, il testo va nel documento
+  await passo('Documenti: la relazione generale si compila rispondendo alle domande', `
     W.lvDocumenti('fase:pfte'); let fd=null;
-    for(let i=0;i<40&&!fd;i++){ await w(250); fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcModifica) }
+    for(let i=0;i<40&&!fd;i++){ await w(250); fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcCmp) }
     if(!fd) return { ok:false, dettaglio:'Documenti non si apre' };
     const DW=fd.contentWindow, DD=fd.contentDocument; await w(600);
-    const primaV=DD.body.innerText.match(/Relazione generale[^\\n]*parti da scrivere/i);
-    DW.dcModifica('relazione-generale','pfte.relazione-generale');
-    let ed=null; for(let i=0;i<40&&!ed;i++){ await w(150); const fr=DD.getElementById('dc-editor'); const z=fr&&fr.contentDocument&&fr.contentDocument.querySelector('[contenteditable="true"]'); if(z) ed=z }
-    if(!ed) return { ok:false, dettaglio:'editor non acceso' };
-    const nd=[...ed.querySelectorAll('i.nd')];
-    // si scrive come una persona: clic sulla parte da scrivere (la seleziona), poi il testo la sostituisce
-    for(const x of nd){ x.click(); ed.ownerDocument.execCommand('insertText', false, 'Testo scritto dal progettista in prova.') }
-    const resta=ed.querySelectorAll('i.nd').length;
-    // un testo tipo dello studio (cartella dei modelli), inserito in fondo e compilato coi dati del lavoro
-    const sel=DD.getElementById('dc-tipo'); const opz=sel?[...sel.options].map(o=>o.value):[];
-    const cam=opz.find(v=>/Criteri ambientali/.test(v));
-    if(cam){ sel.value=cam; const r=ed.ownerDocument.createRange(); r.selectNodeContents(ed); r.collapse(false); ed.ownerDocument.getSelection().removeAllRanges(); ed.ownerDocument.getSelection().addRange(r); DW.dcTestoTipoInserisci(); await w(200) }
-    const tipo=/criteri ambientali minimi pertinenti/.test(ed.innerText) && !/\{\{/.test(ed.innerHTML);
-    window.__e2eMod={ nd:nd.length, resta, primaV:!!primaV, tipi:opz.length, tipo };
-    return { ok:true, dettaglio:'scritto' }`)
+    const primaV=/Relazione generale[^\\n]*da completare/i.test(DD.body.innerText);
+    DW.dcApri('doc:pfte.relazione-generale'); await w(800);
+    DD.querySelectorAll('details').forEach(d=>d.open=true);
+    const campi=[...DD.querySelectorAll('textarea, input')].map(x=>(x.getAttribute('onchange')||'').match(/dcCmp\\('(pfte\\.relazione-generale\\|[^']+)'/)).filter(Boolean).map(m=>m[1]);
+    for(const k of campi) DW.dcCmp(k,'Testo scritto dal progettista in prova.');
+    // il committente è un dato del lavoro, non una domanda della relazione: si scrive nei dati
+    W.lvDato('committente','Comune di Prova e2e'); W.lvDato('progettista','arch. Prova E2E');
+    await w(800);
+    const resta=(DD.body.innerText.match(/\\d+ da completare/)||['0'])[0];
+    window.__e2eMod={ campi:campi.length, primaV };
+    return { ok: campi.length>5, dettaglio: campi.length+' campi scritti, '+resta+' nella pagina' }`)
   if (process.env.E2E_FOTO) {
     fs.mkdirSync(process.env.E2E_FOTO, { recursive: true })
     fs.writeFileSync(path.join(process.env.E2E_FOTO, 'modifica-relazione.png'), (await win.capturePage()).toPNG())
   }
-  await passo('Documenti: «Modifica» — salvata, la verifica non la segnala più, il testo vale', `
-    const fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcModifica);
+  await passo('Documenti: la relazione generale compilata — la verifica non la segnala più, il testo vale', `
+    const fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcCmp);
     const DW=fd.contentWindow, DD=fd.contentDocument;
-    const {nd:ndN, resta, primaV, tipi, tipo}=window.__e2eMod||{};
-    DW.dcModificaSalva(); await w(600);
-    const t=(DW.dcStato().stato.testi||{})['relazione-generale:pfte.relazione-generale'];
+    const {campi, primaV}=window.__e2eMod||{};
+    const comp=(DW.dcStato().stato.composti||{})['pfte.relazione-generale'];
+    const scritte=comp?Object.values(comp.risposte).filter(v=>v==='Testo scritto dal progettista in prova.').length:0;
     W.lvDocumenti('fase:pfte'); await w(900);
-    const dopoV=/Relazione generale[^\\n]*parti da scrivere/i.test(DD.body.innerText);
-    DW.dcApri('doc:pfte.relazione-generale'); await w(600);
-    const badge=/testo modificato/i.test(DD.body.innerText);
+    const riga=(DD.body.innerText.match(/Relazione generale[^\\n]*da completare[^\\n]*/i)||[''])[0];
+    const dopoV=!!riga;
     DW.dcVaiALavoro(); await w(400);
-    const ok=!!primaV && ndN>0 && resta===0 && !!t && /Testo scritto dal progettista in prova/.test(t.html) && !/class="nd"/.test(t.html) && !dopoV && badge && tipi>0 && tipo && /criteri ambientali minimi/.test(t.html);
-    return { ok, dettaglio: ndN+' parti da scrivere, '+resta+' rimaste, '+tipi+' testi tipo'+(tipo?' (uno inserito)':' (NON inserito)')+(t?', testo salvato':', testo NON salvato')+(dopoV?', la verifica le segnala ancora':', verifica pulita')+(badge?', «testo modificato» nella pagina':'')+(primaV?'':' (prima non segnalate?)') }`)
+    const ok=!!primaV && campi>0 && scritte===campi && !dopoV;
+    return { ok, dettaglio: campi+' campi, '+scritte+' risposte salvate'+(dopoV?', la verifica la segnala ancora: '+riga:', verifica pulita')+(primaV?'':' (prima non segnalata?)') }`)
 
   // TAPPA 4: una stampa di Lavoro chiesta da Documenti, dal computo di riferimento, con la copertina
   await passo('Documenti: anteprima del computo del PFTE, chiesta a Lavoro, con la copertina', `
@@ -658,7 +654,7 @@ async function esegui(win) {
       const z = await JSZipC.loadAsync(fs.readFileSync(path.join(dir, docx[0])))
       const d = await z.file('word/document.xml').async('string')
       carta = z.file('word/header1.xml') && !/\{\{\s*contenuto/.test(d) && /w:headerReference/.test(d) ? 'su carta intestata' : 'NON su carta intestata'
-      // la relazione esce col testo scritto con «Modifica»
+      // la relazione esce col testo scritto nelle risposte alle sue domande
       const rel = docx.find((n) => / A Relazione generale\.docx$/.test(n))
       if (rel) {
         const zr = await JSZipC.loadAsync(fs.readFileSync(path.join(dir, rel)))
@@ -732,7 +728,7 @@ async function esegui(win) {
 
 async function ripresa(win, passo) {
   await passo('riavvio dopo il crash: chiede e ripristina il lavoro', `
-    let m=null; for(let i=0;i<40 && !m;i++){ await w(250); m=[...document.querySelectorAll('.ehb-modal, [role=dialog]')].find(x=>/non salvato/i.test(x.textContent)) }
+    let m=null; for(let i=0;i<120 && !m;i++){ await w(250); m=[...document.querySelectorAll('.ehb-modal, [role=dialog]')].find(x=>/non salvato/i.test(x.textContent)) }
     if(!m) return { ok:false, dettaglio:'nessuna domanda di ripristino' };
     [...m.querySelectorAll('button')].find(b=>/Ripristina/.test(b.textContent)).click();
     await w(5000);

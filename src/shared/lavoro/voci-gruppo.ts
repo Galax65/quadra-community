@@ -137,6 +137,35 @@ export function copiaVoci(l: Lavoro, revId: string, ids: string[], da = '', o: {
   return { tipo: 'quadra/voci', v: 1, da, voci, ...(Object.keys(wbsNodi).length ? { wbsNodi } : {}), ...(prezzari.length ? { prezzari: copia(prezzari) } : {}), ...(struttura ? { struttura: copia(struttura) } : {}) }
 }
 
+/** Voci trascinate (trascina.ts di Lavoro); nuova: è un articolo, la voce nasce con una riga di misura vuota. */
+export interface VociTrascinate extends AppuntiVoci { nuova?: boolean }
+
+/** Un articolo (del pannello prezzi) come voce da trascinare: nasce con una riga di misura vuota. */
+export function appuntiDaArticolo(a: Omit<Articolo, 'id'>, da: string, prezzario?: Prezzario): VociTrascinate {
+  return {
+    tipo: 'quadra/voci', v: 1, da, nuova: true,
+    voci: [{ idOrig: 'nuova', articolo: copia(a), voce: { misure: [{ descrizione: '', quantita: 0 }] } }],
+    ...(prezzario ? { prezzari: [copia(prezzario)] } : {}),
+  }
+}
+
+/** La riga su cui si lascia una voce trascinata: una voce (la sua testa o una sua misura), o la testata di un ramo. */
+export interface RigaDiArrivo { voce?: string; testa: boolean; metaAlta: boolean; primaDelRamo?: string }
+
+/**
+ * Dove cade una voce trascinata, come «prima di» (null: in fondo): prima della voce
+ * sotto il puntatore (metà alta della sua riga), dopo (metà bassa, o una sua riga di
+ * misura), prima della prima voce di un ramo (sulla sua testata), in fondo (fuori dalle righe).
+ */
+export function posizioneDiArrivo(r: Revisione, riga: RigaDiArrivo | null): string | null {
+  if (!riga) return null
+  if (riga.primaDelRamo) return riga.primaDelRamo
+  if (!riga.voce) return null
+  if (riga.testa && riga.metaAlta) return riga.voce
+  const i = r.voci.findIndex((v) => v.id === riga.voce)
+  return i < 0 ? null : r.voci[i + 1]?.id ?? null
+}
+
 /**
  * Incolla voci copiate in una revisione aperta (computo o perizia), dopo una
  * voce data o in fondo. Gli articoli si abbinano all'elenco che c'è, per codice
@@ -146,7 +175,7 @@ export function copiaVoci(l: Lavoro, revId: string, ids: string[], da = '', o: {
  * come sono; un «vedi voce» resta legato solo se è stata copiata anche la voce
  * richiamata (altrimenti la misura tiene il suo numero, senza il richiamo).
  */
-export function incollaVoci(l: Lavoro, revId: string, app: AppuntiVoci, o: { dopo?: string | null } = {}): { lavoro: Lavoro; ids: string[]; articoliNuovi: number; articoliRiusati: number } {
+export function incollaVoci(l: Lavoro, revId: string, app: AppuntiVoci, o: { dopo?: string | null; primaDi?: string | null } = {}): { lavoro: Lavoro; ids: string[]; articoliNuovi: number; articoliRiusati: number } {
   const ids: string[] = []
   let articoliNuovi = 0, articoliRiusati = 0
   const analisi = new Set((l.analisi || []).map((a) => a.id))
@@ -182,8 +211,10 @@ export function incollaVoci(l: Lavoro, revId: string, app: AppuntiVoci, o: { dop
       nuove.push({ ...copia(x.voce), id, articolo: artId, misure })
       ids.push(id)
     }
-    const i = o.dopo ? r.voci.findIndex((v) => v.id === o.dopo) : -1
-    const voci = i < 0 ? [...r.voci, ...nuove] : [...r.voci.slice(0, i + 1), ...nuove, ...r.voci.slice(i + 1)]
+    // dopo una voce data, o prima (trascinando: dove si lascia), o in fondo
+    const p = o.primaDi ? r.voci.findIndex((v) => v.id === o.primaDi) : -1
+    const i = p >= 0 ? p - 1 : o.dopo ? r.voci.findIndex((v) => v.id === o.dopo) : -1
+    const voci = p < 0 && i < 0 ? [...r.voci, ...nuove] : [...r.voci.slice(0, i + 1), ...nuove, ...r.voci.slice(i + 1)]
     // le descrizioni dei nodi WBS che qui mancano
     const st = strutturaDi(r)
     const mancanti = Object.entries(app.wbsNodi || {}).filter(([k]) => !st.wbsNodi[k])

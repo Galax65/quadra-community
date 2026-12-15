@@ -183,7 +183,7 @@ jobs:
           # Due accortezze, entrambe necessarie perché il file venga consumato da
           # `shasum -c` / `sha256sum -c` su macOS e Linux:
           #  1. nomi normalizzati come nel job macOS — GitHub pubblica
-          #     "Quadra Setup 1.0.2.exe" come "Open.E.Hub.Setup.1.0.2.exe";
+          #     "Quadra Setup 1.0.2.exe" come "Quadra.Setup.1.0.2.exe";
           #  2. fine riga LF. `Set-Content` scriverebbe CRLF, e il \r finirebbe
           #     DENTRO il nome del file cercato: "impossibile aprire" su ogni riga.
           $lines = Get-ChildItem dist/*.exe | ForEach-Object {

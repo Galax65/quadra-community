@@ -36,6 +36,28 @@ describe('le tre schede, sempre le stesse', () => {
     expect(h).toContain('ondblclick=')
   })
 
+  it('le righe si trascinano nel computo (anche a revisione chiusa: verso un\'altra finestra)', () => {
+    const { l, id } = lavoro()
+    const r = revisione(l, id)
+    expect(pannelloPrezziHtml(r, pan())).toContain(`draggable="true" data-pz-trascina="prog:${r.articoli[0].id}"`)
+    expect(pannelloPrezziHtml(revisione(chiudi(l, id, D), id), pan())).toContain('data-pz-trascina="prog:')
+  })
+
+  it('▸ apre la descrizione per intero, con l\'estesa se dice di più', () => {
+    let { l, id } = lavoro()
+    const estesa = 'Scavo di sbancamento in terreno di qualsiasi natura e consistenza, compreso il carico sul mezzo'
+    const x = aggiungiArticolo(l, id, { codice: 'A.02', descrizione: 'Scavo di sbancamento', estesa, um: 'm3', prezzo: 8, origine: 'prezzario' }); l = x.lavoro
+    const r = revisione(l, id)
+    const chiusa = pannelloPrezziHtml(r, pan())
+    expect(chiusa).toContain('lvPzEstesa(this)')
+    expect(chiusa).not.toContain('lv-pz-estesa')
+    // la riga corta e senza estesa non ha nulla da aprire
+    expect(chiusa.split('data-codice="NP.01"')[1].split('class="lv-pz-riga')[0]).not.toContain('lvPzEstesa')
+    const aperta = pannelloPrezziHtml(r, pan({ estese: new Set(['A.02|Scavo di sbancamento']) }))
+    expect(aperta).toContain('lv-pz-riga is-prendibile is-aperta')
+    expect(aperta).toContain(`<div class="lv-pz-estesa">${estesa}</div>`)
+  })
+
   it('a revisione chiusa si consulta e basta', () => {
     const { l, id } = lavoro()
     const h = pannelloPrezziHtml(revisione(chiudi(l, id, D), id), pan())

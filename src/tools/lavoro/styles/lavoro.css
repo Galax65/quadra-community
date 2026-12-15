@@ -153,6 +153,10 @@ tr.lv-voce:hover .lv-voce-az, tr.lv-voce:focus-within .lv-voce-az { visibility: 
 .lv-pz-usi { font-family: var(--mono); font-size: var(--fs-2xs, 10px); color: var(--muted); }
 .lv-pz-cmd { flex: none; padding: 1px 7px; min-width: 0; font-size: var(--fs-xs); }
 .lv-pz-desc { margin-top: 2px; font-size: var(--fs-xs); color: var(--text2, var(--text)); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lv-pz-riga.is-aperta .lv-pz-desc { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
+.lv-pz-estesa { margin-top: 4px; font-size: var(--fs-xs); color: var(--muted); line-height: 1.35; white-space: pre-line; }
+.lv-pz-piega { padding: 0 3px 0 0; }
+.lv-pz-riga[draggable="true"] { cursor: grab; }
 .lv-pz-tag { font-family: var(--sans); font-size: 9px; font-weight: 700; padding: 0 3px; border: 1px solid currentColor; border-radius: 3px; color: var(--warn, var(--accent)); }
 .lv-pz-tag.is-sic { color: var(--muted); }
 
@@ -216,6 +220,10 @@ tr.lv-voce:hover .lv-voce-az, tr.lv-voce:focus-within .lv-voce-az { visibility: 
 
 /* Trascinare una voce per cambiarne l'ordine. */
 .ehb-gr > tbody > tr.lv-voce.is-trascinata > td { opacity: .45; }
+/* dove cade una voce trascinata (trascina.ts): una linea sopra o sotto la riga, o tutta la griglia (in fondo) */
+.ehb-gr > tbody > tr.lv-cade-prima > td { box-shadow: inset 0 2px 0 var(--accent); }
+.ehb-gr > tbody > tr.lv-cade-dopo > td { box-shadow: inset 0 -2px 0 var(--accent); }
+.lv-body.lv-cade-fondo { outline: 2px dashed var(--accent); outline-offset: -4px; }
 
 /* La struttura: rami con il loro livello. */
 .lv-str td:first-child input { font-weight: 600; }

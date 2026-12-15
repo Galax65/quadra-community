@@ -1,10 +1,69 @@
 # 08 — Studio: computo dal modello (Archicad e IFC)
 
-> Stato: **studio preliminare**, niente codice. Il computo dal modello è
-> previsto **dopo la 1.0** (vedi [ROADMAP](../ROADMAP.md), «Dopo la 1.0 —
-> modello BIM»). Questo documento prepara il lavoro: come Quadra parla con
-> Archicad, come si assegnano le voci nei due sensi, che cosa si misura, e
-> che ruolo resta all'IFC.
+> Stato: **fatto in buona parte**. Il computo dal modello è uscito con la
+> **1.0.0** (3 dicembre 2026) e si è completato nelle 1.x (correttivi, misure
+> composte, simili, visore 3D). Questo documento è nato come studio, prima del
+> codice: le sezioni 1–5 descrivono il progetto com'era stato pensato. Il
+> paragrafo qui sotto dice cosa c'è davvero e dove il codice si è scostato;
+> quello che resta è nella [ROADMAP](../ROADMAP.md), «Modello BIM e computo
+> assistito».
+
+## Com'è oggi
+
+Il codice è in `src/shared/bim/` (modulo puro: `modello.ts` per elementi,
+strati, metodi di misura e regole; `ifc.ts` e `archicad.ts` per le due fonti;
+`visore.ts` per colori e clic della vista 3D) e in `src/tools/lavoro/`
+(`bim-pagina.ts`, `comandi-bim.ts`, `visore-bim.ts`). La pagina è «Modello
+BIM», sotto Computo.
+
+**Fatto**
+
+- **Un modello solo, due fonti**: un file IFC (da qualunque programma BIM) o
+  Archicad aperto, letto dal vivo con i soli comandi ufficiali `API.*`
+  dell'interfaccia JSON (ponte `ehub:archicad` in `main.js`). Da lì in poi
+  elementi, strati e quantità hanno gli stessi nomi.
+- **Vista per materiali e per elementi**, con filtri per stato, struttura e
+  materiale; i piani nell'ordine della proprietà espressione «Quadra / Piano
+  Ospite» (numero e nome), perché l'interfaccia JSON di Archicad 29 non dà
+  l'elenco dei piani.
+- **Assegnazione**: si spuntano elementi o materiali (anche quelli selezionati
+  in Archicad) e si assegna una voce dall'elenco prezzi; ogni elemento o strato
+  diventa una riga di misura che ricorda da dove viene (`bim` sulla riga).
+  Metodi di misura per tipo di quantità, **misure composte** («perimetro ×
+  altezza») e **correttivo** con la sua nota (100 kg di ferro per m³).
+- **⇉ Voci ai simili**: le voci di un elemento passano agli elementi della
+  stessa categoria e con lo stesso nome (`propagaAiSimili`).
+- **Stato di ogni elemento**: computato, parziale (solo alcuni strati), da
+  computare.
+- **Ritorno verso il modello**: tre proprietà «Quadra» (Assegnazioni, Voci EP,
+  Stato computo), scritte in Archicad o in una copia dell'IFC come Pset
+  «Quadra»; più «In assegnazione», per vedere con una sostituzione grafica gli
+  elementi a cui si sta assegnando. Riaprendo il modello, «Riprendi le voci dal
+  modello» («↺ Riprendi») ricrea le voci nel computo.
+- **Aggiorna il computo dal modello**: le righe legate rileggono le quantità per GUID; i
+  correttivi restano; un elemento sparito non cancella la riga, la segna con ⚠.
+- **Visore 3D** dentro Quadra (§ 5), legato agli stessi elementi.
+
+**Diverso dallo studio**
+
+- **Niente Tapir**, per scelta: in Archicad 29 l'API ufficiale non seleziona né
+  evidenzia, quindi gli elementi si vedono in Archicad con le proprietà di
+  Quadra e le sostituzioni grafiche (o «Trova e seleziona»).
+- **Le proprietà non le crea Quadra**: in Archicad 29 `CreatePropertyGroups` e
+  `CreatePropertyDefinitions` non esistono. Il gruppo «Quadra» si importa da
+  Gestione proprietà; Quadra dice quali mancano.
+- **Stati**: computato, parziale, da computare. «Escluso», «da rivedere» e
+  «doppione» del § 4 non ci sono.
+- **Si resta su Archicad 29**, non sul 30 e il suo MCP (in beta).
+
+**Non ancora fatto** (le voci aperte della ROADMAP)
+
+- **Regole e gruppi di voci per tipo** (§ 3.3): oggi si assegna a mano, più
+  «ai simili». Niente proprietà «escludi» e «voci in più» lette da Archicad.
+- **Vuoto per pieno** con soglia (§ 3.4).
+- **Confronto fra due letture del modello** con il resoconto di elementi nuovi,
+  spariti e cambiati (§ 4.1): oggi c'è solo l'aggiornamento delle righe legate.
+- **BCF** con gli elementi non computati (§ 5).
 
 ## 1. L'obiettivo
 
@@ -247,25 +306,35 @@ Da correggere nel traduttore:
    GUID nuovi, quindi elementi «nuovi» per Quadra: va scritto nella guida per
    chi modella.
 
-## 6. Tappe proposte (dopo la 1.0)
+## 6. Tappe proposte
 
-1. **Collegamento con Archicad**: Quadra si collega ad Archicad aperto, legge
-   elementi, strati e quantità, e li mostra nella pagina «Modello», senza computo.
-2. **Ritorno in Archicad**: gruppo di proprietà «Quadra», scrittura dello
-   stato, evidenziazione con Tapir, sostituzione grafica e abaco pronti.
-3. **Regole e righe di misura**: i metodi di misura (§ 2.2), una voce più un
-   filtro danno righe nel computo, con stato computato/non computato.
-4. **Gruppi di voci** per struttura composta, oggetto e zona; libreria personale.
-5. **Modello che cambia**: confronto e resoconto (§ 4.1).
-6. **IFC**: visore, stesse regole, BCF verso il programma di modellazione.
+1. ✓ **Collegamento con Archicad**: Quadra si collega ad Archicad aperto, legge
+   elementi, strati e quantità, e li mostra nella pagina «Modello BIM».
+2. ✓ in parte — **Ritorno in Archicad**: proprietà «Quadra» scritte
+   (assegnazioni, voci, stato) e «In assegnazione». Senza Tapir; gruppo di
+   proprietà, sostituzione grafica e abaco si preparano in Archicad.
+3. ✓ **Righe di misura**: metodi di misura, misure composte e correttivi; una
+   voce assegnata a mano dà righe nel computo, con lo stato dell'elemento. Le
+   regole che assegnano da sole non ci sono.
+4. ✗ **Gruppi di voci** per struttura composta, oggetto e zona; libreria
+   personale. Al loro posto, per ora, «Voci ai simili».
+5. ✓ in parte — **Modello che cambia**: «Aggiorna il computo dal modello» rilegge le
+   quantità e segna gli elementi spariti; manca il resoconto (§ 4.1).
+6. ✓ in parte — **IFC**: visore e stesse regole fatti, Pset «Quadra» in una
+   copia del file; il BCF no.
 
-## 7. Da verificare prima del codice
-- La porta e i comandi dell'interfaccia JSON in **Archicad 29**, chiamati
-  direttamente da Electron (Dedalo li usa attraverso il pacchetto Python).
-- **Tapir** per Archicad 29: versione e comandi di evidenziazione.
-- **Sostituzione grafica e abaco**: come si consegnano pronti da importare
-  (file di attributi o modello di progetto).
-- **Zone** nel modello di prova, e **GUID stabili** dopo una riesportazione.
+## 7. Le verifiche fatte prima del codice
+- **Interfaccia JSON di Archicad 29**: porta 19723, chiamata direttamente da
+  Electron con `fetch`, solo comandi ufficiali `API.*`. Lettura di elementi,
+  proprietà, strati (`GetComponentsOfElements`), classificazioni e selezione;
+  scrittura con `SetPropertyValuesOfElements` (il valore va con `type` e
+  `status`). Con un dialogo aperto in Archicad l'API risponde errore 4001.
+- **Tapir**: non usato, per scelta.
+- **Sostituzione grafica e abaco**: restano da preparare in Archicad; Quadra
+  scrive le proprietà su cui si basano.
+- **Zone**: nel modello vivo ci sono e Quadra le legge (pavimento, soffitto,
+  pareti); nell'IFC di prova no, perché il traduttore non esportava le
+  IfcSpace. **GUID stabili** dopo una riesportazione: ancora da provare.
 
 ## Fonti
 - ACCA, PriMus IFC — pagina prodotto: <https://www.accasoftware.com/en/primus-ifc>

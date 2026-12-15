@@ -1,56 +1,53 @@
 # Quadra — roadmap
 
-Dove sta andando Quadra, versione per versione. Le novità già rilasciate sono in [CHANGELOG.md](CHANGELOG.md).
+Dove sta andando Quadra. Le novità già rilasciate sono in [CHANGELOG.md](CHANGELOG.md).
 
 ## Numerazione delle versioni
 
-- **0.x.y** — sviluppo: `x` cresce con un gruppo di funzioni nuove, `y` con correzioni e piccoli ritocchi. Ogni pubblicazione su `main` alza il numero da sé.
-- **1.0.0-rc.N** — *release candidate*: nessuna funzione nuova, solo uso reale e correzioni. Si apre con `npm run release -- rc`; da lì ogni pubblicazione è la rc successiva (rc.2, rc.3…), segnata su GitHub come *pre-release*.
-- **1.0.0** — lo stesso codice dell'ultima rc, dopo un periodo d'uso senza errori su importi e stampe (`npm run release -- finale`).
-- Tutto il resto — modello BIM, computo assistito, funzioni nuove — arriva **dopo la 1.0**: prima un programma di contabilità affidabile, poi il resto.
+- Ogni pubblicazione su `main` alza da sé la versione: `Y` cresce con un gruppo di funzioni nuove, `Z` con correzioni e piccoli ritocchi.
+- `X` si alza a mano, per un passo grande: la **1.0.0** (3 dicembre 2026) è arrivata col computo dal modello BIM, la **2.0.0** (6 dicembre 2026) col programma completo (cronoprogramma, PSC, atti del DL e del CSE, quadro economico libero). Il dettaglio è in [Docs/03-Build-e-Release.md](Docs/03-Build-e-Release.md).
+- La **release candidate** prevista prima della 1.0 non c'è stata: la 1.0 è uscita senza. Le prove sul campo che dovevano precederla restano da fare (sotto): finché non sono fatte, Quadra non si dichiara stabile per un'opera vera.
 
-*La roadmap prevedeva la «0.9» come release candidate; la numerazione automatica l'ha superata (siamo alla 0.31), quindi la release candidate si chiama 1.0.0-rc.1.*
+## Fatto
 
-## Verso la 1.0
-
-### Fatto
-- **Funzioni complete**: computo con misure, categorie, WBS, lavori a corpo e oneri della sicurezza; offerte e quadro comparativo; contratto, SAL, perizie, stato finale, conto finale e CRE; stampe di progetto e di contabilità complete; lavoro privato e revisione prezzi.
+- **Computo e contabilità completi**: computo con misure, categorie, WBS, lavori a corpo e oneri della sicurezza; offerte e quadro comparativo; contratto, SAL, perizie, stato finale, conto finale e CRE; stampe di progetto e di contabilità complete; lavoro privato e contabilità semplificata.
 - **Verifica degli importi al centesimo** contro atti già prodotti e controllati (vedi la checklist in fondo). Fatta rifacendo in Quadra un lavoro pubblico già chiuso: computo, perizia di variante, due SAL con certificati, stato finale, conto finale e CRE coincidono al centesimo. Le differenze trovate sono state corrette (importi per partita del libretto, stato finale non arrotondato, ritenuta progressiva, proroghe senza data, importo offerto da contratto, giorno della consegna) e le stampe di chiusura allineate agli atti firmati. I dati di quel lavoro non sono nel repository: i test usano dati inventati.
 - **XPWE**: giro completo esportazione/rilettura senza perdite (misure con formule e detrazioni, categorie, WBS, sicurezza, lavori a corpo, nuovi prezzi, analisi, prezzi con tutti i decimali), provato su un computo reale di 125 voci; contabilità «a tutto il SAL» in lettura e scrittura.
 - **Giornale dei lavori** collegato alla contabilità; **lavori a corpo** con aliquote dei corpi d'opera.
+- **Revisione prezzi** (art. 60, All. II.2-bis) con gli indici mese per mese, le somme del QE e il SAL revisionale.
+- **Cronoprogramma dal computo**: durate da importo e incidenza della manodopera, precedenze, giorni lavorativi, uomini-giorno; fasi divisibili per sottocategoria o WBS.
+- **Quadro economico** con somme a disposizione a righe libere, percentuali e IVA per categoria.
+- **Documenti** (edizione completa): elaborati di ogni fase del lavoro pubblico e privato, PSC, fascicolo, piano di manutenzione, capitolato speciale a biblioteca, relazioni CAM e di sostenibilità, verbali del DL e atti del CSE; modelli in Word con i controlli contenuto, lavoro in più persone, «Esporta tutto» per fase.
+- **Due edizioni da un codice solo**: completa e community (computo e contabilità).
 - **Backup dei dati dello studio** su un altro computer: libreria voci con le analisi, modelli di struttura, dati dello studio (intestazione e logo) e prezzari importati, in un file che si reimporta unendo senza cancellare (*Impostazioni → Backup dati*). I lavori viaggiano nei loro file `.quadra`.
-- La prova end-to-end dell'app vera gira in automatico anche su **Windows** a ogni pubblicazione.
+- La prova end-to-end dell'app vera gira in automatico anche su **Windows** a ogni pubblicazione; il **manuale d'uso** in PDF è allegato a ogni release.
 
-### Prima della release candidate (1.0.0-rc.1)
+## Prove sul campo (da fare)
+
 - [ ] **Un'opera reale condotta interamente in Quadra**: computo → gara (lista delle lavorazioni o offerte) → contratto → almeno due SAL con certificati di pagamento → stato finale e conto finale.
 - [ ] **Raccolta di ciò che manca o rallenta il lavoro** durante quell'opera, e correzioni.
-- [ ] **Prova dell'installatore su Windows**: installazione, apertura e salvataggio dei progetti, stampe PDF.
+- [ ] **Prova dell'installatore su Windows** su un PC vero: installazione, apertura e salvataggio dei progetti, stampe PDF.
 - [ ] **Backup e ripristino provati su un secondo computer** (il backup c'è e ha la sua prova automatica: manca la prova sul campo).
 - [ ] **PDF/A**: validare le stampe con veraPDF.
 - [ ] **Documentazione allineata**: guida interna, guida utente, README e schermate uguali all'interfaccia.
 
-### 1.0.0-rc.N — release candidate
-- [ ] Nessuna funzione nuova: solo uso reale e correzione degli errori.
+## Ancora da fare
 
-### 1.0
-- [ ] Lo stesso codice dell'ultima rc, se nel periodo di prova non emergono errori su importi o stampe.
-
-## Dopo la 1.0 — modello BIM e computo assistito
-
-Dopo la 1.0 il centro dello sviluppo è il **computo dal modello** e l'**assistenza dell'AI**. Ogni passo è utile anche da solo.
-
-### Spostati dopo la 1.0 (erano previsti prima)
 - [ ] **Firma del codice** per macOS (e Windows): installazione senza passaggi manuali. Richiede l'Apple Developer Program.
 - [ ] **Libretto dei ferri.**
-- [ ] **Cronoprogramma.**
 - [ ] Versione **iPad** via web (Safari / PWA): comandi touch, uso offline. *In pausa.*
-- [ ] **Lettura IFC**: è il primo passo del modello BIM, vedi sotto.
 
-### IFC bidirezionale
-- [ ] **Lettura**: Quadra apre l'IFC (IFC4 / IFC2x3) esportato dal software di modellazione: elementi con GUID, tipo, piano, classificazione, materiali e strati, quantità e proprietà. Ogni riga di misura ricorda l'elemento da cui proviene.
-- [ ] **Assegnazione**: regole e AI propongono la voce di prezzario per elemento o materiale; il tecnico conferma.
-- [ ] **Scrittura verso il modello**: codice della voce, prezzo e stato dell'assegnazione restituiti come proprietà dedicate, per vederli e filtrarli nel software di modellazione.
-- [ ] **Confronto tra versioni del modello**: due IFC confrontati per GUID → misure aggiunte, variate, eliminate; il computo si aggiorna senza perdere le scelte manuali (voci aggiunte a mano, nuovi prezzi, categorie, scelte di gara).
+## Modello BIM e computo assistito
+
+Il centro dello sviluppo da qui in avanti è il **computo dal modello** e l'**assistenza dell'AI**. Ogni passo è utile anche da solo.
+
+### IFC e Archicad, nei due sensi
+- [x] **Lettura**: Quadra apre l'IFC (IFC4 / IFC2x3) esportato dal software di modellazione, o legge Archicad aperto: elementi con GUID, tipo, piano, classificazione, materiali e strati, quantità e proprietà. Ogni riga di misura ricorda l'elemento (e lo strato) da cui proviene; anche misure composte (perimetro × altezza) e correttivi.
+- [x] **Assegnazione a mano**: si scelgono elementi o materiali e si assegna una voce di elenco prezzi; «propaga ai simili» la dà agli elementi uguali.
+- [ ] **Assegnazione proposta**: regole e AI propongono la voce di prezzario per elemento o materiale; il tecnico conferma.
+- [x] **Scrittura verso il modello**: una copia dell'IFC con il Pset «Quadra» (codice della voce, stato dell'assegnazione) su ogni elemento; in Archicad le stesse proprietà. Da lì le assegnazioni si riprendono in un computo nuovo.
+- [x] **Aggiorna dal modello**: le righe legate rileggono le quantità per GUID; un elemento sparito non cancella la riga ma la segnala.
+- [ ] **Confronto tra versioni del modello**: due IFC confrontati per GUID → elementi aggiunti, variati, eliminati, in un elenco da rivedere, senza perdere le scelte manuali (voci aggiunte a mano, nuovi prezzi, categorie, scelte di gara).
 - [ ] Prezzari e regole di assegnazione condivisi tra computo dal modello e computo tradizionale.
 
 ### Associazione semiautomatica delle voci
@@ -60,8 +57,9 @@ Dopo la 1.0 il centro dello sviluppo è il **computo dal modello** e l'**assiste
 
 ### Computo dai disegni
 - [x] **Misure su PDF**: la tavola nel programma, la scala per pagina (rapporto o taratura su una quota nota), lunghezze, aree e conteggi disegnati a mano; ogni misura diventa una riga di misura legata alla tavola e alla sua posizione, e si aggiorna quando la misura o la scala cambiano.
+- [x] **DXF**: misure per layer — lunghezze (linee, archi, polilinee aperte), aree (polilinee chiuse e cerchi), conteggi dei blocchi; ogni misura resta legata alla tavola come quelle da PDF.
+- [ ] **DWG**.
 - [ ] **PDF vettoriali, lettura assistita**: aggancio alle linee del disegno, lettura di quote, superfici e conteggi proposte da verificare.
-- [ ] **DWG / DXF**: layer, polilinee chiuse (aree), lunghezze, blocchi (conteggi), testi.
 - [ ] **Tavole scansionate**: riconoscimento assistito, solo come proposta da verificare.
 
 ### Dati di progetto

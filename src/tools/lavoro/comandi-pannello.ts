@@ -4,7 +4,7 @@
  */
 import { leggiNumeroTesto } from '../../shared/campo-numero'
 import { leggiCampo } from '../../shared/compositore/misure-edit'
-import { type Articolo, type Lavoro, cambiaArticoloVoci, copiaVoci, aggiungiRigaAnalisi, aggiungiVoce, contratto, modificaArticolo, modificaRigaAvanzamento, modificaVoce, registraPrezzario, rigaDi, sigla, tipoDaVoce, voceDaArticolo } from '../../shared/lavoro'
+import { type AppuntiVoci, type Articolo, type Lavoro, cambiaArticoloVoci, copiaVoci, aggiungiRigaAnalisi, aggiungiVoce, contratto, modificaArticolo, modificaRigaAvanzamento, modificaVoce, registraPrezzario, rigaDi, sigla, spostaVoce, tipoDaVoce, voceDaArticolo } from '../../shared/lavoro'
 import { aggiornaRighePrezzario, fileArchivio, ricordaUltimo, salvaPrezzario, togliPrezzario, ultimoPrezzario } from '../../shared/prezzari/archivio'
 import { caricaPrezzario, cercaNelPrezzario, prezzariDisponibili } from '../../shared/prezzari/carica'
 import { articoloDaRiga } from '../../shared/prezzari/cerca-codici'
@@ -22,7 +22,7 @@ import { lvPrezziDaPrezzario } from './comandi-prezzi'
 import { campo, finestra, scelta } from './finestre'
 import { apAperta, revAperta } from './main'
 import { BLOCCO, nuovoStatoPrezzario } from './prezzario-pagina'
-import { type SchedaPrezzi, filtraPrezzario } from './prezzi'
+import { type SchedaPrezzi, chiaveEstesa, filtraPrezzario } from './prezzi'
 import { fmt } from './schermata'
 import { $, L, aggiorna, apriMisure, av, corrente, esc, impostaCorrente, impostaFuocoDopo, pubblica, pz, render, rev, revDiAv, toast, vista } from './stato'
 
@@ -118,7 +118,8 @@ async function sostituisciCon(a: string | Omit<Articolo, 'id'>, prezzario?: { id
 }
 
 /** Una voce nuova nella revisione aperta, da un articolo che viene da fuori. */
-export function prendi(a: Omit<Articolo, 'id'>, prezzario?: { id: string; nome: string; regione?: string; anno?: string }): void {
+/** primaDi (trascinando dal pannello): la voce nasce prima di quella, o in fondo con null. */
+export function prendi(a: Omit<Articolo, 'id'>, prezzario?: { id: string; nome: string; regione?: string; anno?: string }, primaDi?: string | null): void {
   if (inAssegnazioneBim()) { void assegnaArticoloBim(a, prezzario); return }
   if (bimSenzaScelta()) return
   if (inAssegnazionePdf()) { void assegnaArticoloPdf(a, prezzario); return }
@@ -149,7 +150,7 @@ export function prendi(a: Omit<Articolo, 'id'>, prezzario?: { id: string; nome: 
     voceId = v.id
     // la voce nasce con una riga di misura vuota, aperta: si misura subito
     x = modificaVoce(v.lavoro, r.id, v.id, { misure: [{ descrizione: '', quantita: 0 }] })
-    return x
+    return primaDi === undefined ? x : spostaVoce(x, r.id, v.id, primaDi)
   })
   if (ok) {
     apriMisure(voceId); impostaFuocoDopo(`mis|${voceId}|0:descrizione`); render()
@@ -157,7 +158,15 @@ export function prendi(a: Omit<Articolo, 'id'>, prezzario?: { id: string; nome: 
     requestAnimationFrame(() => document.querySelector(`[data-voce="${CSS.escape(voceId)}"]`)?.scrollIntoView({ block: 'center' }))
   }
 }
-export function lvPzVoceDaArticolo(artId: string): void {
+/** ▸ su una riga del pannello: la descrizione per intero, o di nuovo su due righe. */
+export function lvPzEstesa(b: HTMLElement): void {
+  const riga = b.closest<HTMLElement>('.lv-pz-riga'); if (!riga) return
+  const k = chiaveEstesa(riga.dataset.codice || '', riga.dataset.descrizione || '')
+  pz.estese ??= new Set()
+  if (!pz.estese.delete(k)) pz.estese.add(k)
+  render()
+}
+export function lvPzVoceDaArticolo(artId: string, primaDi?: string | null): void {
   if (inAssegnazioneBim()) { void assegnaArticoloBim(artId); return }
   if (bimSenzaScelta()) return
   if (inAssegnazionePdf()) { void assegnaArticoloPdf(artId); return }
@@ -178,7 +187,8 @@ export function lvPzVoceDaArticolo(artId: string): void {
   let voceId = ''
   const ok = aggiorna((l) => {
     const v = aggiungiVoce(l, r.id, { articolo: artId }); voceId = v.id
-    return modificaVoce(v.lavoro, r.id, v.id, { misure: [{ descrizione: '', quantita: 0 }] })
+    const x = modificaVoce(v.lavoro, r.id, v.id, { misure: [{ descrizione: '', quantita: 0 }] })
+    return primaDi === undefined ? x : spostaVoce(x, r.id, v.id, primaDi)
   })
   if (ok) { apriMisure(voceId); impostaFuocoDopo(`mis|${voceId}|0:descrizione`); render() }
 }
@@ -188,10 +198,14 @@ export async function lvPzModificaArticolo(artId: string): Promise<void> {
   const x = await finestraVoce(r, a, {}, `${a.codice || 'Articolo'} — modifica`)
   if (x) aggiorna((l) => modificaArticolo(l, r.id, artId, x.art))
 }
-export function lvPzDaPrezzario(i: number): void {
-  const x = pz.trovate[i]; if (!x) return
+export function lvPzDaPrezzario(i: number, primaDi?: string | null): void {
+  const x = articoloPrezzario(i); if (x) prendi(x.articolo, x.prezzario, primaDi)
+}
+/** Una riga trovata nel prezzario, come articolo (e il prezzario da cui viene). */
+export function articoloPrezzario(i: number): { articolo: Omit<Articolo, 'id'>; prezzario?: { id: string; nome: string; regione?: string; anno?: string } } | null {
+  const x = pz.trovate[i]; if (!x) return null
   const p = pz.prezzari.find((y) => y.id === pz.prezzario)
-  prendi(articoloDaRiga(x, pz.prezzario || undefined), p ? { id: p.id, nome: p.nome, ...(p.regione ? { regione: p.regione } : {}), ...(p.anno ? { anno: p.anno } : {}) } : undefined)
+  return { articolo: articoloDaRiga(x, pz.prezzario || undefined), ...(p ? { prezzario: { id: p.id, nome: p.nome, ...(p.regione ? { regione: p.regione } : {}), ...(p.anno ? { anno: p.anno } : {}) } } : {}) }
 }
 
 /* Un altro lavoro, aperto da file: se ne prendono gli articoli. */
@@ -244,7 +258,7 @@ export function lvPzAltroVedi(v: 'articoli' | 'voci'): void { if (pz.altro) { pz
 /** Il lavoro da cui si prende: quello aperto da file, o questo (com'è adesso). */
 const lavoroAltro = (): Lavoro | null => (pz.altro ? (pz.altro.stesso ? L : pz.altro.lavoro) : null)
 /** Una voce dell'altro lavoro, con le sue misure, nella revisione aperta. */
-export function lvPzVoceDaAltro(voceId: string): void { incollaDaAltro([voceId]) }
+export function lvPzVoceDaAltro(voceId: string, primaDi?: string | null): void { incollaDaAltro([voceId], primaDi) }
 /** Tutte le voci elencate (o quelle della ricerca): nella revisione aperta, o negli appunti. */
 export function lvPzVociDaAltro(soloCopia = false): void {
   const src = lavoroAltro()?.revisioni.find((x) => x.id === pz.altro?.rev); if (!src) return
@@ -254,20 +268,28 @@ export function lvPzVociDaAltro(soloCopia = false): void {
   if (soloCopia) { copiaAppunti(lavoroAltro()!, src, ids, pz.altro?.stesso ? undefined : pz.altro?.nome); return }
   incollaDaAltro(ids)
 }
-function incollaDaAltro(ids: string[]): void {
+function incollaDaAltro(ids: string[], primaDi?: string | null): void {
   const l = lavoroAltro(); const src = l?.revisioni.find((x) => x.id === pz.altro?.rev)
   const r = rev()
   if (!l || !src || !ids.length) return
   if (!r || r.stato !== 'aperta' || r.tipo === 'contratto') { toast('Apri un computo in lavorazione o una perizia in bozza: le voci entrano lì'); return }
   if (src.id === r.id && pz.altro?.stesso) { toast('È la revisione aperta: per ripetere una voce, «⧉ Ripeti la voce» col tasto destro'); return }
-  incollaAppunti(r, copiaVoci(l, src.id, ids, `${pz.altro?.stesso ? '' : pz.altro!.nome + ' · '}${sigla(src.numero)}`), selezionate(r).at(-1) ?? null)
+  incollaAppunti(r, copiaVoci(l, src.id, ids, `${pz.altro?.stesso ? '' : pz.altro!.nome + ' · '}${sigla(src.numero)}`), selezionate(r).at(-1) ?? null, primaDi)
 }
-export function lvPzDaAltro(artId: string): void {
-  const src = pz.altro?.lavoro.revisioni.find((x) => x.id === pz.altro!.rev)
-  const a = src?.articoli.find((x) => x.id === artId); if (!a) return
+/** Le voci dell'altro lavoro, come appunti: per trascinarle in un'altra finestra. */
+export function appuntiDaAltro(ids: string[]): AppuntiVoci | null {
+  const l = lavoroAltro(); const src = l?.revisioni.find((x) => x.id === pz.altro?.rev)
+  return l && src ? copiaVoci(l, src.id, ids, `${pz.altro?.stesso ? '' : pz.altro!.nome + ' · '}${sigla(src.numero)}`) : null
+}
+/** Un articolo dell'altro lavoro (senza id). */
+export function articoloDaAltro(artId: string): Omit<Articolo, 'id'> | null {
+  const a = lavoroAltro()?.revisioni.find((x) => x.id === pz.altro?.rev)?.articoli.find((x) => x.id === artId); if (!a) return null
   const { id: _id, ...copia } = a
   void _id
-  prendi(copia)
+  return copia
+}
+export function lvPzDaAltro(artId: string, primaDi?: string | null): void {
+  const a = articoloDaAltro(artId); if (a) prendi(a, undefined, primaDi)
 }
 
 /* Un prezzario in XPWE (elenco prezzi): entra nell'archivio del programma. */
