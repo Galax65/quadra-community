@@ -2,9 +2,11 @@ name: Release
 
 # Alla creazione di un tag vX.Y.Z (creato da scripts/release.mjs via hook
 # pre-push a ogni push su main) builda gli installer desktop per macOS,
-# Windows e Linux e li allega alla GitHub Release corrispondente. Build NON firmate:
-# macOS mostrerà l'avviso Gatekeeper "app danneggiata" (bypassabile da
-# Impostazioni → Privacy e sicurezza → "Apri comunque"), Windows l'avviso
+# Windows e Linux e li allega alla GitHub Release corrispondente. Build senza certificato:
+# su macOS l'app è firmata «ad hoc» tutta intera (package.json, build.mac.identity "-"),
+# così Gatekeeper la blocca come «sviluppatore non verificato» e la sblocca da
+# Impostazioni → Privacy e sicurezza → "Apri comunque" anche su Apple Silicon (senza firma
+# intera la dichiarava "danneggiata", senza "Apri comunque"); Windows mostra l'avviso
 # SmartScreen (bypassabile con "Ulteriori informazioni" → "Esegui comunque").
 on:
   push:

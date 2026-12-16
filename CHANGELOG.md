@@ -1,5 +1,14 @@
 # Novità di Quadra
 
+## 1.10.1 — 16 dicembre 2026
+
+**Su Mac Apple Silicon si apre con «Apri comunque»**
+
+- L'app per Mac è firmata per intero (firma «ad hoc», senza certificato Apple): sui Mac M1–M4
+  macOS non la dichiara più «danneggiata», ma la blocca come quella di uno sviluppatore non
+  verificato, e si sblocca da Impostazioni di Sistema → Privacy e sicurezza → «Apri comunque»,
+  come sui Mac Intel.
+
 ## 1.10.0 — 16 dicembre 2026
 
 **Annulla e ripeti, sicurezza voce per voce, corrispettivi e quadro economico completi**
