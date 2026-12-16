@@ -350,6 +350,8 @@
   padding: var(--sp-6);
   animation: ehb-pop .2s cubic-bezier(.2, .8, .3, 1);
 }
+.ehb-modal--largo { width: min(880px, 100%); }
+.ehb-modal--largo textarea { width: 100%; box-sizing: border-box; resize: vertical; }
 @keyframes ehb-pop { from { opacity: 0; transform: translateY(8px) scale(.98); } }
 
 /* ── Guida unica condivisa (visore F1 a capitoli) ────────────────────────── */

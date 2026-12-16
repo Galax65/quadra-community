@@ -29,7 +29,7 @@
 import { addDaysISO, isoToIt, itToISO, giorniTra } from '../date-it'
 import { importoQta } from '../importo'
 import { ordinaVoci, titoliGruppo } from '../ordine-computo'
-import { prezzoIn, quantitaVoce, strutturaDi, type Lavoro, type Revisione } from './modello'
+import { diSicurezza, prezzoVoce, quantitaVoce, strutturaDi, type Lavoro, type Revisione } from './modello'
 import { analisiDi } from './analisi'
 
 /* ── Il modello ───────────────────────────────────────────────────────── */
@@ -114,9 +114,9 @@ export function impostaCrono(l: Lavoro, c: Partial<Cronoprogramma>): Lavoro {
 
 /** Quante voci di lavorazioni e quante di sicurezza ha una revisione. */
 export function contenutoRevisione(r: Revisione): { lavorazioni: number; sicurezza: number } {
-  const sic = new Set(r.articoli.filter((a) => a.sicurezza).map((a) => a.id))
+  const art = new Map(r.articoli.map((a) => [a.id, a]))
   let s = 0
-  for (const v of r.voci) if (sic.has(v.articolo)) s++
+  for (const v of r.voci) { const a = art.get(v.articolo); if (a && diSicurezza(v, a)) s++ }
   return { lavorazioni: r.voci.length - s, sicurezza: s }
 }
 
@@ -192,7 +192,7 @@ export function gruppiComputo(r: Revisione, raggruppa: Cronoprogramma['raggruppa
   for (const id of ordinate) {
     const v = per.get(id)!; const a = art.get(v.articolo)
     // i costi della sicurezza non sono una lavorazione: vanno nel riepilogo per il PSC (psc.ts)
-    if (!a || a.sicurezza) continue
+    if (!a || diSicurezza(v, a)) continue
     const tutto = titoliGruppo(raggruppa, v.categoria, v.wbs, st.wbsNodi)
     // si scende di un livello finché il gruppo è fra quelli divisi
     let d = Math.max(1, livello)
@@ -202,7 +202,7 @@ export function gruppiComputo(r: Revisione, raggruppa: Cronoprogramma['raggruppa
     if (tutto.length > percorso.length && percorso.length) {
       const f = figli.get(chiave) ?? new Set<string>(); f.add(tutto[percorso.length]); figli.set(chiave, f)
     }
-    const importo = importoQta(quantitaVoce(v), prezzoIn(r, a), a.um)
+    const importo = importoQta(quantitaVoce(v), prezzoVoce(r, v, a), a.um)
     const g = mappa.get(chiave) ?? { chiave, titolo: percorso.at(-1) ?? chiave, livello: Math.max(1, percorso.length), sotto: 0, ...(percorso.length > Math.max(1, livello) ? { padre: percorso.slice(0, -1).join(SEP_GRUPPO) } : {}), importo: 0, mdo: 0, importoConMdo: 0 }
     g.importo += importo
     if (a.incMdo != null && a.incMdo > 0) { g.mdo += importo * a.incMdo / 100; g.importoConMdo += importo }

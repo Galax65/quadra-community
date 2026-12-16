@@ -14,7 +14,7 @@
  * è in src/shared/ui/components.css (`.dg-*`).
  */
 import { CAMPI_DATI_GENERALI, normalizzaDatiGenerali, type CampoDatiGenerali } from './dati-generali'
-import { type Lavoro, type Ruolo, DESTINAZIONI, PROFILI, RUOLI, TIPI_INTERVENTO, TITOLI_ABILITATIVI, datiContabilita, descriviIncarico, incaricoDi, interventoDi, profiloDi, titoloAbilitativoDi } from './lavoro'
+import { type Lavoro, type Ruolo, DESTINAZIONI, DESTINAZIONI_EDIFICI, PROFILI, RUOLI, TIPI_INTERVENTO, TITOLI_ABILITATIVI, datiContabilita, descriviIncarico, incaricoDi, interventoDi, profiloDi, titoloAbilitativoDi } from './lavoro'
 import type { CampoContabilitaDocumenti } from './lavoro/richieste'
 import { CAMPI_PROFILO, type CampoProfilo, type ProfiloTecnico } from './studio/profilo'
 
@@ -115,13 +115,15 @@ export function corpoDatiGenerali(l: Lavoro, cmd: ComandiDatiGenerali): string {
   const intervento = cmd.intervento ? `<section class="dg-sez dg-sez--natura">
       <h2>L'intervento</h2>
       <p class="dg-nota">Che lavoro è e per che cosa: il capitolato speciale propone gli articoli che valgono per questo intervento (quelli degli altri restano, spenti). Senza risposta li propone tutti.</p>
-      <h3>Tipo di intervento (art. 3 D.P.R. 380/2001)</h3>
+      <h3>Tipo di intervento (art. 3 D.P.R. 380/2001; per strade e reti le stesse voci, più l'adeguamento)</h3>
       <div class="dg-scelte">${TIPI_INTERVENTO.map((t) => scelta(iv.tipi.includes(t.id), cmd.intervento!.voce('interventi', t.id), esc(t.etichetta))).join('')}</div>
-      <h3>Destinazione d'uso (art. 23-ter D.P.R. 380/2001)</h3>
-      <div class="dg-scelte">${DESTINAZIONI.map((t) => scelta(iv.destinazioni.includes(t.id), cmd.intervento!.voce('destinazioni', t.id), esc(t.etichetta))).join('')}</div>
+      <h3>Destinazione d'uso dell'edificio (art. 23-ter D.P.R. 380/2001)</h3>
+      <div class="dg-scelte">${DESTINAZIONI.filter((t) => DESTINAZIONI_EDIFICI.includes(t.id)).map((t) => scelta(iv.destinazioni.includes(t.id), cmd.intervento!.voce('destinazioni', t.id), esc(t.etichetta))).join('')}</div>
+      <h3>Oppure l'opera, se non è un edificio</h3>
+      <div class="dg-scelte">${DESTINAZIONI.filter((t) => !DESTINAZIONI_EDIFICI.includes(t.id)).map((t) => scelta(iv.destinazioni.includes(t.id), cmd.intervento!.voce('destinazioni', t.id), esc(t.etichetta))).join('')}</div>
       <div class="dg-scelte">
         ${scelta(iv.vincolato, cmd.intervento.spunta('vincolato'), '<b>Immobile vincolato</b> (D.Lgs. 42/2004)')}
-        ${scelta(iv.inUso, cmd.intervento.spunta('inUso'), '<b>Edificio in uso</b> durante i lavori')}
+        ${scelta(iv.inUso, cmd.intervento.spunta('inUso'), '<b>Opera in uso</b> durante i lavori (edificio aperto, strada aperta al traffico)')}
       </div>
     </section>` : ''
   const riquadri = gruppi.map((g) => {

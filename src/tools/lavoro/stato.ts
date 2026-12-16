@@ -47,7 +47,9 @@ export function revDiAv(a: Avanzamento): Revisione { return revisione(L, a.legge
 /** Ogni modifica passa di qui: o riesce e si ridisegna, o si dice perché no. */
 export function aggiorna(f: (l: Lavoro) => Lavoro, messaggio?: string): boolean {
   try {
+    const prima = L
     L = f(L)
+    if (L !== prima) { _indietro.push(prima); if (_indietro.length > PASSI_ANNULLA) _indietro.shift(); _avanti.length = 0 }
     // si è lasciato un campo (Tab, clic altrove): si ridisegna DOPO che il fuoco
     // è arrivato dove va, così si ritrova quel campo e si continua a scrivere
     if (window.event?.type === 'change' && !_fuocoDopo) { _ridisegnoInAttesa = true; setTimeout(() => { if (_ridisegnoInAttesa) { _ridisegnoInAttesa = false; render() } }, 0); pubblica() }
@@ -68,7 +70,24 @@ export function impostaFuocoDopo(k: string | null): void { _fuocoDopo = k }
 /** Prende (e azzera) il campo da rimettere a fuoco. */
 export function prendiFuocoDopo(): string | null { const k = _fuocoDopo; _fuocoDopo = null; return k }
 export function annullaRidisegno(): void { _ridisegnoInAttesa = false }
-export function impostaL(x: Lavoro): void { L = x }
+/** Sostituisce il lavoro; `nuovo` (un altro file aperto) azzera anche l'annulla. */
+export function impostaL(x: Lavoro, nuovo = false): void { L = x; if (nuovo) { _indietro.length = 0; _avanti.length = 0 } }
+
+/* ── Annulla e ripeti (⌘Z, ⇧⌘Z): il lavoro com'era prima di ogni modifica ── */
+const PASSI_ANNULLA = 100
+const _indietro: Lavoro[] = []
+const _avanti: Lavoro[] = []
+/** Un passo indietro (o avanti, con `avanti`): false se non ce n'è. */
+export function annullaPasso(avanti = false): boolean {
+  const da = avanti ? _avanti : _indietro
+  const a = avanti ? _indietro : _avanti
+  const x = da.pop(); if (!x) return false
+  a.push(L); L = x
+  // la tappa aperta può non esserci più (tolta o appena creata)
+  if (corrente && !L.revisioni.some((r) => r.id === corrente) && !L.avanzamenti.some((y) => y.id === corrente)) corrente = L.revisioni.at(-1)?.id ?? null
+  render(); pubblica()
+  return true
+}
 export function impostaCorrente(x: string | null): void { corrente = x }
 
 /* render e pubblica stanno in main.ts (dipendono da tutte le pagine): li si collega all'avvio. */

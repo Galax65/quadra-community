@@ -15,7 +15,7 @@ import {
   type RigaGriglia, type RigaVoce, type Cella, type AzioniMisure,
 } from '../../shared/griglia'
 import {
-  NOME_FASE, importiRevisione, importiContratto, importiAvanzamento, prezzoIn, quantitaVoce, quantitaEseguita, rigaDi, misurata, contratto,
+  NOME_FASE, importiRevisione, importiContratto, importiAvanzamento, diSicurezza, prezzoVoce, quantitaVoce, quantitaEseguita, rigaDi, misurata, contratto,
   numeroDi, revisione, sigla, strutturaDi, vociEccedenti, totaleSotto, quotaDaSotto, importiPerizia, primoSuperato, contoFinale, vigente, offertaModificabile, ribassoArticolo, type ImportiPerizia, type Lavoro, type Revisione, type Voce, type Articolo, type Avanzamento, importoEseguito } from '../../shared/lavoro'
 import type { LavoroRecente } from '../../shared/bus'
 import { importoQta } from '../../shared/importo'
@@ -106,9 +106,9 @@ export function statoRevisione(r: Revisione): string {
 /* ── La griglia ───────────────────────────────────────────────────────── */
 
 /** Accanto a un nuovo prezzo (o a un articolo segnato): se il ribasso d'asta lo tocca. */
-function chipRibasso(c: Revisione | null, r: Revisione, a: Articolo): string[] {
-  if (!c || a.sicurezza || !(a.origine === 'np' || a.origine === 'analisi' || a.soggettoRibasso != null)) return []
-  const rib = ribassoArticolo(c, r, a)
+function chipRibasso(c: Revisione | null, r: Revisione, a: Articolo, v: Voce): string[] {
+  if (!c || diSicurezza(v, a) || !(a.origine === 'np' || a.origine === 'analisi' || a.soggettoRibasso != null)) return []
+  const rib = ribassoArticolo(c, r, a, v)
   const scelto = a.soggettoRibasso != null ? ' (scelto)' : ''
   return [rib
     ? `<span class="lv-chip" title="Il ribasso d'asta si applica a questo prezzo${scelto}">ribassato ${fmt(rib, rib % 1 ? 2 : 0)}%</span>`
@@ -127,7 +127,7 @@ function chipPerizia(v: Voce, a: Articolo, cfr: ImportiPerizia): string[] {
 /** Il sotto-computo di una voce a corpo, sotto le sue misure: lavorazioni, importi, quadratura col corpo. */
 function sottoComputoHtml(r: Revisione, v: Voce, a: Articolo, scrive: boolean): string {
   const sc = v.sottoComputo || []
-  const corpo = importoQta(quantitaVoce(v), prezzoIn(r, a), a.um)
+  const corpo = importoQta(quantitaVoce(v), prezzoVoce(r, v, a), a.um)
   const tot = totaleSotto(v)
   const cella = (i: number, k: string, val: string, extra = ''): string => scrive ? `<input value="${esc(val)}" onchange="lvSc(${q(v.id)},${i},'${k}',this.value)" ${extra}>` : esc(val)
   const nIn = (x: number | null | undefined): string => (x == null ? '' : String(x).replace('.', ','))
@@ -153,19 +153,20 @@ function rigaVoce(r: Revisione, v: Voce, a: Articolo, vista: Vista, n: number, c
       : { tipo: 'numero', testo: `${fmt(qty)} ${a.um}`.trim(), muto: !qty }
   // in perizia il prezzo di contratto è fisso: si scrive solo quello dei nuovi prezzi
   // nel contratto a prezzi unitari si scrive il prezzo OFFERTO (finché nessun SAL è emesso)
-  const offerto = r.tipo === 'contratto' && !!r.contratto?.prezziOfferti && !a.sicurezza
+  const sic = diSicurezza(v, a)
+  const offerto = r.tipo === 'contratto' && !!r.contratto?.prezziOfferti && !sic
   const prezzo: Cella = offerto && offerta
     ? { tipo: 'campo', valore: r.contratto!.prezziOfferti![a.id] != null ? fmt(r.contratto!.prezziOfferti![a.id]) : '', segnaposto: a.prezzo ? fmt(a.prezzo) : '—', isola: true, comando: `lvSetOfferto(${q(a.id)},this.value)`, titolo: "Prezzo unitario offerto dall'impresa: vuoto = vale il prezzo di progetto", id: `lv-p-${v.id}` }
     : scrive && (r.tipo !== 'perizia' || a.origine === 'np')
     ? { tipo: 'campo', valore: a.prezzo ? fmt(a.prezzo) : '', segnaposto: '—', isola: true, comando: `lvSetPrezzo(${q(a.id)},this.value)`, titolo: "Prezzo dell'articolo: vale per tutte le voci che lo usano", id: `lv-p-${v.id}` }
-    : { tipo: 'numero', testo: a.prezzo ? fmt(prezzoIn(r, a)) : '—' }
+    : { tipo: 'numero', testo: a.prezzo ? fmt(prezzoVoce(r, v, a)) : '—' }
   const meta: string[] = []
-  if (a.sicurezza) meta.push('<span class="lv-chip is-sic" title="Oneri della sicurezza: non soggetti a ribasso">sicurezza</span>')
+  if (sic) meta.push(`<span class="lv-chip is-sic" title="Oneri della sicurezza: non soggetti a ribasso${v.sicurezza != null && v.sicurezza !== !!a.sicurezza ? ' (scelto per questa voce)' : ''}">sicurezza</span>`)
   if (v.corpo) meta.push('<span class="lv-chip" title="Lavoro a corpo">a corpo</span>')
   // categoria e WBS non stanno sulla riga della voce: le dice l'intestazione del
   // gruppo, nelle viste per categoria e per WBS; nell'ordine manuale la riga resta libera
   if (cfr) meta.push(...chipPerizia(v, a, cfr))
-  if (r.tipo !== 'computo') meta.push(...chipRibasso(c, r, a))
+  if (r.tipo !== 'computo') meta.push(...chipRibasso(c, r, a, v))
   if (offerto) {
     const off = r.contratto!.prezziOfferti![a.id]
     meta.push(off != null
@@ -176,7 +177,7 @@ function rigaVoce(r: Revisione, v: Voce, a: Articolo, vista: Vista, n: number, c
   // arriva con le misure (trascina.ts ascolta gli eventi sul documento)
   const sposta = scrive && vista.ordine === 'manuale'
   const trascina = ' draggable="true"'
-  const importo: Cella = { tipo: 'numero', testo: fmt(importoQta(qty, prezzoIn(r, a), a.um)), id: `lv-i-${v.id}` }
+  const importo: Cella = { tipo: 'numero', testo: fmt(importoQta(qty, prezzoVoce(r, v, a), a.um)), id: `lv-i-${v.id}` }
   const testa: RigaVoce['celle'] = {
     codice: { tipo: 'codice', codice: a.codice, senza: '✎ libera', tono: a.origine === 'np' ? 'np' : !a.codice ? 'libera' : undefined, ...(a.origine === 'np' ? { etichetta: 'NP' } : {}) },
     designazione: {
@@ -244,7 +245,7 @@ export function grigliaRevisione(r: Revisione, vista: Vista, cfr?: ImportiPerizi
     const somma = new Map<string, { n: number; importo: number }>()
     for (const x of vis) for (const g of percorsi.get(x.voce.id)!) {
       const s = somma.get(g.chiave) ?? { n: 0, importo: 0 }
-      s.n++; s.importo += importoQta(quantitaVoce(x.voce), prezzoIn(r, x.articolo), x.articolo.um)
+      s.n++; s.importo += importoQta(quantitaVoce(x.voce), prezzoVoce(r, x.voce, x.articolo), x.articolo.um)
       somma.set(g.chiave, s)
     }
     const chiusi = vista.q.trim() ? new Set<string>() : (vista.gruppiChiusi ?? new Set<string>())
@@ -497,14 +498,14 @@ function rigaSal(a: Avanzamento, r: Revisione, v: Voce, ar: Articolo, vista: Vis
       : scrive
         ? { tipo: 'campo', valore: numIn(riga.quantita), um: ar.um, segnaposto: '—', isola: true, comando: `lvSalQta(${q(v.id)},this.value)`, titolo: "Eseguito a tutto il SAL. Per il dettaglio scrivi le misure: «＋ misura»", id: `lv-q-${v.id}` }
         : { tipo: 'numero', testo: `${fmt(eseguito)} ${ar.um}`.trim(), muto: !eseguito }
-  const prezzo = prezzoIn(r, ar)
+  const prezzo = prezzoVoce(r, v, ar)
   const importo = v.corpo ? importoQta(qtyContratto, prezzo, ar.um) * (riga.quotaPct ?? 0) / 100 : importoEseguito(riga, prezzo, ar.um)
   // la voce che supera il contratto si vede in blu
   const eccede = !v.corpo && eseguito > qtyContratto + 1e-9
   const meta = [
     `<span class="lv-chip" title="Quantità di contratto">contratto ${v.corpo ? 'a corpo' : `${fmt(qtyContratto)} ${esc(ar.um)}`}</span>`,
-    ...(ar.sicurezza ? ['<span class="lv-chip is-sic">sicurezza</span>'] : []),
-    ...chipRibasso(c, r, ar),
+    ...(diSicurezza(v, ar) ? ['<span class="lv-chip is-sic">sicurezza</span>'] : []),
+    ...chipRibasso(c, r, ar, v),
     ...(eccede ? [`<span class="lv-chip is-eccede" title="L'eseguito supera la quantità di contratto: si può contabilizzare, ma la quantità si ridetermina solo con una perizia">oltre il contratto +${fmt(eseguito - qtyContratto)} ${esc(ar.um)}</span>`] : []),
   ]
   // nel foglio (misure a vista) le voci a misura portano le loro righe e la riga SOMMANO

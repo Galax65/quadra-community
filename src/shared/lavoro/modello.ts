@@ -22,7 +22,7 @@
  * riapre ciò su cui poggia qualcosa di già chiuso.
  */
 import type { Cronoprogramma } from './cronoprogramma'
-import type { Corrispettivi } from '../corrispettivi/calcolo'
+import type { Parcella } from './parcelle'
 import { type ControlloModifica, controlliArt120 } from './limiti-modifiche'
 import type { MisurazioneRiga } from '../compositore/misurazioni'
 import { sommaMisurazioni, importoMisure } from '../compositore/misurazioni'
@@ -34,7 +34,7 @@ import type { DatiGenerali } from '../dati-generali'
 import type { DatiContabilita } from './contabilita'
 import { economiaATuttoSal, type Atti } from './atti'
 import type { AnalisiPrezzi } from '../compositore/analisi-prezzi'
-import type { QuadroEconomico } from '../quadro-economico'
+import { type QuadroEconomico, normalizzaQE } from '../quadro-economico'
 import type { Offerta } from '../offerte'
 
 export type Fase = 'PFTE' | 'definitivo' | 'esecutivo'
@@ -87,6 +87,11 @@ export interface Voce {
   wbs?: string
   /** Lavoro a corpo. */
   corpo?: boolean
+  /**
+   * Oneri della sicurezza (non soggetti a ribasso), per QUESTA voce: true o false
+   * vincono sull'articolo; assente, vale quello che dice l'articolo (diSicurezza).
+   */
+  sicurezza?: boolean
   /**
    * Per un lavoro a corpo: il SOTTO-COMPUTO, le lavorazioni in cui il corpo si
    * scompone. La quota del SAL non si stima a occhio: si ricava da quanto di
@@ -222,8 +227,12 @@ export interface Lavoro {
   bim?: ModelloBim
   /** Il cronoprogramma: le fasi dal computo, squadre, precedenze, calendario (cronoprogramma.ts). */
   cronoprogramma?: Cronoprogramma
-  /** I corrispettivi professionali (All. I.13 D.Lgs. 36/2023): opere, prestazioni, spese (qe-lavoro.ts). */
-  corrispettivi?: Corrispettivi
+  /**
+   * Le PARCELLE dei corrispettivi professionali (All. I.13 D.Lgs. 36/2023): a
+   * base di gara, aggiudicata, ricalcolate, di perizia (parcelle.ts). Il QE ne
+   * copia i totali nelle righe che li ricordano.
+   */
+  parcelle?: Parcella[]
   /**
    * Le TAVOLE PDF su cui si è misurato (shared/tavole): nome e impronta del
    * file, la scala di ogni pagina, le misure. Il PDF resta sul computer.
@@ -550,6 +559,15 @@ export function quantitaVoce(v: Pick<Voce, 'misure' | 'quantita'>): number {
   return v.misure && v.misure.length ? sommaMisurazioni(v.misure) : (v.quantita ?? 0)
 }
 
+/** La voce è oneri della sicurezza? Lo dice la voce; se tace, l'articolo. */
+export const diSicurezza = (v: Pick<Voce, 'sicurezza'> | null | undefined, a: Pick<Articolo, 'sicurezza'>): boolean => v?.sicurezza ?? !!a.sicurezza
+
+/** Il prezzo di una voce: quello offerto dell'articolo, se c'è e la voce non è sicurezza (la sicurezza non si offre). */
+export function prezzoVoce(r: Revisione, v: Pick<Voce, 'sicurezza'>, a: Articolo): number {
+  const off = r.contratto?.prezziOfferti?.[a.id]
+  return off != null && !diSicurezza(v, a) ? off : (a.prezzo ?? 0)
+}
+
 /** Il prezzo di un articolo in una revisione: con i prezzi offerti del contratto, quello offerto. */
 export function prezzoIn(r: Revisione, a: Articolo): number {
   const off = r.contratto?.prezziOfferti?.[a.id]
@@ -562,8 +580,8 @@ export function importiRevisione(r: Revisione): { lavori: number; sicurezza: num
   let lavori = 0, sicurezza = 0
   for (const v of r.voci) {
     const a = art.get(v.articolo); if (!a) continue
-    const imp = importoQta(quantitaVoce(v), prezzoIn(r, a), a.um)
-    if (a.sicurezza) sicurezza += imp; else lavori += imp
+    const imp = importoQta(quantitaVoce(v), prezzoVoce(r, v, a), a.um)
+    if (diSicurezza(v, a)) sicurezza += imp; else lavori += imp
   }
   const r2 = (n: number): number => Math.round(n * 100) / 100
   return { lavori: r2(lavori), sicurezza: r2(sicurezza), totale: r2(lavori + sicurezza) }
@@ -759,7 +777,10 @@ export function caricaVoci(l: Lavoro, revId: string, righe: { articolo: Omit<Art
       const k = chiave(x.articolo)
       let artId = x.articolo.codice.trim() ? perChiave.get(k) : undefined
       if (!artId) { artId = nuovoId('art'); articoli.push({ ...x.articolo, id: artId }); perChiave.set(k, artId) }
-      voci.push({ ...copia(x.voce), id: nuovoId('voce'), articolo: artId })
+      // stesso articolo, sicurezza diversa (una voce sì e una no): la differenza resta sulla voce
+      const art = articoli.find((y) => y.id === artId)!
+      const sic = x.voce.sicurezza ?? !!x.articolo.sicurezza
+      voci.push({ ...copia(x.voce), ...(sic !== !!art.sicurezza ? { sicurezza: sic } : {}), id: nuovoId('voce'), articolo: artId })
     }
     return { ...r, articoli, voci }
   })
@@ -890,8 +911,8 @@ function ribassoDi(l: Lavoro): number {
  *    prezzo offerto segnato «soggetto»: allora il ribasso che risulta
  *    dall'offerta.
  */
-export function ribassoArticolo(c: Revisione | null, r: Revisione, a: Articolo): number {
-  if (!c || a.sicurezza) return 0
+export function ribassoArticolo(c: Revisione | null, r: Revisione, a: Articolo, v?: Pick<Voce, 'sicurezza'>): number {
+  if (!c || diSicurezza(v, a)) return 0
   if (c.contratto?.prezziOfferti) {
     if (r.contratto?.prezziOfferti?.[a.id] != null) return 0
     return a.soggettoRibasso === true ? (ribassoRisultante(c) ?? 0) : 0
@@ -907,7 +928,7 @@ export function ribassoRisultante(c: Revisione): number | null {
   let progetto = 0, offerto = 0
   for (const v of c.voci) {
     const a = art.get(v.articolo)
-    if (!a || a.sicurezza || off[a.id] == null) continue
+    if (!a || diSicurezza(v, a) || off[a.id] == null) continue
     const q = quantitaVoce(v)
     progetto += importoQta(q, a.prezzo ?? 0, a.um)
     offerto += importoQta(q, off[a.id], a.um)
@@ -962,10 +983,10 @@ function totaliA(l: Lavoro, a: Avanzamento): { lavori: number; sicurezza: number
     if (!riga || !misurata(riga)) continue
     misurate++
     const imp = v.corpo
-      ? importoQta(quantitaVoce(v), prezzoIn(r, ar), ar.um) * (riga.quotaPct ?? 0) / 100
-      : importoEseguito(riga, prezzoIn(r, ar), ar.um)
-    if (ar.sicurezza) sicurezza += imp; else lavori += imp
-    netto += imp * (1 - ribassoArticolo(c, r, ar) / 100)
+      ? importoQta(quantitaVoce(v), prezzoVoce(r, v, ar), ar.um) * (riga.quotaPct ?? 0) / 100
+      : importoEseguito(riga, prezzoVoce(r, v, ar), ar.um)
+    if (diSicurezza(v, ar)) sicurezza += imp; else lavori += imp
+    netto += imp * (1 - ribassoArticolo(c, r, ar, v) / 100)
   }
   return { lavori: r2(lavori), sicurezza: r2(sicurezza), netto: r2(netto), misurate, voci: r.voci.length }
 }
@@ -1055,7 +1076,7 @@ export function importiContratto(r: Revisione): { baseAsta: number; sicurezza: n
   let contrattuale = 0
   for (const v of r.voci) {
     const a = art.get(v.articolo); if (!a) continue
-    contrattuale += importoQta(quantitaVoce(v), prezzoIn(r, a), a.um) * (1 - ribassoArticolo(r, r, a) / 100)
+    contrattuale += importoQta(quantitaVoce(v), prezzoVoce(r, v, a), a.um) * (1 - ribassoArticolo(r, r, a, v) / 100)
   }
   return {
     baseAsta: progetto.lavori, sicurezza: imp.sicurezza, ribassoPct: rib,
@@ -1142,8 +1163,8 @@ function nettoPerVoce(r: Revisione, c: Revisione): Map<string, { imp: number; lo
   for (const v of r.voci) {
     const a = art.get(v.articolo); if (!a) continue
     const q = quantitaVoce(v)
-    const lordo = importoQta(q, prezzoIn(r, a), a.um)
-    out.set(v.id, { imp: lordo * (1 - ribassoArticolo(c, r, a) / 100), lordo, q })
+    const lordo = importoQta(q, prezzoVoce(r, v, a), a.um)
+    out.set(v.id, { imp: lordo * (1 - ribassoArticolo(c, r, a, v) / 100), lordo, q })
   }
   return out
 }
@@ -1229,7 +1250,8 @@ export function vociEccedenti(l: Lavoro, a: Avanzamento): { voce: string; codice
 /** Il quadro economico di una revisione (un allegato: si scrive anche a revisione consegnata). */
 export function impostaQE(l: Lavoro, revId: string, qe: QuadroEconomico): Lavoro {
   revisione(l, revId)
-  return { ...l, revisioni: l.revisioni.map((x) => (x.id === revId ? { ...x, qe } : x)) }
+  // normalizzato: i codici B si rinumerano nell'ordine, i rimandi li seguono
+  return { ...l, revisioni: l.revisioni.map((x) => (x.id === revId ? { ...x, qe: normalizzaQE(qe) } : x)) }
 }
 
 /** Le offerte di gara su una revisione (un allegato: si scrivono anche a revisione consegnata). */

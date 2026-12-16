@@ -3,6 +3,7 @@
  * src/shared/lavoro/cronoprogramma.ts). Ogni campo salva da solo; i numeri si
  * leggono all'italiana (virgola) e un campo vuoto torna al valore calcolato.
  */
+import { conCopertinaHtml } from './comandi-stampe'
 import { leggiNumeroTesto } from '../../shared/campo-numero'
 import { itToISO } from '../../shared/date-it'
 import { caricaPrezzario } from '../../shared/prezzari/carica'
@@ -123,7 +124,7 @@ export function cronoHtmlPerEmissione(): string | null {
 export function lvCrStampa(): void {
   const e = cronoLavoro(L)
   if (!e) { toast('Il cronoprogramma si fa dal computo'); return }
-  stampaHtml('Cronoprogramma', cronoHTML(L, e, revisioneCrono(L), oggi()))
+  stampaHtml('Cronoprogramma', conCopertinaHtml(cronoHTML(L, e, revisioneCrono(L), oggi()), 'Cronoprogramma dei lavori', revisioneCrono(L)))
 }
 
 /* ── Il riepilogo per il PSC (psc-pagina.ts, calcolo in shared/lavoro/psc.ts) ── */

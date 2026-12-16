@@ -1,5 +1,32 @@
 # Novità di Quadra
 
+## 1.10.0 — 16 dicembre 2026
+
+**Annulla e ripeti, sicurezza voce per voce, corrispettivi e quadro economico completi**
+
+- **⌘Z / ⇧⌘Z** (Ctrl+Z / Ctrl+Y): annullano e ripetono le modifiche al lavoro, fino a 100 passi;
+  dentro un campo che stai scrivendo vale l'annulla del campo.
+- **La sicurezza è della voce**: la spunta «Oneri della sicurezza» nella scheda della voce vale per
+  quella voce sola, anche se altre usano lo stesso articolo; la spunta nell'elenco prezzi è il
+  valore di partenza per le voci nuove. Con più voci selezionate, «⛑ Sicurezza» e «Non sicurezza»
+  le cambiano insieme. Importi, ribasso, SAL, stima per il PSC, cronoprogramma, stampe e XPWE la
+  leggono dalla voce.
+- **«✕ Togli il vedi voce»** dal tasto destro sulla riga di misura: la lunghezza resta quella di
+  adesso e si scrive a mano.
+- **Analisi dei prezzi in stampa**: un documento a sé, dal menu Stampa e dalla pagina dell'elenco
+  prezzi.
+- **Copertine nuove** per le stampe di progetto: committente, oggetto, luogo, CUP e CIG, fase con
+  mese e anno, codice e titolo dell'elaborato, firma. Anche il **cronoprogramma** e le analisi
+  escono con la copertina, come documenti a sé.
+- **Dati del lavoro**: fra i tipi di intervento la manutenzione ordinaria e l'adeguamento e messa in
+  sicurezza; fra le destinazioni, oltre agli edifici, strade, piazze e percorsi, opere idrauliche e
+  reti, verde e spazi pubblici.
+- **Corrispettivi** (D.M. 17/06/2016): la parcella di ogni prestazione, in colonne per opera, con
+  l'importo scritto a mano dove serve e le prestazioni QcI.07 e QcI.08; le parcelle entrano nelle
+  somme a disposizione del quadro economico.
+- **Quadro economico**: il totale si può fissare (gli imprevisti fanno quadrare), le righe sono
+  rinumerate, una riga sola per ogni differenza, e un controllo dice se l'IVA non torna.
+
 ## 1.9.0 — 15 dicembre 2026
 
 **Due computi affiancati, come in PriMus**

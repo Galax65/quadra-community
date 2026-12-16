@@ -21,7 +21,7 @@
  */
 import { importoQta } from '../importo'
 import { costoOrarioCrono, cronoDi, cronoLavoro, revisioneCosti, revisioneCrono, type EsitoCrono } from './cronoprogramma'
-import { prezzoIn, quantitaVoce, type Lavoro, type Revisione } from './modello'
+import { diSicurezza, prezzoVoce, quantitaVoce, type Lavoro, type Revisione } from './modello'
 
 /* ── Le voci dell'Allegato XV, punto 4.1.1 ────────────────────────────── */
 
@@ -101,8 +101,8 @@ export function costiSicurezza(r: Revisione, classi: Record<string, string> = {}
   let nonSegnate = 0
   for (const v of r.voci) {
     const a = art.get(v.articolo); if (!a) continue
-    if (!a.sicurezza) { if (/sicurezza/i.test(v.categoria || '')) nonSegnate++; continue }
-    const q = quantitaVoce(v), prezzo = prezzoIn(r, a)
+    if (!diSicurezza(v, a)) { if (/sicurezza/i.test(v.categoria || '')) nonSegnate++; continue }
+    const q = quantitaVoce(v), prezzo = prezzoVoce(r, v, a)
     const x = per.get(a.id)
     if (x) { x.quantita += q; x.importo += importoQta(q, prezzo, a.um); continue }
     const proposta = classificaXV(a.descrizione, a.estesa)

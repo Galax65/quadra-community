@@ -345,8 +345,9 @@ const MODELLI_RIFATTI = {
   'Relazione CAM - modello guidato.docx': '2.16',
   'Relazione di sostenibilità - modello guidato.docx': '2.16',
   // liberi (CC BY): PSC e fascicolo riscritti, contratto sulla biblioteca, manutenzione con le parti nuove
-  'PSC - modello guidato.docx': '2.21',
-  "Fascicolo dell'opera - modello guidato.docx": '2.21',
+  // 2.31: PSC col terreno e il profilo (All. XV p. 2.1.4), fascicolo con i punti critici dell'All. XVI
+  'PSC - modello guidato.docx': '2.31',
+  "Fascicolo dell'opera - modello guidato.docx": '2.31',
   'Schema di contratto - modello guidato.docx': '2.21',
   'Piano di manutenzione - modello guidato.docx': '2.21',
 }
@@ -520,6 +521,16 @@ ipcMain.handle('ehub:documenti', async (_e, a = {}) => {
       fs.writeFileSync(tmp, Buffer.from(a.dati))
       fs.renameSync(tmp, p)
       return { percorso: p }
+    }
+    // un'emissione annullata: la sua cartella si sposta da parte, non si cancella
+    if (a.azione === 'sposta-cartella') {
+      const da = cartellaDocumenti(a.progetto, a.cartella)
+      if (!fs.existsSync(da)) return { ok: true }
+      let a2 = cartellaDocumenti(a.progetto, a.verso)
+      for (let k = 2; fs.existsSync(a2); k++) a2 = cartellaDocumenti(a.progetto, `${a.verso} ${k}`)
+      fs.mkdirSync(path.dirname(a2), { recursive: true })
+      fs.renameSync(da, a2)
+      return { percorso: a2 }
     }
     // i Word di una cartella dei documenti (le copie compilate dei modelli): nome, data, se Word li tiene aperti
     if (a.azione === 'elenca') {

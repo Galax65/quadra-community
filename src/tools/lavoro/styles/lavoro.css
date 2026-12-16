@@ -430,12 +430,52 @@ tr.lv-voce:hover .lv-voce-az, tr.lv-voce:focus-within .lv-voce-az { visibility: 
 .lv-qe__avviso { color: var(--warn); margin: 2px 0 0; }
 .lv-ct-tab tr.is-warn td { background: color-mix(in srgb, var(--warn) 8%, transparent); }
 
-/* ── Corrispettivi professionali: le prestazioni per fase ──────────────── */
+/* ── Corrispettivi professionali: sezioni una sotto l'altra, a tutta larghezza ── */
+.lv-co { display: flex; flex-direction: column; gap: var(--sp-3); }
+.lv-co__corpo { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+.lv-co__totale { font-variant-numeric: tabular-nums; color: var(--accent); margin-left: 8px; }
+.lv-co__nuova { max-width: 320px; }
+.lv-co__spazio { flex: 1 1 auto; }
+.lv-co__num { width: 140px; text-align: right; font-variant-numeric: tabular-nums; }
+.lv-co__num--corto { width: 80px; }
+.lv-co__v { font-variant-numeric: tabular-nums; text-align: right; }
+.lv-co__spunta { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); }
+.lv-co__cat > summary { cursor: pointer; font-size: var(--fs-xs); color: var(--muted); margin-top: 4px; }
+.lv-co__cat-el { display: flex; flex-direction: column; gap: 2px; padding: 4px 0 0 4px; }
+.lv-co__condizioni { margin-top: 8px; }
+.lv-co__dettaglio > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.lv-co__dettaglio[open] { display: flex; flex-direction: column; gap: var(--sp-3); }
+/* le opere: colonne a misura, la scelta dell'ID e della fonte prendono lo spazio */
+.lv-co__opere td, .lv-co__elenco td { width: auto; vertical-align: top; }
+.lv-co__opere td:nth-child(1) { width: 38%; min-width: 260px; }
+.lv-co__opere td:nth-child(2) { width: 30%; min-width: 220px; }
+.lv-co__opere td:nth-child(3) { min-width: 150px; }
+.lv-co__opere td:nth-child(4) { width: 96px; }
+.lv-co__elenco td:nth-child(1) .ehb-btn { text-align: left; justify-content: flex-start; }
+.lv-co__scaglioni > summary { cursor: pointer; font-size: var(--fs-xs); color: var(--muted); }
+.lv-co__opere select { width: 100%; }
+/* le prestazioni: una colonna per opera, la tabella scorre se le opere sono tante */
 .lv-co__fase { margin: 6px 0; }
-/* l'opera: la casella prende lo spazio libero della riga (le altre colonne sono strette) */
-.lv-co__opera { width: 100%; }
-.lv-co__opera select { width: 100%; min-width: 180px; }
 .lv-co__fase > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.lv-co__scorri { overflow-x: auto; }
+.lv-co__prest td { width: auto; vertical-align: top; }
+.lv-co__prest td:nth-child(1) { width: 24px; }
+.lv-co__prest td:nth-child(2) { width: 80px; white-space: nowrap; }
+.lv-co__prest td:nth-child(3) { min-width: 260px; }
+.lv-co__prest td:nth-child(4) { width: 96px; }
+.lv-co__prest th.lv-ct-n { white-space: nowrap; }
+.lv-co__cella { white-space: nowrap; min-width: 110px; }
+.lv-co__spunta--cella { justify-content: flex-end; width: 100%; }
+
+/* ── Quadro economico: la tabella delle somme a disposizione ─────────────── */
+.lv-qe-tab td { width: auto; vertical-align: top; }
+.lv-qe-tab td:nth-child(1) { width: 44px; font-weight: 600; padding-top: 8px; }
+.lv-qe-tab td:nth-child(2) { width: auto; min-width: 280px; }
+.lv-qe-tab td:nth-child(3) { width: 150px; }
+.lv-qe-tab td:nth-child(4) { width: 100px; }
+.lv-qe-tab td:nth-child(5) { width: 190px; }
+.lv-qe-tab td:nth-child(6) { width: 120px; padding-top: 8px; }
+.lv-qe__controlli { margin: 6px 0 0; padding-left: 18px; }
 .lv-ct-tab tr.is-ok td { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 
 /* ── Misure da PDF (tavole-pagina.ts): la barra, il visore (visore-pdf.ts, rimesso in #lv-tav-posto), l'elenco ── */

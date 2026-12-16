@@ -15,7 +15,7 @@ import { menuDaAzioni } from './main'
 import { type Vista, fmt, misureAVista, percorsoGruppo, titoloAvanzamento, vociVisibili } from './schermata'
 import { L, aggiorna, apriMisure, av, corrente, esc, impostaFuocoDopo, pz, render, rev, revDiAv, toast, vista } from './stato'
 import { scelteStruttura } from './struttura-pagina'
-import { leggiAppunti, lvIncolla, lvSelCopia, lvSelGiu, lvSelNessuna, lvSelSposta, lvSelStruttura, lvSelSu, lvSelTogli, selezionate } from './comandi-selezione'
+import { leggiAppunti, lvIncolla, lvSelCopia, lvSelGiu, lvSelNessuna, lvSelSicurezza, lvSelSposta, lvSelStruttura, lvSelSu, lvSelTogli, selezionate } from './comandi-selezione'
 
 /* ── Comandi: le voci ─────────────────────────────────────────────────── */
 
@@ -35,11 +35,17 @@ export function opzioniStruttura(voci: { valore: string; etichetta: string }[], 
   if (attuale && !voci.some((x) => x.valore === attuale)) out.push([attuale, attuale])
   return out
 }
-export async function finestraVoce(r: Revisione, a: Partial<Articolo>, v: Partial<Voce>, titolo: string): Promise<{ art: Partial<Articolo>; voce: Partial<Voce> } | null> {
+/**
+ * La scheda di una voce (o, con soloArticolo, di un articolo dell'elenco prezzi).
+ * La sicurezza è della VOCE: l'articolo dà solo il valore di partenza alle voci
+ * che non dicono niente; dall'elenco prezzi si cambia quel valore di partenza.
+ */
+export async function finestraVoce(r: Revisione, a: Partial<Articolo>, v: Partial<Voce>, titolo: string, soloArticolo = false): Promise<{ art: Partial<Articolo>; voce: Partial<Voce> } | null> {
+  const sicPrima = soloArticolo ? !!a.sicurezza : (v.sicurezza ?? !!a.sicurezza)
   const usi = a.id ? r.voci.filter((x) => x.articolo === a.id).length : 0
   // la scelta del ribasso serve ai nuovi prezzi (o a un articolo già segnato), dove c'è un contratto
   const sc = scelteStruttura(r)
-  const conRibasso = !!contratto(L) && r.tipo !== 'computo' && !a.sicurezza && (a.origine === 'np' || a.origine === 'analisi' || a.soggettoRibasso != null)
+  const conRibasso = !!contratto(L) && r.tipo !== 'computo' && !sicPrima && (a.origine === 'np' || a.origine === 'analisi' || a.soggettoRibasso != null)
   const x = await finestra(titolo, `
     <div class="lv-righe">
       ${campo('codice', 'Codice', a.codice || '', 'style="width:140px"')}
@@ -53,7 +59,7 @@ export async function finestraVoce(r: Revisione, a: Partial<Articolo>, v: Partia
       ${scelta('wbs', 'WBS', opzioniStruttura(sc.wbs, v.wbs, 'nessuna WBS'), v.wbs || '')}
     </div>
     <p class="lv-nota">Categorie e nodi WBS si scelgono dall'elenco: si creano e si ordinano nella pagina «Categorie e WBS» (sidebar, DATI DEL LAVORO).</p>
-    <div class="lv-righe">${spunta('sicurezza', 'Oneri della sicurezza (non soggetti a ribasso)', !!a.sicurezza)}${spunta('corpo', 'Lavoro a corpo', !!v.corpo)}</div>
+    <div class="lv-righe">${spunta('sicurezza', soloArticolo ? 'Oneri della sicurezza, per le voci nuove con questo articolo (ogni voce lo può cambiare)' : 'Oneri della sicurezza (non soggetti a ribasso): vale per questa voce', sicPrima)}${soloArticolo ? '' : spunta('corpo', 'Lavoro a corpo', !!v.corpo)}</div>
     ${conRibasso ? scelta('ribasso', "Ribasso d'asta", [
       ['', `come da contratto: ${regolaRibasso()}`],
       ['si', 'soggetto a ribasso'],
@@ -66,10 +72,12 @@ export async function finestraVoce(r: Revisione, a: Partial<Articolo>, v: Partia
   const prezzo = x.prezzo.trim() ? leggiNumeroTesto(x.prezzo) : null
   return {
     art: {
-      codice: x.codice.trim(), descrizione: x.descrizione.trim(), estesa: x.estesa.trim() || undefined, um: x.um.trim(), prezzo: prezzo != null && Number.isFinite(prezzo) ? prezzo : null, sicurezza: !!x.sicurezza || undefined,
+      codice: x.codice.trim(), descrizione: x.descrizione.trim(), estesa: x.estesa.trim() || undefined, um: x.um.trim(), prezzo: prezzo != null && Number.isFinite(prezzo) ? prezzo : null,
+      ...(soloArticolo ? { sicurezza: !!x.sicurezza || undefined } : {}),
       ...(conRibasso ? { soggettoRibasso: x.ribasso === 'si' ? true : x.ribasso === 'no' ? false : undefined } : {}),
     },
-    voce: { categoria: x.categoria.trim() || undefined, wbs: x.wbs.trim() || undefined, corpo: !!x.corpo || undefined },
+    // la voce scrive la sicurezza solo se è diversa da quella dell'articolo
+    voce: { categoria: x.categoria.trim() || undefined, wbs: x.wbs.trim() || undefined, corpo: !!x.corpo || undefined, sicurezza: soloArticolo || !!x.sicurezza === !!a.sicurezza ? undefined : !!x.sicurezza },
   }
 }
 
@@ -215,6 +223,12 @@ export async function lvMisVediVoce(voceId: string, i: number): Promise<void> {
   if (!v) return
   const misure = x.v.misure.map((y, j) => (j === i ? { ...y, ...(v.voce ? { vediVoce: v.voce } : {}), ...(!v.voce ? { vediVoce: undefined } : {}) } : y))
   aggiorna((l) => x.salva(l, { misure }))
+}
+/** Toglie il richiamo «vedi voce»: la riga resta, con la lunghezza che aveva. */
+export function lvMisTogliVediVoce(voceId: string, i: number): void {
+  const x = misureDi(voceId); if (!x?.v.misure[i]?.vediVoce) return
+  const misure = x.v.misure.map((y, j) => { if (j !== i) return y; const { vediVoce: _v, ...resto } = y; return resto })
+  aggiorna((l) => x.salva(l, { misure }), 'Tolto il vedi voce: la lunghezza resta quella di adesso, e ora si scrive a mano')
 }
 /** Incollare righe da Excel in un campo delle misure: diventano righe di misura. */
 export function lvMisIncolla(ev: ClipboardEvent, voceId: string, i: number): void {
@@ -407,6 +421,8 @@ export function lvMenuVoce(ev: MouseEvent, voceId: string): void {
     apriMenuContestuale(ev.clientX, ev.clientY, [
       ...(scrive ? [
         { etichetta: '⌸ Categoria e WBS…', azione: () => void lvSelStruttura() },
+        { etichetta: `⛑ Oneri della sicurezza (${sel.length} voci)`, titolo: 'Non soggette a ribasso', azione: () => lvSelSicurezza(true) },
+        { etichetta: '⛑ Non della sicurezza', titolo: 'Tornano lavori soggetti a ribasso', azione: () => lvSelSicurezza(false) },
         ...(r.tipo === 'computo' ? [{ etichetta: `⇄ Cambia articolo a ${sel.length} voci…`, titolo: 'Le voci restano con le loro misure: cambia l\'articolo a cui sono agganciate', azione: () => lvCambiaArticolo(sel) }] : []),
         ...(vista.ordine === 'manuale' ? [
           { etichetta: '↑ Su di un posto', azione: lvSelSu },
@@ -475,7 +491,8 @@ export function lvMisMenu(ev: MouseEvent, voceId: string, i: number): void {
       { etichetta: '⧉ Duplica la riga', azione: () => lvMisDuplica(voceId, i) },
       { etichetta: '↑ Sposta su', azione: () => lvMisSposta(voceId, i, -1) },
       { etichetta: '↓ Sposta giù', azione: () => lvMisSposta(voceId, i, 1) },
-      ...(!av() ? [{ etichetta: '↪ Vedi voce…', titolo: 'L1 = la quantità di un\'altra voce', azione: () => void lvMisVediVoce(voceId, i) }] : []),
+      ...(!av() ? [{ etichetta: m?.vediVoce ? '↪ Cambia la voce richiamata…' : '↪ Vedi voce…', titolo: 'L1 = la quantità di un\'altra voce', azione: () => void lvMisVediVoce(voceId, i) }] : []),
+      ...(!av() && m?.vediVoce ? [{ etichetta: '✕ Togli il vedi voce', titolo: 'La riga torna una misura normale: L1 resta quella di adesso, da scrivere', azione: () => lvMisTogliVediVoce(voceId, i) }] : []),
     ] : []),
     ...(m ? [{ etichetta: '⧉ Copia la quantità', titolo: 'Negli appunti, con la virgola', azione: () => copia(fmt(m.quantita ?? 0)) }] : []),
     ...(scrive ? ['sep' as const, { etichetta: '✕ Elimina la riga', pericolo: true, azione: () => lvMisElimina(voceId, i) }] : []),

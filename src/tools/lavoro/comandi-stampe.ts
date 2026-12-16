@@ -4,11 +4,12 @@
  */
 import { loadPdfLib } from '../../shared'
 import { oggiISO } from '../../shared/date-it'
-import { intestazioneStampa, normalizzaDatiGenerali } from '../../shared/dati-generali'
+import { normalizzaDatiGenerali } from '../../shared/dati-generali'
 import { marcaBozza, renderDocPage } from '../../shared/doc/doc'
 import { esportaEditabile, fondiAtti } from '../../shared/doc/fascicolo'
 import { applicaStileStampa } from '../../shared/doc/stile-stampa'
-import { type Avanzamento, type Revisione, analisiDi, datiContabilita, quantitaVoce, registraConsegna, sigla, strutturaDi, contabilitaXpwe, qeRevisione } from '../../shared/lavoro'
+import { fascicoloAnalisiHTML } from '../computo/engine/analisi-prezzi-report'
+import { type Avanzamento, type Revisione, analisiDi, datiContabilita, diSicurezza, quantitaVoce, registraConsegna, sigla, strutturaDi, contabilitaXpwe, qeRevisione } from '../../shared/lavoro'
 import { ordinaVoci } from '../../shared/ordine-computo'
 import { type OpzioniComputoPdf, computoPdf } from '../../shared/stampa/computo-pdf'
 import { elencoPrezziPdf, incidenzaManodoperaPdf, incidenzaSicurezzaPdf, listaLavorazioniPdf, quadroComparativoOffertePdf, quadroEconomicoPdf, stimaLavoriPdf, verbaleNuoviPrezziPdf } from '../../shared/stampa/progetto-pdf'
@@ -71,7 +72,7 @@ export function vociPerStampa(r: Revisione): VoceComputo[] {
       codice: a.codice, desc_short: a.descrizione, declaratoria: a.estesa || a.descrizione, um: a.um, prezzo: a.prezzo ?? 0,
       qty: quantitaVoce(v), ...(v.misure.length ? { misurazioni: v.misure } : {}),
       ...(v.categoria ? { categoria: v.categoria } : {}), ...(v.wbs ? { wbs: v.wbs } : {}),
-      ...(a.sicurezza ? { sicurezza: true } : {}), ...(v.corpo ? { corpo: true } : {}), ...(a.origine === 'np' || a.origine === 'analisi' ? { np: a.origine === 'np' } : {}),
+      ...(diSicurezza(v, a) ? { sicurezza: true } : {}), ...(v.corpo ? { corpo: true } : {}), ...(a.origine === 'np' || a.origine === 'analisi' ? { np: a.origine === 'np' } : {}),
       ...(a.origine === 'analisi' ? { analisiPrezzi: true } : {}), ...(a.codiceOrig ? { codiceOrig: a.codiceOrig } : {}),
       ...(a.incMdo != null ? { incMdo: a.incMdo } : {}),
     }
@@ -101,7 +102,17 @@ export const SENZA_CHIUSURA = new Set(['lista-lavorazioni', 'verbale-np-computo'
  */
 let copertinaDocumenti: string | null = null
 export const copertinaPer = (titolo: string | null): void => { copertinaDocumenti = titolo }
-export function elaboratoDi(tipo: string, titolo: string): { chiusura?: Chiusura; copertina?: Copertina } | null {
+const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre']
+/** «16/12/2026» → «dicembre 2026». */
+const meseAnno = (d: string): string => { const m = /^\d{1,2}\/(\d{1,2})\/(\d{4})$/.exec(d.trim()); return m ? `${MESI[Number(m[1]) - 1] ?? ''} ${m[2]}`.trim() : '' }
+/** La fase in copertina, come la scrive Documenti. */
+function faseCopertina(r: Revisione | null | undefined, privato: boolean): string {
+  if (!r) return 'Esecuzione dei lavori'
+  if (r.tipo !== 'computo') return r.tipo === 'perizia' ? 'Perizia di variante' : 'Esecuzione dei lavori'
+  if (privato) return 'Progetto'
+  return r.fase === 'PFTE' ? 'Progetto di fattibilità tecnico-economica' : r.fase === 'definitivo' ? 'Progetto definitivo' : 'Progetto esecutivo'
+}
+export function elaboratoDi(tipo: string, titolo: string, r?: Revisione | null): { chiusura?: Chiusura; copertina?: Copertina } | null {
   const p0 = leggiPreferenzeStampa()
   const p = copertinaDocumenti ? { ...p0, copertina: true } : p0
   if (copertinaDocumenti) titolo = copertinaDocumenti
@@ -112,8 +123,40 @@ export function elaboratoDi(tipo: string, titolo: string): { chiusura?: Chiusura
     : tipo === 'quadro-offerte' ? [{ ruolo: dg.rup ? 'Il Responsabile unico del progetto' : 'Il tecnico incaricato', nome: dg.rup || dg.progettista }]
     : [{ ruolo: 'Il Progettista', nome: dg.progettista }]
   const chiusura = p.firme && !SENZA_CHIUSURA.has(tipo) ? { luogoData, firme } : undefined
-  const copertina = p.copertina ? { titolo: titolo.toUpperCase(), ente: dg.committente, righe: intestazioneStampa(L.dati as never, data).filter((r) => !r.startsWith('Data:')), luogoData } : undefined
+  // il codice dell'elaborato («C — Computo metrico estimativo», da Documenti) va grande, sopra il titolo
+  const cod = /^([A-Z][A-Z0-9.]{0,5}) — (.+)$/.exec(titolo)
+  const privato = !!datiContabilita(L).privato
+  const firma = firme[0]
+  const copertina = p.copertina ? {
+    titolo: (cod ? cod[2] : titolo).toUpperCase(), ente: dg.committente, righe: [], luogoData,
+    frontespizio: {
+      ...(dg.indirizzoCommittente ? { indirizzoEnte: dg.indirizzoCommittente } : {}),
+      oggetto: dg.oggetto || 'Lavori',
+      ...(dg.comune ? { luogo: `${dg.comune}${dg.provincia ? ` (${dg.provincia})` : ''}` } : {}),
+      ...(dg.cup || dg.cig ? { codiciGara: [dg.cup && `CUP ${dg.cup}`, dg.cig && `CIG ${dg.cig}`].filter(Boolean).join(' · ') } : {}),
+      fase: [faseCopertina(r ?? rev(), privato), meseAnno(data)].filter(Boolean).join(' — '),
+      ...(cod ? { codice: cod[1] } : {}),
+      ...(firma ? { firma: { ruolo: firma.ruolo, ...(firma.nome ? { nome: firma.nome } : {}) } } : {}),
+    },
+  } : undefined
   return chiusura || copertina ? { chiusura, copertina } : null
+}
+/**
+ * La stessa copertina per le stampe in HTML di Lavoro (il cronoprogramma, le analisi):
+ * davanti al documento, se le preferenze vogliono la copertina.
+ */
+export function conCopertinaHtml(html: string, titolo: string, r?: Revisione | null): string {
+  const cp = elaboratoDi('cronoprogramma', titolo, r)?.copertina
+  const fr = cp?.frontespizio
+  if (!cp || !fr) return html
+  const e = (t: string): string => t.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch] as string))
+  const pagina = `<section style="min-height:230mm;display:flex;flex-direction:column;justify-content:space-between;text-align:center;break-after:page;page-break-after:always">
+    <div><p style="font-size:4.2mm;letter-spacing:.06em"><b>${e(cp.ente || '')}</b></p>${fr.indirizzoEnte ? `<p>${e(fr.indirizzoEnte)}</p>` : ''}</div>
+    <div><p style="font-size:5.2mm;line-height:1.3"><b>${e(fr.oggetto)}</b></p>${fr.luogo ? `<p>${e(fr.luogo)}</p>` : ''}${fr.codiciGara ? `<p>${e(fr.codiciGara)}</p>` : ''}${fr.fase ? `<p style="margin-top:10mm;letter-spacing:.08em">${e(fr.fase.toUpperCase())}</p>` : ''}</div>
+    <div>${fr.codice ? `<p style="font-size:9mm;margin:0"><b>${e(fr.codice)}</b></p>` : ''}<p style="font-size:5.6mm"><b>${e(cp.titolo || titolo)}</b></p></div>
+    <div style="text-align:left;border-top:0.6pt solid #000;padding-top:2mm">${fr.firma ? `<b>${e(fr.firma.ruolo)}</b><br>${e(fr.firma.nome || '')}` : ''}</div>
+  </section>`
+  return /<body[^>]*>/i.test(html) ? html.replace(/<body[^>]*>/i, (b) => b + pagina) : pagina + html
 }
 /** Gli atti in pagina che portano le declaratorie: per loro il pannello offre il contenuto. */
 export const ATTI_CON_DESCRIZIONE = new Set(['fascicolo', 'consuntivo'])
@@ -121,6 +164,11 @@ export const ATTI_CON_DESCRIZIONE = new Set(['fascicolo', 'consuntivo'])
 export function opzAtto(): { descrizione: 'estesa' | 'ridotta' | 'parziale'; date: boolean; righeIniziali: number; righeFinali: number } {
   const p = leggiPreferenzeStampa()
   return { descrizione: p.descrizione === 'compatta' ? 'parziale' : p.descrizione, date: p.date, righeIniziali: p.righeMax, righeFinali: p.righeFinali }
+}
+/** Il fascicolo delle analisi dei prezzi del lavoro (HTML), o null se non ce ne sono. */
+export function analisiPrezziHtml(): string | null {
+  const tutte = analisiDi(L)
+  return tutte.length ? fascicoloAnalisiHTML(tutte) : null
 }
 /** I file che escono dalla revisione: si salvano, non si stampano. */
 export const FILE_REVISIONE: Record<string, string> = { 'lista-excel': 'Lista delle lavorazioni da compilare, senza prezzi (Excel)', 'computo-excel': 'Computo in Excel', 'computo-xpwe': 'Computo in XPWE', 'analisi-excel': 'Fascicolo delle analisi in Excel' }
@@ -364,6 +412,7 @@ export async function salvaEditabile(html: string, nome: string, formato: 'docx'
 }
 
 export async function stampaDocumento(tipo: string): Promise<void> {
+  if (tipo === 'analisi-prezzi') { const h = analisiPrezziHtml(); if (h) stampaHtml('Analisi dei prezzi', conCopertinaHtml(h, 'Analisi dei prezzi')); else toast('Il lavoro non ha analisi dei prezzi'); return }
   if (FILE_REVISIONE[tipo] && rev()) { await salvaFileRevisione(tipo); return }
   if (tipo === 'registro-bianco') { await stampaRegistroBianco(); return }
   if (tipo === 'dati-contratto') { const m = motoreOAvviso(); if (m) stampaHtml('Dati del contratto', datiContrattoHTML(m.appalto, m.partite)); return }
@@ -412,7 +461,7 @@ export async function pdfRevisione(r: Revisione, tipo: string, titolo = DOC_STAM
     if (tipo === 'quadro-offerte') { if (!(r.offerte || []).length) throw new Error('Nessuna offerta registrata su questa revisione: «⌸ Offerte…»'); return quadroComparativoOffertePdf(lib, voci, r.offerte!, dg) }
     return computoPdf(lib, voci, dg, { ...opzComputo(), wbsNodi: strutturaDi(r).wbsNodi })
   }
-  return conElaborato(elaboratoDi(tipo, titolo), genera)
+  return conElaborato(elaboratoDi(tipo, titolo, r), genera)
 }
 /** I file di una revisione che si producono senza chiedere niente (la lista da compilare no: è per le offerte). */
 export const FILE_DI_REVISIONE = ['computo-excel', 'computo-xpwe', 'analisi-excel'] as const
@@ -472,6 +521,8 @@ export async function lvStampa(): Promise<void> {
     : r?.tipo === 'perizia' ? perCommittente(DOC_CONTABILI.perizia)
     : r?.tipo === 'contratto' ? perCommittente([...Object.entries(DOC_STAMPA), ['registro-bianco', 'Registro di contabilità in bianco, da vidimare'] as [string, string], ['copertina', 'Copertina della contabilità'] as [string, string], ['dati-contratto', 'Dati del contratto'] as [string, string]])
     : [...Object.entries(DOC_STAMPA), ...Object.entries(FILE_REVISIONE).map(([k, v]): [string, string] => [k, `${v} (file)`])]
+  // le analisi dei prezzi, un elaborato a sé, accanto all'elenco prezzi
+  if (!a && analisiDi(L).length) { const i = elenco.findIndex(([k]) => k === 'elenco-prezzi'); elenco.splice(i + 1, 0, ['analisi-prezzi', 'Analisi dei prezzi']) }
   if (!a && !r) return
   const titolo = a ? titoloAvanzamento(a) : sigla(r!.numero)
   const v = await finestra(`Stampa — ${titolo}`, `

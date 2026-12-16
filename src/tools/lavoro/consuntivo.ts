@@ -6,7 +6,7 @@
  * soprattutto — in una contabilità senza computo. Modulo PURO.
  */
 import {
-  attiDi, valoreLista, quantitaEseguita, quantitaVoce, prezzoIn, rigaDi, revisione, avanzamento, strutturaDi,
+  attiDi, valoreLista, quantitaEseguita, quantitaVoce, diSicurezza, prezzoVoce, rigaDi, revisione, avanzamento, strutturaDi,
   type Lavoro,
 } from '../../shared/lavoro'
 import { ordinaVoci, type ModoOrdine } from '../../shared/ordine-computo'
@@ -34,10 +34,10 @@ export function vociConsuntivo(l: Lavoro, avId: string, raggruppa: ModoOrdine = 
     if (!qty) continue
     out.push({
       codice: ar.codice, desc_short: ar.descrizione, declaratoria: ar.estesa || ar.descrizione, um: ar.um,
-      prezzo: prezzoIn(r, ar), qty,
+      prezzo: prezzoVoce(r, v, ar), qty,
       ...(!v.corpo && riga.misure.length ? { misurazioni: riga.misure.map((m) => ({ ...m })) } : {}),
       ...(v.categoria ? { categoria: v.categoria } : {}), ...(v.wbs ? { wbs: v.wbs } : {}),
-      ...(ar.sicurezza ? { sicurezza: true } : {}), ...(v.corpo ? { corpo: true } : {}), ...(ar.origine === 'np' ? { np: true } : {}),
+      ...(diSicurezza(v, ar) ? { sicurezza: true } : {}), ...(v.corpo ? { corpo: true } : {}), ...(ar.origine === 'np' ? { np: true } : {}),
     })
   }
   // i lavori in economia del SAL (e dei precedenti): una voce per lista

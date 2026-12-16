@@ -326,9 +326,9 @@ export async function stimaLavoriPdf(lib: unknown, voci: VoceComputo[], dg: Part
 }
 
 /** QUADRO ECONOMICO: A) lavori, B) somme a disposizione, totale dell'intervento. */
-/** La base di una riga, come la legge chi stampa: «categoria Opere edili», «corrispettivi». */
+/** La base di una riga, come la legge chi stampa: «categoria Opere edili». */
 const baseLeggibile = (base: string | undefined): string => (base || 'A').split('+').map(t => t.trim())
-  .map(t => (/^cat:/i.test(t) ? `categoria ${t.slice(4).trim()}` : t.toUpperCase() === 'CORR' ? 'corrispettivi professionali' : t)).join(' + ')
+  .map(t => (/^cat:/i.test(t) ? `categoria ${t.slice(4).trim()}` : t)).join(' + ')
 
 export async function quadroEconomicoPdf(lib: unknown, qe: RisultatoQE, dg: Partial<DatiGenerali> = {}, privato = false): Promise<{ bytes: Uint8Array; pagine: number }> {
   const righe: RigaTabella[] = [

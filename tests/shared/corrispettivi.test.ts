@@ -1,13 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import { calcolaCorrispettivi, nuoviCorrispettivi, parametroP, ripartizione, spesePropostePct, type Corrispettivi } from '../../src/shared/corrispettivi/calcolo'
 import { TAVOLA_Z1, TAVOLA_Z2 } from '../../src/shared/corrispettivi/tavole'
-import { nuovoLavoro, nuovoComputo, aggiungiArticolo, aggiungiVoce, impostaCorrispettivi, impostaQE, qeRevisione, righeCorrispettiviQE, corrispettiviLavoro, type Lavoro } from '../../src/shared/lavoro'
+import { nuovoLavoro, nuovoComputo, aggiungiArticolo, aggiungiVoce, modificaVoce, impostaQE, qeRevisione, nuovaParcella, impostaParcella, definisciParcella, riapriParcella, togliParcella, esitoParcella, parcella, righeParcellaQE, aggiornaRigaParcella, convertiCorrispettivi, chiudi, raffrontoVariante, type Lavoro } from '../../src/shared/lavoro'
 import { normalizzaQE } from '../../src/shared/quadro-economico'
+import { alberoLavoro } from '../../src/shared/lavoro'
 import { paginaCorrispettivi, corrispettiviHTML } from '../../src/tools/lavoro/corrispettivi-pagina'
 
 /**
  * I CORRISPETTIVI (All. I.13 D.Lgs. 36/2023; D.M. 17/06/2016): CP = V·G·Q·P, le
- * regole dell'All. I.13 per fase, BIM, spese, sconto; il rimando dal QE. Dati di
+ * regole dell'All. I.13 per fase, BIM, spese, sconto; le parcelle del lavoro e il QE. Dati di
  * fantasia.
  */
 const r2 = (n: number): number => Math.round(n * 100) / 100
@@ -81,43 +82,207 @@ describe('le fasi secondo l\'All. I.13 art. 2', () => {
   })
 })
 
-describe('nel lavoro e nel quadro economico', () => {
+describe('le parcelle del lavoro', () => {
+  /** Un computo di 400.000 €: 300.000 di edilizia, 100.000 di strutture. */
   function lavoro(): { l: Lavoro; id: string } {
     let l = nuovoLavoro({ oggetto: 'Scuola di prova' })
-    const r = nuovoComputo(l, { fase: 'esecutivo', data: '01/01/2026' }); l = r.lavoro
+    const r = nuovoComputo(l, { fase: 'PFTE', data: '01/01/2026' }); l = r.lavoro
     const a = aggiungiArticolo(l, r.id, { codice: 'A', descrizione: 'Muratura', um: 'm2', prezzo: 100, origine: 'manuale' }); l = a.lavoro
-    l = aggiungiVoce(l, r.id, { articolo: a.id, quantita: 4000 }).lavoro
-    return { l: impostaCorrispettivi(l, { prestazioni: [{ codice: 'QbIII.01' }, { codice: 'QcI.01' }] }), id: r.id }
+    l = aggiungiVoce(l, r.id, { articolo: a.id, quantita: 3000, categoria: 'Edilizia' }).lavoro
+    l = aggiungiVoce(l, r.id, { articolo: a.id, quantita: 1000, categoria: 'Strutture' }).lavoro
+    return { l, id: r.id }
   }
 
-  it('le spese tecniche nel QE seguono i corrispettivi da sole (base CORR), con cassa e IVA', () => {
-    const { l, id } = lavoro()
-    const corr = corrispettiviLavoro(l)!
-    expect(corr.opere[0].v).toBe(400_000)
-    const righe = righeCorrispettiviQE(normalizzaQE(undefined), l.corrispettivi!)!
-    const l2 = impostaQE(l, id, { ...normalizzaQE(undefined), righeB: righe })
-    const t = qeRevisione(l2, l2.revisioni[0])
+  it('a base di gara: valori a mano, senza computo; più categorie d\'opera sommate', () => {
+    let l = nuovoLavoro({ oggetto: 'Senza computo' })
+    const n = nuovaParcella(l, { motivo: 'gara', data: '01/12/2025' }); l = n.lavoro
+    expect(parcella(l, n.id).opere[0].fonte).toEqual({ da: 'mano' })
+    l = impostaParcella(l, n.id, {
+      opere: [{ id: 'op1', idOpera: 'E.20', valore: 350_000, fonte: { da: 'mano' } }, { id: 'op2', idOpera: 'S.03', valore: 150_000, fonte: { da: 'mano' } }, { id: 'op3', idOpera: 'IA.02', valore: 80_000, fonte: { da: 'mano' } }],
+      prestazioni: [{ codice: 'QbIII.01' }],
+    })
+    const e = esitoParcella(l, parcella(l, n.id))
+    expect(e.totaleOpere).toBe(580_000)
+    expect(e.righe.length).toBe(3)
+    expect(e.totale).toBeGreaterThan(0)
+    // il calcolo c'è anche senza revisioni: la voce nell'albero
+    const albero = alberoLavoro(l)
+    expect(JSON.stringify(albero)).toContain('Corrispettivi professionali')
+  })
+
+  it('dal computo scelto, tutto o per categorie; e la scelta non segue l\'ultimo computo', () => {
+    let { l, id } = lavoro()
+    const n = nuovaParcella(l, { motivo: 'progetto' }); l = n.lavoro
+    expect(parcella(l, n.id).opere[0].fonte).toEqual({ da: 'computo', rev: id })
+    expect(esitoParcella(l, parcella(l, n.id)).opere[0].v).toBe(400_000)
+    l = impostaParcella(l, n.id, { opere: [
+      { id: 'op1', idOpera: 'E.20', fonte: { da: 'computo', rev: id, categorie: ['Edilizia'] } },
+      { id: 'op2', idOpera: 'S.03', fonte: { da: 'computo', rev: id, categorie: ['Strutture'] } },
+    ] })
+    expect(esitoParcella(l, parcella(l, n.id)).opere.map((o) => o.v)).toEqual([300_000, 100_000])
+    // un computo nuovo (esecutivo) non cambia la parcella legata al PFTE
+    const r2c = nuovoComputo(l, { fase: 'esecutivo', data: '01/06/2026', da: id }); l = r2c.lavoro
+    const v = l.revisioni.find((x) => x.id === r2c.id)!.voci[0]
+    l = modificaVoce(l, r2c.id, v.id, { quantita: 9000 })
+    expect(esitoParcella(l, parcella(l, n.id)).opere.map((o) => o.v)).toEqual([300_000, 100_000])
+  })
+
+  it('definita: i valori restano anche se il computo cambia; riaperta torna a seguirlo', () => {
+    let { l, id } = lavoro()
+    const n = nuovaParcella(l, { motivo: 'progetto' }); l = n.lavoro
+    l = impostaParcella(l, n.id, { prestazioni: [{ codice: 'QbI.01' }] })
+    l = definisciParcella(l, n.id, '02/02/2026')
+    const prima = esitoParcella(l, parcella(l, n.id)).totale
+    l = modificaVoce(l, id, l.revisioni[0].voci[0].id, { quantita: 6000 })
+    expect(esitoParcella(l, parcella(l, n.id)).totale).toBe(prima)
+    expect(() => impostaParcella(l, n.id, { bim: true })).toThrow(/definita/)
+    expect(impostaParcella(l, n.id, { nome: 'Incarico definitivo' }).parcelle![0].nome).toBe('Incarico definitivo')
+    l = riapriParcella(l, n.id)
+    expect(esitoParcella(l, parcella(l, n.id)).totale).toBeGreaterThan(prima)
+  })
+
+  it('la perizia: sulla differenza fra perizia e la revisione prima', () => {
+    let { l, id } = lavoro()
+    const p = nuovoComputo(l, { fase: 'esecutivo', data: '01/03/2026', da: id }); l = p.lavoro
+    // una «perizia» finta basta per il calcolo: tipo perizia, ordine dopo
+    const base = l.revisioni.find((x) => x.id === p.id)!
+    l = { ...l, revisioni: l.revisioni.map((x) => (x.id === p.id ? { ...base, tipo: 'perizia' as const, voci: base.voci.map((v, i) => (i === 0 ? { ...v, quantita: 3500 } : v)) } : x)) }
+    const n = nuovaParcella(l, { motivo: 'perizia' }); l = n.lavoro
+    expect(parcella(l, n.id).opere[0].fonte).toEqual({ da: 'differenza', rev: p.id })
+    expect(esitoParcella(l, parcella(l, n.id)).opere[0].v).toBe(50_000)
+  })
+
+  it('nel QE: l\'importo si copia, la riga ricorda la parcella, avvisa se cambia, si aggiorna a richiesta', () => {
+    let { l, id } = lavoro()
+    const n = nuovaParcella(l, { motivo: 'progetto', nome: 'Incarico' }); l = n.lavoro
+    l = impostaParcella(l, n.id, { prestazioni: [{ codice: 'QbIII.01' }, { codice: 'QcI.01' }] })
+    const tot = esitoParcella(l, parcella(l, n.id)).totale
+    const righe = righeParcellaQE(normalizzaQE(undefined), parcella(l, n.id), tot)!
+    l = impostaQE(l, id, { ...normalizzaQE(undefined), righeB: righe })
+    let t = qeRevisione(l, l.revisioni[0])
     expect(t.righeB.map((x) => x.codice)).toEqual(['B1', 'B2', 'B3'])
-    expect(t.righeB[0].importo).toBe(corr.totale)
-    expect(t.righeB[1].importo).toBe(r2(corr.totale * 0.04))
-    expect(t.righeB[2].importo).toBe(r2((t.righeB[0].importo + t.righeB[1].importo) * 0.22))
-    // una seconda volta non si duplica
-    expect(righeCorrispettiviQE(normalizzaQE({ righeB: righe }), l.corrispettivi!)).toBeNull()
-    // cambia il calcolo, il QE segue
-    const l3 = impostaCorrispettivi(l2, { bim: true })
-    expect(qeRevisione(l3, l3.revisioni[0]).righeB[0].importo).toBe(corrispettiviLavoro(l3)!.totale)
-    expect(corrispettiviLavoro(l3)!.totale).toBeGreaterThan(corr.totale)
+    expect(t.righeB[0]).toMatchObject({ importo: tot, parcella: n.id, parcellaNome: 'Incarico' })
+    expect(t.righeB[0].parcellaOra).toBeUndefined()
+    expect(t.righeB[1].importo).toBe(r2(tot * 0.04))
+    expect(righeParcellaQE(normalizzaQE(l.revisioni[0].qe), parcella(l, n.id), tot)).toBeNull()
+    // la parcella cambia: il QE NON cambia, ma lo dice
+    l = impostaParcella(l, n.id, { bim: true })
+    t = qeRevisione(l, l.revisioni[0])
+    expect(t.righeB[0].importo).toBe(tot)
+    const ora = esitoParcella(l, parcella(l, n.id)).totale
+    expect(t.righeB[0].parcellaOra).toBe(ora)
+    // aggiorna a richiesta
+    l = impostaQE(l, id, aggiornaRigaParcella(l, normalizzaQE(l.revisioni[0].qe), 0))
+    expect(qeRevisione(l, l.revisioni[0]).righeB[0]).toMatchObject({ importo: ora })
+    expect(qeRevisione(l, l.revisioni[0]).righeB[0].parcellaOra).toBeUndefined()
+    // anche a revisione chiusa il numero non si muove da solo
+    l = chiudi(l, id, '03/03/2026')
+    l = impostaParcella(l, n.id, { bim: false })
+    expect(qeRevisione(l, l.revisioni[0]).righeB[0].importo).toBe(ora)
+    // eliminata la parcella, la riga tiene l'importo senza legame
+    l = togliParcella(l, n.id)
+    expect(l.revisioni[0].qe!.righeB[0].parcella).toBeUndefined()
+    expect(qeRevisione(l, l.revisioni[0]).righeB[0].importo).toBe(ora)
+  })
+
+  it('quadro di perizia: due parcelle, incarico e perizia, in due righe', () => {
+    let { l, id } = lavoro()
+    const a = nuovaParcella(l, { motivo: 'aggiudicata', nome: 'Incarico' }); l = a.lavoro
+    l = impostaParcella(l, a.id, { opere: [{ id: 'op1', idOpera: 'E.20', valore: 380_000, fonte: { da: 'mano' } }], prestazioni: [{ codice: 'QcI.01' }], scontoPct: 20 })
+    const b = nuovaParcella(l, { motivo: 'altro', nome: 'Perizia di variante' }); l = b.lavoro
+    l = impostaParcella(l, b.id, { opere: [{ id: 'op1', idOpera: 'E.20', valore: 60_000, fonte: { da: 'mano' } }], prestazioni: [{ codice: 'QbIII.01' }] })
+    let qe = normalizzaQE(undefined)
+    qe = { ...qe, righeB: righeParcellaQE(qe, parcella(l, a.id), esitoParcella(l, parcella(l, a.id)).totale)! }
+    qe = { ...qe, righeB: righeParcellaQE(qe, parcella(l, b.id), esitoParcella(l, parcella(l, b.id)).totale)! }
+    l = impostaQE(l, id, qe)
+    const t = qeRevisione(l, l.revisioni[0])
+    expect(t.righeB.length).toBe(6)
+    expect(t.righeB.filter((x) => x.parcella).map((x) => x.parcellaNome)).toEqual(['Incarico', 'Perizia di variante'])
+    expect(t.righeB[4].base).toBe('B4')
+  })
+
+  it('i lavori di prima: il calcolo unico diventa la prima parcella, «100% di CORR» un importo preso da lei', () => {
+    const { l: l0, id } = lavoro()
+    const vecchio = { opere: [{ id: 'op1', idOpera: 'E.20', valore: null }], prestazioni: [{ codice: 'QbIII.01' }], cassaPct: 4, ivaPct: 22 }
+    const l1 = impostaQE({ ...l0, corrispettivi: vecchio } as unknown as Lavoro, id, { righeB: [
+      { codice: 'B1', descrizione: 'Spese tecniche', tipo: 'percentuale', valore: 100, base: 'CORR' },
+      { codice: 'B2', descrizione: 'Cassa', tipo: 'percentuale', valore: 4, base: 'B1' },
+    ] })
+    const l = convertiCorrispettivi(l1)
+    expect((l as unknown as { corrispettivi?: unknown }).corrispettivi).toBeUndefined()
+    expect(l.parcelle!.length).toBe(1)
+    expect(l.parcelle![0].opere[0].fonte).toEqual({ da: 'computo', rev: id })
+    const tot = esitoParcella(l, l.parcelle![0]).totale
+    expect(l.revisioni[0].qe!.righeB[0]).toMatchObject({ tipo: 'importo', valore: tot, parcella: l.parcelle![0].id })
+    expect(convertiCorrispettivi(l)).toBe(l)
+  })
+
+  it('il corrispettivo scritto a mano vale lui, con lo sconto; il calcolo resta per confronto', () => {
+    let { l } = lavoro()
+    const n = nuovaParcella(l, { motivo: 'gara' }); l = n.lavoro
+    l = impostaParcella(l, n.id, { importoManuale: 42_000, scontoPct: 25, prestazioni: [{ codice: 'QbIII.01' }], opere: [{ id: 'op1', idOpera: 'E.20', valore: 300_000, fonte: { da: 'mano' } }] })
+    const e = esitoParcella(l, parcella(l, n.id))
+    expect(e).toMatchObject({ manuale: 42_000, sconto: 10_500, totale: 31_500 })
+    expect(e.calcolato).toBeGreaterThan(0)
+    // senza opere e prestazioni: nessun avviso sulle opere senza valore
+    l = impostaParcella(l, n.id, { prestazioni: [], opere: [{ id: 'op1', idOpera: 'E.20', valore: null, fonte: { da: 'mano' } }] })
+    expect(esitoParcella(l, parcella(l, n.id)).avvisi).toEqual([])
+    const h = paginaCorrispettivi(l, parcella(l, n.id))
+    expect(h).toContain('Calcolo dettagliato, per confronto')
+    expect(corrispettiviHTML(l, parcella(l, n.id), esitoParcella(l, parcella(l, n.id)), '01/01/2026')).toContain('Corrispettivo scritto a mano')
+  })
+
+  it('la variante: QcI.07 sul raffronto in valore assoluto, QcI.08 sulle voci a nuovo prezzo', () => {
+    let { l, id } = lavoro() // 3000 m2 edilizia, 1000 strutture, a 100 €
+    const p = nuovoComputo(l, { fase: 'esecutivo', data: '01/03/2026', da: id }); l = p.lavoro
+    const base = l.revisioni.find((x) => x.id === p.id)!
+    const np = { id: 'np1', codice: 'NP.01', descrizione: 'Nuova lavorazione', um: 'm2', prezzo: 50, origine: 'np' as const }
+    // edilizia −500 m2 (−50.000), strutture +200 m2 (+20.000), un NP di 100 m2 in edilizia (+5.000)
+    const perizia = { ...base, tipo: 'perizia' as const, articoli: [...base.articoli, np],
+      voci: [...base.voci.map((v, i) => ({ ...v, quantita: i === 0 ? 2500 : 1200 })), { ...base.voci[0], id: 'vnp', articolo: 'np1', quantita: 100 }] }
+    l = { ...l, revisioni: l.revisioni.map((x) => (x.id === p.id ? perizia : x)) }
+    const rf = raffrontoVariante(perizia, l.revisioni[0])
+    expect(rf).toEqual({ differenza: -25_000, raffronto: 50_000 + 20_000 + 5_000, nuoviPrezzi: 5_000 })
+    expect(raffrontoVariante(perizia, l.revisioni[0], ['Strutture'])).toEqual({ differenza: 20_000, raffronto: 20_000, nuoviPrezzi: 0 })
+    const n = nuovaParcella(l, { motivo: 'perizia' }); l = n.lavoro
+    l = impostaParcella(l, n.id, { prestazioni: [{ codice: 'QcI.07' }, { codice: 'QcI.08' }] })
+    const e = esitoParcella(l, parcella(l, n.id))
+    expect(e.righe.map((r) => [r.codice, r.v])).toEqual([['QcI.07', 75_000], ['QcI.08', 5_000]])
+    expect(e.righe[0].compenso).toBeGreaterThan(0)
+    // definita: anche i V delle prestazioni restano
+    l = definisciParcella(l, n.id, '05/03/2026')
+    expect(esitoParcella(l, parcella(l, n.id)).righe.map((r) => r.v)).toEqual([75_000, 5_000])
+  })
+
+  it('le prestazioni in colonne: una per opera, con la casella di ciascuna', () => {
+    let { l, id } = lavoro()
+    const n = nuovaParcella(l, { motivo: 'progetto' }); l = n.lavoro
+    l = impostaParcella(l, n.id, {
+      opere: [{ id: 'op1', idOpera: 'E.20', fonte: { da: 'computo', rev: id, categorie: ['Edilizia'] } }, { id: 'op2', idOpera: 'S.03', fonte: { da: 'computo', rev: id, categorie: ['Strutture'] } }],
+      prestazioni: [{ codice: 'QbIII.01', opere: ['op2'] }],
+    })
+    const h = paginaCorrispettivi(l, parcella(l, n.id))
+    expect(h).toContain("lvCoCella(&#39;QbIII.01&#39;,&#39;op1&#39;,this.checked)")
+    expect(h).toMatch(/<th class="lv-ct-n"[^>]*>E\.20/)
+    expect(h).toMatch(/<th class="lv-ct-n"[^>]*>S\.03/)
+    expect(esitoParcella(l, parcella(l, n.id)).righe.map((r) => r.idOpera)).toEqual(['S.03'])
   })
 
   it('la pagina e la stampa: comandi validi, niente buchi', () => {
-    const { l } = lavoro()
-    const e = corrispettiviLavoro(l)!
-    const h = paginaCorrispettivi(l.corrispettivi!, l.revisioni[0], e)
+    let { l } = lavoro()
+    expect(paginaCorrispettivi(l, null)).toContain('Parcella nuova')
+    const n = nuovaParcella(l, { motivo: 'progetto' }); l = n.lavoro
+    l = impostaParcella(l, n.id, { prestazioni: [{ codice: 'QbIII.01' }] })
+    const p = parcella(l, n.id)
+    const h = paginaCorrispettivi(l, p)
     expect(h).toContain('QbIII.01')
     expect(h).toContain('Porta nel quadro economico')
+    expect(h).toContain('Valore da')
     const deco = (x: string): string => x.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
     for (const m of h.matchAll(/on(?:change|click)="([^"]*)"/g)) expect(() => new Function(deco(m[1])), m[1]).not.toThrow()
-    const s = corrispettiviHTML(l, l.corrispettivi!, e, '01/02/2026')
+    expect(definisciParcella(l, n.id, '01/01/2026')).toBeTruthy()
+    expect(paginaCorrispettivi(definisciParcella(l, n.id, '01/01/2026'), parcella(definisciParcella(l, n.id, '01/01/2026'), n.id))).toContain('<fieldset class="lv-co__corpo" disabled')
+    const s = corrispettiviHTML(l, p, esitoParcella(l, p), '01/02/2026')
     expect(s).toContain('Calcolo dei corrispettivi professionali')
     expect(s).toContain('I — Corrispettivo')
     expect(s).not.toMatch(/undefined|NaN/)

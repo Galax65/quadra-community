@@ -43,7 +43,7 @@ describe('quadro economico', () => {
   it('senza dati nessuna riga fissa: le righe tipiche si aggiungono a richiesta, rinumerate', () => {
     expect(normalizzaQE(undefined).righeB).toEqual([])
     const r = accodaRighe([{ codice: 'B1', descrizione: 'Mia', tipo: 'importo', valore: 5 }], righeBTipiche())
-    expect(r.map(x => x.codice)).toEqual(['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8', 'B9', 'B10'])
+    expect(r.map(x => x.codice)).toEqual(['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8', 'B9'])
     // la cassa era «% di B2», ora la sua riga è B3: il rimando la segue
     expect(r.find(x => x.descrizione.startsWith('Contributo'))!.base).toBe('B3')
     expect(r.find(x => x.descrizione.startsWith('IVA sulle spese'))!.base).toBe('B3+B4')

@@ -145,8 +145,10 @@ pulsante **?** nella barra di Lavoro, o **F1**.
 - **Revisioni**: PFTE ed esecutivo (e definitivo nei lavori privati), ciascuna congelata alla
   consegna, con il quadro comparativo tra una e l'altra.
 - **Quadro economico** con le somme a disposizione a righe libere: importi o percentuali dei
-  lavori, di altre righe o delle categorie del computo (IVA per categoria). **Corrispettivi
-  professionali** secondo l'All. I.13 del D.Lgs. 36/2023, richiamati nel quadro economico.
+  lavori, di altre righe o delle categorie del computo (IVA per categoria); totale fisso, con
+  imprevisti e arrotondamento per differenza. **Corrispettivi professionali** secondo l'All.
+  I.13 del D.Lgs. 36/2023, in più parcelle (a base di gara, aggiudicata, ricalcolata, di
+  perizia) e per più categorie d'opera, copiati nel quadro economico.
 - **Cronoprogramma** dal computo: le fasi sono le categorie, la durata viene da importo e
   manodopera, con precedenze, festività e chiusure del cantiere; Gantt, uomini-giorno e
   riepilogo per il PSC, che può prendere le lavorazioni da un computo e i costi della sicurezza
@@ -338,7 +340,7 @@ CDN, niente rete.
 Le release si costruiscono da sole su GitHub Actions a ogni tag `v*`.
 
 <!-- VERSIONS:START — auto-generato da versions.js (`npm run sync:readme`). NON editare a mano. -->
-**Quadra v1.9.0**
+**Quadra v1.10.0**
 <!-- VERSIONS:END -->
 
 ---

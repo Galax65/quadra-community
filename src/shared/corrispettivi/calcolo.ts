@@ -27,12 +27,34 @@
  */
 import { type CategoriaZ, type OperaZ1, type PrestazioneZ2, TAVOLA_Z1, TAVOLA_Z2 } from './tavole'
 
+/**
+ * Da dove viene il valore di un'opera:
+ *  - «mano»: scritto (la stima sommaria del RUP, un valore che col computo non c'entra);
+ *  - «computo»: il totale di una revisione scelta, o solo di alcune sue categorie
+ *    (le strutture prendono le strutture, gli impianti gli impianti);
+ *  - «differenza»: una perizia meno la revisione che la precede (o quella scelta),
+ *    per la parcella della variante.
+ * La revisione è sempre una scelta: mai «l'ultima», che cambierebbe da sola.
+ */
+export type FonteValore =
+  | { da: 'mano' }
+  | { da: 'computo'; rev: string; categorie?: string[] }
+  | { da: 'differenza'; rev: string; base?: string; categorie?: string[] }
+
 export interface OperaCorr {
   id: string
   /** ID della Tavola Z-1 (E.20, S.03, IA.02…). */
   idOpera: string
-  /** Valore dell'opera; null = il totale del computo del lavoro (una sola opera) o da scrivere. */
+  /** Valore dell'opera scritto a mano (con la fonte «mano», o senza fonte). */
   valore?: number | null
+  /** Da dove viene il valore (parcelle.ts lo risolve): assente = scritto a mano. */
+  fonte?: FonteValore
+  /**
+   * Un V diverso per alcune prestazioni (risolto da parcelle.ts, non si scrive):
+   * nella variante QcI.07 va sulla somma dei valori assoluti del raffronto,
+   * QcI.08 sull'importo delle opere di nuova progettazione (Tavola Z-2, note 10 e 11).
+   */
+  valoriPer?: Record<string, number>
   /** G scritto a mano, se diverso dalla tavola. */
   gManuale?: number | null
 }
@@ -54,6 +76,12 @@ export interface Corrispettivi {
   spesePct?: number | null
   /** Sconto sul corrispettivo, %. */
   scontoPct?: number | null
+  /**
+   * Il corrispettivo SCRITTO A MANO, al netto di cassa e IVA e prima dello sconto:
+   * quello a base di gara stimato dal RUP, o quello pattuito. Se c'è vale lui, e il
+   * calcolo delle prestazioni resta solo per confronto.
+   */
+  importoManuale?: number | null
   /** Per il quadro economico: cassa previdenziale e IVA, %. */
   cassaPct?: number | null
   ivaPct?: number | null
@@ -124,6 +152,9 @@ export interface EsitoCorr {
   perFase: { fase: FaseCodice; importo: number }[]
   /** E, F, G, H, I come nel prospetto del D.M. */
   compenso: number; bim: number; spesePct: number; spese: number; scontoPct: number; sconto: number; totale: number
+  /** Il corrispettivo scritto a mano, se c'è (allora totale = manuale − sconto), e quello che darebbe il calcolo. */
+  manuale?: number
+  calcolato?: number
   totaleOpere: number
   avvisi: string[]
 }
@@ -139,7 +170,7 @@ export function calcolaCorrispettivi(c: Corrispettivi, valoreComputo = 0): Esito
     const z = operaZ1(o.idOpera)
     const v = o.valore != null ? o.valore : (i === 0 && c.opere.length === 1 ? valoreComputo : 0)
     const g = o.gManuale ?? z?.g ?? 0
-    const avviso = !z ? `l'opera «${o.idOpera}» non è nella Tavola Z-1` : !(v > 0) ? `l'opera ${o.idOpera} non ha un valore` : undefined
+    const avviso = !z ? `l'opera «${o.idOpera}» non è nella Tavola Z-1` : !(v > 0) && c.importoManuale == null ? `l'opera ${o.idOpera} non ha un valore` : undefined
     if (avviso) avvisi.push(avviso)
     return { id: o.id, idOpera: o.idOpera, categoria: z?.categoria ?? null, descrizione: z?.descrizione ?? '', v, g, p: parametroP(v), ...(avviso ? { avviso } : {}) }
   })
@@ -153,8 +184,12 @@ export function calcolaCorrispettivi(c: Corrispettivi, valoreComputo = 0): Esito
       const q = pr.qManuale ?? qTav ?? 0
       let avviso: string | undefined
       if (pr.qManuale == null && qTav == null) avviso = z.scaglioni ? 'Q a scaglioni: scrivilo a mano' : `non prevista per la categoria dell'opera ${o.idOpera}`
-      const compenso = r2(o.v * o.g * q * o.p)
-      righe.push({ codice: z.codice, descrizione: z.descrizione, opera: o.id, idOpera: o.idOpera, v: o.v, g: o.g, q, p: o.p, compenso, fasi: rip.map((x) => ({ fase: x.fase, importo: r2(compenso * x.quota) })), ...(avviso ? { avviso } : {}) })
+      // il V della prestazione, se ne ha uno suo (le varianti QcI.07 e QcI.08), e il suo P
+      const vPer = c.opere.find((x) => x.id === o.id)?.valoriPer?.[z.codice]
+      const v = vPer ?? o.v
+      const p = vPer != null ? parametroP(vPer) : o.p
+      const compenso = r2(v * o.g * q * p)
+      righe.push({ codice: z.codice, descrizione: z.descrizione, opera: o.id, idOpera: o.idOpera, v, g: o.g, q, p, compenso, fasi: rip.map((x) => ({ fase: x.fase, importo: r2(compenso * x.quota) })), ...(avviso ? { avviso } : {}) })
     }
   }
   const perFaseMap = new Map<FaseCodice, number>()
@@ -168,8 +203,14 @@ export function calcolaCorrispettivi(c: Corrispettivi, valoreComputo = 0): Esito
   const spesePct = c.spesePct ?? spesePropostePct(totaleOpere)
   const spese = r2((compenso + bim) * spesePct / 100)
   const scontoPct = c.scontoPct ?? 0
-  const sconto = r2((compenso + bim + spese) * scontoPct / 100)
-  return { opere, righe, perFase, compenso, bim, spesePct, spese, scontoPct, sconto, totale: r2(compenso + bim + spese - sconto), totaleOpere, avvisi }
+  const calcolato = r2(compenso + bim + spese)
+  if (c.importoManuale != null && c.importoManuale >= 0) {
+    const manuale = r2(c.importoManuale)
+    const sconto = r2(manuale * scontoPct / 100)
+    return { opere, righe, perFase, compenso, bim, spesePct, spese, scontoPct, sconto, totale: r2(manuale - sconto), totaleOpere, avvisi, manuale, calcolato }
+  }
+  const sconto = r2(calcolato * scontoPct / 100)
+  return { opere, righe, perFase, compenso, bim, spesePct, spese, scontoPct, sconto, totale: r2(calcolato - sconto), totaleOpere, avvisi }
 }
 
 /** Le prestazioni proposte per un incarico tipico di progettazione, direzione lavori e sicurezza. */
@@ -178,4 +219,5 @@ export const PRESTAZIONI_TIPICHE: Record<string, string[]> = {
   esecutivo: ['QbIII.01', 'QbIII.02', 'QbIII.03', 'QbIII.04', 'QbIII.05', 'QbIII.07'],
   dl: ['QcI.01', 'QcI.02', 'QcI.11'],
   cse: ['QcI.12'],
+  variante: ['QcI.07', 'QcI.08'],
 }

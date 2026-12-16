@@ -21,7 +21,7 @@
  */
 import type { Appalto, Partita, Perizia, Sal, RigaSal, ListaEconomia, Verbale, Riserva, RigaGiornale, Consegna } from '../contabilita/engine/types'
 import {
-  contratto, datiContabilita, attiDi, verbaliDi, tempiLavoro, importiContratto, importiRevisione, prezzoIn, quantitaVoce, ribassoArticolo, sigla, qeRevisione, contestoQE,
+  contratto, datiContabilita, attiDi, verbaliDi, tempiLavoro, importiContratto, importiRevisione, diSicurezza, prezzoVoce, quantitaVoce, ribassoArticolo, sigla, qeRevisione, contestoQE,
   type Articolo, type Lavoro, type Revisione, type Voce,
 } from '../../shared/lavoro'
 import { sommaMisurazioni } from '../../shared/compositore/misurazioni'
@@ -48,8 +48,9 @@ const r2 = (n: number): number => Math.round(n * 100) / 100
 function partitaDi(r: Revisione, c: Revisione, v: Voce, a: Articolo, introdottaSal?: number): Partita {
   const offerte = !!c.contratto?.prezziOfferti
   // coi prezzi offerti un NP «soggetto» entra al prezzo ribassato del ribasso risultante
-  const rib = ribassoArticolo(c, r, a)
-  const prezzo = offerte && rib ? r2(prezzoIn(r, a) * (1 - rib / 100)) : prezzoIn(r, a)
+  const rib = ribassoArticolo(c, r, a, v)
+  const prezzo = offerte && rib ? r2(prezzoVoce(r, v, a) * (1 - rib / 100)) : prezzoVoce(r, v, a)
+  const sic = diSicurezza(v, a)
   const qty = quantitaVoce(v)
   return {
     id: v.id,
@@ -60,9 +61,9 @@ function partitaDi(r: Revisione, c: Revisione, v: Voce, a: Articolo, introdottaS
     um: a.um,
     ...(v.categoria ? { categoria: v.categoria } : {}),
     ...(v.wbs ? { wbs: v.wbs } : {}),
-    ...(a.sicurezza ? { sicurezza: true } : {}),
+    ...(sic ? { sicurezza: true } : {}),
     // col ribasso unico, la partita che il ribasso non tocca
-    ...(!offerte && !a.sicurezza && rib === 0 && (c.contratto?.ribassoPct ?? 0) > 0 ? { nonRibassata: true } : {}),
+    ...(!offerte && !sic && rib === 0 && (c.contratto?.ribassoPct ?? 0) > 0 ? { nonRibassata: true } : {}),
     ...(v.corpo
       ? { importoContrattuale: r2(qty * prezzo), ...(v.sottoComputo?.length ? { sottoComputo: v.sottoComputo.map((x) => ({ ...x })) } : {}) }
       : { prezzoUnitario: prezzo, prezzoContratto: prezzo, qtyProgetto: qty, ...(v.misure.length ? { misurazioniProgetto: v.misure } : {}) }),
@@ -103,7 +104,7 @@ export function contabilitaMotore(l: Lavoro): ContabilitaMotore | null {
       // con la sua scheda (numero, iter, derivazione): la leggono verbale ed elenco NP
       const a = art.get(v.articolo)!
       const numNp = Number(/^NP[.\s-]?(\d+)/i.exec(a.codice.trim())?.[1]) || partite.filter((x) => x.np).length + 1
-      const rib = ribassoArticolo(c, p, a)
+      const rib = ribassoArticolo(c, p, a, v)
       partite.push({
         ...partitaDi(p, c, v, a, dalSal), qtyProgetto: null,
         np: {
@@ -122,7 +123,7 @@ export function contabilitaMotore(l: Lavoro): ContabilitaMotore | null {
       ...(p.motivazione ? { motivazione: p.motivazione } : {}), ...(p.attoApprovazione ? { attoApprovazione: p.attoApprovazione } : {}),
       voci: [
         ...p.voci.map((v) => (v.corpo
-          ? { partitaId: v.id, importo: r2(quantitaVoce(v) * prezzoIn(p, art.get(v.articolo)!)) }
+          ? { partitaId: v.id, importo: r2(quantitaVoce(v) * prezzoVoce(p, v, art.get(v.articolo)!)) }
           : { partitaId: v.id, qty: quantitaVoce(v), ...(v.misure.length ? { misurazioni: v.misure } : {}) })),
         // le voci che la perizia toglie: quantità zero
         ...[...vigenti].filter((id) => !qui.has(id)).map((id) => ({ partitaId: id, qty: 0 })),
@@ -156,7 +157,7 @@ export function contabilitaMotore(l: Lavoro): ContabilitaMotore | null {
   let mdo = 0, conMdo = false
   for (const v of c.voci) {
     const a = artC.get(v.articolo)
-    if (a?.incMdo != null) { conMdo = true; mdo += importoQta(quantitaVoce(v), prezzoIn(c, a), a.um) * a.incMdo / 100 }
+    if (a?.incMdo != null) { conMdo = true; mdo += importoQta(quantitaVoce(v), prezzoVoce(c, v, a), a.um) * a.incMdo / 100 }
   }
   const pubblico = !dc.privato
   const appalto: Appalto = {

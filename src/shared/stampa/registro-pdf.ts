@@ -97,7 +97,15 @@ type PdfPage = any
  */
 export interface Firma { ruolo: string; nome?: string }
 export interface Chiusura { luogoData?: string; firme: Firma[] }
-export interface Copertina { titolo?: string; righe: string[]; ente?: string; luogoData?: string }
+export interface Copertina {
+  titolo?: string; righe: string[]; ente?: string; luogoData?: string
+  /**
+   * Il frontespizio come quello di Documenti (elaborati.ts, frontespizioHTML): ente in alto,
+   * oggetto, luogo, CUP e fase al centro, codice e titolo grandi, la firma in fondo. Con
+   * questo, `righe` e `luogoData` non si usano: le copertine dei due strumenti sono uguali.
+   */
+  frontespizio?: { indirizzoEnte?: string; oggetto: string; luogo?: string; codiciGara?: string; fase?: string; codice?: string; firma?: { ruolo: string; nome?: string } }
+}
 let _elaborato: { chiusura?: Chiusura; copertina?: Copertina } | null = null
 export async function conElaborato<T>(e: { chiusura?: Chiusura; copertina?: Copertina } | null, fn: () => Promise<T>): Promise<T> {
   const prima = _elaborato
@@ -594,13 +602,35 @@ export async function creaRegistroPdf(lib: PdfLib, opz: OpzioniRegistro, righe: 
       }
       return y2
     }
+    const fr = copertina.frontespizio
+    if (fr) {
+      let y = A4.h - MARGINE.alto - 14
+      if (copertina.ente) y = centra(copertina.ente, y, 12, F.b) - 1 * MM
+      if (fr.indirizzoEnte) centra(fr.indirizzoEnte, y, 10, F.n)
+      y = A4.h * 0.66
+      y = centra(fr.oggetto, y, 14, F.b) - 2 * MM
+      if (fr.luogo) y = centra(fr.luogo, y, 9.5, F.n) - 1 * MM
+      if (fr.codiciGara) y = centra(fr.codiciGara, y, 9.5, F.n) - 1 * MM
+      if (fr.fase) centra(fr.fase.toUpperCase(), y - 9 * MM, 9.5, F.n)
+      y = A4.h * 0.42
+      if (fr.codice) y = centra(fr.codice, y, 26, F.b) - 3 * MM
+      centra((copertina.titolo || opz.titolo).toUpperCase(), y, 15, F.b)
+      if (fr.firma) {
+        const x0 = MARGINE.sx, yf = MARGINE.basso + 30 * MM
+        c.drawLine({ start: { x: x0, y: yf }, end: { x: A4.w - MARGINE.dx, y: yf }, thickness: 0.6, color: nero })
+        c.drawText(fr.firma.ruolo, { x: x0, y: yf - 4 * MM, size: 8, font: F.b, color: nero })
+        if (fr.firma.nome) c.drawText(fr.firma.nome, { x: x0, y: yf - 8 * MM, size: 8, font: F.n, color: nero })
+      }
+    }
     let yc = A4.h - MARGINE.alto - 14
-    if (copertina.ente) yc = centra(copertina.ente.toUpperCase(), yc, 12, F.b) - 4 * MM
-    c.drawLine({ start: { x: MARGINE.sx, y: yc }, end: { x: A4.w - MARGINE.dx, y: yc }, thickness: 0.6, color: nero })
-    yc = A4.h * 0.62
-    yc = centra(copertina.titolo || opz.titolo, yc, 20, F.b) - 8 * MM
-    for (const r of copertina.righe) yc = centra(r, yc, 10.5, F.n) - 2.5 * MM
-    if (copertina.luogoData) centra(copertina.luogoData, MARGINE.basso + 18 * MM, 10, F.n)
+    if (!fr && copertina.ente) yc = centra(copertina.ente.toUpperCase(), yc, 12, F.b) - 4 * MM
+    if (!fr) c.drawLine({ start: { x: MARGINE.sx, y: yc }, end: { x: A4.w - MARGINE.dx, y: yc }, thickness: 0.6, color: nero })
+    if (!fr) {
+      yc = A4.h * 0.62
+      yc = centra(copertina.titolo || opz.titolo, yc, 20, F.b) - 8 * MM
+      for (const r of copertina.righe) yc = centra(r, yc, 10.5, F.n) - 2.5 * MM
+      if (copertina.luogoData) centra(copertina.luogoData, MARGINE.basso + 18 * MM, 10, F.n)
+    }
   }
   if (carta) {
     const tutte = doc.getPages()

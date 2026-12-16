@@ -8,7 +8,7 @@
 import { testataHtml } from '../../shared/griglia'
 import { basiDisponibili, normalizzaQE } from '../../shared/quadro-economico'
 import { valutaOfferte, prezzoOfferto, type Offerta } from '../../shared/offerte'
-import { contratto, contestoQE, qeRevisione, sigla, type Lavoro, type Revisione } from '../../shared/lavoro'
+import { contratto, contestoQE, parcelleDi, qeRevisione, sigla, type Lavoro, type Revisione } from '../../shared/lavoro'
 import type { VoceComputo } from '../../shared/xpwe/xpwe'
 import { eur, fmt } from './schermata'
 
@@ -26,10 +26,12 @@ function pagina(titolo: string, sottotitolo: string, corpo: string, stampa: { on
 /* ── Il quadro economico ──────────────────────────────────────────────── */
 
 /**
- * Le somme a disposizione sono righe libere: nessuna fissa. Ognuna è un importo o
+ * Le somme a disposizione sono righe libere: nessuna fissa. Ognuna è un importo,
  * una % di una base che rimanda ad altri dati del quadro (A, le righe prima, le
- * categorie del computo, i corrispettivi): la base si sceglie dall'elenco o si
- * scrive («B2+B3»). Un rimando che non torna è segnato sulla riga.
+ * categorie del computo: si sceglie dall'elenco o si scrive, «B2+B3»), oppure
+ * PER DIFFERENZA dal totale fisso dell'intervento (imprevisti, arrotondamento).
+ * Una riga presa da una parcella lo dice, e dice se la parcella ora dà altro.
+ * Un rimando che non torna è segnato sulla riga.
  */
 export function paginaQE(l: Lavoro | null, r: Revisione, privato = false): string {
   const qe = normalizzaQE(r.qe)
@@ -40,18 +42,27 @@ export function paginaQE(l: Lavoro | null, r: Revisione, privato = false): strin
   const righe = t.righeB.map((x, i) => {
     const basi = basiDisponibili(qe, i, ctx)
     const lista = `lv-qe-basi-${i}`
-    return `<tr${x.avviso ? ' class="is-warn"' : ''}>
-      <td><input value="${esc(x.codice)}" onchange="lvQE(${q(id)},${i},'codice',this.value)" style="width:56px"></td>
-      <td><input value="${esc(x.descrizione)}" onchange="lvQE(${q(id)},${i},'descrizione',this.value)">${x.avviso ? `<div class="lv-nota lv-qe__avviso">${esc(x.avviso)}</div>` : ''}</td>
-      <td><select onchange="lvQE(${q(id)},${i},'tipo',this.value)"><option value="importo"${x.tipo === 'importo' ? ' selected' : ''}>importo €</option><option value="percentuale"${x.tipo === 'percentuale' ? ' selected' : ''}>% di</option></select></td>
-      <td><input value="${num(x.valore)}" inputmode="decimal" onchange="lvQE(${q(id)},${i},'valore',this.value)" style="width:90px"></td>
-      <td>${x.tipo === 'percentuale' ? `<input list="${lista}" value="${esc(x.base || 'A')}" onchange="lvQE(${q(id)},${i},'base',this.value)" style="width:150px" title="A, A1, A2, una riga B prima di questa, una categoria (cat:…), CORR; più basi con «+»"><datalist id="${lista}">${basi.map((b) => `<option value="${esc(b.valore)}">${esc(b.etichetta)}</option>`).join('')}</datalist>` : ''}</td>
+    const daParcella = x.parcellaNome
+      ? `<div class="lv-nota">dalla parcella «${esc(x.parcellaNome)}»${x.parcellaOra != null ? ` — <span class="lv-qe__avviso">ora dà ${eur(x.parcellaOra)}</span> · <a href="#" onclick="lvQEAggiornaParcella(${q(id)},${i});return false" title="Riporta l'importo a quello che la parcella dà oggi">aggiorna</a>` : ''} · <a href="#" onclick="lvQEScollega(${q(id)},${i});return false" title="L'importo resta scritto, senza più il legame con la parcella">scollega</a></div>`
+      : ''
+    const opt = (v: string, t: string): string => `<option value="${v}"${x.tipo === v ? ' selected' : ''}>${t}</option>`
+    const valore = x.tipo === 'differenza'
+      ? '<span class="lv-nota">—</span>'
+      : `<input value="${num(x.valore)}" inputmode="decimal" title="${x.tipo === 'percentuale' ? 'La percentuale' : 'L\'importo, in euro'}" onchange="lvQE(${q(id)},${i},'valore',this.value)">`
+    return `<tr${x.avviso || x.parcellaOra != null ? ' class="is-warn"' : ''}>
+      <td title="I codici si rinumerano da soli, nell'ordine delle righe">${esc(x.codice)}</td>
+      <td><input value="${esc(x.descrizione)}" placeholder="descrizione libera (relazione geologica, collaudo, rilievi, allacciamenti…)" title="${esc(x.descrizione)}" onchange="lvQE(${q(id)},${i},'descrizione',this.value)">${x.avviso ? `<div class="lv-nota lv-qe__avviso">${esc(x.avviso)}</div>` : ''}${daParcella}</td>
+      <td><select onchange="lvQE(${q(id)},${i},'tipo',this.value)">${opt('importo', 'importo €')}${opt('percentuale', '% di')}${opt('differenza', 'per differenza')}</select></td>
+      <td>${valore}</td>
+      <td>${x.tipo === 'percentuale' ? `<input list="${lista}" value="${esc(x.base || 'A')}" onchange="lvQE(${q(id)},${i},'base',this.value)" title="A, A1, A2, una riga B prima di questa, una categoria (cat:…); più basi con «+»"><datalist id="${lista}">${basi.map((b) => `<option value="${esc(b.valore)}">${esc(b.etichetta)}</option>`).join('')}</datalist>` : x.tipo === 'differenza' ? '<span class="lv-nota">dal totale fisso</span>' : ''}</td>
       <td class="lv-ct-n">${eur(x.importo)}</td>
       <td class="lv-qe__azioni"><button class="ehb-icon-btn" title="Sposta su" onclick="lvQESposta(${q(id)},${i},-1)"${i === 0 ? ' disabled' : ''}>↑</button><button class="ehb-icon-btn" title="Sposta giù" onclick="lvQESposta(${q(id)},${i},1)"${i === n - 1 ? ' disabled' : ''}>↓</button><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina la riga" onclick="lvQETogli(${q(id)},${i})">✕</button></td>
     </tr>`
   }).join('')
   const categorie = Object.keys(ctx.categorie || {})
-  const corr = ctx.valori?.CORR != null
+  const parcelle = l ? parcelleDi(l) : []
+  const fisso = qe.totaleFisso ?? null
+  const diff = qe.righeB.some((x) => x.tipo === 'differenza')
   return pagina(`Quadro economico — ${sigla(r.numero)}`, `totale dell'intervento ${eur(t.totale)}`, `
     <section class="lv-ct">
       <h2>A) Lavori</h2>
@@ -64,18 +75,22 @@ export function paginaQE(l: Lavoro | null, r: Revisione, privato = false): strin
     </section>
     <section class="lv-ct">
       <h2>B) Somme a disposizione ${privato ? 'del committente' : 'della stazione appaltante'}</h2>
-      ${n ? `<table class="lv-ct-tab"><thead><tr><th>Codice</th><th>Descrizione</th><th>Tipo</th><th>Valore</th><th>Base</th><th>Importo</th><th></th></tr></thead><tbody>${righe}</tbody></table>` : '<p class="lv-nota">Nessuna riga: le somme a disposizione si scrivono qui, una per riga. Si possono anche aggiungere le righe tipiche e poi cambiarle o toglierle.</p>'}
+      ${n ? `<table class="lv-ct-tab lv-qe-tab"><thead><tr><th>Codice</th><th>Descrizione</th><th>Tipo</th><th>Valore</th><th>Base</th><th>Importo</th><th></th></tr></thead><tbody>${righe}</tbody></table>` : '<p class="lv-nota">Nessuna riga: le somme a disposizione si scrivono qui, una per riga. Si possono anche aggiungere le righe tipiche e poi cambiarle o toglierle.</p>'}
       <div class="lv-qe__comandi">
-        <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvQENuova(${q(id)})">＋ Riga</button>
+        <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvQENuova(${q(id)})" title="Una riga libera: descrizione e importo come vuoi (va prima delle righe per differenza)">＋ Riga</button>
         ${categorie.length ? `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvQEIvaCat(${q(id)})" title="Una riga di IVA per ogni categoria del computo: l'aliquota si cambia riga per riga">＋ IVA per categoria</button>` : ''}
-        ${corr ? `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvQECorr(${q(id)})" title="Spese tecniche = i corrispettivi calcolati nel lavoro, con cassa e IVA">＋ Spese tecniche dai corrispettivi</button>` : ''}
-        <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvQETipiche(${q(id)})" title="IVA, spese tecniche, cassa, incentivi, imprevisti, ANAC, arrotondamenti: si aggiungono in coda e si cambiano">＋ Righe tipiche</button>
+        ${parcelle.length ? `<select class="ehb-input" style="max-width:300px" title="Spese tecniche = il corrispettivo di una parcella, con cassa e IVA: l'importo si copia e la riga ricorda la parcella" onchange="${esc(`lvQEParcella(${q(id)},this.value);this.selectedIndex=0`)}"><option value="">＋ Spese tecniche da una parcella…</option>${parcelle.map((p) => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('')}</select>` : ''}
+        ${diff ? '' : `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvQEDifferenza(${q(id)})" title="Una riga sola, per differenza dal totale fisso: quello che resta, senza arrotondare. Le righe di imprevisti o arrotondamenti scritte prima le lasciano il posto">＋ Imprevisti e arrotondamenti per differenza</button>`}
+        <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvQETipiche(${q(id)})" title="IVA, spese tecniche, cassa, incentivi, ANAC, revisione prezzi, imprevisti e arrotondamenti: quelle che ci sono già si rifanno al loro posto, le altre si aggiungono">＋ Righe tipiche</button>
       </div>
+      <label class="lv-f" style="max-width:340px"><span>Totale dell'intervento fisso €</span><input value="${num(fisso)}" placeholder="nessuno" inputmode="decimal" title="Il totale dato (finanziamento): le righe per differenza prendono quello che manca. Vuoto = il totale è A + B." onchange="lvQEFisso(${q(id)},this.value)"></label>
       <table class="lv-cfr lv-ct-quadro"><tbody>
         <tr><th>B) Totale somme a disposizione</th><td>${eur(t.b)}</td></tr>
         <tr class="is-ok"><th>Totale dell'intervento (A + B)</th><td>${eur(t.totale)}</td></tr>
+        ${t.totaleFisso != null && t.scarto ? `<tr class="is-warn"><th>Scarto dal totale fisso ${eur(t.totaleFisso)}${diff ? '' : ' — aggiungi una riga per differenza'}</th><td>${eur(t.scarto)}</td></tr>` : ''}
       </tbody></table>
-      <p class="lv-nota">Una percentuale si calcola su una base: A, A1, A2; una riga B che viene prima (anche più righe: «B2+B3»); una categoria del computo («cat:Opere edili», per l'IVA diversa da una categoria all'altra)${corr ? '; CORR, i corrispettivi professionali del lavoro' : ''}.${categorie.length ? '' : ' Le categorie si assegnano alle voci del computo.'}</p>
+      ${t.controlliIva?.length ? `<ul class="lv-nota lv-qe__avviso lv-qe__controlli">${t.controlliIva.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      <p class="lv-nota">Le righe sono libere: si aggiungono, si descrivono e si spostano come servono, e ogni importo entra nel totale; i codici B si rinumerano da soli. Una percentuale si calcola su una base: A, A1, A2; una riga B che viene prima (anche più righe: «B2+B3»); una categoria del computo («cat:Opere edili», per l'IVA diversa da una categoria all'altra).${categorie.length ? '' : ' Le categorie si assegnano alle voci del computo.'} Con il totale fisso, la riga «per differenza» (imprevisti e arrotondamenti) prende quello che manca.</p>
     </section>`, { onclick: `lvStampaRev(${q(id)},'quadro-economico')`, titolo: 'Il quadro economico, da stampare' })
 }
 

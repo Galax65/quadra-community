@@ -21,7 +21,7 @@ import { attiDi } from './atti'
 import { analisiDi } from './analisi'
 import { calcolaAnalisi } from '../compositore/analisi-prezzi'
 import { cronoLavoro } from './cronoprogramma'
-import { corrispettiviLavoro } from './qe-lavoro'
+import { esitoParcella, parcelleDi } from './parcelle'
 import { riepilogoPsc } from './psc'
 
 export type IdSezione = 'dati' | 'analisi' | 'prezzi' | 'computo' | 'contratto' | 'contabilita' | 'cantiere'
@@ -136,13 +136,21 @@ function nodoCrono(l: Lavoro): NodoAlbero[] {
   const e = cronoLavoro(l)
   const nota = !e ? undefined : e.fine ? `fine ${e.fine}` : e.giorniLavorativi ? `${e.giorniLavorativi} giorni lavorativi` : 'dalle categorie del computo'
   const sic = riepilogoPsc(l)
-  const corr = corrispettiviLavoro(l)
   const notaPsc = !sic ? undefined : sic.costi.voci.length ? `sicurezza € ${sic.costi.totale.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · ${sic.ug.adottata} u-g` : `${sic.ug.adottata} uomini-giorno`
   return [
     { apre: { cosa: 'pagina', id: 'cronoprogramma' }, etichetta: 'Cronoprogramma', nota },
     { apre: { cosa: 'pagina', id: 'psc' }, etichetta: 'Riepilogo per il PSC', nota: notaPsc },
-    { apre: { cosa: 'pagina', id: 'corrispettivi' }, etichetta: 'Corrispettivi professionali', nota: corr ? `€ ${corr.totale.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} oltre cassa e IVA` : 'All. I.13' },
   ]
+}
+
+/** I corrispettivi: ci sono anche senza computo (la parcella a base di gara viene prima). */
+function nodoCorrispettivi(l: Lavoro): NodoAlbero {
+  const pp = parcelleDi(l)
+  const ultima = pp.at(-1)
+  const nota = !ultima ? 'All. I.13'
+    : pp.length === 1 ? `€ ${esitoParcella(l, ultima).totale.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} oltre cassa e IVA`
+    : `${pp.length} parcelle`
+  return { apre: { cosa: 'pagina', id: 'corrispettivi' }, etichetta: 'Corrispettivi professionali', nota }
 }
 
 /** L'elenco prezzi del lavoro, a tutta pagina: quello dell'ultima revisione (le altre si scelgono dalla pagina). */
@@ -216,7 +224,7 @@ export function alberoLavoro(l: Lavoro): SezioneAlbero[] {
       ...(npDellUltima(l) ? [{ apre: { cosa: 'analisi' as const }, etichetta: 'Nuovi prezzi della revisione', nota: `${npDellUltima(l)} articol${npDellUltima(l) === 1 ? 'o' : 'i'}` }] : []),
     ] },
     { id: 'prezzi', titolo: 'ELENCO PREZZI', nodi: [...nodoElenco(l), ...l.prezzari.map((p) => ({ apre: { cosa: 'prezzario' as const, id: p.id }, etichetta: p.nome, nota: ((n) => (n && n !== p.nome ? n : undefined))([p.regione, p.anno].filter(Boolean).join(' ')) }))] },
-    { id: 'computo', titolo: 'COMPUTO', nodi: [...computi.map(nodoRevisione), ...nodoStruttura(l), ...nodoCrono(l), nodoModello(l), nodoTavole(l)] },
+    { id: 'computo', titolo: 'COMPUTO', nodi: [...computi.map(nodoRevisione), ...nodoStruttura(l), ...nodoCrono(l), nodoCorrispettivi(l), nodoModello(l), nodoTavole(l)] },
     ...(contabile ? [
       { id: 'contratto' as const, titolo: 'CONTRATTO', nodi: contr.map(nodoRevisione) },
       { id: 'contabilita' as const, titolo: 'CONTABILITÀ', nodi: conta.map((t) => (t.famiglia === 'avanzamento' ? nodoAvanzamento(l, t) : nodoRevisione(t))) },

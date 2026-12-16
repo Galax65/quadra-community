@@ -33,7 +33,7 @@
 import { frecceFraCaselle } from '../../shared/ui/frecce-caselle'
 import { type HubToTool, type LavoroRecente, applySuiteAesthetics, bindThemeShortcut, escDalHub, onHubMessage, sendToHub } from '../../shared'
 import { oggiISO } from '../../shared/date-it'
-import { type AnalisiPrezzi, type Lavoro, type Revisione, alberoLavoro, analisiDi, notaTempi, applicaRichiesta, contratto, datiContabilita, leggiRichiesta, vigente } from '../../shared/lavoro'
+import { type AnalisiPrezzi, type Lavoro, type Revisione, alberoLavoro, analisiDi, convertiCorrispettivi, notaTempi, applicaRichiesta, contratto, datiContabilita, leggiRichiesta, vigente } from '../../shared/lavoro'
 import { impostaStileStampaPdf, impostaStudioStampe, inBozza } from '../../shared/stampa/registro-pdf'
 import { codiceProgetto, fonteCodiceProgetto, fonteEmissioneProgetto } from '../../shared/codice-progetto'
 import { leggiPreferenzeStampa } from '../../shared/stampe/preferenze'
@@ -50,20 +50,20 @@ import { paginaEconomie, paginaGiornale, paginaRegistroAtti, paginaRiserve, pagi
 import { lvEco, lvEcoNuova, lvEcoRiga, lvEcoRigaNuova, lvEcoRigaTogli, lvEcoStampa, lvEcoTogli, lvGio, lvGioNuovo, lvGioStampa, lvGioTogli, lvRis, lvRisNuova, lvRisStampa, lvRisTogli, lvScadStampa, stampaPagina } from './comandi-cantiere'
 import { _verifiche, lvAq, lvAqApp, lvAqMax, lvAqNuovo, lvAqTogli, lvContabilitaLibera, lvContabilitaXpwe, lvCt, lvCtCF, lvCtIndici, lvIntervento, lvCtIndiciFile, lvIncaricoProfilo, lvIncaricoRuolo, lvIncaricoTutte, lvFatt, lvFattNuova, lvFattStampa, lvFattTogli, lvImportoPattuito, lvProroga, lvProrogaNuova, lvProrogaTogli, lvRegistroAttiStampa, fondoRevisione, lvSosp, lvSospNuova, lvSospTogli, prospettoRevisione, verificaImpronte } from './comandi-contabilita'
 import { _el, lvElDoppioClic, lvAp, lvApAggiorna, lvApApplica, lvApDuplica, lvApFascicolo, lvApNuova, lvApRiga, lvApRigaNuova, lvApRigaTogli, lvApStampa, lvApTogli, lvElCerca, lvElFiltro, lvElModifica, lvElNP, lvElNuovo, lvElPannello, lvElRev, lvElSet, lvElTogli, lvMenuAnalisi, lvElAnalisi } from './comandi-elenco-analisi'
-import { lvListaDaCompilare, lvOff, lvOffContratto, lvOffDaFile, lvOffNuova, lvOffPrezzi, lvOffTogli, lvQE, lvQECorr, lvQEIvaCat, lvQENuova, lvQESic, lvQESposta, lvQETipiche, lvQETogli, lvStampaRev } from './comandi-offerte'
+import { lvListaDaCompilare, lvOff, lvOffContratto, lvOffDaFile, lvOffNuova, lvOffPrezzi, lvOffTogli, lvQE, lvQEAggiornaParcella, lvQEDifferenza, lvQEFisso, lvQEParcella, lvQEScollega, lvQEIvaCat, lvQENuova, lvQESic, lvQESposta, lvQETipiche, lvQETogli, lvStampaRev } from './comandi-offerte'
 import { _pp, lvPzSostAnnulla, aggiornaPrezzari, destinazionePrezzario, fileAltro, filePrezzario, lvPpAltre, lvPpApri, lvPpCerca, lvPpCopia, lvPpFiltro, lvPpNuova, lvPpPrendi, lvPpScegli, lvPpSet, lvPpTogli, lvPpTogliPrezzario, lvPpVoce, lvPzAlterna, lvPzApri, lvPzApriAltro, lvPzCerca, lvPzChiudi, lvPzDaAltro, lvPzDaPrezzario, lvPzEstesa, lvPzFiltro, lvPzImportaXpwe, lvPzModificaArticolo, lvPzRevAltro, lvPzQuestoLavoro, lvPzAltroVedi, lvPzVoceDaAltro, lvPzVociDaAltro, lvPzScegli, lvPzScheda, lvPzSoloNp, lvPzVoceDaArticolo } from './comandi-pannello'
 import { lvConfrontaCodice, lvLibInserisci, lvLibSalvaAnalisi, lvLibSalvaVoce, lvPrezziDaPrezzario, lvRendiNP, lvVariaPrezzi } from './comandi-prezzi'
-import { barraSelezioneHtml, lvIncolla, lvSelCopia, lvSelGiu, lvSelNessuna, lvSelSposta, lvSelStruttura, lvSelSu, lvSelTogli, lvSelTutte, lvSeleziona } from './comandi-selezione'
+import { barraSelezioneHtml, lvIncolla, lvSelCopia, lvSelGiu, lvSelNessuna, lvSelSicurezza, lvSelSposta, lvSelStruttura, lvSelSu, lvSelTogli, lvSelTutte, lvSeleziona } from './comandi-selezione'
 import { lvConsegna, lvDescrivi, lvNuovaDaQuesta, lvIniziaPrivato, lvIniziaSicurezza, lvNuovoComputo, lvRiapri, lvEliminaRevisione } from './comandi-revisioni'
 import { lvDocumenti, lvUnDocumento } from './ponte-documenti'
 import { lvCre, lvDatiSal, lvEmetti, lvMostra, lvNuovaPerizia, lvNuovoSal, lvPrezziUnitari, lvPromuovi, lvRibasso, lvRibassoNp, lvSalFinale, lvSalQta, lvSalQuota, lvSc, lvScEseg, lvScNuova, lvScTogli, lvSetOfferto } from './comandi-sal'
-import { copertinaPer, documentoContabile, fileContabile, fileRevisione, lvAiuto, lvFormatoAperto, lvStampa, pdfRevisione, stampaDocumento, vociPerStampa } from './comandi-stampe'
+import { analisiPrezziHtml, copertinaPer, documentoContabile, fileContabile, fileRevisione, lvAiuto, lvFormatoAperto, lvStampa, pdfRevisione, stampaDocumento, vociPerStampa } from './comandi-stampe'
 import { lvModApplica, lvModSalva, lvStrElimina, lvStrNuova, lvStrRinomina, lvStrSposta, lvWbsCodice, lvWbsDescr, lvWbsElimina, lvWbsNuovo, modelliStruttura } from './comandi-struttura'
-import { lvCambiaArticolo, lvCerca, lvVoceDoppioClic, lvDuplica, lvElimina, lvEspandiTutte, lvMenuAltro, lvMenuPagina, lvMenuVoce, lvMisAggiungi, lvMisCopia, lvMisDaVoce, lvMisDuplica, lvMisElimina, lvMisIncolla, lvMisIncollaTutte, lvMisMenu, lvMisSet, lvMisSposta, lvMisTasti, lvMisVediVoce, lvModificaVoce, lvOrdine, lvPzMenu, lvSetPrezzo, lvSetQta, lvToggleMisure, lvVoceLibera, lvVoceSposta, lvGruppo, lvGruppiTutti } from './comandi-voci'
+import { lvCambiaArticolo, lvCerca, lvVoceDoppioClic, lvDuplica, lvElimina, lvEspandiTutte, lvMenuAltro, lvMenuPagina, lvMenuVoce, lvMisAggiungi, lvMisCopia, lvMisDaVoce, lvMisDuplica, lvMisElimina, lvMisIncolla, lvMisIncollaTutte, lvMisMenu, lvMisSet, lvMisSposta, lvMisTasti, lvMisTogliVediVoce, lvMisVediVoce, lvModificaVoce, lvOrdine, lvPzMenu, lvSetPrezzo, lvSetQta, lvToggleMisure, lvVoceLibera, lvVoceSposta, lvGruppo, lvGruppiTutti } from './comandi-voci'
 import { fileXpwe, importSalPossibile, lvApriDati, lvApriEsempio, lvApriLavoro, lvConfrontaXpwe, lvDato, lvImportaXpwe, lvImportaXpwePerizia, lvImportaXpweSal } from './comandi-xpwe'
 import { dopoRenderBim, lvBim3d, lvBim3dFissa, lvBim3dPosto, lvBim3dDivisore, lvBim3dSposta, lvBim3dRiduci, lvBim3dApri, lvBim3dColori, lvBim3dImmagine, lvBim3dInquadra, lvBim3dIsola, lvBim3dTaglio, lvBim3dVista, inAssegnazioneBim, lvBimTogliDopo, lvBimRiprendi, lvBimSalvaIfc, lvBimScriviArchicad, lvBimVoce, lvBimMostraInArchicad, lvBimApri, lvBimArchicad, lvBimAggiorna, lvBimAssegna, lvBimAssegnaFine, lvBimCerca, lvBimIfc, lvBimModo, lvBimNessuno, lvBimPiano, lvBimCategoria, lvBimStato, lvBimNome, lvBimMateriale, lvBimFiltriVia, lvBimPropaga, lvBimMemoria, lvBimSelezioneArchicad, lvBimSoloNon, lvBimSpunta, paginaBim, vistaBim } from './comandi-bim'
 import { paginaContabilita } from './contabilita'
-import { lvCoOpera, lvCoOperaNuova, lvCoOperaTogli, lvCoPrest, lvCoQ, lvCoQE, lvCoSet, lvCoStampa, lvCoTipiche, paginaCorrispettivi } from './comandi-corrispettivi'
+import { lvCoApri, lvCoCella, lvCoVista, lvCoCategoria, lvCoCopia, lvCoDefinisci, lvCoFonte, lvCoNuova, lvCoOpera, lvCoOperaNuova, lvCoOperaTogli, lvCoPrest, lvCoQ, lvCoQE, lvCoRiapri, lvCoSet, lvCoStampa, lvCoTipiche, lvCoTogli, paginaCorrispettivi } from './comandi-corrispettivi'
 import { cronoHtmlPerEmissione, pscHtmlPerEmissione, lvCrDettaglia, lvCrFase, lvCrNuova, lvCrRiunisci, lvCrRaggruppa, lvCrRiportaGiorni, lvCrSet, lvCrSposta, lvCrStampa, lvCrTogli, lvPscClasse, lvPscStampa, lvPscTip, lvPscTutto, paginaCronoprogramma, paginaRiepilogoPsc } from './comandi-crono'
 import { paginaDati, paginaTecnico } from './dati-pagina'
 import { type CampoProfilo, leggiProfilo, scriviProfilo } from '../../shared/studio/profilo'
@@ -74,7 +74,7 @@ import { paginaPrezzario } from './prezzario-pagina'
 import { pannelloPrezziHtml } from './prezzi'
 import { paginaOfferte, paginaQE } from './progetto-pagine'
 import { paginaAvanzamento, paginaRevisione, paginaVuota } from './schermata'
-import { $, L, aggiorna, annullaRidisegno, av, collegaDisegno, corrente, impostaCorrente, impostaL, oggi, prendiFuocoDopo, pubblica, pz, render, rev, revDiAv, toast, vista } from './stato'
+import { $, L, aggiorna, annullaPasso, annullaRidisegno, av, collegaDisegno, corrente, impostaCorrente, impostaL, oggi, prendiFuocoDopo, pubblica, pz, render, rev, revDiAv, toast, vista } from './stato'
 import { paginaStruttura } from './struttura-pagina'
 import { attivaTrascinamento } from './trascina'
 import { apriCartellaModelli, attivaCartaStudio } from '../../shared/studio/carta-studio'
@@ -306,7 +306,7 @@ onHubMessage((hm) => {
   if (m.type === 'hub:collect-state') sendToHub({ type: 'app:full-state', appId: 'lavoro', state: L } as never)
   if (m.type === 'hub:restore-state' && m.state) {
     const s = m.state as Lavoro
-    if (s && s.versione === 1) { impostaL(s); impostaCorrente(null); apri(L.revisioni.at(-1)?.id ?? null) }
+    if (s && s.versione === 1) { impostaL(convertiCorrispettivi(s), true); impostaCorrente(null); apri(L.revisioni.at(-1)?.id ?? null) }
   }
   if (m.type === 'hub:recenti') { recenti = (m.elenco as LavoroRecente[]) || []; if (!rev() && !av() && !corrente) render() }
   // una voce scelta nella sidebar: si va lì, senza l'anteprima di prima rimasta sopra
@@ -356,6 +356,19 @@ attivaTrascinamento()
 document.addEventListener('keydown', (ev) => { spostaFraSchede(ev) })
 // le frecce fra le caselle delle tabelle, come in un foglio di calcolo
 document.addEventListener('keydown', (ev) => { frecceFraCaselle(ev) })
+// ⌘Z / ⇧⌘Z (Ctrl su Windows): dentro un campo che si sta scrivendo vale quello del campo,
+// fuori annulla e ripete le modifiche al lavoro
+document.addEventListener('keydown', (ev) => {
+  if (!(ev.metaKey || ev.ctrlKey) || ev.altKey) return
+  const k = ev.key.toLowerCase()
+  if (k !== 'z' && k !== 'y') return
+  const t = ev.target as HTMLElement | null
+  if (t && (t.isContentEditable || (/^(INPUT|TEXTAREA)$/.test(t.tagName) && !/^(checkbox|radio|button)$/.test((t as HTMLInputElement).type)))) return
+  ev.preventDefault()
+  const avanti = k === 'y' || ev.shiftKey
+  if (!annullaPasso(avanti)) toast(avanti ? 'Niente da ripetere' : 'Niente da annullare')
+  else toast(avanti ? 'Ripetuto' : 'Annullato (⇧⌘Z per ripetere)', 1600)
+})
 
 Object.assign(window, {
   lvTavApri, lvTavApriDxf, lvTavUnitaDxf, lvTavAssegna, lvTavAssegnaFine, lvTavDetrai, lvTavMostra, lvTavNessuna, lvTavPagina, lvTavRinomina, lvTavScala, lvTavScegliTavola, lvTavSpunta, lvTavSpuntaTutte, lvTavStrumento, lvTavTogli, lvTavTogliDopo, lvTavTogliTavola, lvTavTutte, lvTavVoce, lvTavZoom,
@@ -363,19 +376,20 @@ Object.assign(window, {
   lvDuplica, lvElimina, lvMisSet, lvMisAggiungi, lvMisDuplica, lvMisElimina, lvMisTasti, lvToggleMisure, lvEspandiTutte,
   lvCerca, lvOrdine, lvMenuVoce, lvMenuAltro, lvPzAlterna, lvPromuovi, lvRibasso, lvNuovoSal, lvEmetti, lvNuovaPerizia, lvSalFinale, lvCre, lvImportaXpweSal, lvConfrontaXpwe, lvPrezziUnitari, lvSetOfferto, lvRibassoNp, lvMenuPagina, lvMisMenu, lvPzMenu,
   lvContabilitaLibera, lvContabilitaXpwe, lvImportoPattuito, lvPzFiltro, lvVariaPrezzi, lvPrezziDaPrezzario, lvRendiNP, lvConfrontaCodice, lvLibSalvaVoce, lvLibSalvaAnalisi, lvLibInserisci, lvStrRinomina, lvStrElimina, lvStrSposta, lvStrNuova, lvWbsCodice, lvWbsDescr, lvWbsNuovo, lvWbsElimina, lvModSalva, lvModApplica,
-  lvMisVediVoce, lvMisIncolla, lvMisCopia, lvMisIncollaTutte, lvMisDaVoce, lvMisSposta, lvVoceSposta, lvPzEstesa,
-  lvAq, lvAqMax, lvAqNuovo, lvAqApp, lvAqTogli, lvScNuova, lvSc, lvScTogli, lvScEseg, lvDatiSal, lvCtCF, lvCtIndici, lvCtIndiciFile, lvIncaricoProfilo, lvIncaricoRuolo, lvIncaricoTutte, lvFattNuova, lvFatt, lvFattTogli, lvFattStampa, lvRegistroAttiStampa, lvQE, lvQESic, lvQENuova, lvQETogli, lvQESposta, lvQETipiche, lvQEIvaCat, lvQECorr, lvOffNuova, lvOff, lvOffPrezzi, lvOffTogli, lvOffContratto, lvStampaRev,
+  lvMisTogliVediVoce, lvMisVediVoce, lvMisIncolla, lvMisCopia, lvMisIncollaTutte, lvMisDaVoce, lvMisSposta, lvVoceSposta, lvPzEstesa,
+  lvAq, lvAqMax, lvAqNuovo, lvAqApp, lvAqTogli, lvScNuova, lvSc, lvScTogli, lvScEseg, lvDatiSal, lvCtCF, lvCtIndici, lvCtIndiciFile, lvIncaricoProfilo, lvIncaricoRuolo, lvIncaricoTutte, lvFattNuova, lvFatt, lvFattTogli, lvFattStampa, lvRegistroAttiStampa, lvQE, lvQESic, lvQENuova, lvQETogli, lvQESposta, lvQETipiche, lvQEIvaCat, lvQEParcella, lvQEAggiornaParcella, lvQEScollega, lvQEFisso, lvQEDifferenza, lvOffNuova, lvOff, lvOffPrezzi, lvOffTogli, lvOffContratto, lvStampaRev,
   lvPpScegli, lvPpCerca, lvPpFiltro, lvPpAltre, lvPpSet, lvPpNuova, lvPpTogli, lvPpVoce, lvPpPrendi, lvPpCopia, lvPpTogliPrezzario,
   lvElRev, lvElDoppioClic, lvElFiltro, lvElCerca, lvElSet, lvElModifica, lvElNP, lvElTogli, lvElNuovo, lvElPannello,
   lvApNuova, lvAp, lvApRigaNuova, lvApRiga, lvApRigaTogli, lvApApplica, lvApDuplica, lvApTogli, lvApAggiorna, lvApStampa, lvApFascicolo, lvMenuAnalisi,
-  lvDocumenti, lvTecnico, lvCartellaModelli, lvCrSet, lvCrRaggruppa, lvCrFase, lvCrDettaglia, lvCrRiunisci, lvCrNuova, lvCrTogli, lvCrSposta, lvCrRiportaGiorni, lvCrStampa, lvPscTip, lvPscTutto, lvPscClasse, lvPscStampa, lvCoSet, lvCoOpera, lvCoOperaNuova, lvCoOperaTogli, lvCoPrest, lvCoQ, lvCoTipiche, lvCoQE, lvCoStampa, lvGruppo, lvGruppiTutti, lvElAnalisi,
+  lvDocumenti, lvTecnico, lvCartellaModelli, lvCrSet, lvCrRaggruppa, lvCrFase, lvCrDettaglia, lvCrRiunisci, lvCrNuova, lvCrTogli, lvCrSposta, lvCrRiportaGiorni, lvCrStampa, lvPscTip, lvPscTutto, lvPscClasse, lvPscStampa, lvCoSet, lvCoOpera, lvCoOperaNuova, lvCoOperaTogli, lvCoPrest, lvCoQ, lvCoTipiche, lvCoQE, lvCoStampa, lvCoApri, lvCoNuova, lvCoCopia, lvCoTogli, lvCoDefinisci, lvCoRiapri, lvCoFonte, lvCoCategoria, lvCoCella, lvCoVista, lvGruppo, lvGruppiTutti, lvElAnalisi,
   lvGioNuovo, lvGio, lvGioTogli, lvGioStampa, lvRisNuova, lvRis, lvRisTogli, lvRisStampa,
   lvEcoNuova, lvEco, lvEcoTogli, lvEcoRigaNuova, lvEcoRiga, lvEcoRigaTogli, lvEcoStampa, lvScadStampa, lvCt, lvIntervento, lvSospNuova, lvSosp, lvSospTogli, lvProrogaNuova, lvProroga, lvProrogaTogli, lvApri: (id: string) => apri(id), lvOffDaFile, lvListaDaCompilare, lvSalQta, lvSalQuota, lvMostra, lvApriDati, lvApriLavoro, lvApriEsempio, lvDato, lvImportaXpwe, lvStampa, lvAiuto,
   lvFileXpwe: fileXpwe,
+  lvStampaAnalisi: () => void stampaDocumento('analisi-prezzi'),
   lvBimTogliDopo, lvBimModo, lvBimPiano, lvBimCategoria, lvBimStato, lvBimNome, lvBimMateriale, lvBimFiltriVia, lvBimPropaga, lvBimMemoria, lvBimSoloNon, lvBimCerca, lvBimApri, lvBimSpunta, lvBimNessuno, lvBimIfc, lvBimArchicad, lvBimSelezioneArchicad, lvBimAssegna, lvBimAssegnaFine, lvBimAggiorna, lvBimScriviArchicad, lvBimSalvaIfc, lvBimRiprendi, lvBimVoce, lvBimMostraInArchicad,
   lvBim3d, lvBim3dFissa, lvBim3dPosto, lvBim3dDivisore, lvBim3dSposta, lvBim3dRiduci, lvBim3dApri, lvBim3dInquadra, lvBim3dVista, lvBim3dIsola, lvBim3dColori, lvBim3dTaglio, lvBim3dImmagine,
   lvPzApri, lvPzChiudi, lvPzScheda, lvPzSoloNp, lvPzCerca, lvPzScegli, lvPzVoceDaArticolo, lvPzModificaArticolo, lvPzDaPrezzario,
-  lvSeleziona, lvVoceDoppioClic, lvCambiaArticolo, lvPzSostAnnulla, lvSelTutte, lvSelNessuna, lvSelStruttura, lvSelSu, lvSelGiu, lvSelSposta, lvSelTogli, lvSelCopia, lvIncolla,
+  lvSeleziona, lvVoceDoppioClic, lvCambiaArticolo, lvPzSostAnnulla, lvSelTutte, lvSelNessuna, lvSelSicurezza, lvSelStruttura, lvSelSu, lvSelGiu, lvSelSposta, lvSelTogli, lvSelCopia, lvIncolla,
   lvPzApriAltro, lvPzRevAltro, lvPzQuestoLavoro, lvPzAltroVedi, lvPzVoceDaAltro, lvPzVociDaAltro, lvPzDaAltro, lvPzImportaXpwe, lvFileAltro: fileAltro, lvFilePrezzario: filePrezzario,
   /** Per i test e la console: il lavoro com'è adesso. */
   lvStato: () => ({ lavoro: L, corrente }),
@@ -407,6 +421,11 @@ async function rispondiStampa(r: { id: string; revisione?: string; avanzamento?:
   elaboratoInCorso = r.elaborato ?? null
   copertinaPer(r.titolo)
   try {
+    if (r.tipo === 'analisi-prezzi') {
+      const html = analisiPrezziHtml()
+      rispondi(html ? { dati: { html } } : { errore: 'Il lavoro non ha analisi dei prezzi: l\'elaborato si spegne in Documenti' })
+      return
+    }
     if (r.tipo === 'cronoprogramma' || r.tipo === 'psc') {
       const html = r.tipo === 'psc' ? pscHtmlPerEmissione() : cronoHtmlPerEmissione()
       rispondi(html ? { dati: { html } } : { errore: r.tipo === 'psc' ? 'Il riepilogo per il PSC si fa dal computo' : 'Il cronoprogramma si fa dal computo' })

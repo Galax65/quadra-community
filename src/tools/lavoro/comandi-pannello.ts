@@ -195,7 +195,7 @@ export function lvPzVoceDaArticolo(artId: string, primaDi?: string | null): void
 export async function lvPzModificaArticolo(artId: string): Promise<void> {
   const r = rev(); if (!r) return
   const a = r.articoli.find((x) => x.id === artId); if (!a) return
-  const x = await finestraVoce(r, a, {}, `${a.codice || 'Articolo'} — modifica`)
+  const x = await finestraVoce(r, a, {}, `${a.codice || 'Articolo'} — modifica`, true)
   if (x) aggiorna((l) => modificaArticolo(l, r.id, artId, x.art))
 }
 export function lvPzDaPrezzario(i: number, primaDi?: string | null): void {

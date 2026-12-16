@@ -6,7 +6,7 @@
  * Quello che il tracciato non prevede viaggia nell'estensione Quadra del file.
  * Modulo puro: lo usano main.ts e i test.
  */
-import { analisiDi, caricaVoci, cambiaStruttura, importaAnalisi, nuovoId, prezzoIn, quantitaVoce, strutturaDi, type AnalisiImportata, type Articolo, type Lavoro, type Revisione, type Voce } from '../../shared/lavoro'
+import { analisiDi, caricaVoci, cambiaStruttura, importaAnalisi, nuovoId, diSicurezza, prezzoVoce, quantitaVoce, strutturaDi, type AnalisiImportata, type Articolo, type Lavoro, type Revisione, type Voce } from '../../shared/lavoro'
 import { xpweToVoci, type BuildXpweOpts, type VoceComputo, type XpweDoc } from '../../shared/xpwe/xpwe'
 
 const soloQuantita = (v: VoceComputo): boolean => v.misurazioni?.length === 1 && (() => {
@@ -46,10 +46,10 @@ export function versoXpwe(l: Lavoro, r: Revisione): VoceComputo[] {
     const a = art.get(v.articolo)!
     const an = a.analisi ? analisi.get(a.analisi) : undefined
     return {
-      codice: a.codice, desc_short: a.descrizione, declaratoria: a.estesa || a.descrizione, um: a.um, prezzo: prezzoIn(r, a) ?? 0,
+      codice: a.codice, desc_short: a.descrizione, declaratoria: a.estesa || a.descrizione, um: a.um, prezzo: prezzoVoce(r, v, a) ?? 0,
       qty: quantitaVoce(v), ...(v.misure.length ? { misurazioni: v.misure } : {}),
       ...(v.categoria ? { categoria: v.categoria } : {}), ...(v.wbs ? { wbs: v.wbs } : {}),
-      ...(a.sicurezza ? { sicurezza: true } : {}), ...(v.corpo ? { corpo: true } : {}),
+      ...(diSicurezza(v, a) ? { sicurezza: true } : {}), ...(v.corpo ? { corpo: true } : {}),
       ...(v.corpo && v.sottoComputo?.length ? { sottoComputo: v.sottoComputo.map(({ id: _id, ...s }) => s) } : {}),
       ...(a.origine === 'np' ? { np: true } : {}), ...(a.codiceOrig ? { codiceOrig: a.codiceOrig } : {}),
       ...(a.origine === 'analisi' || an ? { analisiPrezzi: true } : {}),

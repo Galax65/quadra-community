@@ -17,17 +17,19 @@ export interface ModalOptions {
   actions?: ModalAction[]
   /** Chiudibile con click sul backdrop / Esc (default true). */
   dismissible?: boolean
+  /** Finestra larga (testi lunghi da scrivere): fino a 880 px, sempre dentro lo schermo. */
+  largo?: boolean
 }
 
 /** Apre un modal. Risolve col `value` dell'azione cliccata (o undefined se chiuso). */
 export function openModal(opts: ModalOptions = {}): Promise<unknown> {
-  const { title, message, body, actions = [], dismissible = true } = opts
+  const { title, message, body, actions = [], dismissible = true, largo = false } = opts
   return new Promise((resolve) => {
     const backdrop = document.createElement('div')
     backdrop.className = 'ehb-modal-backdrop'
 
     const modal = document.createElement('div')
-    modal.className = 'ehb-modal'
+    modal.className = largo ? 'ehb-modal ehb-modal--largo' : 'ehb-modal'
     modal.setAttribute('role', 'dialog')
     modal.setAttribute('aria-modal', 'true')
 

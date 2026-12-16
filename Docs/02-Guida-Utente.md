@@ -73,7 +73,7 @@ toglie. Si scrivono anche formule: `2x3,5`, `12+250+65`.
 
 <!-- AUTO:tools:list:START -->
 <!-- ⚙️ generato da `npm run sync:docs` (fonte: src/hub/data/registry.ts) — NON editare a mano -->
-Strumenti: **2** (Quadra v1.9.0).
+Strumenti: **2** (Quadra v1.10.0).
 
 - **Lavoro** — Dal progetto alla contabilità, in una schermata sola _(beta)_
 - **Amministrazione** — Centro di controllo dell'hub _(stabile)_
@@ -99,7 +99,8 @@ Come si usano, in pratica:
 3. **Il computo**: «＋ Nuovo computo…» (PFTE, definitivo, esecutivo) o «⇩ Importa un computo
    XPWE…». Voci dall'elenco prezzi a destra o «＋ Voce libera»; misure come nel foglio di computo;
    categorie e WBS. «⌸ Quadro economico…» con le somme a disposizione a righe libere (anche in
-   percentuale, e l'IVA per categoria) e i **corrispettivi professionali** dell'All. I.13;
+   percentuale, e l'IVA per categoria; totale fisso con le righe per differenza) e i
+   **corrispettivi professionali** dell'All. I.13, in una o più parcelle;
    **cronoprogramma** dal computo (fasi, durate, Gantt) e riepilogo per il PSC. Il computo può
    nascere anche dal **modello BIM** (IFC o Archicad) o dalle **misure su una tavola PDF**.
    «✓ Consegna il progetto…» chiude la revisione (è la consegna

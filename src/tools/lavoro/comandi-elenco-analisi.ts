@@ -64,7 +64,7 @@ export async function lvElModifica(revId: string, artId: string): Promise<void> 
       ${a.storico?.length ? `<p class="lv-nota"><b>Storico del prezzo</b>${a.prezzoListino != null ? ` — listino € ${fmt(a.prezzoListino)}` : ''}</p><ul class="lv-nota">${a.storico.map((x) => `<li>${esc(x.data)}: ${x.da != null ? '€ ' + fmt(x.da) : '—'} → ${x.a != null ? '€ ' + fmt(x.a) : '—'}${x.nota ? ` (${esc(x.nota)})` : ''}</li>`).join('')}</ul>` : ''}`, 'Chiudi')
     return
   }
-  const x = await finestraVoce(r, a, {}, `${a.codice || 'Articolo'} — modifica`)
+  const x = await finestraVoce(r, a, {}, `${a.codice || 'Articolo'} — modifica`, true)
   if (x) aggiorna((l) => modificaArticolo(l, revId, artId, x.art))
 }
 export function lvElNP(revId: string, artId: string): void {
@@ -79,7 +79,7 @@ export function lvElTogli(revId: string, artId: string): void {
 export async function lvElNuovo(revId: string): Promise<void> {
   const r = L.revisioni.find((x) => x.id === revId); if (!r) return
   const np = r.tipo === 'perizia'
-  const x = await finestraVoce(r, { origine: np ? 'np' : 'manuale' }, {}, np ? 'Nuovo prezzo' : 'Articolo nuovo')
+  const x = await finestraVoce(r, { origine: np ? 'np' : 'manuale' }, {}, np ? 'Nuovo prezzo' : 'Articolo nuovo', true)
   if (!x) return
   aggiorna((l) => aggiungiArticolo(l, revId, { codice: '', descrizione: '', um: '', prezzo: null, ...x.art, origine: np ? 'np' : 'manuale' }).lavoro, 'Articolo aggiunto in fondo all\'elenco')
   requestAnimationFrame(() => { const b = $('lv-body'); if (b) b.scrollTop = b.scrollHeight })

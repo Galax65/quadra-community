@@ -19,7 +19,7 @@
 import { sommaMisurazioni, importoMisure, partiteDelLibretto, type MisurazioneRiga } from '../compositore/misurazioni'
 import type { VoceComputo } from '../xpwe/xpwe'
 import {
-  avanzamento, emetti, modificaRigaAvanzamento, nuovoSal, revisione, rigaDi, vigente, quantitaEseguita, prezzoIn, contratto, voceNelContrattoLibero,
+  avanzamento, emetti, modificaRigaAvanzamento, nuovoSal, revisione, rigaDi, vigente, quantitaEseguita, diSicurezza, prezzoVoce, contratto, voceNelContrattoLibero,
   type Avanzamento, type Lavoro, type Revisione, type Voce, importoEseguito,
 } from './modello'
 
@@ -216,7 +216,7 @@ export function confrontaConXpwe(l: Lavoro, avId: string, misure: MisuraDatata[]
     const quadra = quantitaEseguita(rigaDi(a, v.id))
     const file = sommaMisurazioni(perVoce.get(v.id) || [])
     if (!quadra && !file) continue
-    const p = prezzoIn(r, ar)
+    const p = prezzoVoce(r, v, ar)
     righe.push({ voce: v.id, codice: ar.codice, descrizione: ar.descrizione, um: ar.um, quadra: r2(quadra), file: r2(file), importoQuadra: importoEseguito(rigaDi(a, v.id), p, ar.um), importoFile: importoMisure(perVoce.get(v.id) || [], p, ar.um) })
   }
   const diverse = righe.filter((x) => Math.abs(x.quadra - x.file) >= 0.005)
@@ -280,8 +280,8 @@ export function contabilitaXpwe(l: Lavoro, avId: string): { voci: VoceComputo[];
     const riga = rigaDi(a, v.id)
     if (v.corpo) { if ((riga.quotaPct ?? 0) !== 0) aCorpo++; continue }
     const base = {
-      codice: ar.codice, desc_short: ar.descrizione, declaratoria: ar.estesa || ar.descrizione, um: ar.um, prezzo: prezzoIn(r, ar),
-      ...(v.categoria ? { categoria: v.categoria } : {}), ...(v.wbs ? { wbs: v.wbs } : {}), ...(ar.sicurezza ? { sicurezza: true } : {}),
+      codice: ar.codice, desc_short: ar.descrizione, declaratoria: ar.estesa || ar.descrizione, um: ar.um, prezzo: prezzoVoce(r, v, ar),
+      ...(v.categoria ? { categoria: v.categoria } : {}), ...(v.wbs ? { wbs: v.wbs } : {}), ...(diSicurezza(v, ar) ? { sicurezza: true } : {}),
     }
     if (riga.misure.length) {
       for (const p of partiteDelLibretto(riga.misure)) {

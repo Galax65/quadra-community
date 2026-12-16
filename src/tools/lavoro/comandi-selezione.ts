@@ -6,7 +6,7 @@
  * (Diviso da main.ts: vedi l'intestazione di main.ts.)
  */
 import {
-  type AppuntiVoci, type Revisione, assegnaStruttura, copiaVoci, eliminaVoci, incollaVoci, sigla, sonoAppuntiVoci, spostaVoci, spostaVociDi,
+  type AppuntiVoci, type Revisione, assegnaStruttura, copiaVoci, eliminaVoci, incollaVoci, diSicurezza, modificaVoce, sigla, sonoAppuntiVoci, spostaVoci, spostaVociDi,
 } from '../../shared/lavoro'
 import { openModal } from '../../shared/ui/components/modal'
 import { articoloDi, opzioniStruttura } from './comandi-voci'
@@ -78,6 +78,21 @@ export async function lvSelStruttura(): Promise<void> {
   }
   if (!('categoria' in patch) && !('wbs' in patch)) return
   aggiorna((l) => assegnaStruttura(l, r.id, ids, patch), `${ids.length} voc${ids.length === 1 ? 'e aggiornata' : 'i aggiornate'}`)
+}
+
+/**
+ * Oneri della sicurezza sì o no, per le voci scelte: la sicurezza è dell'ARTICOLO,
+ * quindi cambia anche per le altre voci che usano gli stessi articoli (lo si dice).
+ */
+export function lvSelSicurezza(on: boolean): void {
+  const r = rev(); const ids = selezionate(r); if (!r || !ids.length || r.stato !== 'aperta') return
+  // la sicurezza è della voce: le altre voci con lo stesso articolo restano come sono
+  const sel = new Set(ids)
+  const art = new Map(r.articoli.map((a) => [a.id, a]))
+  const da = r.voci.filter((v) => sel.has(v.id) && art.has(v.articolo) && diSicurezza(v, art.get(v.articolo)!) !== on)
+  if (!da.length) { toast(on ? 'Sono già tutte della sicurezza' : 'Nessuna è della sicurezza'); return }
+  aggiorna((l) => da.reduce((x, v) => modificaVoce(x, r.id, v.id, { sicurezza: on === !!art.get(v.articolo)!.sicurezza ? undefined : on }), l),
+    `${da.length} vo${da.length === 1 ? 'ce' : 'ci'} ${on ? 'negli oneri della sicurezza (non soggetti a ribasso)' : 'tolte dalla sicurezza'}`)
 }
 
 /** Su o giù di un posto, nell'ordine del computo. */
@@ -162,6 +177,7 @@ export function barraSelezioneHtml(r: Revisione): string {
   return `<div class="lv-selbar" role="toolbar" aria-label="Voci selezionate">
     <b>${ids.length} voc${ids.length === 1 ? 'e selezionata' : 'i selezionate'}</b>
     ${scrive ? b('⌸ Categoria e WBS…', 'lvSelStruttura()', 'Assegna categoria e WBS a tutte le voci selezionate') : ''}
+    ${scrive ? b('⛑ Sicurezza', 'lvSelSicurezza(true)', 'Le voci selezionate sono oneri della sicurezza, non soggetti a ribasso') + b('Non sicurezza', 'lvSelSicurezza(false)', 'Le voci selezionate tornano lavori soggetti a ribasso', ' ehb-btn--ghost') : ''}
     ${scrive && manuale ? b('↑', 'lvSelSu()', 'Su di un posto (Alt+↑)') + b('↓', 'lvSelGiu()', 'Giù di un posto (Alt+↓)') + b('⇅ Sposta…', 'lvSelSposta()', 'Sposta le voci selezionate prima di un\'altra voce, in cima o in fondo') : ''}
     ${b('⧉ Copia', 'lvSelCopia()', 'Copia le voci con le loro misure (⌘/Ctrl+C): si incollano qui, in un\'altra revisione o in un altro lavoro')}
     ${scrive && leggiAppunti() ? b('⎘ Incolla qui sotto', 'lvIncolla()', 'Incolla le voci copiate dopo l\'ultima selezionata (⌘/Ctrl+V)') : ''}
