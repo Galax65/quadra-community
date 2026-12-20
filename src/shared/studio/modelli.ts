@@ -38,6 +38,7 @@ export const CAMPI_MODELLO: CampoModello[] = [
   { chiave: 'psc.uominiGiorno', etichetta: 'Entità presunta del cantiere, uomini-giorno', gruppo: 'Computo' },
   { chiave: 'psc.notifica', etichetta: 'Notifica preliminare: serve o no, e perché', gruppo: 'Computo' },
   { chiave: 'committente', etichetta: 'Committente / stazione appaltante', gruppo: 'Parti' },
+  { chiave: 'intestatari', etichetta: 'Tutti gli intestatari (committente e altri titolari: «Mario Rossi e Anna Bianchi»)', gruppo: 'Parti' },
   { chiave: 'indirizzoCommittente', etichetta: 'Indirizzo del committente', gruppo: 'Parti' },
   { chiave: 'pecCommittente', etichetta: 'PEC del committente', gruppo: 'Parti' },
   { chiave: 'rup', etichetta: 'RUP', gruppo: 'Parti' },

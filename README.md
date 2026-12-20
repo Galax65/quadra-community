@@ -261,11 +261,12 @@ pulsante **?** nella barra di Lavoro, o **F1**.
 
 | | |
 |---|---|
-| ✅ Fatto | Computo, contratto, SAL, perizie, stato finale e CRE nella stessa schermata; opera pubblica o privata; incarico per una parte sola del lavoro; tutte le stampe contabili con i riferimenti dell'art. 12 All. II.14; quadro economico, corrispettivi e cronoprogramma; revisione prezzi (art. 60); preventivi da file e confronto voce per voce; voci in gruppo e copiate con le misure, aggiornamento al prezzario nuovo; computo dal modello BIM (IFC e Archicad 29) con misure composte e correttivi; misure da PDF con scala e taratura e da DXF per layer; computo da Excel; XPWE in lettura e scrittura; PDF/A; guida nel programma; Mac, Windows e Linux. |
+| ✅ Fatto | Computo, contratto, SAL, perizie, stato finale e CRE nella stessa schermata; opera pubblica o privata; incarico per una parte sola del lavoro; tutte le stampe contabili con i riferimenti dell'art. 12 All. II.14; quadro economico, corrispettivi e cronoprogramma; revisione prezzi (art. 60); preventivi da file e confronto voce per voce; voci in gruppo e copiate con le misure, aggiornamento al prezzario nuovo; computo dal modello BIM (IFC e Archicad 29) con misure composte e correttivi; misure da PDF con scala e taratura e da DXF per layer; computo da Excel; XPWE in lettura e scrittura; PDF/A; guida nel programma; assistente IA facoltativo (server MCP locale: legge il lavoro e propone, si accetta in Quadra); Mac, Windows e Linux. |
 | 🔜 Prossimo | Un'opera reale condotta per intero in Quadra e le correzioni che ne escono; prova dell'installatore su Windows (la prova dell'app vera ci gira già in automatico); backup dei dati provato su un secondo computer; validazione PDF/A; documentazione allineata. |
-| 🌱 Più avanti | Proposta assistita delle voci di prezzario; firma del codice, libretto dei ferri, versione iPad. |
+| 🌱 Più avanti | Firma del codice, libretto dei ferri, versione iPad. |
 
-Il dettaglio è nella [roadmap](ROADMAP.md); le novità di ogni versione nel
+Per collegare un assistente IA (facoltativo) c'è
+[L'assistente IA](Docs/11-Assistente-IA.md). Il dettaglio è nella [roadmap](ROADMAP.md); le novità di ogni versione nel
 [CHANGELOG](CHANGELOG.md).
 
 ---
@@ -340,7 +341,7 @@ CDN, niente rete.
 Le release si costruiscono da sole su GitHub Actions a ogni tag `v*`.
 
 <!-- VERSIONS:START — auto-generato da versions.js (`npm run sync:readme`). NON editare a mano. -->
-**Quadra v1.10.1**
+**Quadra v2.0.0**
 <!-- VERSIONS:END -->
 
 ---

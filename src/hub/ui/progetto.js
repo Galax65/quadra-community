@@ -165,6 +165,8 @@ const CHIAVE_PERCORSI = 'hub:percorsi-progetto';
 function percorsoProgetto(id) {
   try { return (JSON.parse(localStorage.getItem(CHIAVE_PERCORSI) || '{}') || {})[id] || null; } catch { return null; }
 }
+/** Il file del lavoro aperto in questa finestra, o null se non è ancora salvato. */
+export function percorsoCorrente() { return percorsoProgetto(hubState.id); }
 function ricordaPercorso(id, p) {
   try { const m = JSON.parse(localStorage.getItem(CHIAVE_PERCORSI) || '{}') || {}; m[id] = p; localStorage.setItem(CHIAVE_PERCORSI, JSON.stringify(m)); } catch { /* best-effort */ }
 }

@@ -60,7 +60,9 @@ export function motivoNonPdfA(doc: any, lib: Lib): string | null {
 export async function unisciPdf(lib: Lib, parti: Uint8Array[], titolo: string, data = new Date()): Promise<PdfUnito> {
   const doc = await lib.PDFDocument.create()
   for (const p of parti) {
-    const src = await lib.PDFDocument.load(p, { updateMetadata: false })
+    // i file letti dall'app arrivano da un'altra finestra (Documenti è in un riquadro): il loro
+    // Uint8Array non è «instanceof» di questa, e pdf-lib li rifiuta. Una copia di qui sì.
+    const src = await lib.PDFDocument.load(new Uint8Array(p), { updateMetadata: false })
     const pagine = await doc.copyPages(src, src.getPageIndices())
     for (const pg of pagine) doc.addPage(pg)
   }

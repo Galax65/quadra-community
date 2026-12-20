@@ -172,11 +172,19 @@ async function esegui(win) {
     const vociAperte=D.querySelectorAll('.ehb-gr tr.ehb-gr-voce').length;
     W.lvGruppiTutti(false); await w(300);
     const chiuse=D.querySelectorAll('.ehb-gr tr.ehb-gr-voce').length, rami=D.querySelectorAll('.ehb-gr tr.ehb-gr-gruppo').length;
+    // si riapre a mano il primo ramo: i rami sotto restano chiusi (Chiudi i rami chiude ogni livello), poi si scende fino alle voci
     const primo=D.querySelector('.ehb-gr tr.ehb-gr-gruppo [onclick^="lvGruppo"]'); primo&&primo.click(); await w(300);
-    const unoAperto=D.querySelectorAll('.ehb-gr tr.ehb-gr-voce').length;
+    const ramiDopo=D.querySelectorAll('.ehb-gr tr.ehb-gr-gruppo').length, vociDopo=D.querySelectorAll('.ehb-gr tr.ehb-gr-voce').length;
+    const sottoChiusi=vociDopo===0 ? ramiDopo>rami : true;
+    let unoAperto=vociDopo;
+    for (let i=0; i<6 && !unoAperto; i++) {
+      // il primo ramo chiuso dopo quello aperto: è il suo figlio
+      const b=D.querySelector('.ehb-gr tr.ehb-gr-gruppo [onclick^="lvGruppo"][aria-expanded="false"]'); if(!b) break; b.click(); await w(250);
+      unoAperto=D.querySelectorAll('.ehb-gr tr.ehb-gr-voce').length;
+    }
     W.lvGruppiTutti(true); await w(300);
     const riaperte=D.querySelectorAll('.ehb-gr tr.ehb-gr-voce').length;
-    return { ok: vociAperte>0 && chiuse===0 && rami>0 && unoAperto>0 && unoAperto<vociAperte && riaperte===vociAperte, dettaglio: vociAperte+' voci → chiusi '+rami+' rami → '+unoAperto+' con un ramo aperto → '+riaperte }`)
+    return { ok: vociAperte>0 && chiuse===0 && rami>0 && sottoChiusi && unoAperto>0 && unoAperto<vociAperte && riaperte===vociAperte, dettaglio: vociAperte+' voci → chiusi '+rami+' rami → aperto il primo: '+ramiDopo+' rami, '+vociDopo+' voci → scendendo '+unoAperto+' voci → '+riaperte }`)
 
   await passo('larghezze a misura: colonna del codice ed elenco prezzi', `
     const trascina=async(m,dx)=>{ const r=m.getBoundingClientRect(); const x=r.left+r.width/2, y=r.top+r.height/2;

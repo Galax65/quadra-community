@@ -7,7 +7,7 @@
  * + `XLSX.writeFile`, dopo aver caricato la libreria on-demand (`loadXLSX`),
  * stesso pattern già usato per la LETTURA dei prezzari .xls/.xlsx.
  */
-import { calcolaAnalisi, incidenzaManodopera, type AnalisiPrezzi, type AnalisiRiga } from '../../../shared/compositore/analisi-prezzi'
+import { calcolaAnalisi, incidenzaManodopera, preventivoUsato, testoPreventivo, type AnalisiPrezzi, type AnalisiRiga } from '../../../shared/compositore/analisi-prezzi'
 
 /** Una cella della matrice AOA: stringa o numero (SheetJS le distingue da sole). */
 export type AoaCell = string | number
@@ -43,7 +43,8 @@ function sezioneAOA(tipo: AnalisiRiga['tipo'], righe: AnalisiRiga[], subtotale: 
   for (const r of rr) {
     rows.push([
       r.fonte?.codice ?? '',
-      r.fonte ? `${r.descrizione} (${r.fonte.regione} ${r.fonte.anno})`.replace(/\(\s*\)/, '').trim() : r.descrizione,
+      r.fonte ? `${r.descrizione} (${r.fonte.regione} ${r.fonte.anno})`.replace(/\(\s*\)/, '').trim()
+        : preventivoUsato(r) ? `${r.descrizione} (preventivo ${testoPreventivo(preventivoUsato(r)!)})` : r.descrizione,
       r.um,
       r.quantita,
       round2(r.prezzoUnitario),
@@ -84,6 +85,7 @@ export function analisiPrezziAOA(a: AnalisiPrezzi): AoaRow[] {
     ...sezioneAOA('varie', a.righe, t.totVarie),
     ['QUADRO ECONOMICO'],
     ['', '', '', '', `Totale costi elementari (${somma})`, t.costoDiretto],
+    ...(a.oneriAccessoriPct ? [['', '', '', '', `Oneri Accessori (${a.oneriAccessoriPct}%)`, t.oneriAccessori]] : []),
     ['', '', '', '', `Spese Generali (${a.speseGeneraliPct}%)`, t.speseGenerali],
     ['', '', '', '', 'Totale', t.subtotale],
     ['', '', '', '', `Utile d'Impresa (${a.utileImpresaPct}%)`, t.utileImpresa],

@@ -31,16 +31,16 @@ const bottone = (etichetta: string, onclick: string, titolo = '', stile = 'ghost
   `<button class="ehb-btn ehb-btn--sm ehb-btn--${stile}" onclick="${esc(onclick)}"${titolo ? ` title="${esc(titolo)}"` : ''}>${esc(etichetta)}</button>`
 const togli = (onclick: string, titolo = 'Elimina'): string => `<button class="ehb-icon-btn ehb-icon-btn--danger" title="${esc(titolo)}" onclick="${esc(onclick)}">✕</button>`
 
-function pagina(titolo: string, sottotitolo: string, corpo: string, stampa?: { onclick: string; titolo: string }): string {
+function pagina(titolo: string, sottotitolo: string, corpo: string, stampa?: { onclick: string; titolo: string }, proposte = ''): string {
   return `<section class="lv-page lv-dati">
     ${testataHtml({ titolo, sottotitolo, pastiglie: [{ testo: 'cantiere', tono: 'fase' }], ...(stampa ? { stampa } : {}) })}
-    <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">${corpo}</div>
+    <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">${proposte}${corpo}</div>
   </section>`
 }
 
 /* ── Il giornale dei lavori ───────────────────────────────────────────── */
 
-export function paginaGiornale(l: Lavoro): string {
+export function paginaGiornale(l: Lavoro, proposte = ''): string {
   const g = attiDi(l).giornale
   const righe = g.map((r) => `<tr>
       <td>${data('lvGio', r.id, 'data', r.data)}</td>
@@ -56,14 +56,14 @@ export function paginaGiornale(l: Lavoro): string {
       <p class="lv-nota">Un giorno per riga: tempo, lavorazioni, manodopera e mezzi. Nella stampa il giornale richiama da sé, giorno per giorno, i SAL, i verbali${datiContabilita(l).privato ? '' : ' e le riserve'} con la loro data.</p>
       ${g.length ? `<table class="lv-ct-tab lv-ct-tab--larga"><thead><tr><th>Data</th><th>Meteo</th><th>Lavorazioni eseguite</th><th>Manodopera</th><th>Mezzi</th><th>Note e ordini</th><th></th></tr></thead><tbody>${righe}</tbody></table>` : '<p class="lv-nota">Il giornale è vuoto.</p>'}
       ${bottone('＋ Un giorno', 'lvGioNuovo()', 'Una riga nuova, con la data di oggi (o il giorno dopo l\'ultimo)')}
-    </section>`, { onclick: 'lvGioStampa()', titolo: 'Il giornale dei lavori, con i richiami a SAL, verbali e riserve' })
+    </section>`, { onclick: 'lvGioStampa()', titolo: 'Il giornale dei lavori, con i richiami a SAL, verbali e riserve' }, proposte)
 }
 
 /* ── Le riserve ───────────────────────────────────────────────────────── */
 
 const ESITI: [string, string][] = [['aperta', 'aperta'], ['definita', "definita in corso d'opera"], ['rinunciata', 'rinunciata'], ['decaduta', 'decaduta']]
 
-export function paginaRiserve(l: Lavoro, oggiIso: string): string {
+export function paginaRiserve(l: Lavoro, oggiIso: string, proposte = ''): string {
   const r = attiDi(l).riserve
   const sal = l.avanzamenti.filter((a) => a.tipo !== 'cre').map((a) => a.n)
   const scheda = (x: Riserva): string => {
@@ -96,7 +96,7 @@ export function paginaRiserve(l: Lavoro, oggiIso: string): string {
       <p class="lv-nota">L'esecutore iscrive la riserva sul registro e la esplicita entro 15 giorni, a pena di decadenza; il direttore dei lavori la controdeduce. Al conto finale va confermata, o si ha per abbandonata (art. 7 All. II.14).</p>
       ${bottone('＋ Riserva', 'lvRisNuova()')}
       ${r.map(scheda).join('') || '<p class="lv-nota">Nessuna riserva.</p>'}
-    </section>`, { onclick: 'lvRisStampa()', titolo: 'Il prospetto delle riserve, come nel registro di contabilità' })
+    </section>`, { onclick: 'lvRisStampa()', titolo: 'Il prospetto delle riserve, come nel registro di contabilità' }, proposte)
 }
 
 /* ── Le liste in economia ─────────────────────────────────────────────── */
@@ -121,7 +121,7 @@ function tabellaRighe(x: ListaEconomia, gruppo: 'operai' | 'mezzi' | 'provviste'
   return `<table class="lv-ct-tab"><thead><tr><th>Provvista</th><th>U.M.</th><th>Quantità</th><th>€ unit.</th><th>Importo</th><th></th></tr></thead><tbody>${x.provviste.map((p, i) => `<tr><td>${cella(i, 'descrizione', p.descrizione)}</td><td>${cella(i, 'um', p.um || '')}</td><td>${n(i, 'quantita', p.quantita)}</td><td>${n(i, 'prezzoUnitario', p.prezzoUnitario)}</td><td class="lv-ct-n">${eur((p.quantita || 0) * (p.prezzoUnitario || 0))}</td><td>${tolta(i)}</td></tr>`).join('')}</tbody></table>`
 }
 
-export function paginaEconomie(l: Lavoro): string {
+export function paginaEconomie(l: Lavoro, proposte = ''): string {
   const e = attiDi(l).economie
   const totale = e.reduce((t, x) => t + valoreLista(x).totale, 0)
   const scheda = (x: ListaEconomia): string => {
@@ -145,7 +145,7 @@ export function paginaEconomie(l: Lavoro): string {
       <p class="lv-nota">Lavori ordinati dal direttore dei lavori e pagati per risorse impiegate: operai, mezzi, provviste, a prezzi della lista (senza ribasso). Ogni lista entra nella contabilità del SAL di competenza: nel registro, nel SAL e nel certificato.</p>
       ${bottone('＋ Lista settimanale', 'lvEcoNuova()')}
       ${e.map(scheda).join('') || '<p class="lv-nota">Nessuna lista.</p>'}
-    </section>`)
+    </section>`, undefined, proposte)
 }
 
 /* ── Lo scadenziario ──────────────────────────────────────────────────── */

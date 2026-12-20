@@ -46,7 +46,7 @@ export function nuovaAnalisi(l: Lavoro, o: Partial<Pick<AnalisiPrezzi, 'codice' 
 
 export function modificaAnalisi(l: Lavoro, id: string, patch: Partial<Omit<AnalisiPrezzi, 'id' | 'righe'>>): Lavoro {
   analisi(l, id)
-  for (const k of ['speseGeneraliPct', 'utileImpresaPct'] as const) {
+  for (const k of ['oneriAccessoriPct', 'speseGeneraliPct', 'utileImpresaPct'] as const) {
     const v = patch[k]; if (v != null && !(v >= 0 && v < 100)) throw new Error('Le percentuali vanno da 0 a meno di 100')
   }
   if (patch.quantitaRiferimento != null && !(patch.quantitaRiferimento > 0)) throw new Error('La quantità di riferimento è maggiore di zero')
@@ -63,7 +63,8 @@ export function duplicaAnalisi(l: Lavoro, id: string): { lavoro: Lavoro; id: str
 export const togliAnalisi = (l: Lavoro, id: string): Lavoro => conAnalisi(l, (x) => x.filter((a) => a.id !== id))
 
 export function aggiungiRigaAnalisi(l: Lavoro, id: string, r: Partial<AnalisiRiga> = {}): Lavoro {
-  const riga: AnalisiRiga = { tipo: r.tipo || 'materiale', descrizione: r.descrizione || '', um: r.um || '', quantita: r.quantita ?? 1, prezzoUnitario: r.prezzoUnitario ?? 0, ...(r.fonte ? { fonte: r.fonte } : {}) }
+  const riga: AnalisiRiga = { tipo: r.tipo || 'materiale', descrizione: r.descrizione || '', um: r.um || '', quantita: r.quantita ?? 1, prezzoUnitario: r.prezzoUnitario ?? 0, ...(r.fonte ? { fonte: r.fonte } : {}),
+    ...(r.preventivi?.length ? { preventivi: r.preventivi } : {}), ...(r.daVerificare ? { daVerificare: r.daVerificare } : {}) }
   return conAnalisi(l, (x) => x.map((a) => (a.id === id ? { ...a, righe: [...a.righe, riga] } : a)))
 }
 export function modificaRigaAnalisi(l: Lavoro, id: string, i: number, patch: Partial<AnalisiRiga>): Lavoro {
@@ -77,7 +78,7 @@ export const togliRigaAnalisi = (l: Lavoro, id: string, i: number): Lavoro =>
 /** Il tipo di una riga pescata dal prezzario: dall'unità di misura (ore = manodopera, salvo noli). */
 /** Una riga d'analisi come arriva da un altro programma (XPWE): libera, o ripresa da un articolo. */
 export interface RigaAnalisiImportata { descrizione: string; um: string; quantita: number; prezzo: number; codice?: string; incMdo?: number; tipo?: AnalisiRiga['tipo'] }
-export interface AnalisiImportata { codice: string; descrizione: string; estesa?: string; um: string; righe: RigaAnalisiImportata[]; speseGeneraliPct: number; utileImpresaPct: number; quantitaRiferimento?: number; arrotondamento?: number }
+export interface AnalisiImportata { codice: string; descrizione: string; estesa?: string; um: string; righe: RigaAnalisiImportata[]; oneriAccessoriPct?: number; speseGeneraliPct: number; utileImpresaPct: number; quantitaRiferimento?: number; arrotondamento?: number }
 
 /**
  * Le ANALISI che arrivano con un computo XPWE: ognuna diventa un'analisi del lavoro,
@@ -101,6 +102,7 @@ export function importaAnalisi(l: Lavoro, revId: string, dati: AnalisiImportata[
           tipo: rg.tipo ?? ((rg.incMdo ?? 0) >= 99 ? 'manodopera' as const : tipoDaVoce(rg)), descrizione: rg.descrizione || rg.codice || '', um: rg.um,
           quantita: rg.quantita, prezzoUnitario: rg.prezzo,
         })),
+        ...(d.oneriAccessoriPct ? { oneriAccessoriPct: d.oneriAccessoriPct } : {}),
         speseGeneraliPct: d.speseGeneraliPct, utileImpresaPct: d.utileImpresaPct, quantitaRiferimento: d.quantitaRiferimento && d.quantitaRiferimento > 0 ? d.quantitaRiferimento : 1,
         ...(d.arrotondamento ? { arrotondamento: d.arrotondamento } : {}),
       }

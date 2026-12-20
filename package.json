@@ -1,6 +1,6 @@
 {
   "name": "quadra",
-  "version": "1.10.1",
+  "version": "2.0.0",
   "description": "Quadra community: computo metrico e contabilità dei lavori pubblici e privati, offline-first",
   "main": "main.js",
   "author": "Galax65 (basato su Open E.Hub di Davide Bottura)",
@@ -28,8 +28,10 @@
     "build:lavoro": "TOOL=lavoro vite build && node scripts/place-builds.mjs",
     "build:amministrazione": "TOOL=amministrazione vite build && node scripts/place-builds.mjs",
     "build:hub": "TOOL=hub vite build && node scripts/place-builds.mjs",
+    "build:mcp": "node scripts/mcp/build-mcp.mjs",
     "build:prezzari": "vite-node scripts/build-prezzari.ts",
     "quadra": "vite-node scripts/cli/quadra.run.ts",
+    "mcp": "vite-node scripts/mcp/quadra-mcp.run.ts",
     "bundle:prezzari": "node scripts/bundle-prezzari.mjs",
     "vendor:visore": "node scripts/vendor-visore.mjs",
     "bump": "node scripts/bump.mjs",
@@ -59,6 +61,7 @@
   "devDependencies": {
     "@types/jsdom": "^30.0.0",
     "@types/three": "^0.187.0",
+    "@xmldom/xmldom": "^0.8.15",
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
     "fast-xml-parser": "^5.12.1",
@@ -90,11 +93,16 @@
       "in-lavorazione.js",
       "caratteri.js",
       "recupero.js",
+      "ia.js",
       "preload.js",
+      "mcp/**",
       "vendor/**",
       "assets/**",
       "prezzari/_bundle/**",
       "modelli/**"
+    ],
+    "asarUnpack": [
+      "mcp/**"
     ],
     "fileAssociations": [
       {

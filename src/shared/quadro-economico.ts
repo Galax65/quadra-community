@@ -351,7 +351,11 @@ function controllaIva(righe: RisultatoQE['righeB'], lav: { a: number; a1: number
       ? `L'IVA sui lavori è calcolata su € ${euroTesto(coperto)}, più dei lavori (A € ${euroTesto(lav.a)}): qualcosa è contato due volte (una categoria e le sue sottocategorie, o A e le categorie insieme).`
       : `L'IVA sui lavori è calcolata su € ${euroTesto(coperto)}, ma i lavori (A) sono € ${euroTesto(lav.a)}: mancano € ${euroTesto(lav.a - coperto)} (voci senza categoria, o la sicurezza A2?).`)
   }
-  const senza = righe.filter(r => r.tipo !== 'differenza' && !iva.includes(r) && r.importo !== 0 && !prese.has(r.codice.toUpperCase()))
+  // non si elencano le righe che l'IVA l'hanno dentro («compresi contributi e IVA», «IVA inclusa»)
+  // né quelle che per legge non l'hanno (incentivi per funzioni tecniche, contributo ANAC)
+  const ivaDentro = (d: string): boolean => /\b(compres[aoie]|inclus[aoie]|comprensiv[aoie])\b[^.;]*\biva\b|\biva\s+(compresa|inclusa)\b/i.test(d)
+  const senzaPerLegge = (d: string): boolean => /incentiv|funzioni tecniche|\bANAC\b/i.test(d)
+  const senza = righe.filter(r => r.tipo !== 'differenza' && !iva.includes(r) && r.importo !== 0 && !prese.has(r.codice.toUpperCase()) && !ivaDentro(r.descrizione) && !senzaPerLegge(r.descrizione))
   if (senza.length) out.push(`Senza IVA: ${senza.map(r => `${r.codice} ${r.descrizione || '(senza descrizione)'}`).join(', ')}. Controlla che sia giusto.`)
   return out
 }

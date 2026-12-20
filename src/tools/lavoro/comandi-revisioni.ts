@@ -2,7 +2,7 @@
  * COMANDI — le revisioni: nuovo computo, nuova da questa, descrizione, consegna, riapertura.
  * (Diviso da main.ts: vedi l'intestazione di main.ts.)
  */
-import { type Fase, NOME_FASE, chiudi, impostaContabilita, fasiProgetto, contratto, descrivi, eliminaRevisione, motivoNonSiElimina, importiContratto, importiPerizia, numeroProposto, nuovoComputo, revisione, riapri, riapriAvanzamento, rinumera, sigla } from '../../shared/lavoro'
+import { type Fase, nomeFase, datiContabilita, chiudi, impostaContabilita, fasiProgetto, contratto, descrivi, eliminaRevisione, motivoNonSiElimina, importiContratto, importiPerizia, numeroProposto, nuovoComputo, revisione, riapri, riapriAvanzamento, rinumera, sigla } from '../../shared/lavoro'
 import { openModal } from '../../shared/ui/components/modal'
 import { campo, finestra, opzFasi, scelta } from './finestre'
 import { aggiornaPrezzari, computoDaFile } from './comandi-pannello'
@@ -26,14 +26,14 @@ export async function lvNuovoComputo(da?: string, o: { aggiornaPrezzi?: boolean;
   const v = await finestra('Nuova revisione di computo', `
     <p class="lv-nota">Una revisione di computo, in una fase qualunque. Il numero è proposto in ordine, ma si può cambiare (anche saltando: le revisioni del progetto che non toccano il computo non ne prendono uno).</p>
     <div class="lv-righe">
-      ${scelta('fase', 'Fase', opzFasi(fasiProgetto(L)), o.fase && fasiProgetto(L).includes(o.fase) ? o.fase : src?.fase && fasiProgetto(L).includes(src.fase) ? src.fase : 'PFTE')}
+      ${scelta('fase', 'Fase', opzFasi(fasiProgetto(L), !!datiContabilita(L).privato), o.fase && fasiProgetto(L).includes(o.fase) ? o.fase : src?.fase && fasiProgetto(L).includes(src.fase) ? src.fase : 'PFTE')}
       ${campo('numero', 'Revisione n.', numeroProposto(L), 'inputmode="numeric" style="width:80px"')}
       ${campo('data', 'Data', oggi(), 'placeholder="gg/mm/aaaa"')}
     </div>
     ${campo('nome', 'Nome (facoltativo)', '', 'placeholder="es. Esecutivo dopo la conferenza dei servizi"')}
     ${scelta('da', 'Parti da', [
       ['', 'un computo vuoto'],
-      ...computi.map((r): [string, string] => [r.id, `${sigla(r.numero)} ${r.nome || NOME_FASE[r.fase || 'PFTE']} (${r.voci.length} voci)`]),
+      ...computi.map((r): [string, string] => [r.id, `${sigla(r.numero)} ${r.nome || nomeFase(r.fase, !!datiContabilita(L).privato)} (${r.voci.length} voci)`]),
       [DA_XPWE, 'un computo XPWE o Excel (da un altro programma): con «Crea» si sceglie il file…'],
       [DA_QUADRA, 'un computo di un altro lavoro (file .quadra): con «Crea» si sceglie il file…'],
     ], o.perXpwe ? DA_XPWE : src?.id || '')}
@@ -65,7 +65,7 @@ export async function lvDescrivi(): Promise<void> {
   const v = await finestra(`${sigla(r.numero)} — numero, fase, nome e data`, `
     <div class="lv-righe">
       ${campo('numero', 'Revisione n.', r.numero, 'inputmode="numeric" style="width:80px"')}
-      ${r.tipo === 'computo' ? scelta('fase', 'Fase', opzFasi(fasiProgetto(L, r.fase)), r.fase) : ''}
+      ${r.tipo === 'computo' ? scelta('fase', 'Fase', opzFasi(fasiProgetto(L, r.fase), !!datiContabilita(L).privato), r.fase) : ''}
       ${campo('data', 'Data', r.data)}
     </div>
     ${campo('nome', 'Nome', r.nome || '')}

@@ -79,7 +79,8 @@ for (let giro = true; giro;) {
   giro = false
   for (const f of [...file]) {
     if (!/^(tests|scripts)\//.test(f) || !/\.(ts|js|mjs|cjs)$/.test(f)) continue
-    const testo = readFileSync(join(ROOT, f), 'utf8')
+    // un ponte si legge nella sua versione della community: è quella che finisce nella copia
+    const testo = readFileSync(join(ROOT, ponti.get(f) ?? f), 'utf8')
     const manca = [...testo.matchAll(IMPORT)].map((m) => relative(ROOT, normalize(join(ROOT, dirname(f), m[1] ?? m[2] ?? m[3])))).find((t) => !esiste(t))
     if (manca) { file.delete(f); tolti.push(`${f} (importa ${manca})`); giro = true }
   }

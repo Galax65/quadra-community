@@ -19,6 +19,52 @@ export interface AnalisiRiga {
   prezzoUnitario: number
   /** presente solo se la riga è stata pescata da un prezzario reale (tracciabilità). */
   fonte?: { codice: string; regione: string; anno: string }
+  /**
+   * I PREVENTIVI del materiale (o del nolo, della lavorazione) che il prezzario non ha:
+   * l'indagine di mercato da cui viene il prezzo. Il prezzo della riga resta
+   * `prezzoUnitario`: di solito quello del preventivo più basso.
+   */
+  preventivi?: PreventivoMateriale[]
+  /**
+   * Il prezzo è da verificare, e perché (es. trascritto dall'assistente IA da un
+   * preventivo o da una scheda tecnica): si toglie quando lo si è confrontato col documento.
+   */
+  daVerificare?: string
+}
+
+/** Un preventivo per un prezzo elementare: la ditta, il documento, il prezzo unitario. */
+export interface PreventivoMateriale {
+  ditta: string
+  numero?: string
+  /** gg/mm/aaaa */
+  data?: string
+  prezzo: number
+  /** Il file del preventivo (nome), se è nella cartella del lavoro. */
+  file?: string
+}
+
+/** Il preventivo da cui viene il prezzo della riga (quello con lo stesso prezzo), se c'è. */
+export function preventivoUsato(r: Pick<AnalisiRiga, 'preventivi' | 'prezzoUnitario'>): PreventivoMateriale | undefined {
+  return r.preventivi?.find((p) => Math.abs(p.prezzo - r.prezzoUnitario) < 0.005)
+}
+
+/** Un preventivo in una riga: «Edil Fantasia srl, n. 12 del 01/12/2026». */
+export const testoPreventivo = (p: PreventivoMateriale): string =>
+  `${p.ditta}${p.numero ? `, n. ${p.numero}` : ''}${p.data ? ` del ${p.data}` : ''}`
+
+/**
+ * Da dove viene il prezzo di una riga, in una riga: il codice del prezzario, o il
+ * preventivo (con quanti ce n'erano). Vuoto se il prezzo è scritto a mano.
+ */
+export function fonteDellaRiga(r: Pick<AnalisiRiga, 'fonte' | 'preventivi' | 'prezzoUnitario'>): string {
+  if (r.fonte) return `${r.fonte.codice} · ${r.fonte.regione} ${r.fonte.anno}`.trim()
+  const n = r.preventivi?.length ?? 0
+  if (!n) return ''
+  const u = preventivoUsato(r)
+  const piuBasso = Math.min(...r.preventivi!.map((p) => p.prezzo))
+  return u
+    ? `preventivo ${testoPreventivo(u)}${n > 1 ? ` (${Math.abs(u.prezzo - piuBasso) < 0.005 ? 'il più basso' : 'scelto'} di ${n})` : ''}`
+    : `${n} preventiv${n === 1 ? 'o' : 'i'}, prezzo scritto a mano`
 }
 
 export interface AnalisiPrezzi {
@@ -33,6 +79,11 @@ export interface AnalisiPrezzi {
   /** opzionale: FK a FRASARIO, per ricalcolare la descrizione col motore componi.ts */
   famigliaId?: string
   righe: AnalisiRiga[]
+  /**
+   * Oneri accessori % sul costo diretto, prima delle spese generali (come in PriMus:
+   * «Oneri Accessori 3%»). Facoltativi: senza, 0.
+   */
+  oneriAccessoriPct?: number
   /** Spese Generali %, default 15 — editabile per singola analisi. */
   speseGeneraliPct: number
   /** Utile d'Impresa %, default 10 — editabile per singola analisi. */
@@ -53,6 +104,8 @@ export interface AnalisiTotali {
   totNoli: number
   totVarie: number
   costoDiretto: number
+  /** Oneri accessori sul costo diretto (0 se l'analisi non li ha). */
+  oneriAccessori: number
   speseGenerali: number
   subtotale: number
   utileImpresa: number
@@ -76,7 +129,8 @@ const sommaTipo = (righe: AnalisiRiga[], tipo: AnalisiRigaTipo): number =>
 
 /**
  * Calcolo puro: costo diretto = Σ(quantità×prezzoUnitario) di tutte le righe;
- * Spese Generali % sul costo diretto; Utile d'Impresa % sul subtotale
+ * eventuali oneri accessori % sul costo diretto; Spese Generali % sul costo diretto
+ * più gli oneri accessori; Utile d'Impresa % sul subtotale
  * (costo diretto + SG) — schema standard dei capitolati di lavori pubblici.
  */
 export function calcolaAnalisi(a: AnalisiPrezzi): AnalisiTotali {
@@ -86,8 +140,9 @@ export function calcolaAnalisi(a: AnalisiPrezzi): AnalisiTotali {
   const totNoli = sommaTipo(righe, 'nolo')
   const totVarie = sommaTipo(righe, 'varie')
   const costoDiretto = totManodopera + totMateriali + totNoli + totVarie
-  const speseGenerali = costoDiretto * ((a.speseGeneraliPct || 0) / 100)
-  const subtotale = costoDiretto + speseGenerali
+  const oneriAccessori = costoDiretto * ((a.oneriAccessoriPct || 0) / 100)
+  const speseGenerali = (costoDiretto + oneriAccessori) * ((a.speseGeneraliPct || 0) / 100)
+  const subtotale = costoDiretto + oneriAccessori + speseGenerali
   const utileImpresa = subtotale * ((a.utileImpresaPct || 0) / 100)
   const totaleAnalisi = round2(subtotale + utileImpresa)
   const qRif = a.quantitaRiferimento && a.quantitaRiferimento > 0 ? a.quantitaRiferimento : 1
@@ -99,6 +154,7 @@ export function calcolaAnalisi(a: AnalisiPrezzi): AnalisiTotali {
     totNoli: round2(totNoli),
     totVarie: round2(totVarie),
     costoDiretto: round2(costoDiretto),
+    oneriAccessori: round2(oneriAccessori),
     speseGenerali: round2(speseGenerali),
     subtotale: round2(subtotale),
     utileImpresa: round2(utileImpresa),

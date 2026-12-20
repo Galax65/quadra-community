@@ -23,6 +23,8 @@
  */
 import type { Cronoprogramma } from './cronoprogramma'
 import type { Parcella } from './parcelle'
+import type { PacchettoProposte } from './proposte'
+import type { Specifica } from './specifiche'
 import { type ControlloModifica, controlliArt120 } from './limiti-modifiche'
 import type { MisurazioneRiga } from '../compositore/misurazioni'
 import { sommaMisurazioni, importoMisure } from '../compositore/misurazioni'
@@ -40,6 +42,8 @@ import type { Offerta } from '../offerte'
 export type Fase = 'PFTE' | 'definitivo' | 'esecutivo'
 export const FASI: readonly Fase[] = ['PFTE', 'definitivo', 'esecutivo']
 export const NOME_FASE: Record<Fase, string> = { PFTE: 'PFTE', definitivo: 'Definitivo', esecutivo: 'Esecutivo' }
+/** Il nome della fase per il lavoro: nel privato il primo livello è lo studio di fattibilità per il committente. */
+export const nomeFase = (f: Fase | undefined, privato = false): string => (privato && (f ?? 'PFTE') === 'PFTE' ? 'Fattibilità' : NOME_FASE[f ?? 'PFTE'])
 
 /** Un articolo dell'elenco prezzi di una revisione. */
 export interface Articolo {
@@ -238,6 +242,16 @@ export interface Lavoro {
    * file, la scala di ogni pagina, le misure. Il PDF resta sul computer.
    */
   tavole?: Tavola[]
+  /**
+   * Le PROPOSTE dell'assistente IA ancora da rivedere (proposte.ts): voci
+   * suggerite che entrano nel computo solo quando le si accetta. Assente = nessuna.
+   */
+  proposte?: PacchettoProposte[]
+  /**
+   * Le SPECIFICHE di materiali e lavorazioni per i documenti (specifiche.ts): l'articolo
+   * del capitolato, la scheda del PSC, il paragrafo del fascicolo. Assente = nessuna.
+   */
+  specifiche?: Specifica[]
 }
 
 export type Tappa = (Revisione & { famiglia: 'revisione' }) | (Avanzamento & { famiglia: 'avanzamento' })

@@ -163,9 +163,12 @@ function renderSezioni(list, label, count) {
   if (count) count.textContent = tappe;
   list.innerHTML = sezioni.map(s => {
     const chiusa = sezChiuse.has(s.id);
-    const azioni = azioniSezioni.filter(a => a.sezione === s.id);
+    // le azioni «solo menu» stanno nel menu della sezione; quella «trascina» rende la sezione spostabile
+    const azioni = azioniSezioni.filter(a => a.sezione === s.id && !a.soloMenu && !a.trascina);
+    const trascina = azioniSezioni.find(a => a.sezione === s.id && a.trascina);
+    const dnd = trascina ? ` draggable="true" data-trascina="${escHtml(trascina.comando)}" ondragstart="trascinaSezione(event)" ondragover="sopraSezione(event)" ondragleave="fuoriSezione(event)" ondrop="lasciaSezione(event)" ondragend="fineTrascina()"` : '';
     return `<div class="lv-sez" data-sez="${escHtml(s.id)}">
-      <button type="button" class="nav-group-title lv-sez__t" aria-expanded="${!chiusa}"
+      <button type="button" class="nav-group-title lv-sez__t${trascina ? ' is-spostabile' : ''}" aria-expanded="${!chiusa}"${trascina ? ' title="Trascina per spostarla nel percorso; tasto destro per gli altri comandi"' : ''}${dnd}
         onclick="toggleSezioneLavoro('${escHtml(s.id)}')" oncontextmenu="menuSezioneLavoro(event,'${escHtml(s.id)}')"><span class="lv-sez__tw">${chiusa ? '▸' : '▾'}</span>${escHtml(s.titolo)}${s.nodi.length && ['computo', 'contabilita', 'prezzi'].includes(s.id) ? `<span class="lv-sez__n">${s.nodi.length}</span>` : ''}</button>
       ${chiusa ? '' : s.nodi.map(nodoHTML).join('') + azioni.map(a => azioneHTML({ ...a, tool: toolLavoro })).join('')}
     </div>`;
@@ -246,13 +249,39 @@ export function menuSezioneLavoro(ev, sezId) {
   if (!s) return;
   const chiusa = sezChiuse.has(sezId);
   apriMenuContestuale(ev.clientX, ev.clientY, [
-    ...azioniSezioni.filter((a) => a.sezione === sezId).map((a) => ({ etichetta: a.etichetta, titolo: a.titolo, azione: () => comandoAlbero(a.comando, toolLavoro) })),
+    ...azioniSezioni.filter((a) => a.sezione === sezId && !a.trascina).map((a) => ({ etichetta: a.etichetta, titolo: a.titolo, azione: () => comandoAlbero(a.comando, toolLavoro) })),
     'sep',
     { etichetta: chiusa ? '▾ Apri la sezione' : '▸ Chiudi la sezione', azione: () => toggleSezioneLavoro(sezId) },
     { etichetta: '▾ Apri tutte le sezioni', azione: () => { sezChiuse.clear(); renderRevisioni(); } },
     { etichetta: '▸ Chiudi le altre', azione: () => { for (const x of sezioni) if (x.id !== sezId) sezChiuse.add(x.id); sezChiuse.delete(sezId); renderRevisioni(); } },
   ], { titolo: s.titolo });
 }
+
+/* Le sezioni spostabili (il percorso del privato in Documenti): si trascinano una sull'altra,
+   e lo strumento riceve «<comando>><sezione su cui è caduta>». */
+let trascinata = null;
+export function trascinaSezione(ev) {
+  trascinata = ev.currentTarget.dataset.trascina || null;
+  ev.dataTransfer.effectAllowed = 'move';
+  try { ev.dataTransfer.setData('text/plain', trascinata || ''); } catch { /* niente */ }
+}
+export function sopraSezione(ev) {
+  const t = ev.currentTarget;
+  if (!trascinata || !t.dataset.trascina || t.dataset.trascina === trascinata) return;
+  ev.preventDefault();
+  t.classList.add('is-sopra');
+}
+export function fuoriSezione(ev) { ev.currentTarget.classList.remove('is-sopra'); }
+export function lasciaSezione(ev) {
+  const t = ev.currentTarget;
+  t.classList.remove('is-sopra');
+  const al = t.closest('.lv-sez')?.dataset.sez;
+  if (!trascinata || !al || !t.dataset.trascina || t.dataset.trascina === trascinata) return;
+  ev.preventDefault();
+  comandoAlbero(`${trascinata}>${al}`, toolLavoro);
+  trascinata = null;
+}
+export function fineTrascina() { trascinata = null; }
 
 export function menuDocLavoro(ev, id, tipo, titolo) {
   ev.preventDefault();

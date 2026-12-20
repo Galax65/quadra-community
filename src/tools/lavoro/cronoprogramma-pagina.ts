@@ -163,7 +163,7 @@ export function riepilogoCrono(l: Lavoro, e: EsitoCrono): [string, string][] {
   ]
 }
 
-export function paginaCrono(l: Lavoro, c: Cronoprogramma, r: Revisione | null, e: EsitoCrono | null, costo: CostoOrario = costoOrarioCrono(l, c)): string {
+export function paginaCrono(l: Lavoro, c: Cronoprogramma, r: Revisione | null, e: EsitoCrono | null, costo: CostoOrario = costoOrarioCrono(l, c), proposte = ''): string {
   const testata = testataHtml({
     titolo: 'Cronoprogramma',
     sottotitolo: r ? `dal computo ${nomeRev(r)} · si salva da solo` : 'serve un computo',
@@ -178,7 +178,7 @@ export function paginaCrono(l: Lavoro, c: Cronoprogramma, r: Revisione | null, e
     ? `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCrRiportaGiorni()" title="Scrive ${e.giorniNaturali} nei giorni utili di «Contratto, tempi e pagamenti»">→ Usa ${e.giorniNaturali} come giorni utili</button>` : ''
   return `<section class="lv-page lv-dati">
     ${testata}
-    <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">
+    <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">${proposte}
       ${parametri(l, c, r, costo)}
       <section class="dg-sez">
         <h2>Fasi</h2>
@@ -299,7 +299,7 @@ export function cronoHTML(l: Lavoro, e: EsitoCrono, r: Revisione | null, oggi: s
       { k: 'Data', v: String(dg.data || oggi) },
     ],
     bodyHTML: body,
-    footer: { fields: [{ k: 'Progettista', v: String(dg.progettista || '') }], disc: 'Cronoprogramma dal computo metrico: durate presunte, da verificare con l\'impresa e nel PSC.', page: 'Cronoprogramma' },
+    footer: { fields: [{ k: 'Progettista', v: String(dg.progettista || '') }], disc: '', page: 'Cronoprogramma' },
     docTitle: `Cronoprogramma — ${dg.oggetto || 'Lavori'}`,
   })
 }

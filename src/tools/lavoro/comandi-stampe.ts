@@ -4,7 +4,7 @@
  */
 import { loadPdfLib } from '../../shared'
 import { oggiISO } from '../../shared/date-it'
-import { normalizzaDatiGenerali } from '../../shared/dati-generali'
+import { normalizzaDatiGenerali, comuneBreve, luogoLavori } from '../../shared/dati-generali'
 import { marcaBozza, renderDocPage } from '../../shared/doc/doc'
 import { esportaEditabile, fondiAtti } from '../../shared/doc/fascicolo'
 import { applicaStileStampa } from '../../shared/doc/stile-stampa'
@@ -118,7 +118,7 @@ export function elaboratoDi(tipo: string, titolo: string, r?: Revisione | null):
   if (copertinaDocumenti) titolo = copertinaDocumenti
   const dg = L.dati as Record<string, string | undefined>
   const data = dg.data || oggi()
-  const luogoData = `${p.luogo || dg.comune || '____________'}, ${data}`
+  const luogoData = `${p.luogo || comuneBreve(dg.comune) || '____________'}, ${data}`
   const firme: Chiusura['firme'] = tipo === 'consuntivo-pdf' ? [{ ruolo: 'Il Direttore dei Lavori', nome: dg.direttoreLavori }]
     : tipo === 'quadro-offerte' ? [{ ruolo: dg.rup ? 'Il Responsabile unico del progetto' : 'Il tecnico incaricato', nome: dg.rup || dg.progettista }]
     : [{ ruolo: 'Il Progettista', nome: dg.progettista }]
@@ -132,7 +132,7 @@ export function elaboratoDi(tipo: string, titolo: string, r?: Revisione | null):
     frontespizio: {
       ...(dg.indirizzoCommittente ? { indirizzoEnte: dg.indirizzoCommittente } : {}),
       oggetto: dg.oggetto || 'Lavori',
-      ...(dg.comune ? { luogo: `${dg.comune}${dg.provincia ? ` (${dg.provincia})` : ''}` } : {}),
+      ...(dg.comune ? { luogo: luogoLavori(dg) } : {}),
       ...(dg.cup || dg.cig ? { codiciGara: [dg.cup && `CUP ${dg.cup}`, dg.cig && `CIG ${dg.cig}`].filter(Boolean).join(' · ') } : {}),
       fase: [faseCopertina(r ?? rev(), privato), meseAnno(data)].filter(Boolean).join(' — '),
       ...(cod ? { codice: cod[1] } : {}),
@@ -150,7 +150,9 @@ export function conCopertinaHtml(html: string, titolo: string, r?: Revisione | n
   const fr = cp?.frontespizio
   if (!cp || !fr) return html
   const e = (t: string): string => t.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch] as string))
-  const pagina = `<section style="min-height:230mm;display:flex;flex-direction:column;justify-content:space-between;text-align:center;break-after:page;page-break-after:always">
+  // sul foglio orizzontale (il cronoprogramma) la pagina è alta 210 mm: la copertina si accorcia
+  const orizzontale = /size:\s*A4\s+landscape/i.test(html)
+  const pagina = `<section style="min-height:${orizzontale ? '120mm' : '230mm'};display:flex;flex-direction:column;justify-content:space-between;text-align:center;break-after:page;page-break-after:always">
     <div><p style="font-size:4.2mm;letter-spacing:.06em"><b>${e(cp.ente || '')}</b></p>${fr.indirizzoEnte ? `<p>${e(fr.indirizzoEnte)}</p>` : ''}</div>
     <div><p style="font-size:5.2mm;line-height:1.3"><b>${e(fr.oggetto)}</b></p>${fr.luogo ? `<p>${e(fr.luogo)}</p>` : ''}${fr.codiciGara ? `<p>${e(fr.codiciGara)}</p>` : ''}${fr.fase ? `<p style="margin-top:10mm;letter-spacing:.08em">${e(fr.fase.toUpperCase())}</p>` : ''}</div>
     <div>${fr.codice ? `<p style="font-size:9mm;margin:0"><b>${e(fr.codice)}</b></p>` : ''}<p style="font-size:5.6mm"><b>${e(cp.titolo || titolo)}</b></p></div>

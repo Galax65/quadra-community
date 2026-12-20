@@ -2,7 +2,7 @@
  * LE FINESTRE dei comandi: una finestra con i campi, e i campi stessi.
  * (Diviso da main.ts: vedi l'intestazione di main.ts.)
  */
-import { NOME_FASE, type Fase } from '../../shared/lavoro'
+import { nomeFase, type Fase } from '../../shared/lavoro'
 import { openModal } from '../../shared/ui/components/modal'
 import { esc } from './stato'
 
@@ -29,4 +29,4 @@ export const spunta = (nome: string, etichetta: string, on: boolean): string =>
   `<label class="lv-f lv-f--spunta"><input type="checkbox" name="${nome}"${on ? ' checked' : ''}><span>${esc(etichetta)}</span></label>`
 
 /** Le fasi da offrire: quelle di fasiProgetto(L) (nel pubblico senza il definitivo). */
-export const opzFasi = (fasi: readonly Fase[]): [string, string][] => fasi.map((f) => [f, NOME_FASE[f]])
+export const opzFasi = (fasi: readonly Fase[], privato = false): [string, string][] => fasi.map((f) => [f, nomeFase(f, privato)])

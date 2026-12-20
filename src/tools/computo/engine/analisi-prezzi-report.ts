@@ -5,7 +5,7 @@
  * ad aprirlo e lanciare "Stampa/Salva PDF".
  */
 import type { AnalisiPrezzi, AnalisiRiga, AnalisiTotali } from '../../../shared/compositore/analisi-prezzi'
-import { calcolaAnalisi, incidenzaManodopera } from '../../../shared/compositore/analisi-prezzi'
+import { calcolaAnalisi, fonteDellaRiga, incidenzaManodopera } from '../../../shared/compositore/analisi-prezzi'
 import { renderDocPage, escHtml as esc, fmtDateTime as formatDate, type DocCompany } from '../../../shared/doc'
 
 const round2 = (n: number): number => { const x = Math.abs(n) * 100; return Math.sign(n) * Math.round(Number(x.toPrecision(15))) / 100 }
@@ -50,7 +50,7 @@ function sezioneRowsHTML(tipo: AnalisiRiga['tipo'], righe: AnalisiRiga[], subtot
   const rows = rr
     .map(
       (r) => `<tr>
-      <td><b>${esc(r.descrizione)}</b>${r.fonte ? `<span class="sub">${esc(r.fonte.codice)} · ${esc(r.fonte.regione)} ${esc(r.fonte.anno)}</span>` : ''}</td>
+      <td><b>${esc(r.descrizione)}</b>${fonteDellaRiga(r) ? `<span class="sub">${esc(fonteDellaRiga(r))}</span>` : ''}</td>
       <td class="num">${esc(r.um)}</td>
       <td class="num">€ ${numIt(r.prezzoUnitario)}</td>
       <td class="num">${qtyIt(r.quantita)}</td>
@@ -60,7 +60,7 @@ function sezioneRowsHTML(tipo: AnalisiRiga['tipo'], righe: AnalisiRiga[], subtot
     .join('')
   return `<tr class="sec"><td colspan="5">${TIPO_LETTERA[tipo]} — ${esc(TIPO_LABEL[tipo])}</td></tr>
     ${rows}
-    <tr class="tot"><td></td><td></td><td></td><td>Totale ${esc(TIPO_LABEL[tipo].toLowerCase())} (${TIPO_LETTERA[tipo]})</td><td class="num">€ ${numIt(subtotale)}</td></tr>`
+    <tr class="tot"><td colspan="4" class="num">Totale ${esc(TIPO_LABEL[tipo].toLowerCase())} (${TIPO_LETTERA[tipo]})</td><td class="num">€ ${numIt(subtotale)}</td></tr>`
 }
 
 function totaliHTML(a: AnalisiPrezzi, t: AnalisiTotali): string {
@@ -72,6 +72,7 @@ function totaliHTML(a: AnalisiPrezzi, t: AnalisiTotali): string {
   return `<table class="dtable">
     <tbody>
       <tr class="tot"><td>Totale costi elementari (${somma})</td><td class="num">€ ${numIt(t.costoDiretto)}</td></tr>
+      ${a.oneriAccessoriPct ? `<tr><td>Oneri Accessori (${esc(String(a.oneriAccessoriPct))}%)</td><td class="num">€ ${numIt(t.oneriAccessori)}</td></tr>` : ''}
       <tr><td>Spese Generali (${esc(String(a.speseGeneraliPct))}%)</td><td class="num">€ ${numIt(t.speseGenerali)}</td></tr>
       <tr class="tot"><td>Totale</td><td class="num">€ ${numIt(t.subtotale)}</td></tr>
       <tr><td>Utile d'Impresa (${esc(String(a.utileImpresaPct))}%)</td><td class="num">€ ${numIt(t.utileImpresa)}</td></tr>
@@ -82,11 +83,43 @@ function totaliHTML(a: AnalisiPrezzi, t: AnalisiTotali): string {
   </table>`
 }
 
-/** Corpo (chips + sezioni + quadro economico) di UNA analisi — riusato dal fascicolo. */
-function analisiBodyHTML(a: AnalisiPrezzi, t: AnalisiTotali): string {
+/** Le schede del fascicolo: pagina nuova, mai spezzate, righe basse. */
+const CSS_SCHEDA = `<style>
+  .ap-scheda { break-before: page; page-break-before: always; break-inside: avoid; page-break-inside: avoid; }
+  .ap-scheda .sec-h { margin: 0 0 6px; }
+  .ap-scheda .ap-dati { margin: 0 0 8px; font-size: 9pt; }
+  .ap-scheda .ap-dati b { margin-right: 14px; }
+  .ap-scheda .dtable { font-size: 8.5pt; margin-bottom: 8px; table-layout: fixed; width: 100%; }
+  .ap-scheda .ap-scomp col.d { width: 61%; } .ap-scheda .ap-scomp col.u { width: 6%; }
+  .ap-scheda .ap-scomp col.p { width: 11%; } .ap-scheda .ap-scomp col.q { width: 9%; } .ap-scheda .ap-scomp col.i { width: 13%; }
+  .ap-scheda .ap-scomp td b { font-weight: 500; }
+  .ap-scheda .ap-scomp .sub { display: inline; margin-left: 6px; }
+  .ap-scheda .dtable th, .ap-scheda .dtable td { padding-top: 2.5px; padding-bottom: 2.5px; }
+  .ap-scheda .dtable tr { break-inside: avoid; }
+  .ap-scheda h2.sec-h + .dtable, .ap-scheda .ap-sotto { margin-top: 4px; }
+  .ap-scheda .ap-sotto { font-size: 9.5pt; font-weight: 700; margin: 8px 0 4px; }
+  /* un'analisi più lunga di una pagina continua, ma il quadro economico resta intero col suo titolo */
+  .ap-scheda .ap-sotto { break-after: avoid; page-break-after: avoid; }
+  .ap-scheda .ap-sotto + .dtable { break-inside: avoid; page-break-inside: avoid; }
+</style>`
+
+/** Corpo (chips + sezioni + quadro economico) di UNA analisi — riusato dal fascicolo (compatto). */
+function analisiBodyHTML(a: AnalisiPrezzi, t: AnalisiTotali, compatto = false): string {
   const righeSezioni = (['manodopera', 'materiale', 'nolo', 'varie'] as const)
     .map((tipo) => sezioneRowsHTML(tipo, a.righe, tipo === 'manodopera' ? t.totManodopera : tipo === 'materiale' ? t.totMateriali : tipo === 'nolo' ? t.totNoli : t.totVarie))
     .join('')
+  if (compatto) {
+    return `
+    <p class="ap-dati">Codice <b>${esc(a.codice)}</b> U.M. <b>${esc(a.um)}</b> Righe <b>${a.righe.length}</b> Incidenza manodopera <b>${numIt(incidenzaManodopera(t))}%</b></p>
+    ${a.descrizioneEstesa && a.descrizioneEstesa !== a.descrizioneBreve ? `<p class="ap-dati">${esc(a.descrizioneEstesa)}</p>` : ''}
+    <table class="dtable ap-scomp"><colgroup><col class="d"><col class="u"><col class="p"><col class="q"><col class="i"></colgroup>
+      <thead><tr><th>Descrizione</th><th class="num">UM</th><th class="num">Prezzo</th><th class="num">Q.tà</th><th class="num">Importo</th></tr></thead>
+      <tbody>${righeSezioni}</tbody>
+    </table>
+    <p class="ap-sotto">Quadro economico</p>
+    ${totaliHTML(a, t)}
+    ${a.note ? `<p class="note">${esc(a.note)}</p>` : ''}`
+  }
   return `
     <div class="chips">
       <div class="chip"><b>${esc(a.codice)}</b><span>Codice</span></div>
@@ -125,10 +158,11 @@ export function analisiPrezziHTML(a: AnalisiPrezzi, company?: DocCompany | null,
     footer: {
       fields: [
         { k: 'Data', v: esc(formatDate(now)) },
+        ...(a.oneriAccessoriPct ? [{ k: 'Oneri Accessori', v: `${esc(String(a.oneriAccessoriPct))}%` }] : []),
         { k: 'Spese Generali', v: `${esc(String(a.speseGeneraliPct))}%` },
         { k: 'Utile d\'Impresa', v: `${esc(String(a.utileImpresaPct))}%` },
       ],
-      disc: 'Analisi Prezzi: costo diretto (manodopera+materiali+noli+varie) + Spese Generali % + Utile d\'Impresa %. Elaborato non vincolante ai fini contrattuali.',
+      disc: 'Analisi Prezzi: costo diretto (manodopera+materiali+noli+varie) + Spese Generali % + Utile d\'Impresa %.',
       page: 'Pag. 1',
     },
   })
@@ -149,10 +183,13 @@ export function fascicoloAnalisiHTML(analisi: AnalisiPrezzi[], company?: DocComp
       .join('')}
     </tbody>
   </table>`
+  // UNA ANALISI, UNA PAGINA: ognuna comincia su una pagina nuova e non si spezza;
+  // l'impaginazione è compatta (una riga di dati invece delle schede, righe basse)
+  // così anche un'analisi di venti righe ci sta
   const corpo = calcolate
-    .map(({ a, t }, i) => `<div style="page-break-before:always"></div>
+    .map(({ a, t }, i) => `<section class="ap-scheda">
     <h2 class="sec-h" data-n="${i + 1}">${esc(a.codice || `AP${String(i + 1).padStart(2, '0')}`)} — ${esc(a.descrizioneBreve)}</h2>
-    ${analisiBodyHTML(a, t)}`)
+    ${analisiBodyHTML(a, t, true)}</section>`)
     .join('')
   return renderDocPage({
     tool: 'computo',
@@ -164,10 +201,10 @@ export function fascicoloAnalisiHTML(analisi: AnalisiPrezzi[], company?: DocComp
       { k: 'Data', v: esc(formatDate(now)) },
       { k: 'Analisi', v: String(analisi.length) },
     ],
-    bodyHTML: indice + corpo,
+    bodyHTML: CSS_SCHEDA + indice + corpo,
     footer: {
       fields: [{ k: 'Data', v: esc(formatDate(now)) }, { k: 'Analisi', v: String(analisi.length) }],
-      disc: "Analisi Prezzi: costi elementari (manodopera+materiali+noli+varie) + Spese Generali % + Utile d'Impresa %. Elaborato non vincolante ai fini contrattuali.",
+      disc: "Analisi Prezzi: costi elementari (manodopera+materiali+noli+varie) + Spese Generali % + Utile d'Impresa %.",
     },
   })
 }

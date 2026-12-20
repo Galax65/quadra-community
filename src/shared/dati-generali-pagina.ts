@@ -14,7 +14,7 @@
  * è in src/shared/ui/components.css (`.dg-*`).
  */
 import { CAMPI_DATI_GENERALI, normalizzaDatiGenerali, type CampoDatiGenerali } from './dati-generali'
-import { type Lavoro, type Ruolo, DESTINAZIONI, DESTINAZIONI_EDIFICI, PROFILI, RUOLI, TIPI_INTERVENTO, TITOLI_ABILITATIVI, datiContabilita, descriviIncarico, incaricoDi, interventoDi, profiloDi, titoloAbilitativoDi } from './lavoro'
+import { type Lavoro, type Ruolo, DESTINAZIONI, DESTINAZIONI_EDIFICI, PROFILI, RUOLI, TIPI_INTERVENTO, nomeFase, AMBITI_NORMATIVI, ambitoDi, descrittoreAmbito, titoliPer, datiContabilita, descriviIncarico, incaricoDi, interventoDi, nomePratica, nomeTappa, idPraticaDi, percorsoDi, praticaDi, profiloDi, FASI_PROGETTO_PRIVATO, NOME_FASE_PRIVATO } from './lavoro'
 import type { CampoContabilitaDocumenti } from './lavoro/richieste'
 import { CAMPI_PROFILO, type CampoProfilo, type ProfiloTecnico } from './studio/profilo'
 
@@ -26,8 +26,13 @@ export interface ComandiDatiGenerali {
   parte: (chiave: CampoContabilitaDocumenti) => string
   /** Opera pubblica (false) o privata (true). */
   natura: (privato: boolean) => string
-  /** Lavoro privato: il titolo abilitativo (`this.value`). Assente: la scelta non c'è. */
-  titolo?: string
+  /**
+   * Lavoro privato: le pratiche edilizie in fila (shared/lavoro/pratiche.ts). Assente: la sezione non c'è.
+   * `aggiungi` riceve il tipo (o la fase di progetto) in `this.value`; `sposta` e `togli` una tappa del percorso; `campo` scrive tipo, nome, data, estremi o computo (`this.value`).
+   */
+  pratiche?: { aggiungi: string; campo: (id: string, campo: 'tipo' | 'nome' | 'data' | 'estremi' | 'computo') => string; sposta: (tappa: string, d: -1 | 1) => string; togli: (tappa: string) => string }
+  /** Lavoro privato: l'ambito normativo (`this.value`, normativa.ts). Assente: la scelta non c'è. */
+  ambito?: string
   /** Opera pubblica: PFTE ed esecutivo in fase unica (`this.checked`). Assente: la scelta non c'è. */
   faseUnica?: string
   /** L'incarico: un ruolo acceso o spento, un profilo, tutte le fasi (assente: la sezione non c'è). */
@@ -40,7 +45,7 @@ const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => (
 
 /** Nel lavoro privato non ci sono CUP, CIG né responsabile del procedimento. */
 const SOLO_PUBBLICO = new Set<string>(['cup', 'cig', 'rup'])
-const LARGHI = new Set<string>(['oggetto', 'committente', 'indirizzoCommittente', 'prezzario'])
+const LARGHI = new Set<string>(['oggetto', 'committente', 'altriIntestatari', 'indirizzoCommittente', 'prezzario'])
 const STRETTI: Record<string, string> = { codice: '140px', provincia: '80px', cup: '200px', cig: '160px', data: '130px' }
 
 const NOTA_GRUPPO: Record<string, string> = {
@@ -77,26 +82,66 @@ const campo = (etichetta: string, valore: unknown, onchange: string, o: { segnap
   return `<label class="dg-f${stile}"${larghezza}><span>${esc(etichetta)}</span><input class="ehb-input" data-k="${esc(o.chiave)}" value="${esc(valore)}"${o.segnaposto ? ` placeholder="${esc(o.segnaposto)}"` : ''} onchange="${esc(onchange)}"></label>`
 }
 
+/**
+ * Le pratiche edilizie del lavoro privato, in fila: una sanatoria, poi la pratica
+ * dell'intervento, le varianti… Ognuna col suo titolo (della legge dell'ambito: normativa.ts), i suoi
+ * estremi e, se c'è, il computo da cui prende gli importi (la legge non lo chiede).
+ */
+function sezionePratiche(l: Lavoro, c: NonNullable<ComandiDatiGenerali['pratiche']>): string {
+  const tappe = percorsoDi(l)
+  const computi = l.revisioni.filter((r) => r.tipo === 'computo')
+  const ambito = descrittoreAmbito(ambitoDi(l))
+  const titoli = titoliPer(ambito.id).filter((t) => t.id !== 'libera')
+  const opzioni = (scelto: string): string => [['Pratiche', titoli.filter((t) => !t.sanatoria)], ['Sanatorie e recupero di conformità', titoli.filter((t) => t.sanatoria)]]
+    .map(([g, v]) => `<optgroup label="${esc(g)}">${(v as typeof titoli).map((t) => `<option value="${t.id}"${scelto === t.id ? ' selected' : ''}>${esc(t.etichetta)} — ${esc(t.norma)}</option>`).join('')}</optgroup>`).join('')
+  const azioni = (t: string, i: number): string => `<span class="dg-pratica__azioni">
+          <button class="ehb-icon-btn" title="Prima" aria-label="Sposta prima"${i ? '' : ' disabled'} onclick="${esc(c.sposta(t, -1))}">↑</button>
+          <button class="ehb-icon-btn" title="Dopo" aria-label="Sposta dopo"${i < tappe.length - 1 ? '' : ' disabled'} onclick="${esc(c.sposta(t, 1))}">↓</button>
+          <button class="ehb-icon-btn" title="Togli dal percorso (gli elaborati in Documenti restano, nascosti)" aria-label="Togli dal percorso" onclick="${esc(c.togli(t))}">✕</button>
+        </span>`
+  const righe = tappe.map((t, i) => {
+    const pid = idPraticaDi(t)
+    const p = pid ? praticaDi(l, pid) : undefined
+    // una fase di progetto: il nome, e si sposta o si spegne
+    if (!p) return `<div class="dg-pratica dg-pratica--fase"><div class="dg-righe"><span class="dg-pratica__fase"><b>${i + 1}. ${esc(nomeTappa(l, t))}</b> <span class="dg-nota">${t === 'pfte' ? 'per il committente, con o senza computo' : 'gli elaborati per il cantiere'}</span></span>${azioni(t, i)}</div></div>`
+    return `<div class="dg-pratica">
+      <div class="dg-righe">
+        <label class="dg-f dg-f--largo"><span>${i + 1}. ${esc(nomePratica(l, p))}</span><select class="ehb-select" data-k="pratica:${esc(p.id)}:tipo" onchange="${esc(c.campo(p.id, 'tipo'))}">${opzioni(p.tipo)}</select></label>
+        ${azioni(t, i)}
+      </div>
+      <div class="dg-righe">
+        ${campo('Nome (vuoto = il titolo)', p.nome, c.campo(p.id, 'nome'), { segnaposto: 'Sanatoria della tettoia, Variante 1…', chiave: `pratica:${p.id}:nome` })}
+        ${campo('Presentata il', p.data, c.campo(p.id, 'data'), { segnaposto: 'gg/mm/aaaa', stretto: '130px', chiave: `pratica:${p.id}:data` })}
+        ${campo('Estremi', p.estremi, c.campo(p.id, 'estremi'), { segnaposto: 'prot. n. … del …, pratica SUE n. …', largo: true, chiave: `pratica:${p.id}:estremi` })}
+        <label class="dg-f"><span>Computo</span><select class="ehb-select" data-k="pratica:${esc(p.id)}:computo" onchange="${esc(c.campo(p.id, 'computo'))}"><option value=""${p.computo ? '' : ' selected'}>nessuno: senza importi</option>${computi.map((r) => `<option value="${esc(r.id)}"${p.computo === r.id ? ' selected' : ''}>${esc(r.nome || nomeFase(r.fase, true))}${r.data ? ` (${esc(r.data)})` : ''}</option>`).join('')}</select></label>
+      </div>
+    </div>`
+  }).join('')
+  const manca = FASI_PROGETTO_PRIVATO.filter((f) => !tappe.includes(f))
+  return `<h3>Il percorso: progetto e pratiche edilizie (${esc(ambito.legge)})</h3>
+      <p class="dg-nota">In fila, nell'ordine in cui le fai: per esempio prima una sanatoria di quello che c'è già, poi lo studio di fattibilità, poi la pratica dell'intervento, poi il progetto esecutivo e le varianti. Ognuna ha in Documenti il suo elenco di elaborati e le sue emissioni, e lì le sezioni seguono quest'ordine. Il computo è facoltativo: la legge sull'edilizia non lo chiede, e senza computo i documenti escono senza importi. Senza pratiche il lavoro è in edilizia libera (${esc(titoliPer(ambito.id).find((t) => t.id === 'libera')!.norma)}).</p>
+      ${righe || '<p class="dg-nota"><i>Il percorso è vuoto: edilizia libera, nessuna fase di progetto.</i></p>'}
+      <div class="dg-righe"><label class="dg-f dg-f--largo"><span>＋ Aggiungi una tappa</span><select class="ehb-select" data-k="pratica:nuova" onchange="${esc(c.aggiungi)}"><option value="" selected>— scegli —</option>${manca.length ? `<optgroup label="Progetto">${manca.map((f) => `<option value="${f}">${esc(NOME_FASE_PRIVATO[f])}</option>`).join('')}</optgroup>` : ''}${opzioni('')}</select></label></div>`
+}
+
 /** Il corpo della pagina (la testata la mette lo strumento, con il suo stile di pagina). */
 export function corpoDatiGenerali(l: Lavoro, cmd: ComandiDatiGenerali): string {
   const dg = normalizzaDatiGenerali(l.dati)
   const dc = datiContabilita(l) as unknown as Record<string, unknown>
   const pub = !datiContabilita(l).privato
-  const titolo = titoloAbilitativoDi(l)
   const gruppi = [...new Set(CAMPI_DATI_GENERALI.map((c) => c.gruppo))]
   const natura = `<section class="dg-sez dg-sez--natura">
       <h2>Opera pubblica o privata</h2>
       <div class="dg-righe">
         <label class="dg-f dg-f--spunta"><input type="radio" name="dg-natura"${pub ? ' checked' : ''} onchange="${esc(cmd.natura(false))}"><span><b>Opera pubblica</b>: si applica il Codice dei contratti (D.Lgs. 36/2023). Progetto su due livelli, PFTE ed esecutivo; RUP, CUP e CIG; gli atti e le scadenze di legge.</span></label>
-        <label class="dg-f dg-f--spunta"><input type="radio" name="dg-natura"${pub ? '' : ' checked'} onchange="${esc(cmd.natura(true))}"><span><b>Opera privata</b>: il Codice non si applica. Il computo può avere anche la fase del progetto definitivo; gli atti sono quelli essenziali fra committente e impresa; la pratica edilizia e l'agibilità seguono il titolo abilitativo.</span></label>
+        <label class="dg-f dg-f--spunta"><input type="radio" name="dg-natura"${pub ? '' : ' checked'} onchange="${esc(cmd.natura(true))}"><span><b>Opera privata</b>: il Codice non si applica. Il computo può avere anche la fase del progetto definitivo; gli atti sono quelli essenziali fra committente e impresa; lo studio di fattibilità e il computo sono facoltativi; le pratiche edilizie, anche più d'una in fila, decidono i documenti per il Comune e l'agibilità.</span></label>
       </div>
+      ${!pub && cmd.ambito ? `<div class="dg-righe"><label class="dg-f dg-f--largo"><span>Normativa edilizia</span><select class="ehb-select" data-k="ambitoNormativo" onchange="${esc(cmd.ambito)}">${AMBITI_NORMATIVI.map((a) => `<option value="${a.id}"${a.id === ambitoDi(l) ? ' selected' : ''}${a.stato === 'attivo' ? '' : ' disabled'}>${esc(a.nome)} — ${esc(a.stato === 'attivo' ? a.leggeEstesa : 'in arrivo')}</option>`).join('')}</select></label></div>
+      <p class="dg-nota">Decide i titoli abilitativi, i loro articoli e le norme citate negli elaborati della pratica e dell'agibilità. Veneto, Trento e Bolzano sono in arrivo.</p>` : ''}
       ${pub && cmd.faseUnica ? `<div class="dg-righe">
         <label class="dg-f dg-f--spunta"><input type="checkbox"${datiContabilita(l).faseUnica ? ' checked' : ''} onchange="${esc(cmd.faseUnica)}"><span><b>PFTE ed esecutivo in fase unica</b>: il progetto si redige in un livello solo. I contenuti sono quelli dell'esecutivo; le copertine, le intestazioni e la lettera di trasmissione dicono «progetto di fattibilità tecnica ed economica ed esecutivo in fase unica».</span></label>
       </div>` : ''}
-      ${!pub && cmd.titolo ? `<div class="dg-righe">
-        <label class="dg-f dg-f--largo"><span>Titolo abilitativo</span><select class="ehb-select" onchange="${esc(cmd.titolo)}"><option value=""${titolo ? '' : ' selected'}>— da scegliere: Documenti propone tutto —</option>${TITOLI_ABILITATIVI.map((t) => `<option value="${t.id}"${titolo === t.id ? ' selected' : ''}>${esc(t.etichetta)} (${esc(t.norma)})</option>`).join('')}</select></label>
-      </div>
-      <p class="dg-nota">Il titolo decide i documenti proposti in Documenti: gli allegati della pratica edilizia, la comunicazione di inizio e di fine lavori, il collaudo finale della SCIA, la segnalazione per l'agibilità. Quelli che non servono restano nell'elenco, spenti, e si accendono con la spunta.</p>` : ''}
+      ${!pub && cmd.pratiche ? sezionePratiche(l, cmd.pratiche) : ''}
     </section>`
   const inc = incaricoDi(l)
   const mie = new Set(inc ? inc.ruoli : RUOLI.map((r) => r.id))
@@ -127,7 +172,7 @@ export function corpoDatiGenerali(l: Lavoro, cmd: ComandiDatiGenerali): string {
       </div>
     </section>` : ''
   const riquadri = gruppi.map((g) => {
-    const campi = CAMPI_DATI_GENERALI.filter((c) => c.gruppo === g && (pub || !SOLO_PUBBLICO.has(c.chiave))).map((c) => {
+    const campi = CAMPI_DATI_GENERALI.filter((c) => c.gruppo === g && (pub ? c.chiave !== 'altriIntestatari' : !SOLO_PUBBLICO.has(c.chiave))).map((c) => {
       const etichetta = !pub && c.chiave === 'committente' ? 'Committente' : c.etichetta
       const segnaposto = !pub && c.chiave === 'committente' ? 'nome e cognome, o ragione sociale' : c.segnaposto
       return campo(etichetta, dg[c.chiave], cmd.dato(c.chiave), { segnaposto, largo: LARGHI.has(c.chiave), stretto: STRETTI[c.chiave], chiave: `dato:${c.chiave}` })
@@ -135,7 +180,7 @@ export function corpoDatiGenerali(l: Lavoro, cmd: ComandiDatiGenerali): string {
     const parti = (PARTI[g] || []).filter((p) => pub || !p.soloPubblico)
     const altri = parti.length ? `<h3>${g === 'Impresa' ? 'Per gli atti' : 'Atti a monte'}</h3><div class="dg-righe">${parti.map((p) =>
       campo(p.etichetta, dc[p.chiave], cmd.parte(p.chiave), { segnaposto: p.segnaposto, largo: p.largo, chiave: `ct:${p.chiave}` })).join('')}</div>` : ''
-    const nota = !pub && g === 'Committente' ? 'Chi commissiona i lavori: firma con il direttore dei lavori gli atti che lo riguardano.' : NOTA_GRUPPO[g]
+    const nota = !pub && g === 'Committente' ? 'Chi commissiona i lavori: firma con il direttore dei lavori gli atti che lo riguardano. Se gli intestatari sono più d\'uno (comproprietari, titolari della pratica), gli altri vanno in «Altri intestatari», separati da «;»: compaiono nei frontespizi, nelle lettere e negli atti, e firmano tutti.' : NOTA_GRUPPO[g]
     return `<section class="dg-sez">
         <h2>${esc(g)}</h2>
         ${nota ? `<p class="dg-nota">${esc(nota)}</p>` : ''}

@@ -34,6 +34,11 @@ export interface DatiGenerali {
   cig: string
   /** Stazione appaltante / committente. */
   committente: string
+  /**
+   * Lavoro privato: gli altri intestatari (titolari della pratica, comproprietari),
+   * oltre al committente; uno per riga o separati da «;». Firmano con lui.
+   */
+  altriIntestatari: string
   indirizzoCommittente: string
   rup: string
   progettista: string
@@ -60,6 +65,7 @@ export const CAMPI_DATI_GENERALI: { chiave: CampoDatiGenerali; etichetta: string
   { chiave: 'cup', etichetta: 'CUP', gruppo: 'Opera' },
   { chiave: 'cig', etichetta: 'CIG', gruppo: 'Opera' },
   { chiave: 'committente', etichetta: 'Committente / stazione appaltante', gruppo: 'Committente', segnaposto: 'Comune di …' },
+  { chiave: 'altriIntestatari', etichetta: 'Altri intestatari (privato)', gruppo: 'Committente', segnaposto: 'Nome Cognome; Nome Cognome' },
   { chiave: 'indirizzoCommittente', etichetta: 'Indirizzo', gruppo: 'Committente' },
   { chiave: 'rup', etichetta: 'RUP', gruppo: 'Committente' },
   { chiave: 'progettista', etichetta: 'Progettista', gruppo: 'Tecnici' },
@@ -87,16 +93,34 @@ export function normalizzaDatiGenerali(raw: unknown): DatiGenerali {
   return out
 }
 
+/** Tutti gli intestatari: il committente, poi gli altri (uno per riga o separati da «;»). */
+export function intestatari(dg: Partial<Pick<DatiGenerali, 'committente' | 'altriIntestatari'>>): string[] {
+  const altri = (dg.altriIntestatari || '').split(/[;\n]+/).map((x) => x.trim()).filter(Boolean)
+  return [...(dg.committente?.trim() ? [dg.committente.trim()] : []), ...altri.filter((x) => x !== dg.committente?.trim())]
+}
+/** «Mario Rossi», «Mario Rossi e Anna Bianchi», «Mario Rossi, Anna Bianchi e Luca Verdi». */
+export const elencoNomi = (nomi: string[]): string => (nomi.length < 2 ? nomi[0] || '' : `${nomi.slice(0, -1).join(', ')} e ${nomi[nomi.length - 1]}`)
+
+/** Il comune senza «Comune di» davanti: i testi dicono già «in comune di …», «Fiume Veneto, 12/03/2027». */
+export const comuneBreve = (s?: string): string => (s || '').replace(/^\s*comune\s+di\s+/i, '').trim()
+/** La provincia senza «Provincia di»: va fra parentesi, «Fiume Veneto (Pordenone)». */
+export const provinciaBreve = (s?: string): string => (s || '').replace(/^\s*provincia\s+(autonoma\s+)?di\s+/i, '').trim()
+/** Il luogo dei lavori come lo scrivono tutte le copertine e le intestazioni: «Fiume Veneto (Pordenone)». */
+export function luogoLavori(dg: Partial<Pick<DatiGenerali, 'comune' | 'provincia'>>): string {
+  const c = comuneBreve(dg.comune), p = provinciaBreve(dg.provincia)
+  return c ? `${c}${p ? ` (${p})` : ''}` : ''
+}
+
 /** Righe d'intestazione per le stampe (solo i campi compilati). */
 export function intestazioneStampa(dg: Partial<DatiGenerali>, dataStampa: string): string[] {
-  const luogo = [dg.comune, dg.provincia ? `(${dg.provincia})` : ''].filter(Boolean).join(' ')
+  const luogo = luogoLavori(dg)
   const codici = [dg.cup ? `CUP ${dg.cup}` : '', dg.cig ? `CIG ${dg.cig}` : ''].filter(Boolean).join(' — ')
   return [
     dg.codice ? `CODICE PROGETTO: ${codiceConEmissione(dg.codice, emissioneProgetto())}` : '',
     dg.oggetto ? `OGGETTO: ${dg.oggetto}` : '',
     luogo ? `LUOGO: ${luogo}` : '',
     codici,
-    dg.committente ? `COMMITTENTE: ${dg.committente}` : '',
+    dg.committente ? `${intestatari(dg).length > 1 ? 'COMMITTENTI' : 'COMMITTENTE'}: ${elencoNomi(intestatari(dg))}` : '',
     dg.rup ? `R.U.P.: ${dg.rup}` : '',
     dg.progettista ? `PROGETTISTA: ${dg.progettista}` : '',
     dg.direttoreLavori ? `DIRETTORE DEI LAVORI: ${dg.direttoreLavori}` : '',

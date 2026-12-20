@@ -10,7 +10,7 @@
 import { testataHtml } from '../../shared/griglia'
 import { corpoDatiGenerali, corpoTecnico, sottotitoloDatiGenerali } from '../../shared/dati-generali-pagina'
 import type { ProfiloTecnico } from '../../shared/studio/profilo'
-import type { Lavoro } from '../../shared/lavoro'
+import { campoLavoro, controllaLavoro, riassuntoControlli, type Controllo, type Lavoro } from '../../shared/lavoro'
 import { CON_DOCUMENTI } from './ponte-documenti'
 
 /** Le schede, nell'ordine: la chiave è quella di `apri` (lvApri). */
@@ -18,6 +18,7 @@ export const SCHEDE_DATI = [
   { apre: 'dati', pagina: '§dati', etichetta: 'Dati generali' },
   { apre: 'pagina:tecnico', pagina: '§tecnico', etichetta: 'Tecnico' },
   { apre: 'contabilita', pagina: '§contabilita', etichetta: 'Contratto, tempi e pagamenti' },
+  { apre: 'pagina:controlli', pagina: '§controlli', etichetta: 'Controlli' },
 ] as const
 export type PaginaDati = (typeof SCHEDE_DATI)[number]['pagina']
 export const PAGINE_DATI: readonly string[] = SCHEDE_DATI.map((s) => s.pagina)
@@ -60,12 +61,14 @@ export function spostaFraSchede(ev: KeyboardEvent): boolean {
 export const testataDati = (attiva: PaginaDati, sottotitolo: string): string =>
   testataHtml({ titolo: 'Dati del lavoro', sottotitolo, pastiglie: [{ testo: 'dati', tono: 'fase' }], azioni: schedeDati(attiva) })
 
-export function paginaDati(l: Lavoro): string {
+export function paginaDati(l: Lavoro, sopra = ''): string {
   const corpo = corpoDatiGenerali(l, {
     dato: (k) => `lvDato('${k}',this.value)`,
     parte: (k) => `lvCt('${k}',this.value)`,
     natura: (privato) => `lvCt('privato','${privato ? '1' : ''}')`,
-    titolo: "lvCt('titoloAbilitativo',this.value)",
+    ambito: "lvCt('ambitoNormativo',this.value)",
+    // le pratiche edilizie del privato: ognuna ha in Documenti il suo elenco di elaborati; senza Documenti non ci sono
+    ...(CON_DOCUMENTI ? { pratiche: { aggiungi: 'lvPraticaNuova(this.value)', campo: (id, k) => `lvPratica('${id}','${k}',this.value)`, sposta: (id, d) => `lvPraticaSposta('${id}',${d})`, togli: (id) => `lvPraticaTogli('${id}')` } as const } : {}),
     // la fase unica la scrivono le copertine e le intestazioni di Documenti: senza Documenti non c'è
     ...(CON_DOCUMENTI ? { faseUnica: "lvCt('faseUnica',this.checked?'1':'')" } : {}),
     incarico: { ruolo: (r) => `lvIncaricoRuolo('${r}',this.checked)`, profilo: 'lvIncaricoProfilo(this.value)', tutte: 'lvIncaricoTutte(this.checked)' },
@@ -74,7 +77,7 @@ export function paginaDati(l: Lavoro): string {
   })
   return `<section class="lv-page lv-dati">
     ${testataDati('§dati', sottotitoloDatiGenerali(l))}
-    <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">${corpo}</div>
+    <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">${sopra}${corpo}</div>
   </section>`
 }
 
@@ -87,6 +90,46 @@ export function paginaTecnico(p: ProfiloTecnico): string {
         <p class="lv-nota">Se nella cartella dei modelli dello studio c'è <b>Carta intestata.docx</b>, con <code>{{contenuto}}</code> dove va il testo, le stampe escono su quella carta, in PDF e in Word: intestazione, piè di pagina, logo e margini sono quelli del modello. La prima volta l'app ci mette un modello di partenza da sostituire con il proprio, con lo stesso nome.</p>
         <button class="ehb-btn ehb-btn--sm" onclick="lvCartellaModelli()" title="La cartella dei modelli dello studio (app desktop): Documenti/Modelli di Quadra, o quella scelta">Apri la cartella dei modelli…</button>
       </section>
+    </div>
+  </section>`
+}
+
+const ICONA: Record<Controllo['livello'], string> = { errore: '✕', avviso: '⚠', nota: 'ℹ' }
+const TITOLO: Record<Controllo['livello'], string> = { errore: 'Da correggere', avviso: 'Da guardare', nota: 'Promemoria' }
+const escH = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
+
+/** Dove si corregge un controllo: la scheda del campo, la revisione, l'analisi, il QE. */
+function vaiA(l: Lavoro, c: Controllo): { apre: string; etichetta: string } | null {
+  if (c.campo) return c.campo.startsWith('dati.') ? { apre: 'dati', etichetta: 'Dati generali' } : { apre: 'contabilita', etichetta: 'Contratto, tempi e pagamenti' }
+  if (!c.dove) return null
+  if (c.area === 'quadro economico') return { apre: `pagina:qe:${c.dove}`, etichetta: 'Quadro economico' }
+  if (c.area === 'analisi') return { apre: `pagina:analisi:${c.dove}`, etichetta: 'Analisi' }
+  if (l.revisioni.some((r) => r.id === c.dove) || l.avanzamenti.some((a) => a.id === c.dove)) return { apre: c.dove, etichetta: 'Apri' }
+  return null
+}
+
+/**
+ * LA SCHEDA DEI CONTROLLI: che cosa manca e che cosa non torna nel lavoro
+ * (shared/lavoro/controlli.ts), con il posto dove si corregge. Le stesse regole che
+ * legge l'assistente IA, quando è collegato: qui valgono anche senza.
+ */
+export function paginaControlli(l: Lavoro): string {
+  const cc = controllaLavoro(l)
+  const n = riassuntoControlli(cc)
+  const gruppi = (['errore', 'avviso', 'nota'] as const).map((liv) => {
+    const xs = cc.filter((c) => c.livello === liv)
+    if (!xs.length) return ''
+    return `<section class="lv-ct lv-ctl lv-ctl--${liv}"><h2>${ICONA[liv]} ${TITOLO[liv]} <small>${xs.length}</small></h2><ul>${xs.map((c) => {
+      const v = vaiA(l, c)
+      return `<li><span class="lv-ctl__area">${escH(c.area)}</span> ${escH(c.testo)}${c.campo ? ` <small class="lv-nota">(${escH(campoLavoro(c.campo)?.gruppo ?? '')})</small>` : ''}${v ? ` <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvApri('${escH(v.apre)}')">${escH(v.etichetta)} →</button>` : ''}</li>`
+    }).join('')}</ul></section>`
+  }).join('')
+  const sotto = cc.length ? [n.errore ? `${n.errore} da correggere` : '', n.avviso ? `${n.avviso} da guardare` : '', n.nota ? `${n.nota} promemoria` : ''].filter(Boolean).join(' · ') : 'niente da segnalare'
+  return `<section class="lv-page lv-dati">
+    ${testataDati('§controlli', `controlli · ${sotto}`)}
+    <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">
+      <p class="lv-nota">Che cosa manca e che cosa non torna: dati del lavoro, contratto e tempi, computo, analisi, quadro economico, testi per i documenti. Si ricalcola a ogni modifica. Un assistente IA collegato legge gli stessi controlli e può proporre i valori che mancano.</p>
+      ${gruppi || '<p class="lv-nota">✓ Nessuna mancanza e nessuna incoerenza trovata.</p>'}
     </div>
   </section>`
 }

@@ -26,6 +26,7 @@ import {
 } from '../../shared/lavoro'
 import { sommaMisurazioni } from '../../shared/compositore/misurazioni'
 import { importoQta } from '../../shared/importo'
+import { comuneBreve, elencoNomi, intestatari, provinciaBreve } from '../../shared/dati-generali'
 import { calcolaQE, normalizzaQE } from '../../shared/quadro-economico'
 import { indiciDeiSal, indiceBaseDi } from '../../shared/lavoro/indici-revisione'
 import type { QuadriPerizia } from '../contabilita/engine/perizia-atto'
@@ -166,7 +167,8 @@ export function contabilitaMotore(l: Lavoro): ContabilitaMotore | null {
     ...(d.cup && pubblico ? { cup: d.cup } : {}), ...(d.cig && pubblico ? { cig: d.cig } : {}),
     ...(sommeADisposizione ? { sommeADisposizione } : {}),
     ...(conMdo ? { importoManodopera: Math.round(mdo * 100) / 100 } : {}),
-    ente: { denominazione: String(d.committente || ''), ...(d.indirizzoCommittente ? { indirizzo: d.indirizzoCommittente } : {}) },
+    // nel privato gli intestatari possono essere più d'uno: «Mario Rossi e Anna Bianchi»
+    ente: { denominazione: pubblico ? String(d.committente || '') : elencoNomi(intestatari({ committente: String(d.committente || ''), altriIntestatari: String(d.altriIntestatari || '') })), ...(d.indirizzoCommittente ? { indirizzo: d.indirizzoCommittente } : {}) },
     impresa: {
       denominazione: String(d.impresa || ''),
       ...(dc.impresaSede ? { indirizzo: dc.impresaSede } : {}), ...(dc.impresaCF ? { codiceFiscale: dc.impresaCF } : {}),
@@ -184,7 +186,7 @@ export function contabilitaMotore(l: Lavoro): ContabilitaMotore | null {
       ...(dc.infortuni ? { infortuni: dc.infortuni } : {}), ...(dc.occupazioniDanni ? { occupazioniDanni: dc.occupazioniDanni } : {}),
       ...(dc.cessioniCredito ? { cessioniCredito: dc.cessioniCredito } : {}), ...(dc.avvisiCreditori ? { avvisiCreditori: dc.avvisiCreditori } : {}),
     } } : {}),
-    ...(d.comune ? { comune: d.comune } : {}), ...(d.provincia ? { provincia: d.provincia } : {}),
+    ...(d.comune ? { comune: comuneBreve(d.comune) } : {}), ...(d.provincia ? { provincia: provinciaBreve(d.provincia) } : {}),
     ...(d.progettista ? { progettista: d.progettista } : {}), ...(d.cse ? { cse: d.cse } : {}),
     ...(d.prezzario ? { prezzario: d.prezzario } : {}),
     baseAsta: ic.baseAsta,

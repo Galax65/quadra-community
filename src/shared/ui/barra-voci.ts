@@ -86,7 +86,7 @@ export function barraVoci(o: BarraVociOpts): string {
     ? btn({ etichetta: o.espandi.tutteAperte ? '☰ Solo voci' : '▤ Con le misure', titolo: o.espandi.tutteAperte ? 'Nasconde le misure: una riga per voce' : 'Mostra le misure di tutte le voci, come nel foglio di computo', onclick: o.espandi.onclick, stile: 'ghost' })
     : ''
   const rami = o.rami
-    ? btn({ etichetta: o.rami.chiusi ? '▾ Apri i rami' : '▸ Chiudi i rami', titolo: o.rami.chiusi ? 'Apre tutte le categorie (o le WBS)' : 'Chiude tutte le categorie (o le WBS): poi si apre solo quella che serve', onclick: o.rami.onclick, stile: 'ghost' })
+    ? btn({ etichetta: o.rami.chiusi ? '▾ Apri i rami' : '▸ Chiudi i rami', titolo: o.rami.chiusi ? 'Apre tutte le categorie (o le WBS)' : 'Chiude tutte le categorie (o le WBS), a ogni livello: poi si apre solo quella che serve', onclick: o.rami.onclick, stile: 'ghost' })
     : ''
   // misure e rami: i due comandi che aprono e chiudono, uno accanto all'altro
   const apriChiudi = espandi || rami ? `<span class="ehb-barra__g ehb-barra__g--apri">${espandi}${rami}</span>` : ''

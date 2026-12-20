@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
 import { chiaveFuoco, ritrovaFuoco, selezioneDi } from '../../src/shared/ui/fuoco'
-import { schedeDati, spostaFraSchede } from '../../src/tools/lavoro/dati-pagina'
+import { SCHEDE_DATI, schedeDati, spostaFraSchede } from '../../src/tools/lavoro/dati-pagina'
 
 /**
  * IL TAB NEI DATI DEL LAVORO. Si scrive in un campo, Tab: il fuoco va al campo
@@ -32,7 +32,7 @@ describe('le schede dei dati', () => {
     expect(f[0].getAttribute('role')).toBe('tab')
     expect(f[0].getAttribute('aria-selected')).toBe('true')
     expect(f.slice(1).every((x) => x.getAttribute('role') !== 'tab')).toBe(true)
-    expect(host.querySelectorAll('[role="tab"]')).toHaveLength(3)
+    expect(host.querySelectorAll('[role="tab"]')).toHaveLength(SCHEDE_DATI.length)
     expect([...host.querySelectorAll('[tabindex]')].every((x) => Number(x.getAttribute('tabindex')) <= 0)).toBe(true)
   })
 
@@ -44,7 +44,7 @@ describe('le schede dei dati', () => {
     Object.defineProperty(ev, 'target', { value: schede[0] })
     expect(spostaFraSchede(ev)).toBe(true)
     expect(document.activeElement).toBe(schede[1])
-    expect(schede.map((s) => s.getAttribute('tabindex'))).toEqual(['-1', '0', '-1'])
+    expect(schede.map((s) => s.getAttribute('tabindex'))).toEqual(SCHEDE_DATI.map((_, i) => (i === 1 ? '0' : '-1')))
   })
 })
 

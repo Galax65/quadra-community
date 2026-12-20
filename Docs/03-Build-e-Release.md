@@ -204,6 +204,7 @@ Tutti i comandi disponibili, generati da [package.json](../package.json):
 | Build | `npm run build:lavoro` | `TOOL=lavoro vite build && node scripts/place-builds.mjs` |
 | Build | `npm run build:amministrazione` | `TOOL=amministrazione vite build && node scripts/place-builds.mjs` |
 | Build | `npm run build:hub` | `TOOL=hub vite build && node scripts/place-builds.mjs` |
+| Build | `npm run build:mcp` | `node scripts/mcp/build-mcp.mjs` |
 | Build | `npm run build:prezzari` | `vite-node scripts/build-prezzari.ts` |
 | Build | `npm run build:mac` | `electron-builder --mac` |
 | Build | `npm run build:win` | `electron-builder --win` |

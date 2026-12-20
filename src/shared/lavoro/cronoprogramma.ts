@@ -205,7 +205,8 @@ export function gruppiComputo(r: Revisione, raggruppa: Cronoprogramma['raggruppa
     const importo = importoQta(quantitaVoce(v), prezzoVoce(r, v, a), a.um)
     const g = mappa.get(chiave) ?? { chiave, titolo: percorso.at(-1) ?? chiave, livello: Math.max(1, percorso.length), sotto: 0, ...(percorso.length > Math.max(1, livello) ? { padre: percorso.slice(0, -1).join(SEP_GRUPPO) } : {}), importo: 0, mdo: 0, importoConMdo: 0 }
     g.importo += importo
-    if (a.incMdo != null && a.incMdo > 0) { g.mdo += importo * a.incMdo / 100; g.importoConMdo += importo }
+    // voce per voce al centesimo, come il quadro dell'incidenza della manodopera: la somma delle fasi è il suo totale
+    if (a.incMdo != null && a.incMdo > 0) { g.mdo += r2(importo * a.incMdo / 100); g.importoConMdo += importo }
     mappa.set(chiave, g)
   }
   return [...mappa.values()].map((g) => ({ ...g, sotto: figli.get(g.chiave)?.size ?? 0, importo: r2(g.importo), mdo: r2(g.mdo), importoConMdo: r2(g.importoConMdo) }))
@@ -432,9 +433,11 @@ export function calcolaCrono(c: Cronoprogramma, gruppi: GruppoComputo[]): EsitoC
     const g = f.gruppo ? perChiave.get(f.gruppo) : undefined
     const orfana = !!f.gruppo && !g
     const importo = g?.importo ?? 0
-    const incComputo = g && g.importoConMdo > 0 ? (g.mdo / g.importoConMdo) * 100 : null
+    // l'incidenza del computo è sull'importo del gruppo: la manodopera della fase è quella delle
+    // sue voci, la stessa del quadro di incidenza e degli atti (una voce senza % non ne aggiunge)
+    const incComputo = g && g.importoConMdo > 0 && g.importo > 0 ? (g.mdo / g.importo) * 100 : null
     const incidenza = f.incidenza != null && f.incidenza >= 0 ? f.incidenza : incComputo
-    const mdo = incidenza != null ? r2(importo * incidenza / 100) : 0
+    const mdo = incidenza == null ? 0 : f.incidenza == null && g ? g.mdo : r2(importo * incidenza / 100)
     const squadra = Math.max(1, Math.round(f.squadra ?? c.squadraTipo ?? 4))
     const durataCalcolata = costoGiorno && mdo > 0 ? Math.max(1, Math.ceil(mdo / (costoGiorno * squadra) * coeff - 1e-9)) : null
     const durata = f.durataImposta != null && f.durataImposta > 0 ? Math.round(f.durataImposta) : durataCalcolata

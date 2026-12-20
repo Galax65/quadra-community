@@ -215,6 +215,10 @@ export const DOC_CSS = `
   /* ===== Paginazione: nessun titolo orfano a fondo pagina, blocchi non spezzati ===== */
   .sec-h, .prose h2, .prose h3, .dochead { break-after:avoid; page-break-after:avoid; }
   .sec-h, .prose h2, .prose h3 { break-inside:avoid; page-break-inside:avoid; }
+  /* i titoli degli articoli e delle sezioni restano col testo che li segue */
+  h3.prose, h4.prose, h5.prose, h6.prose { break-after:avoid; page-break-after:avoid; break-inside:avoid; page-break-inside:avoid; }
+  /* una tabella breve non si divide fra due pagine */
+  .dtable.intera { break-inside:avoid; page-break-inside:avoid; }
   .dtable thead { display:table-header-group; }   /* intestazioni di tabella ripetute per pagina */
   /* una RIGA non si spezza mai tra due pagine (serve sia la prop moderna sia la
      legacy: Chrome in stampa rispetta page-break-inside su tr/td, non break-inside). */

@@ -20,5 +20,9 @@ for (const tool of TOOLS) {
   execSync('vite build', { cwd: ROOT, stdio: 'inherit', env: { ...process.env, TOOL: tool } })
 }
 
+// il server MCP per gli assistenti IA, che viaggia dentro l'app (scripts/mcp/LEGGIMI.md)
+console.log('\n▶ server MCP (mcp/quadra-mcp.cjs)')
+execSync('node scripts/mcp/build-mcp.mjs', { cwd: ROOT, stdio: 'inherit' })
+
 console.log('\n▶ cutover (place-builds)')
 execSync('node scripts/place-builds.mjs', { cwd: ROOT, stdio: 'inherit' })

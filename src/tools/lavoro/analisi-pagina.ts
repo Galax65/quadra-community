@@ -5,7 +5,7 @@
  * unitario, e dove il prezzo è applicato. Modulo PURO.
  */
 import { testataHtml } from '../../shared/griglia'
-import { calcolaAnalisi, incidenzaManodopera, type AnalisiPrezzi, type AnalisiRigaTipo } from '../../shared/compositore/analisi-prezzi'
+import { calcolaAnalisi, fonteDellaRiga, incidenzaManodopera, preventivoUsato, testoPreventivo, type AnalisiPrezzi, type AnalisiRiga, type AnalisiRigaTipo } from '../../shared/compositore/analisi-prezzi'
 import { usiAnalisi, sigla, type Lavoro, type Revisione } from '../../shared/lavoro'
 import { eur, fmt } from './schermata'
 
@@ -16,6 +16,18 @@ const num = (n: number | null | undefined): string => (n == null ? '' : String(n
 export const TIPI_RIGA: [AnalisiRigaTipo, string][] = [['manodopera', 'Manodopera'], ['materiale', 'Materiali'], ['nolo', 'Noli e trasporti'], ['varie', 'Varie']]
 const ARROTONDAMENTI: [string, string][] = [['0.01', 'al centesimo'], ['0.05', 'a 5 centesimi'], ['0.1', 'a 10 centesimi'], ['1', "all'euro"]]
 
+/** I preventivi di una riga (l'indagine di mercato) e il prezzo da verificare, sotto la descrizione. */
+function preventiviRiga(id: string, i: number, r: AnalisiRiga): string {
+  const usato = preventivoUsato(r)
+  const prev = (r.preventivi ?? []).map((p, k) => `<li>${esc(testoPreventivo(p))}${p.file ? ` · <span title="Il file del preventivo">${esc(p.file)}</span>` : ''}: <b>${eur(p.prezzo)}</b>${p === usato
+    ? ' ✓ usato'
+    : ` <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvApPreventivo(${q(id)},${i},${k})" title="Il prezzo della riga diventa quello di questo preventivo">usa questo</button>`}</li>`).join('')
+  const verifica = r.daVerificare
+    ? `<div class="lv-nota lv-ap-verifica">⚠ Da verificare: ${esc(r.daVerificare)} <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvApVerificato(${q(id)},${i})" title="Hai confrontato il prezzo con il documento: il segno si toglie">✓ Verificato</button></div>`
+    : ''
+  return (prev ? `<ul class="lv-nota lv-ap-prev" aria-label="Preventivi">${prev}</ul>` : '') + verifica
+}
+
 export function paginaAnalisi(l: Lavoro, a: AnalisiPrezzi, aperta: Revisione | null, prezziAperti = false): string {
   const t = calcolaAnalisi(a)
   const id = a.id
@@ -24,13 +36,13 @@ export function paginaAnalisi(l: Lavoro, a: AnalisiPrezzi, aperta: Revisione | n
   const cella = (i: number, k: string, v: string, extra = ''): string => `<input value="${esc(v)}" onchange="lvApRiga(${q(id)},${i},'${k}',this.value)" ${extra}>`
   const righe = a.righe.map((r, i) => `<tr>
       <td><select onchange="lvApRiga(${q(id)},${i},'tipo',this.value)">${TIPI_RIGA.map(([v, e]) => `<option value="${v}"${r.tipo === v ? ' selected' : ''}>${esc(e)}</option>`).join('')}</select></td>
-      <td>${cella(i, 'descrizione', r.descrizione)}${r.fonte ? `<div class="lv-nota" title="Prezzo elementare dal prezzario">${esc(r.fonte.codice)} · ${esc(r.fonte.regione)} ${esc(r.fonte.anno)}</div>` : ''}</td>
+      <td>${cella(i, 'descrizione', r.descrizione)}${r.fonte ? `<div class="lv-nota" title="Prezzo elementare dal prezzario">${esc(fonteDellaRiga(r))}</div>` : ''}</td>
       <td>${cella(i, 'um', r.um, 'style="width:60px"')}</td>
       <td>${cella(i, 'quantita', num(r.quantita), 'inputmode="decimal" style="width:80px"')}</td>
       <td>${cella(i, 'prezzoUnitario', num(r.prezzoUnitario), 'inputmode="decimal" style="width:90px"')}</td>
       <td class="lv-ct-n">${eur((r.quantita || 0) * (r.prezzoUnitario || 0))}</td>
       <td><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina la riga" onclick="lvApRigaTogli(${q(id)},${i})">✕</button></td>
-    </tr>`).join('')
+    </tr>${r.preventivi?.length || r.daVerificare ? `<tr class="lv-ap-sotto"><td></td><td colspan="6">${preventiviRiga(id, i, r)}</td></tr>` : ''}`).join('')
   const usi = usiAnalisi(l, id)
   const quadro = `<table class="lv-cfr lv-ct-quadro"><tbody>
       <tr><th>Manodopera</th><td>${eur(t.totManodopera)}</td></tr>
@@ -38,6 +50,7 @@ export function paginaAnalisi(l: Lavoro, a: AnalisiPrezzi, aperta: Revisione | n
       <tr><th>Noli e trasporti</th><td>${eur(t.totNoli)}</td></tr>
       ${t.totVarie ? `<tr><th>Varie</th><td>${eur(t.totVarie)}</td></tr>` : ''}
       <tr><th>Costo diretto</th><td>${eur(t.costoDiretto)}</td></tr>
+      ${a.oneriAccessoriPct ? `<tr><th>Oneri accessori ${fmt(a.oneriAccessoriPct, 1)}%</th><td>${eur(t.oneriAccessori)}</td></tr>` : ''}
       <tr><th>Spese generali ${fmt(a.speseGeneraliPct, 1)}%</th><td>${eur(t.speseGenerali)}</td></tr>
       <tr><th>Utile d'impresa ${fmt(a.utileImpresaPct, 1)}%</th><td>${eur(t.utileImpresa)}</td></tr>
       <tr><th>Totale dell'analisi${t.quantitaRiferimento !== 1 ? ` (per ${fmt(t.quantitaRiferimento)} ${esc(a.um)})` : ''}</th><td>${eur(t.totaleAnalisi)}</td></tr>
@@ -60,6 +73,7 @@ export function paginaAnalisi(l: Lavoro, a: AnalisiPrezzi, aperta: Revisione | n
         <div class="lv-righe">
           ${campo('quantitaRiferimento', 'Analisi riferita a (quantità)', num(a.quantitaRiferimento ?? 1), 'inputmode="decimal" style="width:120px"')}
           <label class="lv-f"><span>Arrotondamento</span><select onchange="lvAp(${q(id)},'arrotondamento',this.value)">${ARROTONDAMENTI.map(([v, e]) => `<option value="${v}"${String(a.arrotondamento || 0.01) === v ? ' selected' : ''}>${esc(e)}</option>`).join('')}</select></label>
+          ${campo('oneriAccessoriPct', 'Oneri accessori %', num(a.oneriAccessoriPct ?? 0), 'inputmode="decimal" style="width:100px" title="Sul costo diretto, prima delle spese generali (come in PriMus)"')}
           ${campo('speseGeneraliPct', 'Spese generali %', num(a.speseGeneraliPct), 'inputmode="decimal" style="width:100px"')}
           ${campo('utileImpresaPct', "Utile d'impresa %", num(a.utileImpresaPct), 'inputmode="decimal" style="width:100px"')}
         </div>

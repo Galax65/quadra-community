@@ -17,11 +17,11 @@ import { cronoHTML, paginaCrono } from './cronoprogramma-pagina'
 import { paginaPsc, pscHTML } from './psc-pagina'
 
 /** La pagina com'è adesso. */
-export function paginaCronoprogramma(): string {
+export function paginaCronoprogramma(proposte = ''): string {
   const c = cronoDi(L)
   const costo = costoOrarioCrono(L, c)
   if (costo.valore == null) void costoDaiPrezzari()
-  return paginaCrono(L, c, revisioneCrono(L, c), cronoLavoro(L), costo)
+  return paginaCrono(L, c, revisioneCrono(L, c), cronoLavoro(L), costo, proposte)
 }
 
 /**

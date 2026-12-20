@@ -11,6 +11,8 @@ dist/
 # Si rigenerano con un comando; gli installer pronti stanno nelle GitHub Releases.
 /*.html
 /*.html.js
+# Il server MCP impacchettato (scripts/mcp/build-mcp.mjs): output della build.
+/mcp/
 
 # Prezzari — qui c'è la pipeline, non i dati. I prezzari regionali e i listini di
 # fornitore non sono ridistribuibili: ogni studio mette i propri grezzi in

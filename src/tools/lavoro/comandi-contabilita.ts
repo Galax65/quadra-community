@@ -4,7 +4,7 @@
  */
 import { loadPdfLib } from '../../shared'
 import { leggiNumeroTesto } from '../../shared/campo-numero'
-import { type DatiContabilita, type Ruolo, PROFILI, cambiaRuolo, incaricoDi, aggiungiFattura, aggiungiProroga, aggiungiSospensione, contratto, datiContabilita, impostaContabilita, qeRevisione, sigla, modificaFattura, modificaProroga, modificaSospensione, numeroProposto, nuovaContabilitaLibera, nuovoSal, togliFattura, togliProroga, togliSospensione } from '../../shared/lavoro'
+import { type DatiContabilita, type Ruolo, PROFILI, aggiungiFaseProgetto, aggiungiPratica, modificaPratica, nomeTappa, spostaTappa, titoloValido, togliTappa, NOME_FASE_PRIVATO, type TappaPercorso, cambiaRuolo, incaricoDi, aggiungiFattura, aggiungiProroga, aggiungiSospensione, contratto, datiContabilita, impostaContabilita, qeRevisione, sigla, modificaFattura, modificaProroga, modificaSospensione, numeroProposto, nuovaContabilitaLibera, nuovoSal, togliFattura, togliProroga, togliSospensione } from '../../shared/lavoro'
 import { anteprimaPdf } from '../../shared/ui/anteprima-pdf'
 import { type Verifica, calcolaSals, registroAttiHTML, registroInBiancoPdf, verificaSal, vistoFatturaHTML } from '../contabilita/engine'
 import { motoreOAvviso, stampaHtml } from './comandi-cantiere'
@@ -242,6 +242,29 @@ export async function lvImportoPattuito(): Promise<void> {
   const n = v.importo.trim() ? leggiNumeroTesto(v.importo) : null
   if (n != null && !Number.isFinite(n)) { toast('Importo non valido'); return }
   aggiorna((l) => ({ ...l, revisioni: l.revisioni.map((x) => (x.id === r.id ? { ...x, contratto: { ...x.contratto!, importoPattuito: n } } : x)) }))
+}
+
+/* ── Le pratiche edilizie del lavoro privato (shared/lavoro/pratiche.ts) ── */
+export function lvPraticaNuova(tipo: string): void {
+  if (tipo === 'pfte' || tipo === 'esecutivo') { aggiorna((l) => aggiungiFaseProgetto(l, tipo)); toast(`${NOME_FASE_PRIVATO[tipo]} nel percorso: in fondo, si sposta con ↑ ↓`); return }
+  const t = titoloValido(tipo); if (!t || t === 'libera') { render(); return }
+  aggiorna((l) => aggiungiPratica(l, t).lavoro)
+  toast('Pratica aggiunta: in Documenti ha il suo elenco di elaborati')
+}
+export function lvPratica(id: string, campo: 'tipo' | 'nome' | 'data' | 'estremi' | 'computo', testo: string): void {
+  const t = String(testo).trim()
+  if (campo === 'data' && t && !dataValida(t)) { toast('Data non valida: gg/mm/aaaa'); render(); return }
+  if (campo === 'tipo') { const x = titoloValido(t); if (!x || x === 'libera') { render(); return } aggiorna((l) => modificaPratica(l, id, { tipo: x })); return }
+  aggiorna((l) => modificaPratica(l, id, { [campo]: t }))
+}
+/** Una tappa del percorso (fase di progetto o `pratica:<id>`) prima o dopo. */
+export function lvPraticaSposta(tappa: string, d: -1 | 1): void { aggiorna((l) => spostaTappa(l, tappa as TappaPercorso, d)) }
+export async function lvPraticaTogli(tappa: string): Promise<void> {
+  const t = tappa as TappaPercorso
+  const pratica = t.startsWith('pratica:')
+  const ok = await finestra('Togli dal percorso', `<p>Tolgo «${nomeTappa(L, t).replace(/[&<>]/g, '')}» dal percorso? ${pratica ? 'La pratica esce dal lavoro; gli' : 'La fase si spegne; gli'} elaborati che le hai preparato in Documenti restano salvati ma non si vedono più.</p>`, 'Togli')
+  if (!ok) return
+  aggiorna((l) => togliTappa(l, t))
 }
 
 /* ── L'incarico (shared/lavoro/incarico.ts): la scheda dei dati generali ── */

@@ -82,6 +82,12 @@
             <span class="side-set-lbl">Backup dati</span>
             <span class="side-set-caret" aria-hidden="true">→</span>
           </button>
+          <!-- L'ASSISTENTE IA (ui/ia.js): solo nell'app desktop, lo scopre initIa. -->
+          <button type="button" class="side-set-appearance" id="set-ia" onclick="openIa()" title="Collega l'assistente IA che usi (Claude, LM Studio, Cursor…): legge il lavoro aperto e propone voci da accettare" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
+            <span class="side-set-lbl">Assistente IA</span>
+            <span class="side-set-caret" aria-hidden="true">→</span>
+          </button>
           <div class="side-set-legal">
             <button type="button" onclick="openCredits()">Crediti</button>
             <span aria-hidden="true">·</span>
@@ -210,6 +216,17 @@
           </div>
           <p class="hub-guide-note">Importare <b>unisce</b>: le tue decisioni restano, arrivano solo quelle che qui non c'erano. Prima di scrivere qualcosa ti viene detto cosa contiene il file.</p>
         </div>
+      </div>
+    </div>
+
+    <!-- ASSISTENTE IA: collegare un assistente senza terminale (ui/ia.js). -->
+    <div id="ia-overlay" class="cl-overlay" onclick="if(event.target===this)closeIa()">
+      <div class="cl-box" role="dialog" aria-label="Assistente IA">
+        <div class="cl-head">
+          <span class="cl-title">Assistente IA</span>
+          <button class="cl-close" onclick="closeIa()" title="Chiudi (Esc)">✕</button>
+        </div>
+        <div class="cl-body" id="ia-body"><!-- via JS --></div>
       </div>
     </div>
 

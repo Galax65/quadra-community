@@ -80,6 +80,8 @@ export interface XpweRigaAnalisi {
 }
 export interface XpweAnalisi {
   righe: XpweRigaAnalisi[]
+  /** Oneri accessori % prima delle spese generali (PweDGAnalisi/OneriAccessoriSc). */
+  oneriAccessoriPct?: number
   speseGeneraliPct: number
   utileImpresaPct: number
   /** Quantità a cui l'analisi si riferisce (es. 10 m²) e arrotondamento del prezzo (estensione Quadra). */
@@ -198,6 +200,17 @@ function tabella(dgCapCat: XmlNode | undefined, tag: string): Map<string, string
 }
 
 /** Legge un file XPWE (testo XML) in un modello neutro. Lancia se non è un XPWE. */
+/**
+ * L'oggetto dei lavori come lo scrive l'altro programma, senza le righe che dicono
+ * la revisione o l'emissione («Revisione 02», «Rev. 3»): quelle cambiano a ogni
+ * consegna, mentre l'oggetto va in tutti i documenti. Le righe si uniscono in una.
+ */
+export function oggettoDaXpwe(s: string): string {
+  return s.split(/\r?\n/).map((x) => x.trim())
+    .filter((x) => x && !/^(rev(isione|\.)?|emissione)\s*(n\.?\s*)?\d{1,3}\b.{0,20}$/i.test(x))
+    .join(' ').replace(/\s+/g, ' ').trim()
+}
+
 export function parseXpwe(xml: string): XpweDoc {
   const doc = makeParser({ parseTagValue: false }).parse(xml.replace(/^﻿/, '')) as XmlNode
   const pwe = doc['PweDocumento'] as XmlNode | undefined
@@ -207,7 +220,7 @@ export function parseXpwe(xml: string): XpweDoc {
   const dg = pwe['PweDatiGenerali'] as XmlNode | undefined
   const prog = (dg?.['PweDGProgetto'] as XmlNode | undefined)?.['PweDGDatiGenerali'] as XmlNode | undefined
   const datiGenerali: XpweDatiGenerali = {
-    oggetto: text(prog, 'Oggetto'), committente: text(prog, 'Committente'),
+    oggetto: oggettoDaXpwe(text(prog, 'Oggetto')), committente: text(prog, 'Committente'),
     comune: text(prog, 'Comune'), provincia: text(prog, 'Provincia'),
     impresa: text(prog, 'Impresa'), parteOpera: text(prog, 'ParteOpera'),
   }
@@ -267,6 +280,9 @@ export function parseXpwe(xml: string): XpweDoc {
   // spese generali e utile sono del documento (PweDGAnalisi)
   const dga = ((dg?.['PweDGModuli'] as XmlNode | undefined)?.['PweDGAnalisi'] ?? dg?.['PweDGAnalisi']) as XmlNode | undefined
   const sgPct = num(text(dga ?? {}, 'SpeseGenerali')), utPct = num(text(dga ?? {}, 'UtiliImpresa'))
+  // gli oneri accessori (PriMus: «Oneri Accessori 3%», sul costo diretto prima delle spese generali)
+  const oaPct = num(text(dga ?? {}, 'OneriAccessoriSc'))
+  const oa = (x: number): { oneriAccessoriPct?: number } => (Number.isFinite(x) && x > 0 ? { oneriAccessoriPct: x } : {})
   for (const ep of elencoPrezzi) {
     const ar = righeAnalisi.get(ep.id) || []
     if (!ar.length) continue
@@ -280,7 +296,7 @@ export function parseXpwe(xml: string): XpweDoc {
         ...(coll ? { codice: coll.tariffa, incMdo: coll.incMdo } : {}),
       }
     })
-    ep.analisi = { righe, speseGeneraliPct: Number.isFinite(sgPct) ? sgPct : 0, utileImpresaPct: Number.isFinite(utPct) ? utPct : 0 }
+    ep.analisi = { righe, ...oa(oaPct), speseGeneraliPct: Number.isFinite(sgPct) ? sgPct : 0, utileImpresaPct: Number.isFinite(utPct) ? utPct : 0 }
     // l'estensione Quadra precisa quello che il tracciato non sa dire: percentuali di questa analisi,
     // quantità di riferimento, arrotondamento, tipo e quantità vere di ogni riga
     const ex = estAnalisi.get(`${ep.tariffa}\u0000${round(ep.prezzo ?? 0, 2)}`)
@@ -288,6 +304,7 @@ export function parseXpwe(xml: string): XpweDoc {
       const rr = ((Array.isArray(ex['R']) ? ex['R'] : ex['R'] ? [ex['R']] : []) as XmlNode[])
       ep.analisi = {
         righe: righe.map((r, i) => ({ ...r, ...(rr[i]?.['@_T'] ? { tipo: String(rr[i]['@_T']) as XpweRigaAnalisi['tipo'] } : {}), ...(rr[i]?.['@_Q'] != null ? { quantita: num(String(rr[i]['@_Q'])) } : {}) })),
+        ...oa(ex['@_OA'] != null ? num(String(ex['@_OA'])) : oaPct),
         speseGeneraliPct: num(String(ex['@_SG'] ?? sgPct)), utileImpresaPct: num(String(ex['@_UT'] ?? utPct)),
         ...(ex['@_QRif'] != null ? { quantitaRiferimento: num(String(ex['@_QRif'])) } : {}),
         ...(ex['@_Arr'] != null ? { arrotondamento: num(String(ex['@_Arr'])) } : {}),
@@ -542,10 +559,10 @@ export function buildXpwe(voci: VoceComputo[], opts: BuildXpweOpts = {}): string
   // spese generali e utile: nel tracciato valgono per tutto il documento (quelli della prima analisi);
   // quelli di ogni analisi, con la quantità di riferimento e il tipo delle righe, vanno nell'estensione
   const prima = voci.find((v) => v.analisi)?.analisi
-  const analisiDg = prima ? `<PweDGModuli><PweDGAnalisi>${tag('SpeseUtili', '-1')}${tag('SpeseGenerali', fmt(prima.speseGeneraliPct, 4))}${tag('UtiliImpresa', fmt(prima.utileImpresaPct, 4))}${tag('OneriAccessoriSc', '0')}${tag('OneriSociali', '0')}</PweDGAnalisi></PweDGModuli>` : ''
+  const analisiDg = prima ? `<PweDGModuli><PweDGAnalisi>${tag('SpeseUtili', '-1')}${tag('SpeseGenerali', fmt(prima.speseGeneraliPct, 4))}${tag('UtiliImpresa', fmt(prima.utileImpresaPct, 4))}${tag('OneriAccessoriSc', fmt(prima.oneriAccessoriPct || 0, 4))}${tag('OneriSociali', '0')}</PweDGAnalisi></PweDGModuli>` : ''
   const analisiEst = [...eps.values()].filter(({ v }) => v.analisi).map(({ v }) => {
     const a = v.analisi!
-    return `<QAnalisi Tariffa="${esc(v.codice)}" Prezzo="${fmt(v.prezzo ?? 0, 6)}" SG="${fmt(a.speseGeneraliPct, 4)}" UT="${fmt(a.utileImpresaPct, 4)}"${a.quantitaRiferimento && a.quantitaRiferimento !== 1 ? ` QRif="${fmt(a.quantitaRiferimento, 4)}"` : ''}${a.arrotondamento ? ` Arr="${fmt(a.arrotondamento, 4)}"` : ''}>` +
+    return `<QAnalisi Tariffa="${esc(v.codice)}" Prezzo="${fmt(v.prezzo ?? 0, 6)}" SG="${fmt(a.speseGeneraliPct, 4)}" UT="${fmt(a.utileImpresaPct, 4)}" OA="${fmt(a.oneriAccessoriPct || 0, 4)}"${a.quantitaRiferimento && a.quantitaRiferimento !== 1 ? ` QRif="${fmt(a.quantitaRiferimento, 4)}"` : ''}${a.arrotondamento ? ` Arr="${fmt(a.arrotondamento, 4)}"` : ''}>` +
       a.righe.map((r) => `<R${r.tipo ? ` T="${r.tipo}"` : ''} Q="${fmt(r.quantita, 6)}"/>`).join('') + '</QAnalisi>'
   }).join('')
 

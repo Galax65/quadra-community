@@ -43,6 +43,7 @@ export const SHARED_AREAS: Record<string, string> = {
 export const TEST_AREAS: Record<string, string> = {
   amministrazione: 'Amministrazione — pannello di controllo, utenti e statistiche',
   cli: 'CLI unificata «quadra»: invarianti del registry, parser argv, dispatch, smoke dei comandi',
+  mcp: 'server MCP locale per gli assistenti IA: protocollo, strumenti in sola lettura, cartelle permesse',
   docs: 'Documentazione: blocchi AUTO in sync, indice, link, path citati',
   computo: 'Computo — parser prezzari, ricerca, computo, export verso altri programmi',
   contabilita: 'Contabilità — contabilità lavori pubblici (SAL, certificati, verbali)',
@@ -137,10 +138,17 @@ const TUTTI: DocEntry[] = [
   {
     file: '10-Manuale-d-uso.md',
     title: "10 — Manuale d'uso",
-    purpose: "Per chi usa Quadra: tutte le fasi del lavoro pubblico e privato, i casi parziali, il percorso migliore e i limiti",
+    purpose: "Per chi usa Quadra: tutte le fasi del lavoro pubblico e privato, i lavori presi solo per parti, il percorso ideale e i limiti",
     when: 'Prima di cominciare un lavoro, o per capire da dove partire in un caso particolare',
     stato: 'vivo',
     soloCompleta: true,
+  },
+  {
+    file: '11-Assistente-IA.md',
+    title: "11 — L'assistente IA (server MCP)",
+    purpose: "Per chi usa Quadra con un assistente IA: che cosa fa e che cosa no, la configurazione iniziale (con un clic o a mano), dove si rivedono le proposte, gli strumenti, il metodo con esempi, i problemi comuni",
+    when: "Prima di collegare un assistente, o quando l'assistente non vede Quadra",
+    stato: 'vivo',
   },
   {
     file: 'Ripartenza.md',

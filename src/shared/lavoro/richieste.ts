@@ -16,6 +16,9 @@ import { CAMPI_DATI_GENERALI, type CampoDatiGenerali } from '../dati-generali'
 import { type Lavoro, descrivi, impostaDati } from './modello'
 import { type DatiContabilita, datiContabilita, impostaContabilita, modificaProroga, modificaSospensione } from './contabilita'
 import { type TipoAttoLibero, aggiungiAtto, modificaAtto, registraConsegna, togliAtto } from './atti'
+import { type TitoloAbilitativo, titoloValido } from './contabilita'
+import { type FaseProgettoPrivato, type TappaPercorso, FASI_PROGETTO_PRIVATO, aggiungiFaseProgetto, aggiungiPratica, mettiTappa, spostaTappa, togliTappa } from './pratiche'
+import { type PacchettoProposte, aggiungiPacchetto, leggiPacchetto } from './proposte'
 
 /**
  * I campi dei dati della contabilità che appartengono agli ATTI, e che quindi si
@@ -66,6 +69,14 @@ export type RichiestaLavoro =
   | { cosa: 'atto-togli'; id: string }
   /** Un atto stampato da una tappa chiusa: entra nel registro degli atti, con la sua impronta. */
   | { cosa: 'consegna'; tipo: string; label: string; data: string; salNumero?: number; impronta?: string }
+  /**
+   * Il percorso del lavoro privato (pratiche.ts): sposta una tappa (d), la mette al posto di un'altra
+   * (al, trascinata nell'albero), la toglie; aggiunge una fase di progetto o una pratica (tipo).
+   */
+  | { cosa: 'percorso'; azione: 'sposta'; tappa: TappaPercorso; d: -1 | 1 }
+  | { cosa: 'percorso'; azione: 'metti'; tappa: TappaPercorso; al: TappaPercorso }
+  | { cosa: 'percorso'; azione: 'togli'; tappa: TappaPercorso }
+  | { cosa: 'percorso'; azione: 'aggiungi'; tipo: FaseProgettoPrivato | TitoloAbilitativo }
   /** Non cambia il lavoro: chiede a Lavoro di aprire una tappa (e, se c'è, una sua stampa). */
   | { cosa: 'apri'; fase: string; tipo?: string }
   /**
@@ -77,6 +88,11 @@ export type RichiestaLavoro =
   | { cosa: 'stampa'; id: string; revisione?: string; avanzamento?: string; tipo: string; emissione?: number; titolo: string; bozza?: boolean; elaborato?: { codice: string; titolo: string } }
   /** Un file di Lavoro (Excel, XPWE) di una revisione o di un avanzamento: per l'esportazione di tutti i documenti. */
   | { cosa: 'file'; id: string; revisione?: string; avanzamento?: string; tipo: string }
+  /**
+   * Le proposte dell'assistente IA (proposte.ts), consegnate dall'hub: entrano nel
+   * lavoro come proposte da rivedere, non come voci. Le accetta chi lavora.
+   */
+  | { cosa: 'proposte'; pacchetto: PacchettoProposte }
 
 /** «12.500,50», «12500.5», «€ 1.000» → numero; vuoto → null; altro → null (e chi chiama lo dice). */
 export function numeroIt(x: string): number | null {
@@ -134,7 +150,20 @@ export function leggiRichiesta(x: unknown): RichiestaLavoro | null {
       const elaborato = el && typeof el.titolo === 'string' ? { codice: typeof el.codice === 'string' ? el.codice : '', titolo: el.titolo } : null
       return { cosa: 'stampa', id: r.id as string, tipo: r.tipo as string, titolo: r.titolo, ...(rv ? { revisione: rv } : {}), ...(av ? { avanzamento: av } : {}), ...(em !== undefined ? { emissione: em } : {}), ...(r.bozza === true ? { bozza: true } : {}), ...(elaborato ? { elaborato } : {}) }
     }
+    case 'proposte': try { return { cosa: 'proposte', pacchetto: leggiPacchetto(r.pacchetto) } } catch { return null }
     case 'apri': return typeof r.fase === 'string' && r.fase ? { cosa: 'apri', fase: r.fase, ...(typeof r.tipo === 'string' && r.tipo ? { tipo: r.tipo } : {}) } : null
+    case 'percorso': {
+      const tappa = (t: unknown): t is TappaPercorso => typeof t === 'string' && ((FASI_PROGETTO_PRIVATO as readonly string[]).includes(t) || /^pratica:./.test(t))
+      if (r.azione === 'sposta') return tappa(r.tappa) && (r.d === -1 || r.d === 1) ? { cosa: 'percorso', azione: 'sposta', tappa: r.tappa, d: r.d } : null
+      if (r.azione === 'metti') return tappa(r.tappa) && tappa(r.al) ? { cosa: 'percorso', azione: 'metti', tappa: r.tappa, al: r.al } : null
+      if (r.azione === 'togli') return tappa(r.tappa) ? { cosa: 'percorso', azione: 'togli', tappa: r.tappa } : null
+      if (r.azione === 'aggiungi') {
+        if ((FASI_PROGETTO_PRIVATO as readonly string[]).includes(r.tipo as string)) return { cosa: 'percorso', azione: 'aggiungi', tipo: r.tipo as FaseProgettoPrivato }
+        const t = titoloValido(r.tipo)
+        return t && t !== 'libera' && t === r.tipo ? { cosa: 'percorso', azione: 'aggiungi', tipo: t } : null
+      }
+      return null
+    }
     default: return null
   }
 }
@@ -182,6 +211,14 @@ export function applicaRichiesta(l: Lavoro, r: RichiestaLavoro): Lavoro {
     }
     case 'atto-togli': return togliAtto(l, r.id)
     case 'consegna': return registraConsegna(l, { tipo: r.tipo, label: r.label, data: r.data, ...(r.salNumero != null ? { salNumero: r.salNumero } : {}), ...(r.impronta ? { impronta: r.impronta } : {}) })
+    case 'percorso': {
+      if (!datiContabilita(l).privato) throw new Error('Il percorso con le pratiche è del lavoro privato')
+      if (r.azione === 'sposta') return spostaTappa(l, r.tappa, r.d)
+      if (r.azione === 'metti') return mettiTappa(l, r.tappa, r.al)
+      if (r.azione === 'togli') return togliTappa(l, r.tappa)
+      return r.tipo === 'pfte' || r.tipo === 'esecutivo' ? aggiungiFaseProgetto(l, r.tipo) : aggiungiPratica(l, r.tipo).lavoro
+    }
+    case 'proposte': return aggiungiPacchetto(l, r.pacchetto)
     case 'apri': case 'stampa': case 'file': return l
   }
 }

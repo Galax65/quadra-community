@@ -114,7 +114,7 @@ export function lvApNuova(): void {
 }
 export function lvAp(id: string, k: string, testo: string): void {
   const t = String(testo).trim()
-  const numerici = ['quantitaRiferimento', 'arrotondamento', 'speseGeneraliPct', 'utileImpresaPct']
+  const numerici = ['quantitaRiferimento', 'arrotondamento', 'oneriAccessoriPct', 'speseGeneraliPct', 'utileImpresaPct']
   let v: unknown = t
   if (numerici.includes(k)) { const n = leggiNumeroTesto(t || '0'); if (n == null || !Number.isFinite(n)) { toast('Numero non valido'); render(); return } v = n }
   if (k === 'descrizioneEstesa') v = t || undefined
@@ -136,6 +136,18 @@ export function lvApRiga(id: string, i: number, k: string, testo: string): void 
   aggiorna((l) => modificaRigaAnalisi(l, id, i, { [k]: v } as Partial<AnalisiRiga>))
 }
 export function lvApRigaTogli(id: string, i: number): void { aggiorna((l) => togliRigaAnalisi(l, id, i)) }
+/** Il prezzo della riga dal preventivo k (l'indagine di mercato della riga). */
+export function lvApPreventivo(id: string, i: number, k: number): void {
+  aggiorna((l) => {
+    const p = l.analisi.find((a) => a.id === id)?.righe[i]?.preventivi?.[k]
+    if (!p) throw new Error('Preventivo non trovato')
+    return modificaRigaAnalisi(l, id, i, { prezzoUnitario: p.prezzo })
+  }, 'Prezzo della riga dal preventivo scelto')
+}
+/** Il prezzo è stato confrontato col documento: il segno «da verificare» si toglie. */
+export function lvApVerificato(id: string, i: number): void {
+  aggiorna((l) => modificaRigaAnalisi(l, id, i, { daVerificare: undefined }), 'Prezzo verificato')
+}
 export function lvApApplica(id: string): void {
   const r = revAperta(); if (!r) return
   let nuovo = false

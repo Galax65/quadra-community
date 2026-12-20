@@ -15,7 +15,7 @@
  * sidebar non decide niente.
  */
 import { haRuolo, ruoliAttivi } from './incarico'
-import { NOME_FASE, catena, sigla, type Lavoro, type Revisione, type Avanzamento } from './modello'
+import { nomeFase, catena, sigla, type Lavoro, type Revisione, type Avanzamento } from './modello'
 import { tempiLavoro, datiContabilita } from './contabilita'
 import { attiDi } from './atti'
 import { analisiDi } from './analisi'
@@ -101,8 +101,8 @@ const statoRev = (r: Revisione): string =>
     ? (r.tipo === 'contratto' ? 'in definizione' : r.tipo === 'perizia' ? 'in bozza' : 'in lavorazione')
     : (r.tipo === 'contratto' ? (r.contratto?.prezziOfferti ? 'prezzi offerti' : `ribasso ${String(r.contratto?.ribassoPct ?? 0).replace('.', ',')}%`) : r.tipo === 'perizia' ? 'approvata' : 'consegnata')
 
-function nodoRevisione(r: Revisione): NodoAlbero {
-  const etichetta = r.tipo === 'computo' ? (r.nome || NOME_FASE[r.fase || 'PFTE'])
+function nodoRevisione(r: Revisione, privato = false): NodoAlbero {
+  const etichetta = r.tipo === 'computo' ? (r.nome || nomeFase(r.fase, privato))
     : r.tipo === 'contratto' ? 'Contratto'
     : (r.nome || 'Perizia di variante')
   return {
@@ -224,9 +224,9 @@ export function alberoLavoro(l: Lavoro): SezioneAlbero[] {
       ...(npDellUltima(l) ? [{ apre: { cosa: 'analisi' as const }, etichetta: 'Nuovi prezzi della revisione', nota: `${npDellUltima(l)} articol${npDellUltima(l) === 1 ? 'o' : 'i'}` }] : []),
     ] },
     { id: 'prezzi', titolo: 'ELENCO PREZZI', nodi: [...nodoElenco(l), ...l.prezzari.map((p) => ({ apre: { cosa: 'prezzario' as const, id: p.id }, etichetta: p.nome, nota: ((n) => (n && n !== p.nome ? n : undefined))([p.regione, p.anno].filter(Boolean).join(' ')) }))] },
-    { id: 'computo', titolo: 'COMPUTO', nodi: [...computi.map(nodoRevisione), ...nodoStruttura(l), ...nodoCrono(l), nodoCorrispettivi(l), nodoModello(l), nodoTavole(l)] },
+    { id: 'computo', titolo: 'COMPUTO', nodi: [...computi.map((r) => nodoRevisione(r, !!datiContabilita(l).privato)), ...nodoStruttura(l), ...nodoCrono(l), nodoCorrispettivi(l), nodoModello(l), nodoTavole(l)] },
     ...(contabile ? [
-      { id: 'contratto' as const, titolo: 'CONTRATTO', nodi: contr.map(nodoRevisione) },
+      { id: 'contratto' as const, titolo: 'CONTRATTO', nodi: contr.map((r) => nodoRevisione(r)) },
       { id: 'contabilita' as const, titolo: 'CONTABILITÀ', nodi: conta.map((t) => (t.famiglia === 'avanzamento' ? nodoAvanzamento(l, t) : nodoRevisione(t))) },
       // gli atti del cantiere: da quando c'è un contratto
       ...(contr.length ? [{ id: 'cantiere' as const, titolo: 'CANTIERE', nodi: nodiCantiere(l) }] : []),

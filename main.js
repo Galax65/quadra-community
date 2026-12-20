@@ -7,6 +7,7 @@ const blocco = require('./blocco')
 const inLavorazione = require('./in-lavorazione')
 const caratteri = require('./caratteri')
 const recupero = require('./recupero')
+const ia = require('./ia')
 const { execFile } = require('child_process')
 
 // ── Progetto Quadra: cartella di salvataggio ricordata (scelta la prima volta) ──
@@ -196,6 +197,91 @@ ipcMain.handle('ehub:recupero', async (e, { azione, content }) => {
   } catch (err) { return { error: String((err && err.message) || err) } }
 })
 
+/* L'ASSISTENTE IA (ia.js, scripts/mcp/LEGGIMI.md). Facoltativo: finché l'utente non
+   collega un assistente dal pannello dell'hub, qui non si scrive niente. Il server
+   MCP è mcp/quadra-mcp.cjs (fuori dall'asar) e gira con questo stesso eseguibile
+   come Node; il pannello mette la voce nella configurazione dell'assistente. Con
+   l'assistente collegato ogni finestra scrive la fotografia del suo lavoro, e le
+   proposte che il server lascia in ia/proposte arrivano alle finestre. */
+function voceIa() {
+  const base = app.isPackaged ? path.join(process.resourcesPath, 'app.asar.unpacked') : __dirname
+  return ia.voceServer({
+    eseguibile: process.execPath,
+    script: path.join(base, 'mcp', 'quadra-mcp.cjs'),
+    dati: app.getPath('userData'),
+    prezzari: path.join(__dirname, 'prezzari'),
+  })
+}
+const iaAttivo = () => !!(readConfig().ia && readConfig().ia.attivo)
+function impostaIa(attivo) {
+  const cfg = readConfig()
+  writeConfig({ ...cfg, ia: { ...(cfg.ia || {}), attivo: !!attivo } })
+  if (attivo) osservaProposte()
+  else for (const posto of postiFinestre.values()) ia.togliAperto(app.getPath('userData'), posto)
+}
+let osservatoreProposte = null, attesaProposte = null
+function osservaProposte() {
+  if (osservatoreProposte) return
+  const dir = ia.cartellaProposte(app.getPath('userData'))
+  try {
+    fs.mkdirSync(dir, { recursive: true })
+    osservatoreProposte = fs.watch(dir, () => {
+      clearTimeout(attesaProposte)
+      attesaProposte = setTimeout(() => {
+        for (const w of BrowserWindow.getAllWindows()) { try { w.webContents.send('ehub:ia-proposte') } catch (e) { /* finestra in chiusura */ } }
+      }, 300)
+    })
+  } catch (e) { osservatoreProposte = null }
+}
+function statoIa() {
+  const voce = voceIa()
+  return {
+    attivo: iaAttivo(),
+    manuale: !!(readConfig().ia || {}).manuale,
+    disponibile: fs.existsSync(voce.args[0]),
+    clienti: ia.statoClienti(undefined, voce),
+    configurazione: ia.configurazioneDaCopiare(voce),
+  }
+}
+ipcMain.handle('ehub:ia', async (e, a = {}) => {
+  const dati = app.getPath('userData')
+  const posto = postiFinestre.get(e.sender.id) || 1
+  try {
+    switch (a.azione) {
+      case 'stato': return statoIa()
+      case 'collega': {
+        const voce = voceIa()
+        if (!fs.existsSync(voce.args[0])) return { error: 'Il server per gli assistenti non è in questa copia di Quadra (manca mcp/quadra-mcp.cjs: npm run build:mcp)' }
+        const esito = ia.collega(String(a.cliente), voce)
+        impostaIa(true)
+        return { ...statoIa(), esito }
+      }
+      case 'scollega': {
+        const esito = ia.scollega(String(a.cliente))
+        const ancora = ia.statoClienti(undefined, voceIa()).some((c) => c.collegato)
+        if (!ancora && !(readConfig().ia || {}).manuale) impostaIa(false)
+        return { ...statoIa(), esito }
+      }
+      // un assistente collegato a mano (configurazione copiata): si accende o si spegne lo scambio
+      case 'manuale': {
+        const cfg = readConfig()
+        writeConfig({ ...cfg, ia: { ...(cfg.ia || {}), manuale: !!a.si } })
+        impostaIa(!!a.si || ia.statoClienti(undefined, voceIa()).some((c) => c.collegato))
+        return statoIa()
+      }
+      case 'aperto':
+        if (!iaAttivo()) return { ok: false }
+        ia.scriviAperto(dati, posto, { percorso: a.percorso || null, nome: a.nome || '', lavoro: a.lavoro, documenti: a.documenti || null, guidati: a.guidati || null })
+        { const cm = readConfig().modelliDir; ia.scriviCartellaModelli(dati, cm && fs.existsSync(cm) ? cm : path.join(app.getPath('documents'), 'Modelli di Quadra')) }
+        return { ok: true }
+      case 'chiudi': ia.togliAperto(dati, posto); return { ok: true }
+      case 'in-attesa': return { posto, proposte: iaAttivo() ? ia.proposteInAttesa(dati) : [] }
+      case 'prese': ia.togliProposte(dati, String(a.id)); return { ok: true }
+      default: return { error: 'azione sconosciuta' }
+    }
+  } catch (err) { return { error: String((err && err.message) || err) } }
+})
+
 // Salva un progetto Quadra: la prima volta chiede la cartella e la ricorda.
 ipcMain.handle('ehub:save-project', async (_e, { filename, content }) => {
   try {
@@ -346,9 +432,11 @@ const MODELLI_RIFATTI = {
   'Relazione di sostenibilità - modello guidato.docx': '2.16',
   // liberi (CC BY): PSC e fascicolo riscritti, contratto sulla biblioteca, manutenzione con le parti nuove
   // 2.31: PSC col terreno e il profilo (All. XV p. 2.1.4), fascicolo con i punti critici dell'All. XVI
-  'PSC - modello guidato.docx': '2.31',
+  // 2.36: le lavorazioni proposte con parole più precise (il manto stradale non è una copertura)
+  'PSC - modello guidato.docx': '2.36',
   "Fascicolo dell'opera - modello guidato.docx": '2.31',
-  'Schema di contratto - modello guidato.docx': '2.21',
+  // 2.36: i rimandi al capitolato con la preposizione articolata («disciplinati dagli articoli»)
+  'Schema di contratto - modello guidato.docx': '2.36',
   'Piano di manutenzione - modello guidato.docx': '2.21',
 }
 /* i modelli di partenza ritirati: quello che lo studio ha si sposta in «Versioni precedenti»,
@@ -543,8 +631,21 @@ ipcMain.handle('ehub:documenti', async (_e, a = {}) => {
     // GLI ELABORATI FATTI ALTROVE: il file si sceglie e si copia in «Allegati» (la cartella del
     // lavoro resta completa anche se l'originale si sposta); da lì entra nelle emissioni
     if (a.azione === 'scegli-allegato') {
-      const res = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), { title: String(a.titolo || 'Il file dell\'elaborato'), properties: ['openFile'] })
+      // si riparte dall'ultima cartella da cui si è scelto un file per questo lavoro;
+      // la prima volta, dalla cartella del lavoro
+      const cfg0 = readConfig()
+      const ultime = cfg0.cartelleAllegati && typeof cfg0.cartelleAllegati === 'object' ? cfg0.cartelleAllegati : {}
+      const chiave = String(a.progetto || '')
+      const prima = [ultime[chiave], chiave && path.dirname(chiave), cfg0.ultimaCartellaAllegati].find((d) => typeof d === 'string' && d && fs.existsSync(d))
+      const res = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), { title: String(a.titolo || 'Il file dell\'elaborato'), properties: ['openFile'], ...(prima ? { defaultPath: prima } : {}) })
       if (res.canceled || !res.filePaths || !res.filePaths.length) return { canceled: true }
+      {
+        const cfg = readConfig()
+        const da = path.dirname(res.filePaths[0])
+        cfg.cartelleAllegati = { ...(cfg.cartelleAllegati && typeof cfg.cartelleAllegati === 'object' ? cfg.cartelleAllegati : {}), ...(chiave ? { [chiave]: da } : {}) }
+        cfg.ultimaCartellaAllegati = da
+        writeConfig(cfg)
+      }
       const dir = cartellaDocumenti(a.progetto, 'Allegati')
       fs.mkdirSync(dir, { recursive: true })
       const origine = res.filePaths[0]
@@ -863,7 +964,7 @@ function createWindow(o = {}) {
 
   const idContenuti = win.webContents.id
   postiFinestre.set(idContenuti, posto)
-  win.on('closed', () => postiFinestre.delete(idContenuti))
+  win.on('closed', () => { postiFinestre.delete(idContenuti); ia.togliAperto(app.getPath('userData'), posto) })
 
   win.loadFile('Quadra.html')
 
@@ -894,6 +995,7 @@ if (!primaIstanza) {
 
 app.whenReady().then(() => {
   if (!primaIstanza) return
+  if (iaAttivo()) osservaProposte()
   buildMenu()
   createWindow()
   // le copie di recupero delle altre finestre (un crash con più finestre aperte):

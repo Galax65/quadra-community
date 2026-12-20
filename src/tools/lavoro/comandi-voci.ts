@@ -335,12 +335,15 @@ export function lvGruppo(chiave: string): void {
   if (s.has(chiave)) s.delete(chiave); else s.add(chiave)
   render()
 }
-/** Apre tutti i rami, o li chiude tutti (resta aperto solo il primo livello). */
+/**
+ * Apre tutti i rami, o li chiude tutti a ogni livello: riaprendo a mano una
+ * supercategoria si trovano le sue categorie ancora chiuse, e così le sottocategorie.
+ */
 export function lvGruppiTutti(apri: boolean): void {
   const r = rev(); if (!r) return
   const s = vista.gruppiChiusi ?? (vista.gruppiChiusi = new Set())
   s.clear()
-  if (!apri) for (const x of vociVisibili(r, vista)) { const p = percorsoGruppo(r, x.voce, vista.ordine); s.add(p[0].chiave) }
+  if (!apri) for (const x of vociVisibili(r, vista)) { for (const g of percorsoGruppo(r, x.voce, vista.ordine)) s.add(g.chiave) }
   render()
 }
 export function lvOrdine(m: string): void { vista.ordine = (['manuale', 'categorie', 'wbs'].includes(m) ? m : 'manuale') as Vista['ordine']; render() }

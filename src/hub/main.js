@@ -23,8 +23,9 @@ import { GUIDE_DOCUMENTI } from './guide-documenti'
 import { applyDensity, applyFont, applyMotion, applyShadow, applyTextSize, nudgeUiScale, setDensity, setFont, setMotion, setShadow, setTextSize, setUiScale, setUiScalePct } from './ui/aspetto.js'
 import { ascoltaAzienda, enabledApps, initAuth } from './ui/auth.js'
 import { backupEsporta, backupImporta, closeBackup, openBackup } from './ui/backup.js'
+import { closeIa, iaCollega, iaCopiaConfigurazione, iaManuale, iaScollega, initIa, openIa } from './ui/ia.js'
 import { closeSession, goHome, initFolder, launchApp, lavoroDisponibile, reloadApp } from './ui/frames.js'
-import { apriAtto, apriDatiLavoro, apriRamo, apriRevisione, comandoAlbero, espandiRami, renderRevisioni, toggleSezioneLavoro, toggleDocLavoro, apriNodoLavoro, apriDocumentoLavoro, menuNodoLavoro, menuSezioneLavoro, menuDocLavoro } from './ui/revisioni-nav.js'
+import { apriAtto, apriDatiLavoro, apriRamo, apriRevisione, comandoAlbero, espandiRami, renderRevisioni, toggleSezioneLavoro, toggleDocLavoro, apriNodoLavoro, apriDocumentoLavoro, menuNodoLavoro, menuSezioneLavoro, menuDocLavoro, trascinaSezione, sopraSezione, fuoriSezione, lasciaSezione, fineTrascina } from './ui/revisioni-nav.js'
 import { closeAppearance, closeCredits, closeGuide, closeLegal, initHubExtras, openAppearance, openCredits, openGuide, openLegal, startHubTour } from './ui/guida.js'
 import { apriLavoro, filterList, renderList, renderWelcomeCards } from './ui/navigazione.js'
 import { newProgettoQuadra, onEhubFile, openProgettoQuadra, saveProgettoQuadra, saveProgettoQuadraAs, avviaRecupero, apriFileDelSistema } from './ui/progetto.js'
@@ -88,6 +89,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // Login aziendale (gate all'avvio, bypassabile) + profilo locale.
   initAuth();
   ascoltaAzienda();
+  // l'assistente IA, se l'utente ne ha collegato uno (solo app desktop)
+  initIa();
 
   /* La sidebar si chiude col suo pulsante o col tasto B, e basta. Prima un
      clic su un punto «morto» la collassava: con l'albero dentro, i punti morti
@@ -108,6 +111,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // funzioni top-level non sono globali). Comportamento invariato.
 Object.assign(window, {
   openBackup, closeBackup, backupEsporta, backupImporta,
+  openIa, closeIa, iaCollega, iaScollega, iaManuale, iaCopiaConfigurazione,
   launchApp, filterList, goHome, reloadApp, closeSession,
   setTheme, setPalette, toggleTheme, toggleSidebar,
   toggleSettings, closeSettings, setDensity, setFont, setTextSize, setUiScale, setUiScalePct, nudgeUiScale, setMotion, setShadow,
@@ -116,5 +120,6 @@ Object.assign(window, {
   saveProgettoQuadra, saveProgettoQuadraAs, openProgettoQuadra, onEhubFile, newProgettoQuadra,
   apriAtto, apriDatiLavoro, apriRamo, apriRevisione, comandoAlbero, espandiRami, renderRevisioni, apriLavoro,
   toggleSezioneLavoro, toggleDocLavoro, apriNodoLavoro, apriDocumentoLavoro, menuNodoLavoro, menuSezioneLavoro, menuDocLavoro,
+  trascinaSezione, sopraSezione, fuoriSezione, lasciaSezione, fineTrascina,
 });
 

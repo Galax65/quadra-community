@@ -661,6 +661,9 @@ img.co-logo{max-height:34px;width:auto;object-fit:contain;}
    quando sono in sola lettura, documenti sotto ogni tappa. */
 .lv-sez__t { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; cursor: pointer; text-align: left; font-family: inherit; }
 .lv-sez__t:hover { color: var(--text2); }
+/* le sezioni del percorso del privato si trascinano: quella su cui cadono si accende, e la trascinata prende il suo posto */
+.lv-sez__t.is-spostabile { cursor: grab; }
+.lv-sez__t.is-sopra { box-shadow: inset 0 0 0 2px var(--accent); border-radius: 6px; }
 .lv-sez__tw { width: 10px; font-size: 9px; }
 .lv-sez__n { margin-left: auto; font-size: var(--fs-2xs, 10px); font-weight: 600; letter-spacing: 0; color: var(--muted); }
 .lv-doc-tw { border: 0; background: none; padding: 0; color: inherit; cursor: pointer; font-size: inherit; line-height: 1; }
@@ -678,3 +681,17 @@ body.is-ridimensiona #sidebar{transition:none;}
 #sola-lettura[hidden]{display:none;}
 #sola-lettura .sl-testo{flex:1;min-width:0;}
 #sola-lettura .sl-testo b{color:var(--warn);}
+
+/* Assistente IA (ui/ia.js): gli assistenti da collegare, come le righe del backup */
+.ia-list { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 14px; }
+.ia-row { display: flex; align-items: center; gap: 10px; padding: 9px 11px;
+  border: 1px solid var(--line2, #2f3742); border-radius: 9px; }
+.ia-row.is-on { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.ia-row.is-assente { opacity: .6; }
+.ia-row__t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ia-row__t b { font-size: 12.5px; }
+.ia-row__t small { font-size: 11px; color: var(--muted); line-height: 1.4; }
+.ia-row__a { flex: 0 0 auto; display: flex; gap: 6px; }
+.ia-altri { margin: 0 0 12px; }
+.ia-altri summary { cursor: pointer; font-size: 12.5px; color: var(--muted); }
+.ia-manuale { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }

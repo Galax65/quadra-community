@@ -59,8 +59,9 @@ describe('fascicoloAnalisiHTML (sistema documentale condiviso)', () => {
     const html = fascicoloAnalisiHTML([analisi, seconda])
     expect(html).toContain('Fascicolo Analisi Prezzi (2)')
     expect(html).toContain('Indice delle analisi')
-    // interruzione di pagina tra le analisi
-    expect(html.match(/page-break-before:always/g)!.length).toBe(2)
+    // una scheda per analisi: pagina nuova, e la scheda non si spezza
+    expect(html.match(/<section class="ap-scheda">/g)!.length).toBe(2)
+    expect(html).toMatch(/\.ap-scheda \{[^}]*break-before: page[^}]*break-inside: avoid/)
     expect(html).toContain('Prezzo di applicazione')
     expect(html).toContain('Incidenza manodopera')
     // stessa testata ε degli altri documenti della suite

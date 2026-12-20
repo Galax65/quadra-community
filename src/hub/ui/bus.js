@@ -4,6 +4,7 @@ import { APP_REGISTRY } from '../data/registry'
 import { emptyHubProjectState, ensureProjectId, projectStateMessages, setToolProject, sourceForApp } from '../engine/index'
 import { loadUsers, refreshToolVisibility } from './auth.js'
 import { goHome, hideOverlay, launchApp, loadedFrames } from './frames.js'
+import { consegnaProposte, fotografiaDocumenti, fotografiaLavoro } from './ia.js'
 import { _collector, apriRecente, inviaRecenti, markProjectDirty, openProgettoQuadra } from './progetto.js'
 import { apriPaginaDi, setAlberoLavoro, setRevisioni, setSezioniLavoro, setTestaLavoro } from './revisioni-nav.js'
 import { setTheme, suiteTheme } from './tema.js'
@@ -82,7 +83,11 @@ window.addEventListener('message', event => {
       if (msg.theme !== suiteTheme.mode) setTheme(msg.theme, { user: true, exceptWindow: event.source });
       break;
     }
-    case 'app:ready': hideOverlay(); inviaRecenti(event.source); break;
+    case 'app:ready':
+      hideOverlay(); inviaRecenti(event.source);
+      // proposte dell'assistente rimaste in attesa che Lavoro fosse pronto
+      if (['lavoro', 'documenti'].some(id => loadedFrames[id] && loadedFrames[id].contentWindow === event.source)) consegnaProposte();
+      break;
     /* La pagina iniziale di un tool: «Apri un lavoro…» o un lavoro recente. */
     case 'app:apri-progetto':
       if (typeof msg.percorso === 'string' && msg.percorso) apriRecente(msg.percorso);
@@ -123,6 +128,9 @@ window.addEventListener('message', event => {
     case 'app:condividi':
       if (!msg.appId || !APP_REGISTRY.some(a => a.id === msg.appId)) break;
       condivisi[msg.appId] = msg.dati;
+      // con un assistente IA collegato, il lavoro aperto e i suoi documenti vanno anche a lui (ui/ia.js)
+      if (msg.appId === 'lavoro') fotografiaLavoro(msg.dati);
+      else if (msg.appId === 'documenti') fotografiaDocumenti(msg.dati);
       relayToFrames({ type: 'hub:condiviso', da: msg.appId, dati: msg.dati }, event.source);
       break;
 

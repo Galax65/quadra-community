@@ -9,7 +9,7 @@ import { eur } from '../format'
 import { type Lavoro, contratto, datiContabilita, importiContratto, importiRevisione, riepilogoPsc, stimaDi } from '../lavoro'
 import { type ProfiloTecnico, firmaDi } from './profilo'
 import { codiceConEmissione, emissioneProgetto } from '../codice-progetto'
-import type { DatiGenerali } from '../dati-generali'
+import { type DatiGenerali, elencoNomi, intestatari } from '../dati-generali'
 
 /** Quello che serve per compilare i campi: il lavoro, i suoi dati generali, chi scrive. */
 export interface FonteValori { l: Lavoro | null; dg: DatiGenerali; profilo: ProfiloTecnico; studio?: string }
@@ -36,7 +36,7 @@ export function valoriModello(c: FonteValori): Record<string, string> {
     'computo.lavori': psc ? eur(psc.importoLavori) : st?.lavori ? eur(st.lavori) : '', 'computo.sicurezza': psc ? eur(psc.costi.totale) : st?.sicurezza ? eur(st.sicurezza) : '',
     durata: durata ? `${durata} giorni naturali e consecutivi` : '',
     'psc.uominiGiorno': psc ? String(psc.ug.adottata) : '', 'psc.notifica': psc ? `${psc.ug.notifica.serve ? 'serve' : 'non serve'}: ${psc.ug.notifica.perche}` : '',
-    committente: dg.committente, indirizzoCommittente: dg.indirizzoCommittente, pecCommittente: ct?.pecCommittente ?? '',
+    committente: dg.committente, intestatari: elencoNomi(intestatari(dg)), indirizzoCommittente: dg.indirizzoCommittente, pecCommittente: ct?.pecCommittente ?? '',
     rup: dg.rup, progettista: dg.progettista, direttoreLavori: dg.direttoreLavori, cse: dg.cse,
     impresa: dg.impresa, impresaSede: ct?.impresaSede ?? '', impresaPec: ct?.impresaPec ?? '', direttoreCantiere: ct?.direttoreCantiere ?? '',
     'tecnico.firma': firmaDi(p) || '', 'tecnico.nome': p.nome ?? '', 'tecnico.titolo': p.titolo ?? '',

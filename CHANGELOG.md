@@ -1,5 +1,27 @@
 # Novità di Quadra
 
+## 2.0.0 — 20 dicembre 2026
+
+**L'assistente IA, facoltativo e locale: legge il lavoro e propone, tu accetti** (dalla 3.0 di Quadra)
+
+- Quadra si collega all'assistente che usi già (Claude per il computer, LM Studio con un modello
+  locale, Cursor, Windsurf; gli altri programmi MCP con la configurazione da copiare) da
+  **Impostazioni › Assistente IA**, con un clic e senza terminale. Il server viaggia dentro l'app,
+  è locale (niente porte, niente rete, niente chiavi) e non modifica mai il lavoro da sé.
+- L'assistente legge il lavoro aperto (anche non salvato), i prezzari, le tavole misurate, la
+  contabilità, il cronoprogramma, i registri e gli atti; usa i controlli di Quadra per dire che
+  cosa manca e che cosa non torna.
+- **Propone**, e niente entra finché non accetti, riga per riga o tutto insieme, con quello che
+  c'è adesso accanto a quello proposto: voci con descrizione e prezzo dal prezzario; analisi prezzi
+  per ciò che il prezzario non ha, anche dai preventivi delle ditte («da verificare»); misure
+  legate alle tavole; dati del lavoro; righe delle somme a disposizione del QE; correzioni
+  all'elenco prezzi; il cronoprogramma; modifiche alle voci del computo o della perizia; l'eseguito
+  del SAL in bozza; atti di cantiere e i dati che mancano a quelli che ci sono; giorni del
+  giornale, liste in economia, riserve e controdeduzioni.
+- Ogni proposta passa dagli stessi comandi che useresti a mano, con le stesse regole.
+- Quadra resta del tutto usabile senza assistente. Configurazione e metodo in
+  [Docs/11-Assistente-IA.md](Docs/11-Assistente-IA.md).
+
 ## 1.10.1 — 16 dicembre 2026
 
 **Su Mac Apple Silicon si apre con «Apri comunque»**

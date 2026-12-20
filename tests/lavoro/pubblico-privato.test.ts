@@ -9,7 +9,7 @@
 import { describe, it, expect } from 'vitest'
 import { nuovoLavoro, nuovoComputo, aggiungiArticolo, aggiungiVoce, chiudi, promuoviAContratto, impostaContabilita, type Lavoro } from '../../src/shared/lavoro'
 import { alberoLavoro } from '../../src/shared/lavoro/albero'
-import { paginaDati, paginaTecnico, PAGINE_DATI } from '../../src/tools/lavoro/dati-pagina'
+import { paginaControlli, paginaDati, paginaTecnico, PAGINE_DATI } from '../../src/tools/lavoro/dati-pagina'
 import { paginaContabilita } from '../../src/tools/lavoro/contabilita'
 import { creHTML, relazioneFinaleHTML, salHTML, verbaleHTML } from '../../src/tools/contabilita/engine'
 import type { Appalto, Partita, Sal, Verbale } from '../../src/tools/contabilita/engine/types'
@@ -39,16 +39,16 @@ describe('la scelta pubblico / privato', () => {
     expect(priv).toContain('data-k="ct:rappresentante"')
   })
 
-  it('i dati del lavoro sono una pagina sola a tre schede: dati generali, tecnico, contratto tempi e pagamenti', () => {
+  it('i dati del lavoro sono una pagina sola a quattro schede: dati generali, tecnico, contratto tempi e pagamenti, controlli', () => {
     const l = inVigore(false)
-    const pagine = [paginaDati(l), paginaTecnico({ nome: 'Mario Prova' }), paginaContabilita(l, '01/06/2026')]
+    const pagine = [paginaDati(l), paginaTecnico({ nome: 'Mario Prova' }), paginaContabilita(l, '01/06/2026'), paginaControlli(l)]
     for (const h of pagine) {
       expect(h).toContain('Dati del lavoro')
-      // ogni scheda porta le altre due: si passa dall'una all'altra senza uscire
-      for (const k of ["lvApri('dati')", "lvApri('pagina:tecnico')", "lvApri('contabilita')"]) expect(h).toContain(k)
+      // ogni scheda porta le altre: si passa dall'una all'altra senza uscire
+      for (const k of ["lvApri('dati')", "lvApri('pagina:tecnico')", "lvApri('contabilita')", "lvApri('pagina:controlli')"]) expect(h).toContain(k)
       expect(h.match(/is-on/g)?.length).toBe(1)
     }
-    expect(PAGINE_DATI).toEqual(['§dati', '§tecnico', '§contabilita'])
+    expect(PAGINE_DATI).toEqual(['§dati', '§tecnico', '§contabilita', '§controlli'])
     expect(pagine[1]).toContain('value="Mario Prova"')
     expect(pagine[1]).toContain('lvTecnico(&#39;codiceFiscale&#39;,this.value)')
   })

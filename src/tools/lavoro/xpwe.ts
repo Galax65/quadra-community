@@ -56,6 +56,7 @@ export function versoXpwe(l: Lavoro, r: Revisione): VoceComputo[] {
       ...(an ? { analisi: {
         righe: an.righe.map((x) => ({ descrizione: x.descrizione, um: x.um, quantita: x.quantita, prezzo: x.prezzoUnitario, tipo: x.tipo })),
         speseGeneraliPct: an.speseGeneraliPct, utileImpresaPct: an.utileImpresaPct,
+        ...(an.oneriAccessoriPct ? { oneriAccessoriPct: an.oneriAccessoriPct } : {}),
         ...(an.quantitaRiferimento && an.quantitaRiferimento !== 1 ? { quantitaRiferimento: an.quantitaRiferimento } : {}),
         ...(an.arrotondamento ? { arrotondamento: an.arrotondamento } : {}),
       } } : {}),

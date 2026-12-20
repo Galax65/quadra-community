@@ -115,6 +115,19 @@ contextBridge.exposeInMainWorld('ehubNative', {
   archicad(comando, parametri) {
     return ipcRenderer.invoke('ehub:archicad', { comando, parametri })
   },
+  /**
+   * L'assistente IA collegato (main.js, ia.js). azione: 'stato' → { attivo, disponibile,
+   * clienti, configurazione }; 'collega' / 'scollega' ({ cliente }); 'manuale' ({ si });
+   * 'aperto' ({ percorso, nome, lavoro }): la fotografia del lavoro di questa finestra;
+   * 'chiudi'; 'in-attesa' → { posto, proposte }; 'prese' ({ id }).
+   */
+  ia(azione, argomenti) {
+    return ipcRenderer.invoke('ehub:ia', { azione, ...(argomenti || {}) })
+  },
+  /** Sono arrivate proposte dall'assistente (la cartella ia/proposte è cambiata). */
+  onIaProposte(cb) {
+    ipcRenderer.on('ehub:ia-proposte', () => { try { cb() } catch (err) { /* il callback non rompe il preload */ } })
+  },
   /** Forza la scelta di una nuova cartella di salvataggio progetti. */
   chooseProjectDir() {
     return ipcRenderer.invoke('ehub:choose-project-dir')

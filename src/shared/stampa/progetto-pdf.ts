@@ -191,7 +191,11 @@ export function riepilogoMdo(voci: VoceComputo[], modo: 'categorie' | 'wbs', nod
  * prezzario o dall'analisi prezzi) e costo della manodopera, con i titoli dei gruppi
  * come nel computo; in fondo il totale, l'incidenza e i riepiloghi scelti.
  */
-export async function incidenzaManodoperaPdf(lib: unknown, voci: VoceComputo[], dg: Partial<DatiGenerali> = {}, opz: OpzioniIncidenzaMdo = {}): Promise<{ bytes: Uint8Array; pagine: number; incidenza: number; mdo: number; senzaDato: number }> {
+export async function incidenzaManodoperaPdf(lib: unknown, tutte: VoceComputo[], dg: Partial<DatiGenerali> = {}, opz: OpzioniIncidenzaMdo = {}): Promise<{ bytes: Uint8Array; pagine: number; incidenza: number; mdo: number; senzaDato: number }> {
+  // i costi della manodopera sono quelli dei LAVORI (art. 41 c. 14 D.Lgs. 36/2023), come nel capitolato,
+  // nel contratto e nella relazione: le voci degli oneri della sicurezza stanno nella loro stima
+  const voci = tutte.filter((v) => !v.sicurezza)
+  const sic = r2(tutte.filter((v) => v.sicurezza).reduce((x, v) => x + importoVoce(v), 0))
   const c = calcolaIncidenzaMdo(voci)
   const nodi = opz.wbsNodi ?? {}
   const righe: RigaTabella[] = []
@@ -212,8 +216,9 @@ export async function incidenzaManodoperaPdf(lib: unknown, voci: VoceComputo[], 
     }, { importo: x.mdo, maxRighe: 2, spazioDopo: 1 }))
   })
   righe.push({ celle: { desc: 'TOTALE', imp: fmtEuro(c.totale), mdo: fmtEuro(c.mdo) }, grassetto: true, lineaSopra: true, evidenzia: true, legaASeguente: true })
-  righe.push({ celle: { desc: 'INCIDENZA DELLA MANODOPERA SUI LAVORI', pct: fmtNum(c.incidenza) + ' %' }, grassetto: true, legaASeguente: c.senzaDato > 0, spazioDopo: c.senzaDato ? 0 : 4 })
-  if (c.senzaDato) righe.push({ celle: { desc: `${c.senzaDato} voci senza percentuale di manodopera (—): non entrano nel costo della manodopera.` }, corsivo: true, spazioDopo: 4 })
+  righe.push({ celle: { desc: 'INCIDENZA DELLA MANODOPERA SUI LAVORI', pct: fmtNum(c.incidenza) + ' %' }, grassetto: true, legaASeguente: c.senzaDato > 0 || sic > 0, spazioDopo: c.senzaDato || sic ? 0 : 4 })
+  if (c.senzaDato) righe.push({ celle: { desc: `${c.senzaDato} voci senza percentuale di manodopera (—): non entrano nel costo della manodopera.` }, corsivo: true, spazioDopo: sic ? 0 : 4 })
+  if (sic) righe.push({ celle: { desc: `Gli oneri della sicurezza (euro ${fmtNum(sic)}) non entrano: sono stimati a parte, con la loro manodopera.` }, corsivo: true, spazioDopo: 4 })
   const quali = opz.riepilogo ?? 'entrambi'
   const riepiloghi: ['categorie' | 'wbs', string][] = []
   if (quali === 'categorie' || quali === 'entrambi') riepiloghi.push(['categorie', 'RIEPILOGO PER CATEGORIE'])

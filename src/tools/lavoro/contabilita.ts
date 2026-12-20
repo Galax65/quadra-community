@@ -44,7 +44,7 @@ function avvisoFondo(f: FondoRevisione | null, maturato: number): string {
   return `<p class="lv-nota${pct >= 80 ? ' lv-ct-avviso' : ''}">Somme per la revisione nel quadro economico (${esc(f.fonte)}): ${comp} = <b>${eur(f.totale)}</b> (art. 60 c. 5 lett. a). Maturato: <b>${eur(Math.max(0, maturato))}</b>, il ${fmt(pct, 1)}%.${stato}</p>`
 }
 
-export function paginaContabilita(l: Lavoro, oggi: string, revisioni: RigaRevisione[] = [], fondo: FondoRevisione | null = null): string {
+export function paginaContabilita(l: Lavoro, oggi: string, revisioni: RigaRevisione[] = [], fondo: FondoRevisione | null = null, proposte = ''): string {
   const d = datiContabilita(l)
   const t = tempiLavoro(l, oggi)
   const c = contratto(l)
@@ -86,6 +86,7 @@ export function paginaContabilita(l: Lavoro, oggi: string, revisioni: RigaRevisi
   return `<section class="lv-page lv-dati">
     ${testataDati('§contabilita', 'contratto, tempi e pagamenti · si salvano da soli')}
     <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">
+     ${proposte}
      <div class="lv-colonne">
       <div class="lv-colonna">
       <section class="lv-ct">

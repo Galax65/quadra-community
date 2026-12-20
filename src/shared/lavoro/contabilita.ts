@@ -9,9 +9,11 @@
  * senza ripresa resta aperta e lo si dice; un termine che non si può calcolare
  * si dichiara tale, con il dato che manca (art. 121 D.Lgs. 36/2023).
  */
+import { TITOLI_FVG_ELENCO, titoloNellAmbito, type AmbitoNormativo } from './normativa'
 import type { Incarico } from './incarico'
 import { addDaysIt, giorniTraIt } from '../date-it'
 import { FASI, nuovoId, type Fase, type Lavoro } from './modello'
+import type { Pratica } from './pratiche'
 
 export interface Sospensione {
   id: string
@@ -137,8 +139,18 @@ export interface DatiContabilita {
   accordoQuadro?: { importoMassimo: number | null; applicativi: { numero: number; data?: string; oggetto?: string; importo: number }[] }
   /** La stima scritta a mano quando il computo non c'è (stimaDi): la usano i documenti finché un computo non arriva. */
   stima?: StimaSenzaComputo
-  /** Lavoro privato: il titolo abilitativo dell'intervento (D.P.R. 380/2001). Decide i documenti proposti. */
+  /** La legge sull'edilizia che si applica alle pratiche (normativa.ts): assente = FVG. */
+  ambitoNormativo?: AmbitoNormativo
+  /** Lavoro privato, prima delle pratiche: il titolo abilitativo unico (lo legge praticheDi). */
   titoloAbilitativo?: TitoloAbilitativo
+  /** Lavoro privato: le pratiche edilizie, in fila (pratiche.ts). */
+  pratiche?: Pratica[]
+  /**
+   * Lavoro privato: il PERCORSO, in ordine — le fasi di progetto accese ('pfte' lo studio di
+   * fattibilità, 'esecutivo') e le pratiche (`pratica:<id>`), come le mette chi lavora (pratiche.ts).
+   * Assente: quello proposto (percorsoDi).
+   */
+  percorso?: string[]
   /* L'intervento (intervento.ts): decide gli articoli proposti dai modelli guidati. */
   /** Tipi di intervento (art. 3 D.P.R. 380/2001), anche più d'uno. */
   interventi?: string[]
@@ -151,20 +163,43 @@ export interface DatiContabilita {
 }
 
 /**
- * IL TITOLO ABILITATIVO di un intervento privato (D.P.R. 380/2001): decide la
- * pratica edilizia e i documenti di fine lavori proposti in Documenti.
+ * I TITOLI ABILITATIVI di un intervento privato, come li chiama il Codice regionale
+ * dell\'edilizia del Friuli Venezia Giulia (L.R. 11 novembre 2009, n. 19): non c'è la
+ * CILA, c'è l'attività edilizia libera asseverata (art. 16 bis). Accanto ai titoli,
+ * le SANATORIE degli interventi già fatti: il permesso di costruire in sanatoria
+ * (art. 49), la SCIA in sanatoria (art. 50), la comunicazione asseverata tardiva
+ * (art. 51 c. 4 bis) e il recupero di conformità in autotutela (artt. 53 bis e 53 ter).
+ * Un lavoro ne ha quanti ne servono, in fila: le PRATICHE (pratiche.ts).
  */
-export type TitoloAbilitativo = 'libera' | 'cila' | 'scia' | 'scia-alternativa' | 'pdc'
-export const TITOLI_ABILITATIVI: { id: TitoloAbilitativo; etichetta: string; norma: string }[] = [
-  { id: 'libera', etichetta: 'Edilizia libera', norma: 'art. 6 D.P.R. 380/2001' },
-  { id: 'cila', etichetta: 'CILA — comunicazione di inizio lavori asseverata', norma: 'art. 6-bis D.P.R. 380/2001' },
-  { id: 'scia', etichetta: 'SCIA — segnalazione certificata di inizio attività', norma: 'artt. 22–23-bis D.P.R. 380/2001' },
-  { id: 'scia-alternativa', etichetta: 'SCIA in alternativa al permesso di costruire', norma: 'art. 23 D.P.R. 380/2001' },
-  { id: 'pdc', etichetta: 'Permesso di costruire', norma: 'artt. 10, 20 D.P.R. 380/2001' },
-]
-export const titoloAbilitativoDi = (l: Lavoro | null | undefined): TitoloAbilitativo | undefined => {
-  const t = l ? datiContabilita(l).titoloAbilitativo : undefined
-  return t && TITOLI_ABILITATIVI.some((x) => x.id === t) ? t : undefined
+export type TitoloAbilitativo =
+  | 'libera' | 'libera-asseverata' | 'scia' | 'scia-alternativa' | 'pdc'
+  | 'libera-asseverata-tardiva' | 'scia-sanatoria' | 'pdc-sanatoria' | 'autotutela'
+export interface DescrittoreTitolo {
+  id: TitoloAbilitativo
+  etichetta: string
+  /** Il nome corto, per l'albero e i titoli delle pagine. */
+  breve: string
+  norma: string
+  /** Una sanatoria: regolarizza opere già fatte. */
+  sanatoria?: boolean
+  /** Il titolo ordinario di cui la sanatoria prende gli elaborati (relazione, grafici, stato legittimo…). */
+  base?: TitoloAbilitativo
+  /** In chiaro: quando si usa. */
+  nota?: string
+}
+/**
+ * I titoli del FVG (L.R. 19/2009): l'ambito predefinito. Per un lavoro si leggono con
+ * titoliPer(ambitoDi(l)) (normativa.ts), che dà anche quelli nazionali.
+ */
+export const TITOLI_ABILITATIVI: DescrittoreTitolo[] = TITOLI_FVG_ELENCO
+/** Il titolo come lo dice l'ambito del lavoro (predefinito: FVG). */
+export const descrittoreTitolo = (t: TitoloAbilitativo, a: AmbitoNormativo = 'fvg'): DescrittoreTitolo => titoloNellAmbito(t, a)
+/** Il titolo ordinario che fa da base (gli elaborati comuni), o il titolo stesso. */
+export const baseTitolo = (t: TitoloAbilitativo): TitoloAbilitativo => descrittoreTitolo(t)?.base ?? t
+/** Il valore letto da un file: «cila» (prima del codice regionale) è l\'edilizia libera asseverata. */
+export function titoloValido(t: unknown): TitoloAbilitativo | undefined {
+  if (t === 'cila') return 'libera-asseverata'
+  return typeof t === 'string' && TITOLI_ABILITATIVI.some((x) => x.id === t) ? t as TitoloAbilitativo : undefined
 }
 
 /**

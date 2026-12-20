@@ -172,7 +172,7 @@ export function pscHTML(l: Lavoro, p: RiepilogoPsc, oggi: string): string {
     sub: String(dg.oggetto || ''),
     headMeta: [...(p.revisioneCosti.id === p.revisione.id ? [{ k: 'Computo', v: nomeRev(p.revisione) }] : [{ k: 'Lavorazioni', v: nomeRev(p.revisione) }, { k: 'Costi della sicurezza', v: nomeRev(p.revisioneCosti) }]), ...(dg.cup ? [{ k: 'CUP', v: String(dg.cup) }] : []), { k: 'Data', v: String(dg.data || oggi) }],
     bodyHTML: body,
-    footer: { fields: [{ k: 'Progettista', v: String(dg.progettista || '') }], disc: 'Valori da riportare nelle sezioni 12 e 13 del PSC.', page: 'Riepilogo PSC' },
+    footer: { fields: [{ k: 'Progettista', v: String(dg.progettista || '') }], disc: 'Valori delle sezioni 12 e 13 del PSC.', page: 'Riepilogo PSC' },
     docTitle: `Riepilogo PSC — ${dg.oggetto || 'Lavori'}`,
   })
 }

@@ -74,6 +74,16 @@ tr.lv-voce:hover .lv-voce-az, tr.lv-voce:focus-within .lv-voce-az { visibility: 
 .lv-strada__tappe li + li::before { content: '→'; margin: 0 6px 0 -4px; color: var(--faint); }
 .lv-strada__tappe li:first-child { background: var(--accent-dim); color: var(--text); }
 .lv-strada__az { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: var(--sp-2); }
+/* la pagina iniziale: avviare un lavoro (privato o pubblico) è la scelta grande; le scorciatoie in colonna */
+.lv-strada--grande { border-color: var(--accent-dim); }
+.lv-strada__az--scorciatoie { margin-top: 0; }
+/* avviare e scorciatoie: due per riga; «Riprendi» accanto alle scorciatoie, non sotto a tutta larghezza */
+.lv-strade--avvio, .lv-strade--avviato { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lv-strade--avvio .lv-riprendi, .lv-strade--avviato .lv-riprendi { grid-column: auto; contain: none; }
+.lv-strade--avviato .lv-strada--grande { grid-column: 1 / -1; }
+.lv-strada__tappe--percorso a { color: inherit; text-decoration: none; }
+.lv-strada__tappe--percorso a:hover { text-decoration: underline; }
+.lv-strada__tappe--percorso li:first-child { background: var(--panel2); }
 /* «Riprendi»: con sei strade resta da solo nell'ultima riga, e la prende tutta (i recenti
    scorrono dentro, a un'altezza massima); su uno schermo largo sta accanto alle strade e
    non allunga la sua riga (contain: size). */
@@ -108,7 +118,9 @@ tr.lv-voce:hover .lv-voce-az, tr.lv-voce:focus-within .lv-voce-az { visibility: 
 .lv-recenti__d { font-size: var(--fs-xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* I moduli nelle finestre (nuova revisione, voce, consegna). */
-.lv-form { display: grid; gap: 10px; min-width: min(560px, 86vw); }
+.lv-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: min(560px, 86vw); }
+/* una tendina con voci lunghe (i titoli delle pratiche con l'articolo) non allarga la finestra */
+.lv-f > select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .lv-righe { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
 .lv-f { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-xs); color: var(--muted); flex: 1 1 auto; }
 .lv-f > input, .lv-f > select, .lv-f > textarea { font: inherit; font-size: var(--fs-sm); color: var(--text); background: var(--panel2); border: 1px solid var(--line2); border-radius: var(--radius-sm); padding: 6px 8px; }
@@ -555,3 +567,54 @@ tr.lv-voce:hover .lv-voce-az, tr.lv-voce:focus-within .lv-voce-az { visibility: 
 .lv-dati__carta { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
 .lv-dati__carta h3 { margin: 0; font: 650 var(--fs-md, 15px)/1.3 var(--sans); }
 .lv-dati__carta p { margin: 0; max-width: 72ch; }
+
+/* Le proposte dell'assistente IA (comandi-proposte.ts): sopra la griglia, da rivedere */
+.lv-pr { margin: 0 0 8px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: var(--r-md, 8px);
+  background: color-mix(in srgb, var(--accent) 6%, transparent); font-size: var(--fs-sm); }
+.lv-pr__testa { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 7px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); }
+.lv-pr__testa > small { color: var(--muted); font-size: var(--fs-xs); }
+.lv-pr__tab { width: 100%; border-collapse: collapse; }
+.lv-pr__tab td { padding: 6px 10px; vertical-align: top; border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.lv-pr__riga:first-child td { border-top: 0; }
+.lv-pr__cod { font-family: var(--mono, monospace); font-size: var(--fs-xs); white-space: nowrap; }
+.lv-pr__descr span { display: block; }
+.lv-pr__descr small { display: block; color: var(--muted); font-size: var(--fs-xs); }
+.lv-pr__nota { font-style: italic; }
+.lv-pr__riga.is-np .lv-pr__cod { color: var(--muted); }
+.lv-pr__um { white-space: nowrap; color: var(--muted); }
+.lv-pr__q, .lv-pr__imp { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lv-pr__in { width: 84px; text-align: right; font: inherit; padding: 3px 6px; border: 1px solid var(--line2, var(--line)); border-radius: 6px;
+  background: var(--panel); color: var(--text); }
+.lv-pr__az { white-space: nowrap; text-align: right; }
+.lv-pr__az .ehb-btn + .ehb-btn { margin-left: 4px; }
+.lv-pr__fonti { padding: 5px 12px; color: var(--muted); font-size: var(--fs-xs); border-bottom: 1px solid color-mix(in srgb, var(--accent) 18%, transparent); }
+.lv-pr__warn { color: var(--warn); font-weight: 600; }
+/* l'analisi e i testi della voce: aperti sotto la descrizione */
+.lv-pr__det { margin-top: 5px; padding: 4px 8px; border-radius: 6px; background: color-mix(in srgb, var(--panel) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.lv-pr__det > summary { cursor: pointer; font-size: var(--fs-xs); color: var(--muted); }
+.lv-pr__det > summary b { color: var(--text); font-weight: 600; }
+.lv-pr__det[open] > summary { margin-bottom: 4px; }
+.lv-pr__an { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
+.lv-pr__an td { padding: 3px 6px; vertical-align: top; border-top: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
+.lv-pr__an td:first-child { color: var(--muted); white-space: nowrap; }
+.lv-pr__an small { display: block; color: var(--muted); }
+.lv-pr__corpo { font-size: var(--fs-xs); max-height: 220px; overflow: auto; }
+.lv-pr__corpo p { margin: 0 0 5px; }
+.lv-pr__testo .lv-pr__az { float: right; }
+.lv-pr__soli { padding: 4px 10px 8px; }
+
+/* l'analisi: i preventivi di una riga e il prezzo da verificare (analisi-pagina.ts) */
+.lv-ap-prev { margin: 3px 0 0; padding-left: 16px; }
+.lv-ap-prev li { margin: 1px 0; }
+.lv-ap-sotto td { padding-top: 0; border-top: 0; }
+.lv-ap-verifica { color: var(--warn); }
+
+/* la scheda Controlli dei dati del lavoro (dati-pagina.ts) */
+.lv-ctl ul { margin: 0; padding-left: 0; list-style: none; }
+.lv-ctl li { padding: 5px 0; border-bottom: 1px solid var(--line); }
+.lv-ctl h2 small { color: var(--muted); font-weight: 400; }
+.lv-ctl--errore h2 { color: var(--bad); }
+.lv-ctl--avviso h2 { color: var(--warn); }
+.lv-ctl__area { display: inline-block; min-width: 92px; color: var(--muted); font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.03em; }
