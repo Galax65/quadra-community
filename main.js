@@ -370,7 +370,7 @@ const ARCHICAD_COMANDI = new Set([
   // la sola scrittura: le proprietà di Quadra (Assegnazioni, Voci EP, Stato computo), da comandi-bim.ts
   'API.SetPropertyValuesOfElements',
   'API.GetComponentsOfElements', 'API.GetPropertyValuesOfElementComponents',
-  'API.GetAllClassificationSystems', 'API.GetClassificationsOfElements',
+  'API.GetAllClassificationSystems', 'API.GetAllClassificationsInSystem', 'API.GetClassificationsOfElements',
 ])
 let archicadPorta = null
 async function archicadPost(porta, command, parameters, attesaMs) {

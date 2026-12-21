@@ -1,5 +1,13 @@
 # Novità di Quadra
 
+## 2.1.1 — 21 dicembre 2026
+
+**Le classificazioni da Archicad** (dalla 3.1.1 di Quadra)
+
+- Leggendo il modello da Archicad compariva sempre «Classificazioni: Archicad non le ha date», e
+  le regole non potevano scegliere per classificazione. Era Quadra a non lasciar passare la
+  richiesta: ora le classificazioni degli elementi arrivano.
+
 ## 2.1.0 — 21 dicembre 2026
 
 **Le regole del modello BIM: dal modello al computo con una matrice di regole** (dalla 3.1 di Quadra)
