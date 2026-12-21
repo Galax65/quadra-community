@@ -151,6 +151,13 @@ const TUTTI: DocEntry[] = [
     stato: 'vivo',
   },
   {
+    file: 'tutorial/README.md',
+    title: 'Schede tutorial (PDF)',
+    purpose: "Brevi guide passo passo con le foto dell'app, una per operazione (computo, XPWE, progetto, SAL, perizia, BIM, assistente IA…), e come si rifanno (npm run tutorial)",
+    when: "Per imparare un'operazione per la prima volta, o per mostrarla a un collega",
+    stato: 'vivo',
+  },
+  {
     file: 'Ripartenza.md',
     title: 'Ripartenza — dove eravamo rimasti',
     purpose: 'Stato del lavoro, cosa resta da fare e come si compila e si avvia (anche su Mac Intel)',

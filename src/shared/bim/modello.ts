@@ -38,7 +38,8 @@ export const NOME_CATEGORIA: Record<CategoriaBim, string> = {
 export type QuantitaElemento =
   | 'volume' | 'areaPianta' | 'superficie' | 'superficieSuperiore' | 'superficieInferiore' | 'superficieBordi'
   | 'facciaInterna' | 'facciaEsterna' | 'lunghezza' | 'altezza' | 'larghezza' | 'spessore' | 'perimetro'
-  | 'vano' | 'pavimento' | 'soffitto' | 'pareti' | 'grondaie' | 'colmi' | 'displuvi' | 'compluvi'
+  | 'vano' | 'pavimento' | 'soffitto' | 'pareti' | 'porte' | 'perimetroNetto' | 'grondaie' | 'colmi' | 'displuvi' | 'compluvi'
+  | 'percorso' | 'alzate' | 'pedate' | 'rivestimentoScala' | 'numeroAlzate' | 'numeroPedate' | 'lunghezzaPianta'
 
 export type QuantitaStrato = 'area' | 'volume' | 'spessore'
 
@@ -66,6 +67,8 @@ export interface ElementoBim {
   piano: string
   /** Stato di ristrutturazione, se la fonte lo dà (nuovo, esistente, da demolire). */
   stato?: string
+  /** Le voci di classificazione dell'elemento (in Archicad «Muro», «Spazio»…; nell'IFC le IfcClassificationReference): per le regole. */
+  classificazione?: string[]
   q: Partial<Record<QuantitaElemento, number>>
   strati: StratoBim[]
   /**
@@ -160,12 +163,21 @@ export const METODI: readonly MetodoMisura[] = [
   { id: 'pavimento', etichetta: 'Zona: pavimento, netto', dim: 'm²', ambito: 'elemento', q: 'pavimento' },
   { id: 'soffitto', etichetta: 'Zona: soffitto', dim: 'm²', ambito: 'elemento', q: 'soffitto' },
   { id: 'pareti', etichetta: 'Zona: superficie delle pareti', dim: 'm²', ambito: 'elemento', q: 'pareti' },
+  { id: 'perimetro-netto', etichetta: 'Zona: perimetro meno le porte (battiscopa)', dim: 'm', ambito: 'elemento', q: 'perimetroNetto' },
+  { id: 'porte', etichetta: 'Zona: larghezza delle porte', dim: 'm', ambito: 'elemento', q: 'porte' },
   { id: 'lunghezza', etichetta: 'Lunghezza', dim: 'm', ambito: 'elemento', q: 'lunghezza' },
   { id: 'perimetro', etichetta: 'Perimetro', dim: 'm', ambito: 'elemento', q: 'perimetro' },
   { id: 'altezza', etichetta: 'Altezza', dim: 'm', ambito: 'elemento', q: 'altezza' },
   { id: 'larghezza', etichetta: 'Larghezza', dim: 'm', ambito: 'elemento', q: 'larghezza' },
   { id: 'spessore', etichetta: 'Spessore', dim: 'm', ambito: 'elemento', q: 'spessore' },
   { id: 'grondaie', etichetta: 'Copertura: gronde', dim: 'm', ambito: 'elemento', q: 'grondaie' },
+  { id: 'scala-percorso', etichetta: 'Scala: linea di percorrenza', dim: 'm', ambito: 'elemento', q: 'percorso' },
+  { id: 'scala-alzate', etichetta: 'Scala: superficie delle alzate', dim: 'm²', ambito: 'elemento', q: 'alzate' },
+  { id: 'scala-pedate', etichetta: 'Scala: pedate e pianerottoli (percorrenza × larghezza)', dim: 'm²', ambito: 'elemento', q: 'pedate' },
+  { id: 'scala-rivestimento', etichetta: 'Scala: pedate e alzate', dim: 'm²', ambito: 'elemento', q: 'rivestimentoScala' },
+  { id: 'scala-n-alzate', etichetta: 'Scala: numero di alzate', dim: 'cad', ambito: 'elemento', q: 'numeroAlzate' },
+  { id: 'scala-n-pedate', etichetta: 'Scala: numero di pedate', dim: 'cad', ambito: 'elemento', q: 'numeroPedate' },
+  { id: 'lunghezza-pianta', etichetta: 'Parapetto: lunghezza in pianta', dim: 'm', ambito: 'elemento', q: 'lunghezzaPianta' },
   { id: 'colmi', etichetta: 'Copertura: colmi', dim: 'm', ambito: 'elemento', q: 'colmi' },
   { id: 'displuvi', etichetta: 'Copertura: displuvi', dim: 'm', ambito: 'elemento', q: 'displuvi' },
   { id: 'compluvi', etichetta: 'Copertura: compluvi', dim: 'm', ambito: 'elemento', q: 'compluvi' },
@@ -226,6 +238,41 @@ export function dimensioneUm(um: string | undefined | null): Dimensione | null {
 }
 
 /* ── Lettura del modello ────────────────────────────────────────────────── */
+
+/**
+ * Il perimetro di una zona meno la larghezza delle sue porte (il battiscopa,
+ * come in Dedalo). Solo con entrambi i dati letti dal modello: senza la
+ * larghezza delle porte non c'è, e la misura resta «senza valore».
+ */
+export function perimetroNettoZona(q: ElementoBim['q']): number | undefined {
+  if (q.perimetro === undefined || q.porte === undefined) return undefined
+  return Math.max(0, Math.round((q.perimetro - q.porte) * 1000) / 1000)
+}
+
+/** Le quantità che valgono solo per una categoria (le altre fonti le danno a tutti, o a nessuno). */
+const SOLO_DI: [CategoriaBim, QuantitaElemento[]][] = [
+  ['scala', ['percorso', 'alzate', 'pedate', 'rivestimentoScala', 'numeroAlzate', 'numeroPedate']],
+  ['parapetto', ['lunghezzaPianta']],
+]
+
+/**
+ * LE QUANTITÀ DI SCALE E PARAPETTI, uguali da Archicad e dall'IFC. Ogni
+ * derivata nasce solo se ci sono tutti i suoi dati, mai da un ripiego:
+ *  - numero di alzate: quello del modello (IFC), o l'altezza della scala
+ *    diviso l'altezza dell'alzata (le alzate di una scala di Archicad sono
+ *    uguali; dal vivo Archicad 29 non dà il numero);
+ *  - pedate e pianerottoli: la linea di percorrenza per la larghezza della
+ *    rampa (esatta sulle rampe dritte, la convenzione sulle altre);
+ *  - pedate e alzate: la somma delle due superfici.
+ */
+export function quantitaDerivate(categoria: CategoriaBim, q: ElementoBim['q'], altezzaAlzata?: number): void {
+  for (const [c, kk] of SOLO_DI) if (c !== categoria) for (const k of kk) delete q[k]
+  if (categoria !== 'scala') return
+  const r3 = (x: number): number => Math.round(x * 1000) / 1000
+  if (q.numeroAlzate === undefined && q.altezza && altezzaAlzata && altezzaAlzata > 0) q.numeroAlzate = Math.round(q.altezza / altezzaAlzata)
+  if (q.pedate === undefined && q.percorso !== undefined && q.larghezza !== undefined) q.pedate = r3(q.percorso * q.larghezza)
+  if (q.rivestimentoScala === undefined && q.pedate !== undefined && q.alzate !== undefined) q.rivestimentoScala = r3(q.pedate + q.alzate)
+}
 
 export function elementoDi(m: ModelloBim, guid: string): ElementoBim | undefined {
   return m.elementi.find((e) => e.guid === guid)

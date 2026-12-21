@@ -73,6 +73,14 @@ export const PARTI: ParteMemoria[] = [
     tool: 'Amministrazione',
   },
   {
+    id: 'regole-bim',
+    nome: 'Regole del modello BIM',
+    cosa: 'La matrice delle regole (come quella di Dedalo): parole chiave, classificazione e stato danno voce e misura agli elementi del modello.',
+    chiave: 'quadra:regole-bim',
+    fusione: 'lista-unica',
+    tool: 'Computo',
+  },
+  {
     id: 'azienda',
     nome: 'Dati dello studio',
     cosa: 'Nome, indirizzo, partita IVA e logo che compaiono nelle intestazioni dei documenti.',

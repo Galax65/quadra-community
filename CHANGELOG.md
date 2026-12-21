@@ -1,5 +1,26 @@
 # Novità di Quadra
 
+## 2.1.0 — 21 dicembre 2026
+
+**Le regole del modello BIM: dal modello al computo con una matrice di regole** (dalla 3.1 di Quadra)
+
+- Nella pagina **Modello BIM**, il pannello **⚙ Regole**: ogni regola dice quali elementi prende
+  (parole del materiale o del tipo, classificazione, stato), con quale codice e con quale misura.
+  Si importa e si esporta la matrice delle regole di Dedalo, nello stesso formato e con lo stesso
+  criterio di scelta; con **Applica al modello** si vede prima che cosa entra nel computo.
+- Le regole stanno nel lavoro, e si mettono nella **libreria dello studio** per ritrovarle nei
+  lavori dopo e passarle ai colleghi.
+- Nuove misure: il **battiscopa** (perimetro delle zone meno le porte), le **scale** (percorrenza,
+  alzate, pedate, pianerottoli), i **parapetti** (lunghezza in pianta).
+- **◌ Senza voce…** raccoglie gli elementi che nessuna regola prende; rileggendo il modello,
+  Quadra mostra gli elementi **nuovi, spariti e cambiati** e che cosa cambia nel computo.
+
+**Le schede tutorial**
+
+- Brevi guide in PDF, passo passo con le foto dell'app, in [Docs/tutorial](Docs/tutorial/README.md):
+  dal prezzario al computo, XPWE, il progetto completo, dal contratto al SAL, la perizia di
+  variante, dal modello BIM al computo, l'assistente IA.
+
 ## 2.0.0 — 20 dicembre 2026
 
 **L'assistente IA, facoltativo e locale: legge il lavoro e propone, tu accetti** (dalla 3.0 di Quadra)

@@ -29,6 +29,8 @@ import { type ControlloModifica, controlliArt120 } from './limiti-modifiche'
 import type { MisurazioneRiga } from '../compositore/misurazioni'
 import { sommaMisurazioni, importoMisure } from '../compositore/misurazioni'
 import type { ModelloBim } from '../bim/modello'
+import type { RegolaBim } from '../bim/regole'
+import type { ConfrontoLetture } from '../bim/confronto'
 import type { Tavola } from '../tavole/tavole'
 import { risolviVediVoce, type QtyVoce } from '../compositore/misure-edit'
 import { importoQta } from '../importo'
@@ -229,6 +231,14 @@ export interface Lavoro {
    * «Aggiorna dal modello» sa da dove rileggere.
    */
   bim?: ModelloBim
+  /**
+   * LE REGOLE DEL MODELLO (shared/bim/regole.ts): parole chiave, classificazione
+   * e stato → voce e misura. Vengono dalla matrice delle regole di Dedalo (Excel),
+   * restano col lavoro e si riesportano nello stesso formato per un altro lavoro.
+   */
+  regoleBim?: RegolaBim[]
+  /** Le novità dell'ultima lettura del modello rispetto a quella prima (finché non si segnano come viste). */
+  bimNovita?: ConfrontoLetture
   /** Il cronoprogramma: le fasi dal computo, squadre, precedenze, calendario (cronoprogramma.ts). */
   cronoprogramma?: Cronoprogramma
   /**

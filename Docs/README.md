@@ -20,6 +20,7 @@ se qualcun altro ci mette mano), parti da qui.
 | [07 — Un lavoro, un modulo](07-Un-lavoro-un-modulo.md) | Computo e contabilità come lo STESSO modulo: un lavoro, una catena di revisioni, una schermata, un pannello prezzi, una stampa | Prima di toccare la schermata delle misure, il pannello prezzi, le stampe o la sidebar |
 | [08 — Studio: computo dal modello (Archicad e IFC)](08-Studio-IFC-Archicad.md) | Studio preliminare: collegamento diretto con Archicad (sulla traccia di Dedalo) e IFC, assegnazione delle voci nei due sensi, metodi di misura, gruppi di voci, elementi computati e non | Prima di cominciare il computo dal modello (dopo la 1.0) |
 | [11 — L'assistente IA (server MCP)](11-Assistente-IA.md) | Per chi usa Quadra con un assistente IA: che cosa fa e che cosa no, la configurazione iniziale (con un clic o a mano), dove si rivedono le proposte, gli strumenti, il metodo con esempi, i problemi comuni | Prima di collegare un assistente, o quando l'assistente non vede Quadra |
+| [Schede tutorial (PDF)](tutorial/README.md) | Brevi guide passo passo con le foto dell'app, una per operazione (computo, XPWE, progetto, SAL, perizia, BIM, assistente IA…), e come si rifanno (npm run tutorial) | Per imparare un'operazione per la prima volta, o per mostrarla a un collega |
 | [Ripartenza — dove eravamo rimasti](Ripartenza.md) | Stato del lavoro, cosa resta da fare e come si compila e si avvia (anche su Mac Intel) | A inizio sessione, prima di riprendere il lavoro o di preparare un pacchetto |
 <!-- AUTO:docs:index:END -->
 

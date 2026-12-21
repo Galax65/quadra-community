@@ -15,6 +15,8 @@ import {
   NOME_CATEGORIA, PROPRIETA_QUADRA, SENZA_PIANO, computato, statoElemento, categorieDiModello, type CategoriaBim, type DaRiprendere, gruppiElementi, gruppiMateriali, passaFiltro, pianiDi,
   valoriFiltro, type ElementoBim, type FiltroBim, type QuantitaElemento, type StratoBim,
 } from '../../shared/bim/modello'
+import { NOME_AMBITO, applicabile, etichettaMetodo, type AmbitoRegola, type RegolaBim } from '../../shared/bim/regole'
+import { leggiRegoleStudio, regoleInUso } from '../../shared/bim/libreria-regole'
 
 export interface VistaBim {
   modo: 'materiali' | 'elementi'
@@ -36,6 +38,8 @@ export interface VistaBim {
   togliDopo: boolean
   /** Il pannello «Voci nel modello» (proprietà di Archicad, scrivere, salvare) aperto. */
   memoria: boolean
+  /** Il pannello «Regole» (la matrice delle regole: importare, vedere, applicare) aperto. */
+  regole: boolean
   /**
    * La vista 3D: aperta, fissata in alto (resta visibile mentre scorre la tabella), colori (per stato
    * del computo o quelli del file), isola le cose scelte, taglio orizzontale 0–100.
@@ -68,7 +72,7 @@ export function riquadroDentro(r: Riquadro3d, larg: number, alto: number): Riqua
 }
 
 export const nuovaVistaBim = (): VistaBim => ({
-  modo: 'materiali', piano: '', categoria: '', stato: '', nome: '', materiale: '', soloNonComputati: false, q: '', sel: new Set(), aperti: new Set(), togliDopo: true, memoria: false,
+  modo: 'materiali', piano: '', categoria: '', stato: '', nome: '', materiale: '', soloNonComputati: false, q: '', sel: new Set(), aperti: new Set(), togliDopo: true, memoria: false, regole: false,
   d3: { aperta: false, fissa: true, colori: 'stato', isola: false, taglio: 100, posto: 'pagina', larghezza: 45, riquadro: null, ridotto: false },
 })
 
@@ -104,11 +108,12 @@ const MOSTRA: Partial<Record<string, [QuantitaElemento, string, string][]>> = {
   porta: [['vano', 'vano', 'm²']], finestra: [['vano', 'vano', 'm²']], lucernario: [['vano', 'vano', 'm²']],
   zona: [['pavimento', 'pav.', 'm²'], ['perimetro', 'perim.', 'm'], ['pareti', 'pareti', 'm²']],
   trave: [['lunghezza', 'L', 'm'], ['volume', 'V', 'm³']], pilastro: [['altezza', 'H', 'm'], ['volume', 'V', 'm³']],
-  parapetto: [['lunghezza', 'L', 'm']],
+  parapetto: [['lunghezzaPianta', 'L pianta', 'm'], ['lunghezza', 'L 3D', 'm'], ['altezza', 'H', 'm']],
+  scala: [['percorso', 'percorso', 'm'], ['numeroAlzate', 'alzate', 'n.'], ['rivestimentoScala', 'ped.+alz.', 'm²']],
 }
 const DEFAULT: [QuantitaElemento, string, string][] = [['volume', 'V', 'm³'], ['superficie', 'sup.', 'm²'], ['lunghezza', 'L', 'm']]
 function quantitaBrevi(e: ElementoBim): string {
-  const l = (MOSTRA[e.categoria] ?? DEFAULT).filter(([k]) => e.q[k] != null).map(([k, t, u]) => `${t} ${n2(e.q[k])} ${u}`)
+  const l = (MOSTRA[e.categoria] ?? DEFAULT).filter(([k]) => e.q[k] != null).map(([k, t, u]) => (u === 'n.' ? `${e.q[k]} ${t}` : `${t} ${n2(e.q[k])} ${u}`))
   return l.join(' · ') || '<span class="lv-bim-nulla">nessuna quantità</span>'
 }
 
@@ -163,6 +168,7 @@ export function paginaModello(l: Lavoro, d: DatiPaginaBim): string {
     ${m ? bottone('⟳ Aggiorna computo', 'lvBimAggiorna()', 'Aggiorna il computo dal modello: le righe di misura nate dal modello rileggono le quantità (quelle scritte a mano non si toccano)') : ''}
     ${m ? interruttore(v.d3.aperta, '◫ 3D', 'lvBim3d()', 'Vista 3D: il modello colorato secondo il computo; un clic su un elemento lo spunta') : ''}
     ${m ? `<span class="lv-bim-spazio"></span>${interruttore(memoriaAperta, `◧ Voci nel modello${conVociMod ? ` · ${conVociMod}` : ''}`, 'lvBimMemoria()', `Le voci memorizzate nel modello: ${conVociMod ? `${conVociMod} elementi le portano` : 'nessun elemento le porta'}. Le proprietà di Archicad, scrivere le voci, salvare un IFC con le voci`)}` : ''}
+    ${m ? interruttore(v.regole, `⚙ Regole${regoleInUso(l.regoleBim).regole.length ? ` · ${regoleInUso(l.regoleBim).regole.length}` : ''}`, 'lvBimRegole()', 'Le regole del modello: parole chiave, classificazione e stato → voce e misura. Si importa la matrice delle regole di Dedalo (Excel) e si applica al modello, con l\'anteprima') : ''}
     ${nRip ? bottone(`⟳ Riprendi (${nRip})`, 'lvBimRiprendi()', 'Riprendi le voci dal modello: le voci memorizzate nel modello che il computo non ha diventano righe di misura (gli articoli mancanti si cercano nei prezzari)', 'accent') : ''}
     ${mancantiProp.length ? `<span class="lv-bim-avvisi" title="${esc(mancantiProp.join(', '))}">⚠ mancano ${mancantiProp.length} proprietà in Archicad</span>` : ''}
   </div>`
@@ -221,10 +227,10 @@ export function paginaModello(l: Lavoro, d: DatiPaginaBim): string {
     ${nSel && d.archicad && m.fonte === 'archicad' ? bottone('⊙ In Archicad', 'lvBimMostraInArchicad()', 'Mostra in Archicad: scrive «sì» in «Quadra / In assegnazione» sugli elementi scelti (e lo toglie agli altri): con una sostituzione grafica su quella proprietà si vedono subito') : ''}
     <label class="lv-bim-campo" title="Dopo ogni voce assegnata si tolgono le spunte. Spento: la stessa scelta resta per più voci di fila (per esempio calcestruzzo e ferro)"><input type="checkbox"${v.togliDopo ? ' checked' : ''} onchange="lvBimTogliDopo(this.checked)"> togli spunte dopo la voce</label>
   </div>`
-  const memoria = memoriaAperta ? sezioneMemoria(l, d) : ''
+  const memoria = (memoriaAperta ? sezioneMemoria(l, d) : '') + (v.regole ? sezioneRegole(regoleInUso(l.regoleBim), leggiRegoleStudio().length, !!d.destinazione) : '')
   const corpo = `<div id="lv-bim-corpo">${corpoModello(l, d)}</div>`
   const tre = v.d3.aperta ? vista3d(m.fonte, d) : ''
-  const avvisi = m.avvisi?.length ? `<p class="lv-nota lv-bim-avvisi">⚠ ${m.avvisi.map(esc).join(' · ')}</p>` : ''
+  const avvisi = (m.avvisi?.length ? `<p class="lv-nota lv-bim-avvisi">⚠ ${m.avvisi.map(esc).join(' · ')}</p>` : '') + rigaNovita(l)
   const letto = new Date(m.letto)
   return pagina('Modello BIM', `${m.fonte === 'archicad' ? 'Archicad' : 'IFC'} · ${esc(m.nome)} · ${m.elementi.length} elementi · letto il ${letto.toLocaleDateString('it-IT')} alle ${letto.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`, `
     <section class="lv-ct lv-bim-pagina">${dispostaPagina(v, { testa: fonti + avvisi + memoria + strumenti, tre, azioni, corpo })}</section>`)
@@ -462,5 +468,59 @@ function sezioneMemoria(l: Lavoro, d: DatiPaginaBim): string {
       ${d.archicad ? bottone('⇧ Scrivi le voci in Archicad', 'lvBimScriviArchicad()', 'Per ogni elemento del modello: Assegnazioni, Voci EP e Stato computo, dal computo di adesso (gli elementi senza voci si svuotano)') : ''}
       ${m.fonte === 'ifc' ? bottone('⇩ Salva un IFC con le voci…', 'lvBimSalvaIfc()', 'Si sceglie il file IFC letto: se ne salva una copia con il Pset «Quadra» su ogni elemento') : ''}
     </div>
+  </div>`
+}
+
+/* ── Le regole del modello ─────────────────────────────────────────────── */
+
+const ORDINE_AMBITI: AmbitoRegola[] = ['materiale', 'struttura', 'elemento', 'zona']
+
+/**
+ * IL PANNELLO DELLE REGOLE: quante sono per ambito, quelle da sistemare, la
+ * tabella (si modifica o si toglie una regola), importare ed esportare la
+ * matrice (il formato di Dedalo), applicarle al modello.
+ */
+/** Le novità dell'ultima lettura (rispetto a quella prima), finché non si segnano viste. */
+function rigaNovita(l: Lavoro): string {
+  const c = l.bimNovita; if (!c) return ''
+  const pl = (n: number, uno: string, piu: string): string => (n ? `${n} ${n === 1 ? uno : piu}` : '')
+  const parti = [pl(c.nuovi.length, 'nuovo', 'nuovi'), pl(c.spariti.length, 'sparito', 'spariti'), pl(c.cambiati.length, 'cambiato', 'cambiati')].filter(Boolean)
+  const prima = new Date(c.prima)
+  return `<div class="lv-bim-novita-riga"><span><b>Novità del modello</b> rispetto alla lettura del ${esc(prima.toLocaleDateString('it-IT'))}: ${esc(parti.join(' · '))}</span>
+    ${bottone('Resoconto…', 'lvBimNovita()', 'Nuovi, spariti e cambiati, e che cosa vuol dire per il computo')}
+    ${bottone('✓ Viste', 'lvBimNovitaViste()', 'Toglie questo riquadro; alla prossima lettura si confronta di nuovo')}</div>`
+}
+
+export function sezioneRegole(uso: { regole: RegolaBim[]; daLibreria: boolean }, inLibreria: number, conComputo: boolean): string {
+  const { regole, daLibreria } = uso
+  const daSistemare = regole.filter((r) => !applicabile(r)).length
+  const conta = ORDINE_AMBITI.map((a) => [a, regole.filter((r) => r.ambito === a).length] as const).filter(([, n]) => n)
+  const testa = regole.length
+    ? `<b>${regole.length} regole</b> · ${conta.map(([a, n]) => `${esc(NOME_AMBITO[a])} ${n}`).join(' · ')}${daSistemare ? ` · <span class="lv-bim-avvisi">⚠ ${daSistemare} da sistemare (non si applicano)</span>` : ''}`
+    : `Nessuna regola in questo lavoro.${inLibreria ? ` La libreria dello studio ne ha ${inLibreria}: «Dalla libreria».` : ''}`
+  const origine = daLibreria && regole.length
+    ? '<p class="lv-nota">Sono le regole della <b>libreria dello studio</b>: valgono per ogni lavoro che non ne ha di sue. Modificandole qui, o applicandole, diventano di questo lavoro (la libreria non cambia).</p>'
+    : regole.length ? '<p class="lv-nota">Sono le regole di <b>questo lavoro</b>: «★ Nella libreria» le dà a tutti i lavori che non ne hanno di loro.</p>' : ''
+  const riga = (r: RegolaBim): string => `<tr${applicabile(r) ? '' : ' class="lv-bim-regola-no"'}>
+      <td>${esc(NOME_AMBITO[r.ambito])}</td><td>${esc(r.classificazione ?? '')}</td><td>${esc(r.parole)}</td><td>${esc(r.stato || 'tutti')}</td>
+      <td title="${esc(r.descrizione ?? '')}"><b>${esc(r.codice)}</b>${r.codice.trim().toUpperCase() === 'NC' ? ' <span class="lv-bim-non">escluso</span>' : ''}</td>
+      <td>${r.codice.trim().toUpperCase() === 'NC' ? '' : esc(etichettaMetodo(r.metodo))}${r.problema ? `<br><span class="lv-bim-avvisi">⚠ ${esc(r.problema)}</span>` : ''}</td>
+      <td class="num">${r.k && r.k !== 1 ? esc(r.k.toLocaleString('it-IT')) : ''}</td>
+      <td class="lv-bim-regola-az"><button class="ehb-icon-btn" onclick="${esc(`lvBimRegolaModifica(${q(r.id)})`)}" title="Modifica la regola">✎</button><button class="ehb-icon-btn" onclick="${esc(`lvBimRegolaTogli(${q(r.id)})`)}" title="Togli la regola">✕</button></td></tr>`
+  const ordinate = [...regole].sort((a, b) => ORDINE_AMBITI.indexOf(a.ambito) - ORDINE_AMBITI.indexOf(b.ambito))
+  return `<div class="lv-bim-memoria lv-bim-regole">
+    <p class="lv-nota"><b>Le regole del modello</b> · Una regola dà una voce, con la sua misura, agli strati di un materiale o agli elementi di un tipo: vale se ci sono tutte le sue parole chiave (parole intere; «|» separa più frasi), la classificazione e lo stato di ristrutturazione. Vince la regola più precisa; a pari merito valgono tutte (il calcestruzzo e il suo ferro). Il codice <b>NC</b> esclude dal computo. È il criterio della matrice delle regole di Dedalo, che si importa così com'è.</p>
+    <p class="lv-nota">${testa}</p>
+    ${origine}
+    <div class="lv-bim-fonti">
+      ${bottone('⇩ Importa la matrice…', 'lvBimRegoleImporta()', 'Il file Excel della matrice delle regole (il foglio «Matrice_Regole» di Dedalo, o una matrice esportata da Quadra)')}
+      ${regole.length ? bottone('⇧ Esporta la matrice…', 'lvBimRegoleEsporta()', 'Le regole in Excel, nel formato di Dedalo: per un altro lavoro, o da correggere nel foglio') : ''}
+      ${regole.length && !daLibreria ? bottone('★ Nella libreria…', 'lvBimRegoleInLibreria()', 'Queste regole nella libreria dello studio, per ogni lavoro che non ne ha di sue (e per i colleghi, con la memoria dello studio)') : ''}
+      ${inLibreria && !daLibreria ? bottone('Dalla libreria…', 'lvBimRegoleDallaLibreria()', `Le ${inLibreria} regole della libreria dello studio in questo lavoro`) : ''}
+      ${regole.length ? bottone('Togli tutte', 'lvBimRegoleVia()', daLibreria ? 'Questo lavoro non usa le regole della libreria (la libreria non cambia)' : 'Toglie tutte le regole da questo lavoro (il computo non cambia)') : ''}
+      ${bottone('◌ Senza voce…', 'lvBimSenzaVoce()', 'Le EP mancanti: ciò che il computo non misura e le regole non prendono, in gruppi, con la regola da completare (anche in Excel, come la matrice «da Archicad» di Dedalo)')}
+      ${regole.length ? bottone('▶ Applica al modello…', 'lvBimApplicaRegole()', conComputo ? 'Le regole sul modello letto: prima si vede che cosa nasce, poi si conferma' : 'Per applicarle serve un computo in lavorazione (o una perizia in bozza)', 'accent') : ''}
+    </div>
+    ${regole.length ? `<div class="lv-bim-regole-tab"><table class="lv-ct-tab lv-bim-prop"><thead><tr><th>Ambito</th><th>Classificazione</th><th>Parole chiave</th><th>Stato</th><th>Voce</th><th>Misura</th><th class="num">Corr.</th><th></th></tr></thead><tbody>${ordinate.map(riga).join('')}</tbody></table></div>` : ''}
   </div>`
 }

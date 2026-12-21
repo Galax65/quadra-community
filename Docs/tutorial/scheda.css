@@ -1,0 +1,39 @@
+/* Il foglio delle schede tutorial di Quadra: A4, per la stampa in PDF (scripts/tutorial/schede.cjs). */
+@page { size: A4; margin: 14mm 15mm 16mm 15mm; }
+:root { --verde: #2f8a5b; --verde-chiaro: #e9f4ee; --arancio: #e2561f; --grigio: #5b6470; --linea: #d7dce1; --fondo: #f5f7f8; }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: 'Inter', -apple-system, 'Helvetica Neue', Arial, sans-serif; font-size: 9.6pt; line-height: 1.45; color: #1d2329; margin: 0; hyphens: auto; }
+p { margin: 0 0 5pt; }
+b { font-weight: 600; }
+kbd { font-family: Menlo, monospace; font-size: 8pt; border: 0.6pt solid #b9c0c7; border-bottom-width: 1.4pt; border-radius: 3px; padding: 0 3pt; background: #fff; white-space: nowrap; }
+
+.testa { border-left: 2.2mm solid var(--verde); padding: 1mm 0 1mm 5mm; margin-bottom: 5mm; }
+.sopra { font-size: 8pt; letter-spacing: 0.12em; text-transform: uppercase; color: var(--grigio); }
+h1 { font-size: 22pt; line-height: 1.1; margin: 1.5mm 0 2mm; letter-spacing: -0.01em; }
+.sotto { font-size: 10.5pt; color: #33404c; margin: 0; }
+
+.riquadri { display: grid; grid-template-columns: 1fr 1.25fr; gap: 4mm; margin-bottom: 6mm; break-inside: avoid; }
+.riquadri.fine { margin-top: 4mm; grid-template-columns: 1fr 1fr; }
+.riq { background: var(--fondo); border: 0.5pt solid var(--linea); border-radius: 2.5mm; padding: 3mm 4mm; }
+.riq-percorso { background: var(--verde-chiaro); border-color: #bfdccb; }
+.riq h3 { margin: 0 0 2mm; font-size: 8.5pt; letter-spacing: 0.1em; text-transform: uppercase; color: var(--verde); }
+.riq ol, .riq ul { margin: 0; padding-left: 4.5mm; }
+.riq li { margin: 0 0 1.4mm; }
+.riq p:last-child, .riq li:last-child { margin-bottom: 0; }
+
+.passo { break-inside: avoid; margin: 0 0 6mm; }
+.passo-t { display: flex; align-items: center; gap: 2.5mm; margin-bottom: 2mm; }
+.passo-t .n { flex: none; width: 7mm; height: 7mm; border-radius: 3.5mm; background: var(--verde); color: #fff; font-weight: 700; font-size: 10pt; display: flex; align-items: center; justify-content: center; }
+.passo-t h2 { font-size: 12pt; margin: 0; }
+.passo img { display: block; max-width: 100%; max-height: 104mm; margin: 0 auto 2.5mm; border: 0.5pt solid var(--linea); border-radius: 1.8mm; }
+.passo-d { padding-left: 9.5mm; }
+
+/* le foto strette (una finestra ritagliata): foto a sinistra, testo a destra */
+.passo.affiancato { display: grid; grid-template-columns: 52% 1fr; column-gap: 5mm; align-items: start; }
+.passo.affiancato .passo-t { grid-column: 1 / -1; }
+.passo.affiancato img { margin: 0; max-height: 92mm; }
+.passo.affiancato .passo-d { padding-left: 0; }
+
+.nota-segni { font-size: 8pt; color: var(--grigio); margin: -3mm 0 5mm; }
+.nota-segni span { display: inline-block; width: 3.6mm; height: 3.6mm; border-radius: 1.8mm; background: var(--arancio); vertical-align: -0.6mm; margin-right: 1mm; }

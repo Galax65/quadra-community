@@ -15,7 +15,7 @@
  * Modulo PURO: riceve il testo del file, restituisce il modello.
  */
 import {
-  PROPRIETA_QUADRA, chiaviStrati, codificaAssegnazioni, leggiAssegnazioni,
+  PROPRIETA_QUADRA, chiaviStrati, codificaAssegnazioni, leggiAssegnazioni, perimetroNettoZona, quantitaDerivate,
   type AssegnazioneBim, type StatoComputo, type CategoriaBim, type ElementoBim, type ModelloBim, type QuantitaElemento, type StratoBim,
 } from './modello'
 
@@ -116,7 +116,8 @@ const CATEGORIA: [RegExp, CategoriaBim][] = [
   [/^IFCCURTAINWALL$/, 'facciata'], [/^IFCSPACE$/, 'zona'], [/^IFC(FURNISHINGELEMENT|BUILDINGELEMENTPROXY)$/, 'oggetto'],
   [/^IFC(FLOW|DISTRIBUTION|ENERGYCONVERSION)/, 'impianto'], [/^IFC(PLATE|MEMBER|COVERING|CHIMNEY|SHADINGDEVICE)$/, 'altro'],
 ]
-const categoriaDi = (tipo: string): CategoriaBim | null => CATEGORIA.find(([re]) => re.test(tipo))?.[1] ?? null
+/** La categoria di una classe IFC; i TIPI (IfcWallType, IfcFlowTerminalType…) non sono elementi da computo. */
+const categoriaDi = (tipo: string): CategoriaBim | null => (/TYPE$/.test(tipo) ? null : CATEGORIA.find(([re]) => re.test(tipo))?.[1] ?? null)
 
 /** Le quantità IFC (e quelle italiane di Archicad) → le quantità di Quadra, in ordine di preferenza. */
 const QUANTITA: [QuantitaElemento, string[]][] = [
@@ -127,13 +128,19 @@ const QUANTITA: [QuantitaElemento, string[]][] = [
   ['superficieSuperiore', ['Area Superficie Superiore (Netto)']],
   ['superficieInferiore', ['Area Superficie Inferiore (Netto)', 'Area di Superficie Inferiore Falda (Netto)']],
   ['superficieBordi', ['Area Superficie Bordo (Netto)']],
-  ['areaPianta', ['NetFootprintArea', 'NetFloorArea']],
+  ['areaPianta', ['NetFootprintArea', 'NetFloorArea', 'Area']], // «Area» di Archicad è l'area in pianta (General_Area)
   ['lunghezza', ['Length', 'Lunghezza 3D', 'Lunghezza']],
   ['altezza', ['Height', 'Altezza']],
   ['perimetro', ['NetPerimeter', 'Perimeter', 'GrossPerimeter', 'Perimetro di Pianta']],
   ['pavimento', ['NetFloorArea']],
   ['soffitto', ['NetCeilingArea']],
   ['pareti', ['NetWallArea']],
+  ['porte', ['Sommatoria larg. porte']],
+  ['percorso', ['Lunghezza Linea di Passo']],
+  ['alzate', ['Area di Superficie Frontale Scala']],
+  ['numeroAlzate', ['Numero di Alzate (totale)']],
+  ['numeroPedate', ['Numero di Pedate (totale)']],
+  ['lunghezzaPianta', ['Lunghezza Orizzontale Linea di Riferimento']],
   ['grondaie', ['Lunghezza Gronde']],
   ['colmi', ['Lunghezza Colmi']],
   ['displuvi', ['Lunghezza Displuvi']],
@@ -207,6 +214,14 @@ export function leggiIfc(testo: string, nomeFile = 'modello.ifc', geometria?: Ma
     const a = args(r); const t = ref(a[5]); if (t === null) continue
     const nome = testoDi(args(t)[2])
     for (const x of refs(a[4])) if (nome) tipoOggetto.set(x, nome)
+  }
+  // le classificazioni (IfcClassificationReference: identificativo e nome), per le regole
+  const classi = new Map<number, string[]>()
+  for (const r of di('IFCRELASSOCIATESCLASSIFICATION')) {
+    const a = args(r); const c = ref(a[5]); if (c === null || E.get(c)?.tipo !== 'IFCCLASSIFICATIONREFERENCE') continue
+    const v = [testoDi(args(c)[1]), testoDi(args(c)[2])].map((x) => x.trim()).filter(Boolean)
+    if (!v.length) continue
+    for (const x of refs(a[4])) classi.set(x, [...new Set([...(classi.get(x) ?? []), ...v])])
   }
   const materiale = new Map<number, number>()
   for (const r of di('IFCRELASSOCIATESMATERIAL')) {
@@ -306,9 +321,15 @@ export function leggiIfc(testo: string, nomeFile = 'modello.ifc', geometria?: Ma
       if (l && q.larghezza === undefined) q.larghezza = arrotonda(l)
       delete q.superficie
     }
-    if (categoria === 'zona') { if (q.pavimento === undefined && q.areaPianta !== undefined) q.pavimento = q.areaPianta; delete q.areaPianta }
-    else delete q.pavimento
+    if (categoria === 'zona') {
+      if (q.pavimento === undefined && q.areaPianta !== undefined) q.pavimento = q.areaPianta
+      delete q.areaPianta
+      const pn = perimetroNettoZona(q); if (pn !== undefined) q.perimetroNetto = pn
+    } else { delete q.pavimento; delete q.porte }
     if (categoria !== 'muro') { delete q.facciaInterna; delete q.facciaEsterna }
+    // scale: la larghezza è quella della rampa; poi le quantità ricavate (pedate, pedate e alzate)
+    if (categoria === 'scala') { const lr = qs.get('Larghezza di Default Scala'); if (lr !== undefined) q.larghezza = arrotonda(lr) }
+    quantitaDerivate(categoria, q, qs.get('Altezza di Default Alzata'))
 
     // strati: le parti dell'elemento, o gli strati del materiale
     let strati: StratoBim[] = []
@@ -349,7 +370,7 @@ export function leggiIfc(testo: string, nomeFile = 'modello.ifc', geometria?: Ma
     elementi.push({
       guid: guidElemento,
       id: e.tipo === 'IFCSPACE' ? [nomeIfc, testoDi(a[7])].filter(Boolean).join(' ') : nomeIfc || globalId,
-      categoria, tipo: e.tipo, nome, piano: p, ...(stato ? { stato } : {}), q, strati, ...(assegnazioni.length ? { assegnazioni } : {}),
+      categoria, tipo: e.tipo, nome, piano: p, ...(stato ? { stato } : {}), ...(classi.get(id)?.length ? { classificazione: classi.get(id)! } : {}), q, strati, ...(assegnazioni.length ? { assegnazioni } : {}),
     })
   }
   if (geometria) {

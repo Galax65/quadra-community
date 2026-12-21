@@ -5,7 +5,7 @@ Dove sta andando Quadra. Le novità già rilasciate sono in [CHANGELOG.md](CHANG
 ## Numerazione delle versioni
 
 - Ogni pubblicazione su `main` alza da sé la versione: `Y` cresce con un gruppo di funzioni nuove, `Z` con correzioni e piccoli ritocchi.
-- `X` si alza a mano, per un passo grande: la **1.0.0** (3 dicembre 2026) è arrivata col computo dal modello BIM, la **2.0.0** (6 dicembre 2026) col programma completo (cronoprogramma, PSC, atti del DL e del CSE, quadro economico libero). Il dettaglio è in [Docs/03-Build-e-Release.md](Docs/03-Build-e-Release.md).
+- `X` si alza a mano, per un passo grande: la **1.0.0** (3 dicembre 2026) è arrivata col computo dal modello BIM, la **2.0.0** (6 dicembre 2026) col programma completo (cronoprogramma, PSC, atti del DL e del CSE, quadro economico libero), la **3.0.0** (20 dicembre 2026) con l'assistente IA. La community ha una numerazione sua: la sua 2.0.0 viene dalla 3.0.0. Il dettaglio è in [Docs/03-Build-e-Release.md](Docs/03-Build-e-Release.md).
 - La **release candidate** prevista prima della 1.0 non c'è stata: la 1.0 è uscita senza. Le prove sul campo che dovevano precederla restano da fare (sotto): finché non sono fatte, Quadra non si dichiara stabile per un'opera vera.
 
 ## Fatto
@@ -18,6 +18,8 @@ Dove sta andando Quadra. Le novità già rilasciate sono in [CHANGELOG.md](CHANG
 - **Cronoprogramma dal computo**: durate da importo e incidenza della manodopera, precedenze, giorni lavorativi, uomini-giorno; fasi divisibili per sottocategoria o WBS.
 - **Quadro economico** con somme a disposizione a righe libere, percentuali e IVA per categoria.
 - **Documenti** (edizione completa): elaborati di ogni fase del lavoro pubblico e privato, PSC, fascicolo, piano di manutenzione, capitolato speciale a biblioteca, relazioni CAM e di sostenibilità, verbali del DL e atti del CSE; modelli in Word con i controlli contenuto, lavoro in più persone, «Esporta tutto» per fase.
+- **Assistente IA, facoltativo e locale** (server MCP dentro l'app): si collega con un clic a Claude per il computer, LM Studio, Cursor o Windsurf (gli altri a mano), legge tutto il lavoro, i prezzari, le tavole e i documenti, usa i controlli di Quadra e **propone**: voci, analisi anche dai preventivi, misure dalle tavole, dati, QE, elenco prezzi, cronoprogramma, SAL, atti, registri; nella completa anche i testi di Documenti e le pratiche. Si accetta o si scarta in Quadra; senza assistente non cambia nulla. Guida in [Docs/11-Assistente-IA.md](Docs/11-Assistente-IA.md).
+- **Normativa edilizia per ambito** nel lavoro privato: L.R. FVG 19/2009 o D.P.R. 380/2001.
 - **Due edizioni da un codice solo**: completa e community (computo e contabilità).
 - **Backup dei dati dello studio** su un altro computer: libreria voci con le analisi, modelli di struttura, dati dello studio (intestazione e logo) e prezzari importati, in un file che si reimporta unendo senza cancellare (*Impostazioni → Backup dati*). I lavori viaggiano nei loro file `.quadra`.
 - La prova end-to-end dell'app vera gira in automatico anche su **Windows** a ogni pubblicazione; il **manuale d'uso** in PDF è allegato a ogni release.
@@ -35,36 +37,37 @@ Dove sta andando Quadra. Le novità già rilasciate sono in [CHANGELOG.md](CHANG
 
 - [ ] **Firma del codice** per macOS (e Windows): installazione senza passaggi manuali. Richiede l'Apple Developer Program.
 - [ ] **Libretto dei ferri.**
+- [ ] **Normativa edilizia, seconda fase**: Veneto, Provincia di Trento (L.P. 15/2015), Provincia di Bolzano (L.P. 9/2018); le altre regioni dopo.
 - [ ] Versione **iPad** via web (Safari / PWA): comandi touch, uso offline. *In pausa.*
 
 ## Modello BIM e computo assistito
 
-Il centro dello sviluppo da qui in avanti è il **computo dal modello** e l'**assistenza dell'AI**. Ogni passo è utile anche da solo.
+Il centro dello sviluppo da qui in avanti è il **computo dal modello** e l'**assistenza dell'AI**. Ogni passo è utile anche da solo. Dalla 3.0.0 l'assistenza passa da un assistente esterno collegato a Quadra (vedi «Fatto»): i punti sotto segnati «con l'assistente» si fanno così; quelli ancora aperti chiedono un pezzo di Quadra in più.
 
 ### IFC e Archicad, nei due sensi
 - [x] **Lettura**: Quadra apre l'IFC (IFC4 / IFC2x3) esportato dal software di modellazione, o legge Archicad aperto: elementi con GUID, tipo, piano, classificazione, materiali e strati, quantità e proprietà. Ogni riga di misura ricorda l'elemento (e lo strato) da cui proviene; anche misure composte (perimetro × altezza) e correttivi.
 - [x] **Assegnazione a mano**: si scelgono elementi o materiali e si assegna una voce di elenco prezzi; «propaga ai simili» la dà agli elementi uguali.
-- [ ] **Assegnazione proposta**: regole e AI propongono la voce di prezzario per elemento o materiale; il tecnico conferma.
+- [ ] **Assegnazione proposta**: regole e AI propongono la voce di prezzario per elemento o materiale; il tecnico conferma. *L'assistente oggi non legge il modello BIM.*
 - [x] **Scrittura verso il modello**: una copia dell'IFC con il Pset «Quadra» (codice della voce, stato dell'assegnazione) su ogni elemento; in Archicad le stesse proprietà. Da lì le assegnazioni si riprendono in un computo nuovo.
 - [x] **Aggiorna dal modello**: le righe legate rileggono le quantità per GUID; un elemento sparito non cancella la riga ma la segnala.
 - [ ] **Confronto tra versioni del modello**: due IFC confrontati per GUID → elementi aggiunti, variati, eliminati, in un elenco da rivedere, senza perdere le scelte manuali (voci aggiunte a mano, nuovi prezzi, categorie, scelte di gara).
 - [ ] Prezzari e regole di assegnazione condivisi tra computo dal modello e computo tradizionale.
 
 ### Associazione semiautomatica delle voci
-- [ ] Da una descrizione libera («massetto in sabbia e cemento 5 cm») proporre le voci di prezzario più adatte, con il perché.
-- [ ] Da un elenco di lavorazioni (foglio di calcolo, capitolato, relazione) proporre la voce per ogni riga: si accetta, se ne sceglie un'altra o si crea un nuovo prezzo.
-- [ ] Controlli di coerenza: unità di misura incompatibili, voci duplicate, lavorazioni senza le voci collegate.
+- [x] Da una descrizione libera («massetto in sabbia e cemento 5 cm») proporre le voci di prezzario più adatte, con il perché — *con l'assistente* (cerca nel prezzario e propone; il perché accompagna ogni proposta).
+- [x] Da un elenco di lavorazioni (foglio di calcolo, capitolato, relazione) proporre la voce per ogni riga: si accetta, se ne sceglie un'altra o si crea un nuovo prezzo — *con l'assistente* (voci proposte riga per riga; dove il prezzario non basta, l'analisi del nuovo prezzo).
+- [ ] Controlli di coerenza: unità di misura incompatibili, voci duplicate, lavorazioni senza le voci collegate. *Quadra oggi controlla articoli senza prezzo, quantità zero, misure delle tavole perse, analisi da riapplicare, QE, testi legati ad articoli spariti; i tre controlli qui sopra mancano.*
 
 ### Computo dai disegni
 - [x] **Misure su PDF**: la tavola nel programma, la scala per pagina (rapporto o taratura su una quota nota), lunghezze, aree e conteggi disegnati a mano; ogni misura diventa una riga di misura legata alla tavola e alla sua posizione, e si aggiorna quando la misura o la scala cambiano.
 - [x] **DXF**: misure per layer — lunghezze (linee, archi, polilinee aperte), aree (polilinee chiuse e cerchi), conteggi dei blocchi; ogni misura resta legata alla tavola come quelle da PDF.
 - [ ] **DWG**.
-- [ ] **PDF vettoriali, lettura assistita**: aggancio alle linee del disegno, lettura di quote, superfici e conteggi proposte da verificare.
+- [ ] **PDF vettoriali, lettura assistita**: aggancio alle linee del disegno, lettura di quote, superfici e conteggi proposte da verificare. *L'assistente usa le misure disegnate in Quadra, non misura lui dal disegno.*
 - [ ] **Tavole scansionate**: riconoscimento assistito, solo come proposta da verificare.
 
 ### Dati di progetto
-- [ ] Lettura di relazioni e capitolato: proposta della struttura (categorie, WBS) e delle lavorazioni da computare.
-- [ ] Confronto computo / capitolato: lavorazioni descritte e non computate, o computate e non descritte.
+- [ ] Lettura di relazioni e capitolato: proposta della struttura (categorie, WBS) e delle lavorazioni da computare. *In parte con l'assistente: le lavorazioni sì (voci proposte con la categoria), la struttura di categorie e WBS no.*
+- [ ] Confronto computo / capitolato: lavorazioni descritte e non computate, o computate e non descritte. *In parte con l'assistente, che legge l'uno e l'altro e propone voci o testi; manca un controllo di Quadra.*
 
 ### Fotografie e cantiere
 - [ ] Fotografie datate e geolocalizzate collegate a voci, misure e SAL; documentazione fotografica del SAL in PDF.

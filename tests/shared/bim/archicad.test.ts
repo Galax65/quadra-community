@@ -6,14 +6,17 @@ import { describe, it, expect } from 'vitest'
 import { leggiArchicad, proprietaPiano, scriviArchicad } from '../../../src/shared/bim/archicad'
 
 const el = (guid: string) => ({ elementId: { guid } })
-const ELEMENTI = { a: 'aaaaaaaa-0000-0000-0000-000000000001', b: 'bbbbbbbb-0000-0000-0000-000000000002', c: 'cccccccc-0000-0000-0000-000000000003' }
-const TIPI: Record<string, string> = { [ELEMENTI.a]: 'Wall', [ELEMENTI.b]: 'Door', [ELEMENTI.c]: 'Dimension' }
+const ELEMENTI = { a: 'aaaaaaaa-0000-0000-0000-000000000001', b: 'bbbbbbbb-0000-0000-0000-000000000002', c: 'cccccccc-0000-0000-0000-000000000003', d: 'dddddddd-0000-0000-0000-000000000004', e: 'eeeeeeee-0000-0000-0000-000000000005' }
+const TIPI: Record<string, string> = { [ELEMENTI.a]: 'Wall', [ELEMENTI.b]: 'Door', [ELEMENTI.c]: 'Dimension', [ELEMENTI.d]: 'Zone', [ELEMENTI.e]: 'Stair' }
 const NATIVE = ['General_ElementID', 'Construction_CompositeName', 'General_NetVolume', 'Wall_NetInsideSurfaceArea', 'WindowDoor_GrossSurfaceArea',
-  'SurfaceAndMaterials_ComponentBuildingMaterialName', 'Component_NetProjectedArea', 'Component_NetVolume', 'Category_RenovationStatus']
+  'SurfaceAndMaterials_ComponentBuildingMaterialName', 'Component_NetProjectedArea', 'Component_NetVolume', 'Category_RenovationStatus', 'Zone_ZoneNumber', 'Zone_ZoneName', 'Zone_NetPerimeter', 'Zone_DoorsWidth',
+  'General_Height', 'Stair_WalkingLineLength', 'Stair_FrontSurfaceArea', 'Stair_FlightWidth', 'Stair_DefaultRiserHeight']
 const VALORI: Record<string, Record<string, unknown>> = {
   [ELEMENTI.a]: { General_ElementID: 'M001', Construction_CompositeName: 'Muratura 30', General_NetVolume: 3.5, Wall_NetInsideSurfaceArea: 11.25,
     Category_RenovationStatus: { type: 'enum', value: { displayValue: 'New' } }, piano: 'Piano Terra', assegnazioni: '[["A.01","strato-area","Intonaco#1"],["B.02","faccia-interna"]]' },
   [ELEMENTI.b]: { General_ElementID: 'P001', WindowDoor_GrossSurfaceArea: 1.89, piano: 'Piano Terra' },
+  [ELEMENTI.e]: { General_ElementID: 'SC001', General_Height: 3, Stair_WalkingLineLength: 4.533333, Stair_FrontSurfaceArea: 3, Stair_FlightWidth: 1, Stair_DefaultRiserHeight: 0.166666667, piano: 'Piano Terra' },
+  [ELEMENTI.d]: { Zone_ZoneNumber: '1', Zone_ZoneName: 'Soggiorno', Zone_NetPerimeter: 20, Zone_DoorsWidth: 1.7, piano: 'Piano Terra' },
 }
 const pv = (v: unknown) => (v === undefined ? { propertyValue: { status: 'notAvailable' } }
   : typeof v === 'object' ? { propertyValue: { status: 'normal', ...(v as object) } } : { propertyValue: { status: 'normal', value: v } })
@@ -44,6 +47,13 @@ function finto(conPiano = true, conQuadra = true, conIn = false) {
         }
         return { propertyValuesForElementComponents: p.elementComponents.map((c: any) => ({ propertyValues: p.properties.map((x: any) => pv(S[c.elementComponentId.componentId.guid]![x.propertyId.guid])) })) } // eslint-disable-line @typescript-eslint/no-explicit-any
       }
+      // le classificazioni, nella forma di Archicad 29: un sistema, un albero di voci, le voci di ogni elemento
+      case 'API.GetAllClassificationSystems': return { classificationSystems: [{ classificationSystemId: { guid: 'S1' }, name: 'Classificazione ARCHICAD', version: 'v 2.0' }] }
+      case 'API.GetAllClassificationsInSystem': return { classificationItems: [{ classificationItem: { classificationItemId: { guid: 'c-edil' }, id: 'Edilizia', name: '', children: [
+        { classificationItem: { classificationItemId: { guid: 'c-muro' }, id: 'Muro', name: 'Muro' } },
+        { classificationItem: { classificationItemId: { guid: 'c-porta' }, id: 'Porta', name: 'Porta interna' } }] } }] }
+      case 'API.GetClassificationsOfElements': return { elementClassifications: p.elements.map((e: any) => ({ classificationIds: [ELEMENTI.c, ELEMENTI.d, ELEMENTI.e].includes(e.elementId.guid) ? [] // eslint-disable-line @typescript-eslint/no-explicit-any
+        : [{ classificationId: { classificationSystemId: { guid: 'S1' }, classificationItemId: { guid: e.elementId.guid === ELEMENTI.a ? 'c-muro' : 'c-porta' } } }] })) }
       case 'API.SetPropertyValuesOfElements': scritte.push(...p.elementPropertyValues); return { executionResults: p.elementPropertyValues.map(() => ({ success: true })) }
     }
     throw new Error('comando inatteso ' + comando)
@@ -57,14 +67,25 @@ describe('leggiArchicad', () => {
     const m = await leggiArchicad(chiama, 'Progetto')
     expect(m.fonte).toBe('archicad')
     expect(m.avvisi).toBeUndefined()
-    expect(m.elementi.map((e) => e.id)).toEqual(['M001', 'P001']) // la quota non è da computo
-    const [muro, porta] = m.elementi
+    expect(m.elementi.map((e) => e.classificazione)).toEqual([['Muro'], ['Porta', 'Porta interna'], undefined, undefined]) // per le regole: identificativo e nome
+    expect(m.elementi.map((e) => e.id)).toEqual(['M001', 'P001', '1 Soggiorno', 'SC001']) // la quota non è da computo
+    const [muro, porta, zona, scala] = m.elementi
     expect(muro).toMatchObject({ guid: ELEMENTI.a.toUpperCase(), categoria: 'muro', nome: 'Muratura 30', piano: 'Piano Terra', stato: 'Nuovo', q: { volume: 3.5, facciaInterna: 11.25 } })
     expect(muro!.strati.map((s) => [s.chiave, s.q])).toEqual([
       ['Intonaco#1', { area: 11.25 }], ['Laterizio#1', { area: 12, volume: 3 }], ['Intonaco#2', { area: 12.5 }],
     ])
     expect(porta).toMatchObject({ categoria: 'porta', q: { vano: 1.89 }, strati: [] })
+    expect(zona).toMatchObject({ categoria: 'zona', q: { perimetro: 20, porte: 1.7, perimetroNetto: 18.3 } }) // il battiscopa: perimetro meno porte
+    // la scala: il numero di alzate dall'altezza (Archicad 29 non lo dà), le pedate dalla percorrenza × larghezza della rampa
+    expect(scala).toMatchObject({ categoria: 'scala', q: { alzate: 3, numeroAlzate: 18, larghezza: 1, pedate: 4.533, rivestimentoScala: 7.533 } })
     expect(chiamate).not.toContain('API.SetPropertyValuesOfElements') // solo lettura
+  })
+  it('se Archicad non dà le classificazioni lo dice, e la lettura va avanti', async () => {
+    const { chiama } = finto()
+    const m = await leggiArchicad(async (c, p) => { if (/Classification/.test(c)) throw new Error('2002'); return chiama(c, p) }, 'Progetto')
+    expect(m.elementi).toHaveLength(4)
+    expect(m.elementi[0]!.classificazione).toBeUndefined()
+    expect(m.avvisi).toEqual(['Classificazioni: Archicad non le ha date (le regole useranno il tipo di elemento)'])
   })
   it('senza la proprietà del piano lo dice, non inventa', async () => {
     const m = await leggiArchicad(finto(false).chiama)
@@ -85,7 +106,7 @@ describe('le assegnazioni nel progetto Archicad', () => {
   })
   it('senza le proprietà di Quadra lo dice, e la lettura va avanti', async () => {
     const m = await leggiArchicad(finto(true, false).chiama)
-    expect(m.elementi).toHaveLength(2)
+    expect(m.elementi).toHaveLength(4)
     expect(m.proprietaMancanti).toEqual(['Quadra / Assegnazioni', 'Quadra / Voci EP', 'Quadra / Stato computo'])
   })
   it('si scrivono: assegnazioni, codici leggibili, stato; anche il vuoto', async () => {

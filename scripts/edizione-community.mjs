@@ -49,6 +49,9 @@ const VIA = [
   /^Docs\/09-Documenti\.md$/,
   /^Docs\/10-Manuale-d-uso\.md$/,          // il manuale segue anche Documenti: la community avrà il suo
   /^Docs\/manuale\//,                      // il manuale in PDF (sorgente e schermate): idem
+  /^Docs\/tutorial\/(7|8)-[^/]*\.pdf$/,        // le schede tutorial di Documenti e del lavoro privato
+  /^Docs\/tutorial\/img\/(documenti|privato)-/,
+  /^scripts\/tutorial\/copioni\/(7-documenti|8-privato)\.cjs$/,
   /^scripts\/manuale\//,
   /^scripts\/e2e\/tabelle\.(mjs|cjs)$/,      // le tabelle impaginate: le genera tabelle-genera.ts, che legge Documenti
   /^scripts\/genera-modelli\//,

@@ -47,3 +47,6 @@ scripts/genera-modelli/biblioteca/*.docx
 
 # il manuale in PDF si genera (scripts/manuale/pdf.cjs): la release lo allega con la sua versione
 /Docs/Manuale-Quadra.pdf
+
+# Le foto di lavoro delle schede tutorial (TUTORIAL_PROVA=1): servono solo a scrivere i copioni.
+Docs/tutorial/prova/

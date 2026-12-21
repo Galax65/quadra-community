@@ -1,6 +1,6 @@
 {
   "name": "quadra",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Quadra community: computo metrico e contabilità dei lavori pubblici e privati, offline-first",
   "main": "main.js",
   "author": "Galax65 (basato su Open E.Hub di Davide Bottura)",
@@ -55,6 +55,7 @@
     "prebuild:all": "npm run build:web && npm run bundle:prezzari",
     "build:all": "electron-builder --mac --win --linux",
     "test:e2e": "npm run build:web && node scripts/e2e/esegui.mjs",
+    "tutorial": "npm run build:web && npm run build:mcp && electron scripts/tutorial/schede.cjs",
     "build:pacchetto-web": "node scripts/pacchetto-web.mjs",
     "archicad:prova": "node scripts/archicad/prova-collegamento.mjs"
   },

@@ -5,6 +5,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { codificaStep, decodificaStep, leggiStep, leggiIfc, scriviAssegnazioniIfc } from '../../../src/shared/bim/ifc'
+import { quantitaDi } from '../../../src/shared/bim/modello'
 
 const G = 'AAAAAAAA-1111-2222-3333-444444444444'
 const IFC = `ISO-10303-21;
@@ -41,11 +42,37 @@ DATA;
 #53=IFCRELDEFINESBYPROPERTIES('r8',$,$,$,(#50),#52);
 #60=IFCSPACE('z1',$,'1',$,$,$,$,'Soggiorno',.ELEMENT.,.INTERNAL.,$);
 #61=IFCQUANTITYAREA('NetFloorArea',$,$,24.);
-#62=IFCELEMENTQUANTITY('q5',$,'BaseQuantities',$,$,(#61));
+#65=IFCQUANTITYLENGTH('NetPerimeter',$,$,20.);
+#66=IFCQUANTITYLENGTH('Sommatoria larg. porte',$,$,1.7);
+#62=IFCELEMENTQUANTITY('q5',$,'BaseQuantities',$,$,(#61,#65,#66));
 #63=IFCRELDEFINESBYPROPERTIES('r9',$,$,$,(#60),#62);
 #64=IFCRELAGGREGATES('r10',$,$,$,#1,(#60));
 #70=IFCRELCONTAINEDINSPATIALSTRUCTURE('r11',$,$,$,(#10,#40,#50),#1);
 #80=IFCWALL('w2',$,'Muro senza piano',$,$,$,$,$);
+#85=IFCWALLTYPE('wt1',$,'walltype',$,$,$,$,$,$,.STANDARD.);
+#86=IFCRELDEFINESBYTYPE('r14',$,$,$,(#80),#85);
+#90=IFCCLASSIFICATION('www.graphisoft.com','v 2.0',$,'Classificazione ARCHICAD');
+#91=IFCCLASSIFICATIONREFERENCE($,'Muro',$,#90);
+#92=IFCCLASSIFICATIONREFERENCE($,'Spazio','Locale',#90);
+#93=IFCRELASSOCIATESCLASSIFICATION('r12',$,'Classificazione ARCHICAD v 2.0',$,(#10,#80),#91);
+#94=IFCRELASSOCIATESCLASSIFICATION('r13',$,'Classificazione ARCHICAD v 2.0',$,(#60),#92);
+#100=IFCSTAIR('sc1',$,'SC001',$,$,$,$,$,.STRAIGHT_RUN_STAIR.);
+#101=IFCQUANTITYLENGTH('Larghezza di Default Scala',$,$,1.);
+#102=IFCQUANTITYLENGTH('Altezza di Default Alzata',$,$,0.166666667);
+#103=IFCQUANTITYAREA('Area di Superficie Frontale Scala',$,$,3.);
+#104=IFCQUANTITYCOUNT('Numero di Alzate (totale)',$,$,18.);
+#105=IFCQUANTITYCOUNT('Numero di Pedate (totale)',$,$,17.);
+#106=IFCQUANTITYLENGTH('Lunghezza Linea di Passo',$,$,4.533333333);
+#107=IFCQUANTITYLENGTH('Altezza',$,$,3.);
+#108=IFCELEMENTQUANTITY('q6',$,'ArchiCADQuantities',$,$,(#101,#102,#103,#104,#105,#106,#107));
+#109=IFCRELDEFINESBYPROPERTIES('r15',$,$,$,(#100),#108);
+#110=IFCRAILING('pa1',$,'PA001',$,$,$,$,$,.BALUSTRADE.);
+#111=IFCQUANTITYLENGTH('Lunghezza Orizzontale Linea di Riferimento',$,$,4.533333333);
+#112=IFCQUANTITYLENGTH('Lunghezza 3D',$,$,5.512589308);
+#113=IFCQUANTITYLENGTH('Altezza',$,$,1.);
+#114=IFCELEMENTQUANTITY('q7',$,'ArchiCADQuantities',$,$,(#111,#112,#113));
+#115=IFCRELDEFINESBYPROPERTIES('r16',$,$,$,(#110),#114);
+#116=IFCRELCONTAINEDINSPATIALSTRUCTURE('r17',$,$,$,(#100,#110),#1);
 ENDSEC;
 END-ISO-10303-21;
 `
@@ -68,10 +95,19 @@ describe('leggiIfc', () => {
 
   it('elementi, categorie e piani', () => {
     expect(m.fonte).toBe('ifc')
-    expect(m.elementi.map((e) => e.categoria).sort()).toEqual(['copertura', 'muro', 'muro', 'porta', 'zona'])
+    expect(m.elementi.map((e) => e.categoria).sort()).toEqual(['copertura', 'muro', 'muro', 'parapetto', 'porta', 'scala', 'zona'])
     expect(el('M001').piano).toBe('Piano Terra')
     expect(el('1 Soggiorno').piano).toBe('Piano Terra')
     expect(m.avvisi?.some((a) => a.includes('1 elementi senza piano'))).toBe(true)
+  })
+  it('le classificazioni (identificativo e nome), per le regole', () => {
+    expect(el('M001').classificazione).toEqual(['Muro'])
+    expect(el('Muro senza piano').classificazione).toEqual(['Muro'])
+    expect(el('1 Soggiorno').classificazione).toEqual(['Spazio', 'Locale'])
+    expect(el('P001').classificazione).toBeUndefined()
+  })
+  it('i tipi (IfcWallType…) non sono elementi', () => {
+    expect(m.elementi.some((e) => e.tipo === 'IFCWALLTYPE')).toBe(false)
   })
   it('il GUID di Archicad dal Tag, il GlobalId altrimenti', () => {
     expect(el('M001').guid).toBe(G)
@@ -96,6 +132,24 @@ describe('leggiIfc', () => {
   })
   it('zona: pavimento dalla NetFloorArea', () => {
     expect(el('1 Soggiorno').q.pavimento).toBe(24)
+  })
+  it('scala: percorrenza, alzate (superficie e numero), pedate e pianerottoli, pedate e alzate', () => {
+    // 18 alzate da 1/6 di metro, larghezza 1 m: le alzate sono 18 × 0,1667 × 1 = 3 m²; le pedate 4,533 × 1
+    expect(el('SC001').q.percorso).toBeCloseTo(4.533, 3)
+    expect(el('SC001').q).toMatchObject({ alzate: 3, numeroAlzate: 18, numeroPedate: 17, larghezza: 1, pedate: 4.533, rivestimentoScala: 7.533 })
+    expect(quantitaDi(m, { guid: el('SC001').guid }, 'scala-rivestimento')).toBe(7.533)
+  })
+  it('parapetto: la lunghezza in pianta e lo sviluppo 3D sono due misure diverse', () => {
+    expect(el('PA001').q.lunghezzaPianta).toBeCloseTo(4.533, 3)
+    expect(el('PA001').q.lunghezza).toBeCloseTo(5.513, 3)
+    expect(el('PA001').q.altezza).toBe(1)
+    expect(quantitaDi(m, { guid: el('PA001').guid }, 'lunghezza-pianta*altezza')).toBeCloseTo(4.533, 3)
+    expect(el('PA001').q.percorso).toBeUndefined()
+  })
+  it('zona: il perimetro meno le porte (il battiscopa), solo se il modello dà le porte', () => {
+    expect(el('1 Soggiorno').q).toMatchObject({ perimetro: 20, porte: 1.7, perimetroNetto: 18.3 })
+    expect(quantitaDi(m, { guid: el('1 Soggiorno').guid }, 'perimetro-netto')).toBe(18.3)
+    expect(el('M001').q.perimetroNetto).toBeUndefined()
   })
 })
 

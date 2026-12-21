@@ -11,7 +11,8 @@
 ## Com'è oggi
 
 Il codice è in `src/shared/bim/` (modulo puro: `modello.ts` per elementi,
-strati, metodi di misura e regole; `ifc.ts` e `archicad.ts` per le due fonti;
+strati, metodi di misura e regole; `regole.ts` per la matrice delle regole;
+`ifc.ts` e `archicad.ts` per le due fonti;
 `visore.ts` per colori e clic della vista 3D) e in `src/tools/lavoro/`
 (`bim-pagina.ts`, `comandi-bim.ts`, `visore-bim.ts`). La pagina è «Modello
 BIM», sotto Computo.
@@ -33,6 +34,44 @@ BIM», sotto Computo.
   altezza») e **correttivo** con la sua nota (100 kg di ferro per m³).
 - **⇉ Voci ai simili**: le voci di un elemento passano agli elementi della
   stessa categoria e con lo stesso nome (`propagaAiSimili`).
+- **⚙ Regole** (`regole.ts`): la matrice delle regole di Dedalo (Excel, foglio
+  «Matrice_Regole») si importa così com'è e si riesporta nello stesso formato.
+  Una regola ha un ambito (strati per materiale, strutture, elementi, zone),
+  parole chiave a parola intera, classificazione e stato di ristrutturazione, e
+  dà codice, misura e correttivo; «NC» esclude dal computo. Vince la regola più
+  precisa (classificazione, poi parole più lunghe, poi stato preciso); a pari
+  merito valgono tutte, salvo stesso codice e misura con correttivi diversi
+  (conflitto, non assegnato); nelle zone ogni misura sceglie da sé. I metodi di
+  Dedalo diventano quelli di Quadra (il battiscopa è il perimetro della zona meno
+  la larghezza delle porte, `Zone_DoorsWidth`); quelli senza equivalente
+  (pareti nette dei rivestimenti, superfici delle proprietà espressione del
+  modello di Dedalo…) restano nella regola come «da sistemare». «Applica al
+  modello» mostra prima che cosa nasce, poi crea le righe come «Riprendi»
+  (articoli dall'elenco o dai prezzari, mai prezzi inventati). Per le regole
+  Quadra legge anche la **classificazione** degli elementi: da Archicad
+  (`GetClassificationsOfElements`) e dall'IFC (`IfcClassificationReference`);
+  senza, vale il tipo di elemento.
+- **Scale e parapetti** (`quantitaDerivate` in `modello.ts`): linea di
+  percorrenza (`Stair_WalkingLineLength`), superficie delle alzate
+  (`Stair_FrontSurfaceArea`: provata, è numero di alzate × alzata × larghezza),
+  numero di alzate (dall'IFC, o altezza / `Stair_DefaultRiserHeight`: Archicad
+  29 dal vivo non dà il numero), numero di pedate (solo IFC), pedate e
+  pianerottoli (percorrenza × `Stair_FlightWidth`), pedate e alzate; parapetto:
+  lunghezza in pianta (`Railing_ReferenceLine2DLength`) oltre allo sviluppo 3D.
+  Nell'IFC di Archicad «Area» vale come area in pianta. I metodi di Dedalo per
+  scale e parapetti hanno tutti la loro misura.
+- **Senza voce** (le «EP mancanti» di Dedalo; `scoperti` e `daCompletare` in
+  `regole.ts`): ciò che il computo non misura e le regole non prendono, in gruppi
+  con la regola da completare (anche come matrice Excel con le righe senza codice).
+- **Confronto fra due letture** (`confronto.ts`, § 4.1): per GUID, solo fra
+  letture della stessa fonte; nuovi, spariti, cambiati (con che cosa), le righe
+  del computo che cambiano, «Nuova revisione…» se il computo è consegnato. Le
+  novità restano nel lavoro (`bimNovita`) finché non si segnano viste. Provato
+  sul modello vero: due letture di fila danno zero novità, dal vivo e dall'IFC.
+- **Regole nella libreria dello studio** (`libreria-regole.ts`, § 3.3): «★ Nella
+  libreria» le salva per lo studio; un lavoro senza regole sue usa quelle della
+  libreria, e le fa sue quando le modifica o le applica. Passano ai colleghi
+  con la memoria dello studio (parte «regole-bim»).
 - **Stato di ogni elemento**: computato, parziale (solo alcuni strati), da
   computare.
 - **Ritorno verso il modello**: tre proprietà «Quadra» (Assegnazioni, Voci EP,
@@ -58,11 +97,9 @@ BIM», sotto Computo.
 
 **Non ancora fatto** (le voci aperte della ROADMAP)
 
-- **Regole e gruppi di voci per tipo** (§ 3.3): oggi si assegna a mano, più
-  «ai simili». Niente proprietà «escludi» e «voci in più» lette da Archicad.
+- Niente proprietà «escludi» e «voci in più» lette da Archicad; i pacchetti della stima
+  preliminare di Dedalo non si importano.
 - **Vuoto per pieno** con soglia (§ 3.4).
-- **Confronto fra due letture del modello** con il resoconto di elementi nuovi,
-  spariti e cambiati (§ 4.1): oggi c'è solo l'aggiornamento delle righe legate.
 - **BCF** con gli elementi non computati (§ 5).
 
 ## 1. L'obiettivo

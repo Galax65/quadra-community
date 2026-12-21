@@ -11,7 +11,7 @@
  * Modulo PURO: nessuna rete qui dentro.
  */
 import {
-  PROPRIETA_QUADRA, chiaviStrati, codificaAssegnazioni, leggiAssegnazioni,
+  PROPRIETA_QUADRA, chiaviStrati, codificaAssegnazioni, leggiAssegnazioni, perimetroNettoZona, quantitaDerivate,
   type AssegnazioneBim, type CategoriaBim, type ElementoBim, type ModelloBim, type QuantitaElemento, type StatoComputo, type StratoBim,
 } from './modello'
 
@@ -40,18 +40,24 @@ const QUANTITA: [QuantitaElemento, string[]][] = [
   ['areaPianta', ['General_Area']],
   ['lunghezza', ['CurtainWall_Length', 'General_3DLength']],
   ['altezza', ['General_Height']],
-  ['larghezza', ['General_Width']],
+  ['larghezza', ['General_Width', 'Stair_FlightWidth']],
   ['spessore', ['General_Thickness']],
   ['perimetro', ['Zone_NetPerimeter', 'General_FloorPlanPerimeter', 'General_3DPerimeter']],
   ['vano', ['WindowDoor_GrossSurfaceArea', 'Skylight_OpeningArea']],
   ['pavimento', ['Zone_NetArea']],
   ['soffitto', ['General_NetTopSurfaceArea']],
   ['pareti', ['Zone_WallsSurfaceArea']],
+  ['porte', ['Zone_DoorsWidth']],
+  ['percorso', ['Stair_WalkingLineLength']],
+  ['alzate', ['Stair_FrontSurfaceArea']],
+  ['lunghezzaPianta', ['Railing_ReferenceLine2DLength']],
   ['grondaie', ['Roof_EavesLength']],
   ['colmi', ['Roof_RidgesLength']],
   ['displuvi', ['Roof_HipsLength']],
   ['compluvi', ['Roof_ValleysLength']],
 ]
+/** Dati che non sono quantità ma servono a ricavarne (l'altezza dell'alzata → il numero di alzate). */
+const AUSILIARIE = ['Stair_DefaultRiserHeight']
 const DESCRITTIVE = ['General_ElementID', 'Construction_CompositeName', 'Construction_ProfileName', 'General_LibraryPartName', 'Category_RenovationStatus', 'Zone_ZoneName', 'Zone_ZoneNumber']
 /** Le quote dell'elemento: sullo zero di progetto e sul suo piano. La differenza è la quota del piano (per l'ordine dei piani). */
 const QUOTE = ['General_BottomElevationToProjectZero', 'General_BottomElevationToHomeStory']
@@ -95,6 +101,37 @@ const blocchi = <T>(l: T[], n: number): T[][] => Array.from({ length: Math.ceil(
 const arrotonda = (x: number): number => Math.round(x * 1e6) / 1e6
 const STATO: Record<string, string> = { New: 'Nuovo', Existing: 'Esistente', ToBeDemolished: 'Da demolire', Demolished: 'Da demolire' }
 
+/**
+ * LE CLASSIFICAZIONI degli elementi (GUID maiuscolo → voci): per ogni sistema
+ * del progetto, l'identificativo e il nome della voce («Muro», «Spazio»…), come
+ * li mostra Archicad. Servono alle regole (regole.ts).
+ */
+async function classificazioni(chiama: ChiamaArchicad, elementi: { elementId: { guid: string } }[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>()
+  const sistemi: { classificationSystemId: { guid: string } }[] = (await chiama('API.GetAllClassificationSystems'))?.classificationSystems ?? []
+  if (!sistemi.length || !elementi.length) return out
+  // i nomi delle voci, da tutti gli alberi dei sistemi
+  const nomi = new Map<string, string[]>()
+  const visita = (l: any[]): void => { // eslint-disable-line @typescript-eslint/no-explicit-any
+    for (const x of l ?? []) {
+      const it = x?.classificationItem; if (!it) continue
+      const g = String(it.classificationItemId?.guid ?? '').toUpperCase()
+      if (g) nomi.set(g, [...new Set([it.id, it.name].map((s: unknown) => String(s ?? '').trim()).filter(Boolean))])
+      visita(it.children)
+    }
+  }
+  for (const s of sistemi) visita((await chiama('API.GetAllClassificationsInSystem', { classificationSystemId: s.classificationSystemId }))?.classificationItems)
+  const ids = sistemi.map((s) => ({ classificationSystemId: s.classificationSystemId }))
+  for (const b of blocchi(elementi, 500)) {
+    const r = await chiama('API.GetClassificationsOfElements', { elements: b, classificationSystemIds: ids })
+    ;(r?.elementClassifications ?? []).forEach((ec: any, i: number) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      const v = (ec?.classificationIds ?? []).flatMap((c: any) => nomi.get(String(c?.classificationId?.classificationItemId?.guid ?? '').toUpperCase()) ?? []) // eslint-disable-line @typescript-eslint/no-explicit-any
+      if (v.length) out.set(b[i]!.elementId.guid.toUpperCase(), [...new Set<string>(v)])
+    })
+  }
+  return out
+}
+
 export async function leggiArchicad(chiama: ChiamaArchicad, nome = 'Archicad'): Promise<ModelloBim> {
   const avvisi: string[] = []
   const tutti: { elementId: { guid: string } }[] = (await chiama('API.GetAllElements'))?.elements ?? []
@@ -108,7 +145,7 @@ export async function leggiArchicad(chiama: ChiamaArchicad, nome = 'Archicad'): 
   // identificativi delle proprietà
   const nomi: NomeProprieta[] = (await chiama('API.GetAllPropertyNames'))?.properties ?? []
   const native = new Set(nomi.filter((n) => n.type === 'BuiltIn').map((n) => n.nonLocalizedName))
-  const voluti = [...new Set([...DESCRITTIVE, ...QUOTE, ...QUANTITA.flatMap(([, n]) => n), ...DI_STRATO])].filter((n) => native.has(n))
+  const voluti = [...new Set([...DESCRITTIVE, ...QUOTE, ...QUANTITA.flatMap(([, n]) => n), ...AUSILIARIE, ...DI_STRATO])].filter((n) => native.has(n))
   const defPiano = proprietaPiano(nomi)
   if (!defPiano) avvisi.push('Piano: manca in Archicad la proprietà «Quadra / Piano Ospite» (Stringa, espressione: CONCAT ( STR ( Numero Piano Ospite; 0 ); " "; Nome Piano Ospite )), disponibile per tutte le classificazioni')
   const quadra = proprietaQuadra(nomi)
@@ -133,8 +170,12 @@ export async function leggiArchicad(chiama: ChiamaArchicad, nome = 'Archicad'): 
     }
     return out
   }
-  const chiaviElemento = [...DESCRITTIVE, ...QUOTE, ...QUANTITA.flatMap(([, n]) => n), '§piano', '§assegnazioni']
+  const chiaviElemento = [...DESCRITTIVE, ...QUOTE, ...QUANTITA.flatMap(([, n]) => n), ...AUSILIARIE, '§piano', '§assegnazioni']
   const vals = await valori(els.map((x) => x.e), chiaviElemento)
+  const classi = await classificazioni(chiama, els.map((x) => x.e)).catch(() => {
+    avvisi.push('Classificazioni: Archicad non le ha date (le regole useranno il tipo di elemento)')
+    return new Map<string, string[]>()
+  })
 
   // strati
   const strati = new Map<string, StratoBim[]>()
@@ -185,10 +226,13 @@ export async function leggiArchicad(chiama: ChiamaArchicad, nome = 'Archicad'): 
       for (const n of nomiQ) { const x = v[n]; if (typeof x === 'number') { q[k] = arrotonda(x); break } }
     }
     const categoria = CATEGORIA[tipo] ?? 'altro'
-    if (categoria !== 'zona') { delete q.pavimento; delete q.soffitto; delete q.pareti }
+    if (categoria !== 'zona') { delete q.pavimento; delete q.soffitto; delete q.pareti; delete q.porte }
+    else { const pn = perimetroNettoZona(q); if (pn !== undefined) q.perimetroNetto = pn }
     if (categoria !== 'muro') { delete q.facciaInterna; delete q.facciaEsterna }
     if (categoria !== 'copertura') { delete q.grondaie; delete q.colmi; delete q.displuvi; delete q.compluvi }
     if (categoria !== 'porta' && categoria !== 'finestra' && categoria !== 'lucernario') delete q.vano
+    const hAlzata = v.Stair_DefaultRiserHeight
+    quantitaDerivate(categoria, q, typeof hAlzata === 'number' ? hAlzata : undefined)
     const piano = String(v['§piano'] ?? '')
     if (!piano) senzaPiano++
     const zona = categoria === 'zona' ? [v.Zone_ZoneNumber, v.Zone_ZoneName].filter(Boolean).join(' ') : ''
@@ -199,7 +243,7 @@ export async function leggiArchicad(chiama: ChiamaArchicad, nome = 'Archicad'): 
       id: String(v.General_ElementID || zona || e.elementId.guid.slice(0, 8)),
       categoria, tipo,
       nome: String(v.Construction_CompositeName || v.Construction_ProfileName || v.General_LibraryPartName || zona || tipo),
-      piano, ...(stato ? { stato } : {}), q, strati: strati.get(e.elementId.guid) ?? [], ...(assegnazioni.length ? { assegnazioni } : {}),
+      piano, ...(stato ? { stato } : {}), ...(classi.get(e.elementId.guid.toUpperCase())?.length ? { classificazione: classi.get(e.elementId.guid.toUpperCase())! } : {}), q, strati: strati.get(e.elementId.guid) ?? [], ...(assegnazioni.length ? { assegnazioni } : {}),
     }
   })
   if (senzaPiano && defPiano) avvisi.push(`${senzaPiano} elementi senza piano`)

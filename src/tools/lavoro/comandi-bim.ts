@@ -7,7 +7,7 @@
 import { leggiIfc, scriviAssegnazioniIfc, type DatiIfcElemento } from '../../shared/bim/ifc'
 import { leggiArchicad, scriviArchicad } from '../../shared/bim/archicad'
 import {
-  aggiornaDaModello, assegnazioniDaComputo, correttivoRiga, daRiprendere, dimensioneUm, metodiFattore, metodiPer, metodo, misuratoDa, propagaAiSimili, righeDaModello, statoElemento,
+  METODI, NOME_CATEGORIA, aggiornaDaModello, assegnazioniDaComputo, correttivoRiga, daRiprendere, dimensioneUm, metodiFattore, metodiPer, metodo, misuratoDa, propagaAiSimili, righeDaModello, statoElemento,
   type DaRiprendere, type MetodoMisura, type ModelloBim, type OpzioniSimili, type RifBim,
 } from '../../shared/bim/modello'
 import {
@@ -15,6 +15,14 @@ import {
 } from '../../shared/lavoro'
 import { POSTI_VISTA3D, RIQUADRO_INIZIALE, corpoModello, filtriAttivi, filtroVista, nuovaVistaBim, paginaModello, riquadroDentro, type DatiPaginaBim, type PostoVista3d, type VistaBim } from './bim-pagina'
 import * as visore from './visore-bim'
+import {
+  ESCLUSO, NOME_AMBITO, SUPERFICIE_ELEMENTO, applicaRegole, applicabile, daCompletare, etichettaMetodo, matriceDaRegole, regoleDaMatrice, statoRegola,
+  type AmbitoRegola, type DaCompletare, type MotivoScoperto, type RegolaBim,
+} from '../../shared/bim/regole'
+import { chiaveRegola, leggiRegoleStudio, regoleInUso, scriviRegoleStudio, unisciRegole } from '../../shared/bim/libreria-regole'
+import { confrontaLetture, haNovita } from '../../shared/bim/confronto'
+import { lvNuovoComputo } from './comandi-revisioni'
+import { loadXLSX } from '../../shared/vendor'
 import { salvaFile } from '../../shared/ui/scarica'
 import { caricaPrezzario, prezzariDisponibili } from '../../shared/prezzari/carica'
 import { articoloDaRiga, cercaCodici, ordinePrezzari, type CodiceTrovato } from '../../shared/prezzari/cerca-codici'
@@ -292,7 +300,81 @@ function impostaModello(m: ModelloBim, durata: number): void {
   const prova = r && L.bim ? aggiornaDaModello(r.voci, m) : null
   const diverse = prova && (prova.cambiate || prova.mancanti)
     ? ` · ${prova.cambiate + prova.mancanti} righe del computo da aggiornare: «⟳ Aggiorna il computo dal modello»` : ''
-  aggiorna((l): Lavoro => ({ ...l, bim: m }), `${m.elementi.length} elementi letti in ${(durata / 1000).toLocaleString('it-IT', { maximumFractionDigits: 1 })} s${diverse}`)
+  // il confronto con la lettura di prima (per GUID): le novità restano finché non si segnano viste.
+  // Solo fra letture della stessa fonte: IFC e Archicad dal vivo misurano in modo diverso (superfici, strati, tipi)
+  const altraFonte = !!L.bim && L.bim.fonte !== m.fonte
+  const conf = L.bim && !altraFonte ? confrontaLetture(L.bim, m) : null
+  const novita = haNovita(conf)
+  aggiorna((l): Lavoro => {
+    const { bimNovita: _n, ...resto } = l // eslint-disable-line @typescript-eslint/no-unused-vars
+    return { ...resto, bim: m, ...(novita ? { bimNovita: conf! } : {}) }
+  }, `${m.elementi.length} elementi letti in ${(durata / 1000).toLocaleString('it-IT', { maximumFractionDigits: 1 })} s${novita ? '' : conf ? ' · nessuna differenza dalla lettura di prima' : altraFonte ? ` · ${m.fonte === 'ifc' ? 'prima era letto da Archicad' : 'prima era un IFC'}: le due fonti misurano in modo diverso, niente confronto${diverse}` : diverse}`)
+  if (novita) void lvBimNovita()
+}
+
+/* ── Il confronto fra due letture ─────────────────────────────────────── */
+
+const quando = (iso: string): string => { const d = new Date(iso); return `${d.toLocaleDateString('it-IT')} alle ${d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}` }
+const elenco = <T>(xs: T[], f: (x: T) => string, max = 12): string =>
+  `<ul class="lv-bim-novita-l">${xs.slice(0, max).map((x) => `<li>${f(x)}</li>`).join('')}${xs.length > max ? `<li class="lv-bim-nulla">e altri ${xs.length - max}</li>` : ''}</ul>`
+
+/**
+ * IL RESOCONTO DELL'ULTIMA LETTURA: nuovi, spariti e cambiati rispetto a
+ * quella prima, e che cosa vuol dire per il computo. In una revisione in
+ * lavorazione le righe si aggiornano; in una consegnata serve una revisione
+ * nuova (come per «Aggiorna prezzi»).
+ */
+export async function lvBimNovita(): Promise<void> {
+  const c = L.bimNovita; const m = L.bim
+  if (!c || !m) return
+  const el = new Map(m.elementi.map((e) => [e.guid, e]))
+  const r = revAperta(); const rif = revisioneDiRiferimento()
+  const mis = misurati()
+  const misurato = (guid: string): boolean => [...mis.keys()].some((k) => k.startsWith(`${guid}|`))
+  const nuoviSenza = c.nuovi.filter((g) => !misurato(g))
+  const sparitiG = new Set(c.spariti.map((x) => x.guid))
+  const righeSparite = (rif?.voci ?? []).reduce((t, v) => t + v.misure.filter((x) => x.bim && sparitiG.has(x.bim.guid)).length, 0)
+  const prova = rif ? aggiornaDaModello(rif.voci, m) : null
+  const daAggiornare = prova ? prova.cambiate + prova.mancanti : 0
+  const nome = (guid: string): string => { const e = el.get(guid); return e ? `<b>${esc(e.id)}</b> · ${esc(e.nome || NOME_CATEGORIA[e.categoria])}` : esc(guid) }
+  const pl = (n: number, uno: string, piu: string): string => `${n} ${n === 1 ? uno : piu}`
+  const parti = [c.nuovi.length ? pl(c.nuovi.length, 'nuovo', 'nuovi') : '', c.spariti.length ? pl(c.spariti.length, 'sparito', 'spariti') : '', c.cambiati.length ? pl(c.cambiati.length, 'cambiato', 'cambiati') : '', pl(c.uguali, 'uguale', 'uguali')].filter(Boolean)
+  const cambiano = prova?.cambiate ?? 0
+  const body = document.createElement('div')
+  body.className = 'lv-form lv-bim-novita'
+  body.innerHTML = `<p class="lv-nota">${esc(m.nome)}, letto il ${quando(c.dopo)}, rispetto alla lettura del ${quando(c.prima)} (per GUID): <b>${parti.join(' · ')}</b>.</p>
+    ${c.nuovi.length ? `<h4>Nuovi</h4>${elenco(c.nuovi, nome)}<p class="lv-nota">${nuoviSenza.length ? `${nuoviSenza.length === c.nuovi.length ? (c.nuovi.length === 1 ? 'Non ha voci' : 'Non hanno voci') : pl(nuoviSenza.length, 'non ha voci', 'non hanno voci')}: ${nuoviSenza.length === 1 ? 'si computa' : 'si computano'} con le regole («Applica le regole ai nuovi») o a mano (${nuoviSenza.length === 1 ? 'spuntato' : 'spuntati'} nella vista).` : 'Hanno già voci nel computo.'}</p>` : ''}
+    ${c.cambiati.length ? `<h4>Cambiati</h4>${elenco(c.cambiati, (x) => `${nome(x.guid)}: ${x.cosa.map(esc).join('; ')}`)}` : ''}
+    ${c.spariti.length ? `<h4>Spariti</h4>${elenco(c.spariti, (x) => `<b>${esc(x.id)}</b> · ${esc(x.nome || NOME_CATEGORIA[x.categoria])}`)}${righeSparite ? `<p class="lv-bim-avvisi">⚠ ${pl(righeSparite, `riga del computo ${c.spariti.length === 1 ? 'lo' : 'li'} misura`, `righe del computo ${c.spariti.length === 1 ? 'lo' : 'li'} misurano`)}: con «Aggiorna il computo» restano con la quantità di prima, segnate ⚠, da togliere o correggere.</p>` : ''}` : ''}
+    <p class="lv-nota">${daAggiornare
+      ? r ? (cambiano ? `<b>${pl(cambiano, 'riga', 'righe')} di ${esc(sigla(r.numero))}</b> nate dal modello ${cambiano === 1 ? 'cambia' : 'cambiano'} quantità: «⟳ Aggiorna il computo».` : 'Le quantità delle righe nate dal modello non cambiano.')
+        : `${rif ? esc(sigla(rif.numero)) : 'Il computo'} è consegnato: ${pl(daAggiornare, 'riga nata dal modello cambierebbe', 'righe nate dal modello cambierebbero')}. Per aggiornarle serve una revisione nuova, come per i prezzi.`
+      : 'Le righe del computo nate dal modello non cambiano.'}</p>`
+  const azioni: { label: string; variant: 'ghost' | 'accent'; value: string }[] = [{ label: 'Chiudi', variant: 'ghost', value: '' }, { label: '✓ Viste', variant: 'ghost', value: 'viste' }]
+  if (nuoviSenza.length) azioni.push({ label: 'Spunta i nuovi', variant: 'ghost', value: 'spunta' })
+  if (nuoviSenza.length && r && regole().some(applicabile)) azioni.push({ label: 'Applica le regole ai nuovi…', variant: 'ghost', value: 'regole' })
+  if (daAggiornare && r) azioni.push({ label: '⟳ Aggiorna il computo', variant: 'accent', value: 'aggiorna' })
+  if (daAggiornare && !r && rif) azioni.push({ label: 'Nuova revisione…', variant: 'accent', value: 'revisione' })
+  const v = await openModal({ title: 'Novità del modello', body, largo: true, actions: azioni })
+  if (v === 'viste') { lvBimNovitaViste(); return }
+  if (v === 'spunta') {
+    vistaBim.sel.clear()
+    for (const g of nuoviSenza) { const e = el.get(g); if (!e) continue; vistaBim.sel.add(`${g}|`); vistaBim.aperti.add(`el|${e.categoria}|${e.nome}`) }
+    vistaBim.modo = 'elementi'
+    toast(`${nuoviSenza.length} nuovi spuntati: «＋ Assegna una voce…»`); render(); return
+  }
+  if (v === 'regole') { await lvBimApplicaRegole(nuoviSenza); return }
+  if (v === 'aggiorna') { lvBimAggiorna(); return }
+  if (v === 'revisione' && rif) {
+    const id = await lvNuovoComputo(rif.id)
+    if (id && revAperta()?.id === id) lvBimAggiorna()
+  }
+}
+
+/** Le novità dell'ultima lettura sono state viste: il riquadro sparisce (alla prossima lettura si confronta di nuovo). */
+export function lvBimNovitaViste(): void {
+  if (!L.bimNovita) return
+  aggiorna((l): Lavoro => { const { bimNovita: _n, ...resto } = l; return resto }, 'Novità del modello segnate come viste') // eslint-disable-line @typescript-eslint/no-unused-vars
 }
 
 export function lvBimIfc(): void {
@@ -755,6 +837,23 @@ export async function lvBimRiprendi(): Promise<void> {
   if (!r) { toast('Per riprendere le voci serve un computo in lavorazione (o una perizia in bozza)'); return }
   const gruppi = daRiprendere(m, misurati())
   if (!gruppi.length) { toast('Il computo ha già tutte le voci memorizzate nel modello'); return }
+  await portaNelComputo(gruppi, 'Riprendi le voci dal modello', `Il modello porta voci assegnate che ${sigla(r.numero)} non ha: le righe di misura si aggiungono, con le quantità lette adesso.`, 'Riprendi')
+}
+
+/**
+ * I GRUPPI DI RIGHE (codice, misura, correttivo, elementi) DIVENTANO VOCI del
+ * computo aperto, dopo un'anteprima: per «Riprendi le voci dal modello» e per
+ * le regole. Ogni articolo si cerca per codice nell'elenco della revisione; i
+ * codici che l'elenco non ha si cercano nei PREZZARI di Quadra (prima quelli
+ * già usati nel lavoro) e, confermando, entrano nell'elenco con il prezzo del
+ * prezzario. Le righe si aggiungono alla voce di quell'articolo già misurata
+ * dal modello con lo stesso metodo, o a una voce nuova. I codici che non sono
+ * in nessun prezzario si elencano e restano fuori (niente prezzi inventati).
+ * `prima` va in testa all'anteprima (HTML già pronto).
+ */
+async function portaNelComputo(gruppi: DaRiprendere[], titolo: string, intro: string, conferma: string, prima = ''): Promise<boolean> {
+  const m = L.bim; const r = revAperta()
+  if (!m || !r) return false
   const inElenco = (c: string) => r.articoli.find((a) => a.codice.trim() === c.trim())
   const mancanti = [...new Set(gruppi.filter((g) => !inElenco(g.codice)).map((g) => g.codice))]
   // i codici che l'elenco non ha: nei prezzari
@@ -769,22 +868,22 @@ export async function lvBimRiprendi(): Promise<void> {
   }
   const si = gruppi.filter((g) => inElenco(g.codice)), daPrezzario = gruppi.filter((g) => !inElenco(g.codice) && trovati.has(g.codice))
   const no = gruppi.filter((g) => !inElenco(g.codice) && !trovati.has(g.codice))
-  const riga = (g: DaRiprendere): string => `<li><b>${esc(g.codice)}</b> · ${esc(metodo(g.metodo)?.etichetta ?? g.metodo)}${g.k ? ` × ${g.k.toLocaleString('it-IT')}` : ''}${g.nota ? ` (${esc(g.nota)})` : ''} · ${g.rifs.length} ${g.rifs.length === 1 ? 'elemento' : 'elementi'}</li>`
+  const riga = (g: DaRiprendere): string => `<li><b>${esc(g.codice)}</b> · ${esc(metodo(g.metodo)?.etichetta ?? g.metodo)}${g.k ? ` × ${g.k.toLocaleString('it-IT')}` : ''}${g.nota ? ` (${esc(g.nota)})` : ''} · ${g.rifs.length} ${g.rifs.every((x) => x.strato) ? (g.rifs.length === 1 ? 'strato' : 'strati') : g.rifs.length === 1 ? 'elemento' : 'elementi'}</li>`
   const portati = [...new Set(daPrezzario.map((g) => g.codice))].map((c) => ({ c, t: trovati.get(c)! }))
   const prezzo = (x: number | null | undefined): string => (x == null || !Number.isFinite(x) ? '—' : `€ ${x.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
   const ok = await openModal({
-    title: 'Riprendi le voci dal modello',
+    title: titolo, largo: true,
     body: Object.assign(document.createElement('div'), { className: 'lv-form', innerHTML: `
-      <p class="lv-nota">Il modello porta voci assegnate che ${esc(sigla(r.numero))} non ha: le righe di misura si aggiungono, con le quantità lette adesso.</p>
+      <p class="lv-nota">${esc(intro)}</p>${prima}
       ${si.length ? `<p class="lv-nota">Già nell'elenco prezzi:</p><ul class="lv-bim-lista">${si.map(riga).join('')}</ul>` : ''}
       ${portati.length ? `<p class="lv-nota">Non sono nell'elenco prezzi, ma sono nei prezzari: entrano nell'elenco con il prezzo del prezzario.</p>
         <ul class="lv-bim-lista">${portati.map(({ c, t }) => `<li><b>${esc(c)}</b> · ${esc(t.prezzario.nome)} · ${esc(t.riga.um || '—')} · ${prezzo(t.riga.prezzo)} · ${esc((t.riga.desc_short || t.riga.declaratoria || '').trim().slice(0, 80))}</li>`).join('')}</ul>
         <ul class="lv-bim-lista">${daPrezzario.map(riga).join('')}</ul>` : ''}
       ${no.length ? `<p class="lv-nota">Non sono né nell'elenco prezzi di ${esc(sigla(r.numero))} né nei prezzari di Quadra (prezzi personali?): restano fuori finché non li porti nell'elenco.</p><ul class="lv-bim-lista">${no.map(riga).join('')}</ul>` : ''}` }),
     actions: [{ label: 'Annulla', variant: 'ghost', value: false },
-      ...(si.length || portati.length ? [{ label: portati.length ? `Porta ${portati.length === 1 ? 'l\'articolo' : `i ${portati.length} articoli`} e riprendi` : 'Riprendi', variant: 'accent' as const, value: true }] : [])],
+      ...(si.length || portati.length ? [{ label: portati.length ? `Porta ${portati.length === 1 ? 'l\'articolo' : `i ${portati.length} articoli`} e ${conferma.toLowerCase()}` : conferma, variant: 'accent' as const, value: true }] : [])],
   })
-  if (ok !== true) return
+  if (ok !== true) return false
   const daFare = [...si, ...daPrezzario]
   // le righe si preparano prima: il messaggio dice quante sono
   const piano = daFare.map((g) => ({ codice: g.codice, metodo: g.metodo, k: g.k ?? 1, rr: righeDaModello(m, g.rifs, g.metodo, { ...(g.k ? { k: g.k } : {}), ...(g.nota ? { nota: g.nota } : {}) }).righe })).filter((x) => x.rr.length)
@@ -811,7 +910,284 @@ export async function lvBimRiprendi(): Promise<void> {
       else { const n = aggiungiVoce(x, r.id, { articolo: a.id }); x = modificaVoce(n.lavoro, r.id, n.id, { misure: p.rr }) }
     }
     return x
-  }, `${righe === 1 ? 'Ripresa 1 riga' : `Riprese ${righe} righe`} di misura${nuove ? `, ${nuove === 1 ? '1 voce nuova' : `${nuove} voci nuove`}` : ''}${portati.length ? ` · ${portati.length === 1 ? '1 articolo portato' : `${portati.length} articoli portati`} dai prezzari nell'elenco` : ''}${no.length ? ` · ${no.length === 1 ? '1 codice non trovato' : `${no.length} codici non trovati`}` : ''}`)
+  }, `${righe === 1 ? '1 riga' : `${righe} righe`} di misura dal modello${nuove ? `, ${nuove === 1 ? '1 voce nuova' : `${nuove} voci nuove`}` : ''}${portati.length ? ` · ${portati.length === 1 ? '1 articolo portato' : `${portati.length} articoli portati`} dai prezzari nell'elenco` : ''}${no.length ? ` · ${no.length === 1 ? '1 codice non trovato' : `${no.length} codici non trovati`}` : ''}`)
   scriviDopo()
+  return true
 }
 
+
+/* ── Le regole del modello ─────────────────────────────────────────────── */
+
+export function lvBimRegole(): void { vistaBim.regole = !vistaBim.regole; render() }
+
+type LibXlsx = {
+  read: (d: Uint8Array, o: Record<string, unknown>) => { SheetNames: string[]; Sheets: Record<string, unknown> }
+  write: (wb: unknown, o: Record<string, unknown>) => ArrayBuffer
+  utils: { sheet_to_json: (ws: unknown, o: Record<string, unknown>) => unknown[][]; aoa_to_sheet: (a: unknown[][]) => unknown; book_new: () => unknown; book_append_sheet: (wb: unknown, ws: unknown, n: string) => void }
+}
+async function xlsx(): Promise<LibXlsx> { await loadXLSX(); return (window as unknown as { XLSX: LibXlsx }).XLSX }
+
+/** Le regole in uso: quelle del lavoro o, se non ne ha mai avute, quelle della libreria dello studio. */
+const regole = (): RegolaBim[] => regoleInUso(L.regoleBim).regole
+const conRegole = (rr: RegolaBim[], msg: string): void => { aggiorna((l): Lavoro => ({ ...l, regoleBim: rr }), msg) }
+
+/**
+ * IMPORTA LA MATRICE: il file Excel delle regole (il foglio «Matrice_Regole» di
+ * Dedalo, o il primo che ha le colonne giuste). Se il lavoro ha già regole si
+ * sceglie se sostituirle o aggiungere; le regole uguali non si ripetono.
+ */
+export function lvBimRegoleImporta(): void {
+  const inp = document.createElement('input')
+  inp.type = 'file'; inp.accept = '.xlsx,.xls,.ods'
+  inp.onchange = async (): Promise<void> => {
+    const f = inp.files?.[0]; if (!f) return
+    try {
+      const X = await xlsx()
+      const wb = X.read(new Uint8Array(await f.arrayBuffer()), { type: 'array' })
+      const fogli = [...wb.SheetNames].sort((a, b) => Number(b === 'Matrice_Regole') - Number(a === 'Matrice_Regole'))
+      let es: ReturnType<typeof regoleDaMatrice> | null = null; let errore = ''
+      for (const n of fogli) {
+        try { es = regoleDaMatrice(X.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: true })); break } catch (e) { errore ||= (e as Error).message }
+      }
+      if (!es) throw new Error(errore || 'Nel file non c\'è una matrice delle regole')
+      if (!es.regole.length) { toast('Nella matrice non ci sono regole con un codice', 6000); return }
+      const prima = regole()
+      let modo: unknown = 'sostituisci'
+      if (prima.length) {
+        modo = await openModal({
+          title: 'Importa la matrice delle regole',
+          message: `Il lavoro ha già ${prima.length} regole. ${f.name}: ${es.regole.length} regole.`,
+          actions: [{ label: 'Annulla', variant: 'ghost', value: undefined }, { label: 'Aggiungi', variant: 'ghost', value: 'aggiungi' }, { label: 'Sostituisci', variant: 'accent', value: 'sostituisci' }],
+        })
+        if (!modo) return
+      }
+      const giaQui = new Set(modo === 'aggiungi' ? prima.map(chiaveRegola) : [])
+      const nuove = es.regole.filter((r) => !giaQui.has(chiaveRegola(r)))
+      const tutte = modo === 'aggiungi' ? unisciRegole(prima, nuove).regole : nuove
+      const daSistemare = nuove.filter((r) => !applicabile(r)).length
+      vistaBim.regole = true
+      conRegole(tutte, `${f.name}: ${nuove.length} regole${modo === 'aggiungi' ? ' aggiunte' : ''}${es.senzaCodice ? ` · ${es.senzaCodice} righe senza codice saltate` : ''}${es.doppie + (es.regole.length - nuove.length) ? ` · ${es.doppie + es.regole.length - nuove.length} doppie` : ''}${es.scartate.length ? ` · ${es.scartate.length} righe non capite (${es.scartate.slice(0, 3).map((x) => `riga ${x.riga}: ${x.motivo}`).join('; ')})` : ''}${daSistemare ? ` · ⚠ ${daSistemare} da sistemare` : ''}`)
+    } catch (e) { toast((e as Error).message || String(e), 8000) }
+  }
+  inp.click()
+}
+
+/** ESPORTA LA MATRICE: le regole in Excel, nel formato di Dedalo (si rileggono qui e in Dedalo). */
+export async function lvBimRegoleEsporta(): Promise<void> {
+  const rr = regole(); if (!rr.length) return
+  await esportaMatrice(rr, 'Matrice_Regole')
+}
+async function esportaMatrice(rr: RegolaBim[], prefisso: string): Promise<void> {
+  try {
+    const X = await xlsx()
+    const wb = X.utils.book_new()
+    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(matriceDaRegole(rr)), 'Matrice_Regole')
+    salvaFile(`${prefisso} - ${(L.dati?.oggetto || L.bim?.nome || 'lavoro').toString().slice(0, 60).replace(/[\\/:*?"<>|]/g, '-')}.xlsx`, new Uint8Array(X.write(wb, { type: 'array', bookType: 'xlsx' })), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  } catch (e) { toast((e as Error).message || String(e), 8000) }
+}
+
+/* ── Le EP mancanti ─────────────────────────────────────────────────────── */
+
+const MOTIVO: Record<MotivoScoperto, string> = { regola: 'nessuna regola', valore: 'la regola non trova la sua quantità', conflitto: 'regole in conflitto' }
+/** Che cosa c'è in un gruppo, detto in breve: «Muri ×8 · Piano Terra, Piano Primo». */
+const cosaGruppo = (g: DaCompletare): string =>
+  `${g.categorie.map((c) => NOME_CATEGORIA[c]).join(', ')} ×${g.elementi}${g.regola.ambito === 'materiale' ? ` (${g.rifs.length} strati)` : ''} · ${g.piani.join(', ')}`
+
+/**
+ * SENZA VOCE (le «EP mancanti» di Dedalo): gli strati e gli elementi che il
+ * computo non misura e che le regole non computano né escludono, in gruppi,
+ * ognuno con la regola che li prenderebbe (senza codice). Si spuntano nella
+ * vista per assegnarli a mano, si aggiungono alle regole da completare, o si
+ * esporta la matrice con le righe da completare in Excel (come «da AC» di Dedalo).
+ */
+export async function lvBimSenzaVoce(): Promise<void> {
+  const m = L.bim; if (!m) return
+  const rr = regole()
+  const es = applicaRegole(m, rr, misurati(), { soloSenzaVoci: true })
+  const gg = daCompletare(m, es.scoperti)
+  if (!gg.length) {
+    toast(es.assegnati ? `Tutto è computato o preso dalle regole: ${es.assegnati} strati ed elementi aspettano «▶ Applica al modello…»` : 'Niente senza voce: il computo misura (o le regole escludono) tutto il modello', 6000)
+    return
+  }
+  const n = es.scoperti.length
+  const body = document.createElement('div')
+  body.className = 'lv-form'
+  body.innerHTML = `<p class="lv-nota"><b>${n} ${n === 1 ? 'strato o elemento' : 'strati ed elementi'}</b> che il computo non misura e che le regole non computano né escludono, in ${gg.length} gruppi. Per ogni gruppo c'è la regola che li prende tutti: manca il codice dell'articolo.${es.assegnati ? ` Altri ${es.assegnati} li computano già le regole: «▶ Applica al modello…».` : ''}</p>
+    <div class="lv-bim-regole-tab"><table class="lv-ct-tab lv-bim-prop"><thead><tr><th><input type="checkbox" data-tutti aria-label="Tutti"></th><th>Ambito</th><th>Classificazione</th><th>Parole chiave</th><th>Stato</th><th>Che cosa</th><th>Perché</th></tr></thead><tbody>
+    ${gg.map((g, i) => `<tr><td><input type="checkbox" data-i="${i}" aria-label="Scegli"></td><td>${esc(NOME_AMBITO[g.regola.ambito])}</td><td>${esc(g.regola.classificazione ?? '')}</td><td>${esc(g.regola.parole)}</td><td>${esc(g.regola.stato || 'tutti')}</td><td>${esc(cosaGruppo(g))}</td><td>${esc(MOTIVO[g.motivo])}</td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="lv-nota">Con quelli scelti: <b>Spunta</b> li sceglie nella vista, per una voce a mano; <b>Alle regole</b> le aggiunge alle regole, da completare con ✎ (il codice e la misura). <b>Matrice da completare</b> esporta in Excel le regole e, sotto, una riga per gruppo senza codice: si completa nel foglio e si reimporta con «Aggiungi».</p>`
+  const scelti = new Set<number>()
+  body.addEventListener('change', (ev) => {
+    const t = ev.target as HTMLInputElement
+    if (t.dataset.tutti !== undefined) { body.querySelectorAll<HTMLInputElement>('input[data-i]').forEach((x) => { x.checked = t.checked; if (t.checked) scelti.add(Number(x.dataset.i)); else scelti.delete(Number(x.dataset.i)) }); return }
+    const i = Number(t.dataset.i); if (t.checked) scelti.add(i); else scelti.delete(i)
+  })
+  const v = await openModal({ title: 'Senza voce', body, largo: true, actions: [
+    { label: 'Chiudi', variant: 'ghost', value: '' },
+    { label: '⇧ Matrice da completare…', variant: 'ghost', value: 'matrice' },
+    { label: 'Spunta', variant: 'ghost', value: 'spunta' },
+    { label: '＋ Alle regole', variant: 'accent', value: 'regole' },
+  ] })
+  const sc = [...scelti].sort((a, b) => a - b).map((i) => gg[i]!)
+  const conNota = (g: DaCompletare): RegolaBim => ({ ...g.regola, note: `da completare: ${cosaGruppo(g)}` })
+  if (v === 'matrice') { await esportaMatrice([...rr, ...gg.map(conNota)], 'Matrice_Regole da completare'); return }
+  if ((v === 'spunta' || v === 'regole') && !sc.length) { toast('Scegli almeno un gruppo (la casella a sinistra)'); return }
+  if (v === 'spunta') {
+    vistaBim.sel.clear()
+    for (const g of sc) for (const r of g.rifs) vistaBim.sel.add(`${r.guid}|${r.strato ?? ''}`)
+    vistaBim.modo = sc.every((g) => g.regola.ambito === 'materiale') ? 'materiali' : 'elementi'
+    toast(`${vistaBim.sel.size} spuntati: «＋ Assegna una voce…»`); render(); return
+  }
+  if (v === 'regole') {
+    const u = unisciRegole(rr, sc.map(conNota))
+    vistaBim.regole = true
+    conRegole(u.regole, `${u.aggiunte} regole da completare aggiunte: ✎ per il codice e la misura`)
+  }
+}
+
+/**
+ * NELLA LIBRERIA: le regole di questo lavoro diventano quelle dello studio, per
+ * ogni lavoro che non ne ha di sue. Se la libreria ne ha già, si sceglie se
+ * aggiungere (le uguali non si ripetono) o sostituire.
+ */
+export async function lvBimRegoleInLibreria(): Promise<void> {
+  const rr = regole(); if (!rr.length) return
+  const studio = leggiRegoleStudio()
+  let modo: unknown = 'sostituisci'
+  if (studio.length) {
+    modo = await openModal({
+      title: 'Regole nella libreria dello studio',
+      message: `La libreria ha già ${studio.length} regole; questo lavoro ne ha ${rr.length}. Aggiungendo, le regole uguali non si ripetono; sostituendo, la libreria diventa uguale a questo lavoro. I lavori che hanno regole loro non cambiano.`,
+      actions: [{ label: 'Annulla', variant: 'ghost', value: undefined }, { label: 'Aggiungi', variant: 'ghost', value: 'aggiungi' }, { label: 'Sostituisci', variant: 'accent', value: 'sostituisci' }],
+    })
+    if (!modo) return
+  }
+  const u = modo === 'aggiungi' ? unisciRegole(studio, rr) : { regole: rr, aggiunte: rr.length }
+  if (!scriviRegoleStudio(u.regole)) { toast('Non riesco a salvare la libreria su questo dispositivo', 6000); return }
+  toast(modo === 'aggiungi' ? `Libreria dello studio: ${u.aggiunte} regole aggiunte (${u.regole.length} in tutto)` : `Libreria dello studio: ${u.regole.length} regole. Valgono per ogni lavoro che non ha regole sue`, 6000)
+  render()
+}
+
+/** DALLA LIBRERIA: le regole dello studio entrano nel lavoro (aggiunte o al posto delle sue). */
+export async function lvBimRegoleDallaLibreria(): Promise<void> {
+  const studio = leggiRegoleStudio()
+  if (!studio.length) { toast('La libreria non ha regole: importa una matrice e «★ Nella libreria»'); return }
+  const prima = L.regoleBim ?? []
+  let modo: unknown = 'sostituisci'
+  if (prima.length) {
+    modo = await openModal({
+      title: 'Regole dalla libreria dello studio',
+      message: `Il lavoro ha ${prima.length} regole sue; la libreria ne ha ${studio.length}.`,
+      actions: [{ label: 'Annulla', variant: 'ghost', value: undefined }, { label: 'Aggiungi', variant: 'ghost', value: 'aggiungi' }, { label: 'Sostituisci', variant: 'accent', value: 'sostituisci' }],
+    })
+    if (!modo) return
+  }
+  const u = modo === 'aggiungi' ? unisciRegole(prima, studio) : { regole: studio, aggiunte: studio.length }
+  vistaBim.regole = true
+  conRegole(u.regole, `Dalla libreria: ${u.aggiunte} regole${modo === 'aggiungi' ? ' aggiunte' : ''}`)
+}
+
+export async function lvBimRegoleVia(): Promise<void> {
+  const n = regole().length; if (!n) return
+  const ok = await openModal({ title: 'Togli tutte le regole', message: L.regoleBim === undefined ? `Questo lavoro non userà le ${n} regole della libreria dello studio (la libreria non cambia, e il computo neppure). Si riprendono con «Dalla libreria».` : `Le ${n} regole escono da questo lavoro (il computo non cambia). Se servono ancora, esportale prima o mettile nella libreria.`, actions: [{ label: 'Annulla', variant: 'ghost', value: false }, { label: 'Togli', variant: 'accent', value: true }] })
+  if (ok === true) conRegole([], `${n} regole tolte`)
+}
+
+export function lvBimRegolaTogli(id: string): void {
+  const r = regole().find((x) => x.id === id); if (!r) return
+  conRegole(regole().filter((x) => x.id !== id), `Regola tolta: ${r.codice} · ${r.parole || r.classificazione || ''}`)
+}
+
+/** Le misure che una regola può usare: SUPERFICIE_ELEMENTO e quelle di Quadra adatte all'ambito (più quella che ha già). */
+function misureRegola(ambito: AmbitoRegola, attuale: string): [string, string][] {
+  const l: [string, string][] = ambito === 'materiale'
+    ? METODI.filter((x) => x.ambito === 'strato').map((x) => [x.id, `${x.etichetta} (${x.dim})`])
+    : [[SUPERFICIE_ELEMENTO, etichettaMetodo(SUPERFICIE_ELEMENTO)], ...METODI.filter((x) => x.ambito === 'elemento' || ambito === 'struttura').map((x): [string, string] => [x.id, `${x.etichetta} (${x.dim})`])]
+  if (attuale && !l.some(([x]) => x === attuale)) l.unshift([attuale, etichettaMetodo(attuale)])
+  return [['', '— da scegliere'], ...l]
+}
+
+/** MODIFICA UNA REGOLA: ambito, parole, classificazione, stato, codice, misura, correttivo. Sistemata la misura, il problema sparisce. */
+export async function lvBimRegolaModifica(id: string): Promise<void> {
+  const r = regole().find((x) => x.id === id); if (!r) return
+  const amb = Object.entries(NOME_AMBITO) as [AmbitoRegola, string][]
+  const v = await finestra(`Regola · ${r.codice}`, `
+    ${r.problema ? `<p class="lv-nota lv-bim-avvisi">⚠ ${esc(r.problema)}</p>` : ''}
+    ${sceltaHtml('ambito', 'Ambito', amb, r.ambito)}
+    ${campo('parole', 'Parole chiave (parole intere; «|» fra più frasi, tutte richieste)', r.parole)}
+    ${campo('classificazione', 'Classificazione (vuota = qualsiasi)', r.classificazione ?? '')}
+    ${sceltaHtml('stato', 'Stato di ristrutturazione', [['', 'tutti'], ['Nuovo', 'Nuovo'], ['Esistente', 'Esistente'], ['Da demolire', 'Da demolire']], r.stato ?? '')}
+    ${campo('codice', `Codice dell'articolo («${ESCLUSO}» = escluso dal computo)`, r.codice)}
+    ${sceltaHtml('metodo', 'Misura', misureRegola(r.ambito, r.metodo), r.metodo)}
+    ${campo('k', 'Correttivo (moltiplica)', r.k && r.k !== 1 ? String(r.k).replace('.', ',') : '1', 'inputmode="decimal"')}
+    <p class="lv-nota">Cambiando l'ambito, controlla la misura: gli strati si misurano con le misure di strato.</p>`, 'Salva')
+  if (!v) return
+  const t = (v.k ?? '1').trim().replace(/\s/g, '')
+  const k = t === '' ? 1 : Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t)
+  if (!Number.isFinite(k) || k === 0) { toast('Il correttivo è un numero diverso da zero (es. 100 o 0,85)', 6000); return }
+  const codice = (v.codice ?? '').trim()
+  if (!codice) { toast('Serve il codice dell\'articolo (o NC per escludere)', 6000); return }
+  if (!(v.parole ?? '').trim() && !(v.classificazione ?? '').trim()) { toast('Servono parole chiave o una classificazione', 6000); return }
+  const ambito = (v.ambito as AmbitoRegola) || r.ambito
+  const met = v.metodo ?? ''
+  const strato = !!met && METODI.find((x) => x.id === met)?.ambito === 'strato'
+  if (met && ambito === 'materiale' && !strato) { toast('Una regola degli strati misura lo strato (superficie, volume o spessore)', 6000); return }
+  const { problema: _p, origine: _o, k: _k, stato: _s, classificazione: _c, ...resto } = r // eslint-disable-line @typescript-eslint/no-unused-vars
+  const nuova: RegolaBim = {
+    ...resto, ambito, parole: (v.parole ?? '').trim(), codice, metodo: met,
+    ...((v.classificazione ?? '').trim() ? { classificazione: v.classificazione!.trim() } : {}),
+    ...(statoRegola(v.stato) ? { stato: statoRegola(v.stato) } : {}),
+    ...(k !== 1 ? { k } : {}),
+    ...(!met && codice.toUpperCase() !== ESCLUSO ? { problema: 'manca la misura' } : {}),
+  }
+  conRegole(regole().map((x) => (x.id === id ? nuova : x)), `Regola ${codice} salvata`)
+}
+
+/**
+ * APPLICA LE REGOLE AL MODELLO: prima l'anteprima (che cosa nasce, che cosa
+ * è escluso, i conflitti, che cosa resta senza regola), con le opzioni; poi i
+ * gruppi diventano voci come per «Riprendi» (articoli dall'elenco o dai
+ * prezzari, mai prezzi inventati).
+ */
+/** `soloGuid`: solo questi elementi (per esempio i nuovi dell'ultima lettura). */
+export async function lvBimApplicaRegole(soloGuid?: string[]): Promise<void> {
+  const m = L.bim; const r = revAperta()
+  if (!m) { toast('Prima leggi il modello: un file IFC o Archicad'); return }
+  if (!r) { toast('Per applicare le regole serve un computo in lavorazione (o una perizia in bozza)'); return }
+  const rr = regole(); if (!rr.length) return
+  const filtri = filtriAttivi(vistaBim)
+  const o = { soloSenzaVoci: true, inVista: false }
+  const corpo = document.createElement('div')
+  corpo.className = 'lv-form'
+  const nAtt = rr.filter(applicabile).length
+  corpo.innerHTML = `<p class="lv-nota">${nAtt} ${nAtt === 1 ? 'regola' : 'regole'} sul modello letto (${esc(m.nome)})${soloGuid ? (soloGuid.length === 1 ? ', solo sull\'elemento nuovo dell\'ultima lettura' : `, solo sui ${soloGuid.length} elementi nuovi dell'ultima lettura`) : ''}: nulla cambia finché non confermi.</p>
+    <label class="lv-f lv-f--spunta"><input type="checkbox" name="soloSenzaVoci" checked><span>solo ciò che il computo non misura ancora (con nessuna voce)</span></label>
+    <label class="lv-f lv-f--spunta"><input type="checkbox" name="inVista"${filtri ? '' : ' disabled'}><span>${filtri ? 'solo gli elementi in vista con i filtri di adesso' : 'solo gli elementi in vista (nessun filtro attivo)'}</span></label>
+    <div class="lv-bim-anteprima"></div>`
+  const prova = () => applicaRegole(m, rr, misurati(), { soloSenzaVoci: o.soloSenzaVoci, ...(o.inVista ? { filtro: filtroVista(vistaBim) } : {}), ...(soloGuid ? { soloGuid: new Set(soloGuid) } : {}) })
+  const sintesi = (es: ReturnType<typeof prova>): string => {
+    const righe = es.gruppi.reduce((t, g) => t + g.rifs.length, 0)
+    const voci = new Set(es.gruppi.map((g) => g.codice)).size
+    const parti = [
+      es.esclusi ? `${es.esclusi} esclusi dal computo (NC)` : '',
+      es.giaMisurati ? `${es.giaMisurati} già misurati, saltati` : '',
+      es.senzaValore ? `${es.senzaValore} senza la quantità della regola nel modello` : '',
+      es.senzaRegola ? `${es.senzaRegola} strati o elementi senza regola` : '',
+    ].filter(Boolean)
+    const conflitti = es.conflitti.length
+      ? `<p class="lv-bim-avvisi">⚠ ${es.conflitti.length} ${es.conflitti.length === 1 ? 'conflitto' : 'conflitti'}, non assegnati (stessa voce e misura a pari merito, correttivi diversi): ${es.conflitti.slice(0, 4).map((c) => `${esc(c.cosa)} → ${esc(c.codice)}`).join('; ')}${es.conflitti.length > 4 ? '…' : ''}</p>` : ''
+    return `${righe ? `<p><b>${righe} ${righe === 1 ? 'riga' : 'righe'} di misura</b> in ${voci} ${voci === 1 ? 'voce' : 'voci'}, per ${es.assegnati} ${es.assegnati === 1 ? 'strato o elemento' : 'strati ed elementi'}.</p>` : '<p class="lv-bim-avvisi">⚠ Nessuna riga da creare con queste opzioni.</p>'}
+      ${parti.length ? `<p class="lv-nota">${parti.join(' · ')}</p>` : ''}${conflitti}`
+  }
+  const mostra = (): void => { corpo.querySelector('.lv-bim-anteprima')!.innerHTML = sintesi(prova()) }
+  corpo.addEventListener('change', (ev) => { const t = ev.target as HTMLInputElement; (o as Record<string, boolean>)[t.name] = t.checked; mostra() })
+  mostra()
+  const ok = await openModal({ title: 'Applica le regole al modello', body: corpo, actions: [{ label: 'Annulla', variant: 'ghost', value: false }, { label: 'Avanti…', variant: 'accent', value: true }] })
+  if (ok !== true) return
+  const es = prova()
+  if (!es.gruppi.length) { toast('Nessuna riga da creare'); return }
+  const fatto = await portaNelComputo(es.gruppi, 'Applica le regole al modello', `Le voci date dalle regole: le righe di misura nascono in ${sigla(r.numero)}, con le quantità lette dal modello.`, 'Crea le righe', sintesi(es))
+  // il lavoro ricorda con che regole è stato computato, anche se poi la libreria cambia
+  if (fatto && L.regoleBim === undefined) aggiorna((l): Lavoro => ({ ...l, regoleBim: rr }))
+}
