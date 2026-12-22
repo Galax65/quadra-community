@@ -24,6 +24,7 @@ import { firstLinePreview } from '../codes'
 import { isSelfContained, composeDesc } from '../descriptions'
 import { makeParser, num, toArray } from '../xml'
 import type { ParseResult, PriceRow } from '../types'
+import { VociSenzaPrezzo } from './senza-prezzo'
 
 /**
  * Testo di un livello: stringa diretta, oppure nodo XML con attributi/CDATA
@@ -92,12 +93,14 @@ interface EasyArticolo {
   Analisi?: EasyAnalisi
 }
 
-/** Converte un Articolo EASY in una riga normalizzata (null se senza prezzo). */
-function articoloToRow(a: EasyArticolo, regione: string, anno: string): PriceRow | null {
+/** Converte un Articolo EASY in una riga normalizzata (null se è un titolo: senza prezzo né unità). */
+function articoloToRow(a: EasyArticolo, regione: string, anno: string, senza: VociSenzaPrezzo): PriceRow | null {
   const codice = String(a['@_codice'] ?? '').trim()
   if (!codice) return null
   const prezzo = num(a.prezzo)
-  if (prezzo === 0) return null   // salta voci senza prezzo (coerente col legacy)
+  const um = String(a.um ?? '').trim()
+  const segno = senza.segno(codice, um, prezzo)
+  if (!segno) return null
 
   const liv1 = levelText(a.livello1)
   const liv2 = levelText(a.livello2)
@@ -110,8 +113,8 @@ function articoloToRow(a: EasyArticolo, regione: string, anno: string): PriceRow
     codice,
     declaratoria: estesa || codice,           // descrizione estesa
     desc_short: sintetica || codice,          // sintetica self-contained
-    um: String(a.um ?? '').trim(),
-    prezzo,
+    um,
+    prezzo, ...segno,
     importo_netto: num(an?.totaleparziale?.['@_valore']),   // base senza SG/utile
     ru: num(an?.incidenzamanodopera?.['@_percentuale']),    // incidenza manodopera %
     liv1, liv2, liv3, liv4,
@@ -161,9 +164,10 @@ export function parseEasy(xml: string, fallback: { regione?: string; anno?: stri
   }
 
   const rows: PriceRow[] = []
+  const senza = new VociSenzaPrezzo(articoli.map((a) => String(a['@_codice'] ?? '').trim()))
   for (const a of articoli) {
-    const row = articoloToRow(a, regione ?? '', anno ?? '')
+    const row = articoloToRow(a, regione ?? '', anno ?? '', senza)
     if (row) rows.push(row)
   }
-  return { rows, regione, anno }
+  return { rows, regione, anno, scartate: senza.scartate }
 }

@@ -91,8 +91,8 @@ export function paginaPrezzario(st: StatoPrezzario, o: OpzioniPrezzario): string
         : `<td class="lv-el-des"><span class="lv-pp-des"${estesa ? ` title="${esc(estesa)}"` : ''}>${esc(breve || '(senza descrizione)')}</span></td>`}
       ${cella(i, 'um', r.um || '', 'lv-el-um')}
       ${scrive
-        ? `<td id="pp-${i}-prezzo" class="lv-el-pr"><input class="lv-el-num" inputmode="decimal" value="${Number.isFinite(r.prezzo) ? esc(fmt(r.prezzo)) : ''}" onchange="lvPpSet(${i},'prezzo',this.value)"></td>`
-        : `<td class="lv-el-pr">${Number.isFinite(r.prezzo) ? fmt(r.prezzo) : '—'}</td>`}
+        ? `<td id="pp-${i}-prezzo" class="lv-el-pr"><input class="lv-el-num" inputmode="decimal" value="${!r.senzaPrezzo && Number.isFinite(r.prezzo) ? esc(fmt(r.prezzo)) : ''}"${r.senzaPrezzo ? ' placeholder="non pubblicato" title="Il prezzario non pubblica il prezzo di questa voce"' : ''} onchange="lvPpSet(${i},'prezzo',this.value)"></td>`
+        : `<td class="lv-el-pr">${r.senzaPrezzo ? '<span class="lv-nota">prezzo non pubblicato</span>' : Number.isFinite(r.prezzo) ? fmt(r.prezzo) : '—'}</td>`}
       ${scrive
         ? `<td id="pp-${i}-ru" class="lv-el-pr lv-pp-ru"><input class="lv-el-num" inputmode="decimal" value="${r.ru ? esc(fmt(r.ru, 2)) : ''}" onchange="lvPpSet(${i},'ru',this.value)" title="Incidenza della manodopera, %"></td>`
         : `<td class="lv-el-pr lv-pp-ru">${r.ru ? fmt(r.ru, 2) : '—'}</td>`}

@@ -94,7 +94,7 @@ function evidenziato(testo: string, query: string): string {
  * Una riga del pannello. trascina: la chiave per trascinarla nel computo (trascina.ts);
  * aperta: la descrizione per intero (e l'estesa, se dice di più), come in PriMus.
  */
-const riga = (o: { codice: string; descrizione: string; estesa?: string; cerca?: string; um: string; prezzo: number | null; usi?: number; np?: boolean; sic?: boolean; aggiungi?: string; modifica?: string; trascina?: string; aperte?: Set<string> }): string => {
+const riga = (o: { codice: string; descrizione: string; estesa?: string; cerca?: string; um: string; prezzo: number | null; nonPubblicato?: boolean; usi?: number; np?: boolean; sic?: boolean; aggiungi?: string; modifica?: string; trascina?: string; aperte?: Set<string> }): string => {
   const estesa = o.estesa && o.estesa.trim() !== (o.descrizione || '').trim() ? o.estesa : ''
   const aperta = !!o.aperte?.has(chiaveEstesa(o.codice, o.descrizione))
   return `
@@ -103,7 +103,7 @@ const riga = (o: { codice: string; descrizione: string; estesa?: string; cerca?:
     <div class="lv-pz-riga__su">
       <span class="lv-pz-cod">${esc(o.codice || '—').replace(/([./_-])/g, '$1<wbr>')}${o.np ? ' <span class="lv-pz-tag">NP</span>' : ''}${o.sic ? ' <span class="lv-pz-tag is-sic">sic.</span>' : ''}</span>
       <span class="lv-pz-um">${esc(o.um)}</span>
-      <span class="lv-pz-prezzo">${o.prezzo != null ? '€ ' + fmt(o.prezzo) : '—'}</span>
+      <span class="lv-pz-prezzo"${o.nonPubblicato ? ' title="La voce c\'è, ma il prezzario non ne pubblica il prezzo"' : ''}>${o.nonPubblicato ? 'prezzo non pubblicato' : o.prezzo != null ? '€ ' + fmt(o.prezzo) : '—'}</span>
       ${o.usi != null ? `<span class="lv-pz-usi" title="Voci che lo usano">×${o.usi}</span>` : ''}
       ${o.modifica ? `<button class="ehb-icon-btn lv-pz-cmd" onclick="${esc(o.modifica)}" title="Modifica l'articolo">✎</button>` : ''}
       ${o.aggiungi ? `<button class="ehb-btn ehb-btn--sm ehb-btn--accent-soft lv-pz-cmd" onclick="${esc(o.aggiungi)}" title="Una voce nuova di questo articolo (anche doppio clic)">＋</button>` : ''}
@@ -147,7 +147,7 @@ function schedaPrezzario(r: Revisione | null, p: Pannello, o: OpzioniPannello): 
       : i === 0 && nt > 0 ? '<p class="lv-pz-gruppo">Nel titolo · in ordine di codice</p>'
         : i === nt ? '<p class="lv-pz-gruppo">Nella descrizione estesa o con parole simili</p>' : ''
     return testa + riga({
-      codice: x.codice, descrizione: x.desc_short || x.declaratoria, estesa: x.declaratoria, um: x.um, prezzo: x.prezzo, cerca: p.q,
+      codice: x.codice, descrizione: x.desc_short || x.declaratoria, estesa: x.declaratoria, um: x.um, prezzo: x.prezzo, nonPubblicato: x.senzaPrezzo, cerca: p.q,
       aggiungi: scrive ? `lvPzDaPrezzario(${i})` : undefined,
       trascina: `pzr:${i}`, aperte: p.estese,
     })

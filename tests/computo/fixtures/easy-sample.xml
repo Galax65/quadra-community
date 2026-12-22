@@ -35,7 +35,7 @@
         </EASY:Articolo>
         <EASY:Articolo cam="0" codice="CAL25_01.A01.999.000">
             <EASY:livello1><![CDATA[VOCE SENZA PREZZO]]></EASY:livello1>
-            <EASY:livello4><![CDATA[Riga di sezione/titolo senza prezzo da scartare]]></EASY:livello4>
+            <EASY:livello4><![CDATA[Voce senza prezzo pubblicato]]></EASY:livello4>
             <EASY:um><![CDATA[m²]]></EASY:um>
             <EASY:prezzo>0</EASY:prezzo>
         </EASY:Articolo>

@@ -11,6 +11,7 @@
  */
 import { composeDesc, isSelfContained } from '../descriptions'
 import type { ParseResult, PriceRow } from '../types'
+import { VociSenzaPrezzo } from './senza-prezzo'
 
 const clean = (s: unknown): string => String(s ?? '').replace(/\s+/g, ' ').trim()
 
@@ -40,12 +41,15 @@ export function parseCratere(grid: unknown[][], fallback: { regione?: string; an
   const at = (r: unknown[], i: number) => (i >= 0 ? clean(r[i]) : '')
 
   const rows: PriceRow[] = []
+  const senza = new VociSenzaPrezzo(grid.slice(1).map((r) => at(r, ci.cod)))
   for (let k = 1; k < grid.length; k++) {
     const r = grid[k]
     const codice = at(r, ci.cod)
     if (!codice) continue
     const prezzo = parseNum(r[ci.prezzo])
-    if (!(prezzo > 0)) continue
+    if (prezzo < 0) { senza.scartate++; continue }
+    const segno = senza.segno(codice, at(r, ci.um), prezzo)
+    if (!segno) continue
 
     const parte = at(r, ci.parte), cap = at(r, ci.cap), sez = at(r, ci.sez)
     const completa = at(r, ci.desc)
@@ -57,7 +61,7 @@ export function parseCratere(grid: unknown[][], fallback: { regione?: string; an
       declaratoria: completa || desc_short,
       desc_short,
       um: at(r, ci.um),
-      prezzo,
+      prezzo, ...segno,
       importo_netto: 0,
       ru: parseNum(r[ci.ru]),
       liv1: parte, liv2: cap, liv3: sez, liv4: '',
@@ -66,5 +70,5 @@ export function parseCratere(grid: unknown[][], fallback: { regione?: string; an
       regione, anno,
     })
   }
-  return { rows, regione, anno }
+  return { rows, regione, anno, scartate: senza.scartate }
 }

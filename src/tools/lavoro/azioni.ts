@@ -23,6 +23,7 @@ export function azioniTappa(L: Lavoro, id: string): AzioneTappa[] {
     const p = id.slice(7)
     return [
       t('apri', 'Apri'),
+      ...(p.startsWith('qe:') ? [t('stampa', '⎙ Stampa il quadro economico…')] : []),
       ...(p === 'registro-atti' ? [t('stampa', '⎙ Stampa il registro degli atti…')] : []),
       ...(p === 'giornale' ? [t('stampa', '⎙ Stampa il giornale…')] : p === 'riserve' ? [t('stampa', '⎙ Stampa il prospetto delle riserve…')] : p === 'scadenze' ? [t('stampa', '⎙ Stampa lo scadenziario…')] : []),
     ]

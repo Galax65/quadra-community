@@ -259,6 +259,18 @@ async function esegui(win) {
       return { ok: pagine>50 && t<60000, dettaglio: pagine+' pagine in '+t+' ms ('+nota+')' }`)
   }
 
+  // il quadro economico dalla barra laterale, sotto COMPUTO: la voce si accende e dice il totale
+  await passo('quadro economico dalla barra laterale', `
+    const voce=()=>[...document.querySelectorAll('.lv-sez[data-sez="computo"] .lv-nodo')].find(n=>/Quadro economico/.test(n.textContent||''));
+    if(!voce()) return { ok:false, dettaglio:'la voce non c\\'è' };
+    window.__e2ePrima=W.lvStato().corrente; voce().click(); await w(600);
+    const titolo=(D.querySelector('.ehb-testata')||{}).textContent||'';
+    const nota=(voce().querySelector('.rev-nota')||{}).textContent||'';
+    const accesa=voce().classList.contains('is-attivo');
+    return { ok: /Quadro economico — rev/.test(titolo) && accesa && nota.startsWith('€') && titolo.includes(nota), dettaglio: nota+(accesa?'':', NON accesa') }`)
+  await foto('qe')
+  await js('W.lvApri(window.__e2ePrima); await w(400);') // i passi dopo ripartono dal computo
+
   // il cronoprogramma dal computo: le fasi dalle categorie, le durate dalla manodopera, il Gantt, la stampa
   await passo('cronoprogramma e riepilogo PSC: fasi dal computo, durate, Gantt, sezioni 12 e 13, stampe', `
     const prima=W.lvStato().corrente;
@@ -672,6 +684,23 @@ async function esegui(win) {
     }
     riporta({ passo: 'emissione: i file sul disco, coi nomi giusti, su carta intestata', ok: !!em && nomiOk && !mancano.length && pdf.length > 0 && docx.length > 0 && pieni && carta === 'su carta intestata',
       dettaglio: `${pdf.length} PDF, ${docx.length} Word ${carta}, in ${dir ? path.relative(cartella, dir) : 'nessuna cartella'}${mancano.length ? `, mancano ${mancano.join(', ')}` : ''}${nomiOk ? '' : `, nomi: ${su.slice(0, 3).join(' | ')}`}${pieni ? '' : ', file vuoti'}` })
+  }
+
+  // il nome della cartella dei documenti: si cambia dalla pagina della fase, e vuoto torna quello di partenza
+  await passo('emissione: la cartella dei documenti cambia nome, e torna', `
+    W.lvDocumenti('fase:pfte'); await w(1000);
+    const fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcUscitaNome); if(!fd) return { ok:false, dettaglio:'Documenti non si apre' };
+    const DW=fd.contentWindow, DD=fd.contentDocument;
+    const dove=()=>[...DD.querySelectorAll('code')].map(c=>c.textContent).find(t=>/^(\\/|[A-Z]:)/.test(t))||'';
+    const cambia=async(nome)=>{ B(/^Cambia nome…/,DD).click(); await w(400); const m=DD.querySelector('.ehb-modal, [role=dialog]'); m.querySelector('[name=nome]').value=nome; [...m.querySelectorAll('button')].find(b=>/^Cambia nome$/.test(b.textContent.trim())).click(); await w(700); return dove() };
+    const prima=dove(), dopo=await cambia('Consegne e2e'), pagina=DD.body.innerText.includes('«Consegne e2e»');
+    const sbagliato=await cambia('a/b'); const avviso=(DD.getElementById('dc-toast')||{}).textContent||'';
+    window.__e2eTorna=async()=>{ const x=await cambia(''); DW.dcVaiALavoro(); await w(400); return x===prima };
+    return { ok: / - Documenti$/.test(prima) && /Consegne e2e$/.test(dopo) && pagina && sbagliato===dopo && /non possono esserci/.test(avviso), dettaglio: prima.split(/[\\\\/]/).pop()+' → '+dopo.split(/[\\\\/]/).pop() }`)
+  if (CON_DOCUMENTI) {
+    await foto('cartella')
+    const torna = await win.webContents.executeJavaScript('window.__e2eTorna ? window.__e2eTorna() : false')
+    riporta({ passo: 'emissione: col nome vuoto torna la cartella di partenza', ok: torna })
   }
 
   // LA DOCUMENTAZIONE FOTOGRAFICA: sei foto trascinate nella pagina (una coricata con l'EXIF che la

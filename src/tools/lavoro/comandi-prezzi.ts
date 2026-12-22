@@ -4,7 +4,7 @@
  */
 import { leggiNumeroTesto } from '../../shared/campo-numero'
 import { aggiungiALibreria, leggiLibreria, scriviLibreria, testoLibreria } from '../../shared/compositore/libreria-personale'
-import { aggiornaAlListino, aggiungiArticolo, aggiungiVoce, analisiDi, confrontaListino, contratto, modificaVoce, nuovaAnalisi, rendiNuovoPrezzo, sigla, variaPrezzi } from '../../shared/lavoro'
+import { type RigaRiferimento, type ScaffaleControlli, prezzariDiRiferimento, segnaVerificato, aggiornaAlListino, aggiungiArticolo, aggiungiVoce, analisiDi, confrontaListino, contratto, modificaVoce, nuovaAnalisi, rendiNuovoPrezzo, sigla, variaPrezzi } from '../../shared/lavoro'
 import { caricaPrezzario } from '../../shared/prezzari/carica'
 import { openModal } from '../../shared/ui/components/modal'
 import { aggiornaPrezzari, lvPzApri } from './comandi-pannello'
@@ -13,7 +13,7 @@ import { articoloDi } from './comandi-voci'
 import { campo, finestra, scelta, spunta } from './finestre'
 import { apri, revAperta, revDaPagina } from './main'
 import { fmt } from './schermata'
-import { L, aggiorna, apriMisure, corrente, esc, pz, render, rev, toast } from './stato'
+import { L, aggiorna, apriMisure, corrente, esc, oggi, pz, render, rev, toast } from './stato'
 
 /* ── I prezzi dell'elenco: variazione, prezzario, nuovi prezzi, confronto ─ */
 
@@ -97,21 +97,53 @@ export function lvRendiNP(voceId: string): void {
   aggiorna((l) => { const x = rendiNuovoPrezzo(l, r.id, v.articolo); codice = x.codice; return x.lavoro })
   if (codice) toast(`Ora è il nuovo prezzo ${codice}`)
 }
+/* ── Gli articoli contro il prezzario (pagina «Controlli») ─────────────── */
+
+/** Le voci dei prezzari di riferimento già lette (null: non si legge); si rileggono se cambia lo scaffale. */
+const _lette = new Map<string, readonly RigaRiferimento[] | null>()
+let _leggo = false, _scaffaleLetto = false
+export const dimenticaScaffale = (): void => { _lette.clear(); _scaffaleLetto = false }
+/** Lo scaffale per i controlli, o 'carica' mentre legge i prezzari del lavoro: finito, ridisegna la pagina. */
+export function scaffaleControlli(): ScaffaleControlli | 'carica' {
+  const disponibili = pz.prezzari.map((p) => ({ id: p.id, nome: p.nome, ...(p.regione ? { regione: p.regione } : {}), ...(p.anno ? { anno: p.anno } : {}) }))
+  const daLeggere = prezzariDiRiferimento(L, disponibili).trovati.filter((p) => !_lette.has(p.id))
+  if ((_scaffaleLetto || pz.prezzari.length) && !daLeggere.length) return { disponibili, righe: (id) => _lette.get(id) ?? null }
+  if (!_leggo) {
+    _leggo = true
+    void (async () => {
+      if (!pz.prezzari.length) await aggiornaPrezzari()
+      _scaffaleLetto = true
+      for (const p of daLeggere) { try { _lette.set(p.id, await caricaPrezzario(p.id)) } catch { _lette.set(p.id, null) } }
+      _leggo = false
+      if (corrente === '§controlli') render()
+    })()
+  }
+  return 'carica'
+}
+/** «Verificato…»: l'articolo non torna col prezzario, ma chi computa sa perché, e lo scrive. */
+export async function lvVerificato(revId: string, artId: string): Promise<void> {
+  const a = L.revisioni.find((x) => x.id === revId)?.articoli.find((x) => x.id === artId); if (!a) return
+  const v = await finestra(`${a.codice} — verificato`, `<p>${esc(a.descrizione)}</p>
+    <p class="lv-nota">L'avviso non torna finché il codice e il prezzo restano questi. La nota resta nell'articolo.</p>
+    ${campo('nota', 'Nota', a.verificato?.nota ?? '', 'placeholder="es. prezzo dal listino dell\'impianto, 12/01/2026"')}`, 'Verificato')
+  if (!v) return
+  aggiorna((l) => segnaVerificato(l, revId, artId, v.nota, oggi()), `${a.codice}: verificato`)
+}
 /** Un codice in tutti i prezzari del programma: prezzo per prezzario. */
 export async function lvConfrontaCodice(codice: string): Promise<void> {
   if (!codice) return
   toast(`Cerco ${codice} in ${pz.prezzari.length} prezzari…`)
-  const trovati: { nome: string; prezzo: number; um: string }[] = []
+  const trovati: { nome: string; prezzo: number | null; um: string }[] = []
   for (const p of pz.prezzari) {
     try {
       const righe = await caricaPrezzario(p.id)
       const x = righe.find((y) => (y.codice || '').trim() === codice.trim())
-      if (x) trovati.push({ nome: p.nome, prezzo: x.prezzo, um: x.um })
+      if (x) trovati.push({ nome: p.nome, prezzo: x.senzaPrezzo ? null : x.prezzo, um: x.um })
     } catch { /* un prezzario illeggibile non ferma il confronto */ }
   }
   const body = document.createElement('div'); body.className = 'lv-form'
   body.innerHTML = trovati.length
-    ? `<table class="lv-cfr"><thead><tr><th>Prezzario</th><th>U.M.</th><th>Prezzo</th></tr></thead><tbody>${trovati.map((t) => `<tr><td>${esc(t.nome)}</td><td>${esc(t.um)}</td><td>€ ${fmt(t.prezzo)}</td></tr>`).join('')}</tbody></table>`
+    ? `<table class="lv-cfr"><thead><tr><th>Prezzario</th><th>U.M.</th><th>Prezzo</th></tr></thead><tbody>${trovati.map((t) => `<tr><td>${esc(t.nome)}</td><td>${esc(t.um)}</td><td>${t.prezzo == null ? 'prezzo non pubblicato' : `€ ${fmt(t.prezzo)}`}</td></tr>`).join('')}</tbody></table>`
     : `<p class="lv-nota">${esc(codice)} non c'è negli altri prezzari del programma.</p>`
   await openModal({ title: `Confronto: ${codice}`, body, actions: [{ label: 'Chiudi', variant: 'accent', value: true }] })
 }

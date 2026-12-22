@@ -104,6 +104,11 @@ function readHead(path: string, n = 4096): string {
 }
 
 /** Slug stabile per il nome file di output (es. "Toscana/...Firenze..." → "firenze-2026"). */
+/** Il riepilogo di quello che non ha un prezzo: voci senza prezzo pubblicato e righe scartate. */
+const fuori = (r: ParseResult): string => {
+  const senza = r.rows.filter((x) => x.senzaPrezzo).length
+  return `${senza ? ` (${senza} senza prezzo)` : ''}${r.scartate ? ` · ${r.scartate} righe scartate` : ''}`
+}
 function slug(s: string): string {
   return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
@@ -198,7 +203,7 @@ function main(): void {
     writeFileSync(outPath, gz)
     const gzMb = (gz.length / 1048576).toFixed(1)
     const rawMb = (Buffer.byteLength(json) / 1048576).toFixed(1)
-    console.log(`  ✓  ${rel}  [${family}] → ${base}.json.gz  ${res.rows.length} voci · packed ${rawMb} MB → gzip ${gzMb} MB · ${Date.now() - t0}ms`)
+    console.log(`  ✓  ${rel}  [${family}] → ${base}.json.gz  ${res.rows.length} voci${fuori(res)} · packed ${rawMb} MB → gzip ${gzMb} MB · ${Date.now() - t0}ms`)
     ok++
   }
 
@@ -208,7 +213,7 @@ function main(): void {
     const anno = vdaFiles.map(f => relative(SRC, f).match(/20\d{2}/)?.[0]).find(Boolean) ?? '2026'
     const rows = vdaFiles.flatMap(f => {
       const res = parseVda(readXlsxAllSheets(f), { regione: "Valle d'Aosta", anno })
-      console.log(`     ↳ ${relative(SRC, f)}  ${res.rows.length} voci`)
+      console.log(`     ↳ ${relative(SRC, f)}  ${res.rows.length} voci${fuori(res)}`)
       return res.rows
     })
     const base = slug(`valle-d-aosta-${anno}`)

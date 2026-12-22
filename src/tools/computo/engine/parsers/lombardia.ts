@@ -21,6 +21,7 @@ import { REGIONS } from '../regions'
 import { firstLinePreview } from '../codes'
 import { makeParser, num, toArray } from '../xml'
 import type { ParseResult, PriceRow, RisorsaComponente } from '../types'
+import { VociSenzaPrezzo } from './senza-prezzo'
 import type { AnalisiRigaTipo } from '../../../../shared/compositore/analisi-prezzi'
 
 const parser = makeParser({ parseTagValue: false })
@@ -104,13 +105,16 @@ export function parseLombardia(xml: string, fallback: { regione?: string; anno?:
   let anno: string | null = fallback.anno ?? null
 
   const rows: PriceRow[] = []
+  const senza = new VociSenzaPrezzo(voci.map((v) => String(v.dettaglio_voce?.['@_codice_voce'] ?? '').trim()))
   for (const v of voci) {
     const d = v.dettaglio_voce
     if (!d) continue
     const codice = String(d['@_codice_voce'] ?? '').trim()
     if (!codice) continue
     const prezzo = num(d['@_prezzo_voce'])
-    if (prezzo === 0) continue   // scarta voci senza prezzo
+    const um = String(d['@_unita_misura_voce'] ?? '').replace(/^[0-9\s]+/, '').trim() // "1 cad" → "cad"
+    const segno = senza.segno(codice, um, prezzo)
+    if (!segno) continue
 
     if (!regione) {
       const pfx = codice.substring(0, 3).toUpperCase()
@@ -142,8 +146,8 @@ export function parseLombardia(xml: string, fallback: { regione?: string; anno?:
       codice,
       declaratoria: declDett || declVoce,                          // estesa
       desc_short: sintetica(declVoce, declDett) || codice,          // sintetica
-      um: String(d['@_unita_misura_voce'] ?? '').replace(/^[0-9\s]+/, '').trim(), // "1 cad" → "cad"
-      prezzo,
+      um,
+      prezzo, ...segno,
       importo_netto: num(d['@_importo_senza_sgui_voce']),
       ru: num(d['@_rapporto_RU_voce']),                            // rapporto manodopera
       liv1, liv2, liv3, liv4,
@@ -162,5 +166,5 @@ export function parseLombardia(xml: string, fallback: { regione?: string; anno?:
 
   // riempi regione/anno sulle righe se rilevati dopo le prime
   if (regione || anno) for (const r of rows) { r.regione = regione ?? ''; r.anno = anno ?? '' }
-  return { rows, regione, anno }
+  return { rows, regione, anno, scartate: senza.scartate }
 }

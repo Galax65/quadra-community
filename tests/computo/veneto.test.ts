@@ -13,11 +13,13 @@ describe('parseVeneto — famiglia Veneto (golden su dati reali)', () => {
     expect(res.anno).toBe('2025')
   })
 
-  it('una voce per <prezzo> con prezzo>0, scarta le varianti a prezzo 0', () => {
+  it('una voce per <prezzo>; quella a prezzo 0 resta, segnata senza prezzo', () => {
     expect(res.rows.map(r => r.codice)).toEqual([
       'VEN25-01.02.01.00',
       'VEN25-01.02.02.00',
+      'VEN25-01.02.02.01',
     ])
+    expect(res.rows.map(r => !!r.senzaPrezzo)).toEqual([false, false, true])
   })
 
   it('estrae sintetica, estesa, manodopera, um, gerarchia', () => {

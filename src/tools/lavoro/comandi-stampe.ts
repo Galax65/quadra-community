@@ -9,7 +9,7 @@ import { marcaBozza, renderDocPage } from '../../shared/doc/doc'
 import { esportaEditabile, fondiAtti } from '../../shared/doc/fascicolo'
 import { applicaStileStampa } from '../../shared/doc/stile-stampa'
 import { fascicoloAnalisiHTML } from '../computo/engine/analisi-prezzi-report'
-import { type Avanzamento, type Revisione, analisiDaStampare, datiContabilita, diSicurezza, quantitaVoce, registraConsegna, sigla, strutturaDi, contabilitaXpwe, qeRevisione } from '../../shared/lavoro'
+import { misurePerStampa, type Avanzamento, type Revisione, analisiDaStampare, datiContabilita, diSicurezza, quantitaVoce, registraConsegna, sigla, strutturaDi, contabilitaXpwe, qeRevisione } from '../../shared/lavoro'
 import { ordinaVoci } from '../../shared/ordine-computo'
 import { type OpzioniComputoPdf, computoPdf } from '../../shared/stampa/computo-pdf'
 import { elencoPrezziPdf, incidenzaManodoperaPdf, incidenzaSicurezzaPdf, listaLavorazioniPdf, quadroComparativoOffertePdf, quadroEconomicoPdf, stimaLavoriPdf, verbaleNuoviPrezziPdf } from '../../shared/stampa/progetto-pdf'
@@ -70,7 +70,7 @@ export function vociPerStampa(r: Revisione): VoceComputo[] {
     const a = art.get(v.articolo)!
     return {
       codice: a.codice, desc_short: a.descrizione, declaratoria: a.estesa || a.descrizione, um: a.um, prezzo: a.prezzo ?? 0,
-      qty: quantitaVoce(v), ...(v.misure.length ? { misurazioni: v.misure } : {}),
+      qty: quantitaVoce(v), ...(v.misure.length ? { misurazioni: misurePerStampa(r, v.misure) } : {}),
       ...(v.categoria ? { categoria: v.categoria } : {}), ...(v.wbs ? { wbs: v.wbs } : {}),
       ...(diSicurezza(v, a) ? { sicurezza: true } : {}), ...(v.corpo ? { corpo: true } : {}), ...(a.origine === 'np' || a.origine === 'analisi' ? { np: a.origine === 'np' } : {}),
       ...(a.origine === 'analisi' ? { analisiPrezzi: true } : {}), ...(a.codiceOrig ? { codiceOrig: a.codiceOrig } : {}),

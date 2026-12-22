@@ -19,6 +19,7 @@
 import { REGIONS } from '../regions'
 import { makeParser, num, toArray } from '../xml'
 import type { ParseResult, PriceRow } from '../types'
+import { VociSenzaPrezzo } from './senza-prezzo'
 
 const parser = makeParser({ parseTagValue: false })
 
@@ -48,6 +49,7 @@ export function parseVeneto(xml: string, fallback: { regione?: string; anno?: st
   let regione: string | null = fallback.regione ?? null
 
   const rows: PriceRow[] = []
+  const senza = new VociSenzaPrezzo([]) // qui ogni <prezzo> è una foglia
   for (const s of toArray<VSettore>(prez.settore)) {
     const liv1 = String(s['@_desc'] ?? '').trim()
     // regione dal prefisso di 3 lettere del codice settore (VEN → Veneto)
@@ -62,9 +64,11 @@ export function parseVeneto(xml: string, fallback: { regione?: string; anno?: st
         const estesa = String(para.estesa ?? '').trim()
         for (const p of toArray<VPrezzo>(para.prezzi?.prezzo)) {
           const prezzo = num(p['@_val'])
-          if (prezzo === 0) continue
           const codice = String(p['@_cod'] ?? '').trim()
           if (!codice) continue
+          const um = String(p['@_umi'] ?? '').trim()
+          const segno = senza.segno(codice, um, prezzo)
+          if (!segno) continue
           // sintetica: preferisci il testo specifico della variante, poi il sint del paragrafo
           const variante = String(p['#text'] ?? '').trim()
           const descShort = variante || sint
@@ -72,8 +76,8 @@ export function parseVeneto(xml: string, fallback: { regione?: string; anno?: st
             codice,
             declaratoria: estesa || sint || variante,
             desc_short: descShort || codice,
-            um: String(p['@_umi'] ?? '').trim(),
-            prezzo,
+            um,
+            prezzo, ...segno,
             importo_netto: 0,
             ru: num(p['@_man']),            // incidenza manodopera %
             liv1, liv2, liv3: '', liv4: '',
@@ -96,5 +100,5 @@ export function parseVeneto(xml: string, fallback: { regione?: string; anno?: st
     const m = rows.find(r => r.codice.match(/20\d{2}/))?.codice.match(/20\d{2}/)
     if (m) anno = m[0]
   }
-  return { rows, regione, anno }
+  return { rows, regione, anno, scartate: senza.scartate }
 }

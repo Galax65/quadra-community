@@ -23,6 +23,7 @@ import type { Appalto, Partita, Perizia, Sal, RigaSal, ListaEconomia, Verbale, R
 import {
   contratto, datiContabilita, attiDi, verbaliDi, tempiLavoro, importiContratto, importiRevisione, diSicurezza, prezzoVoce, quantitaVoce, ribassoArticolo, sigla, qeRevisione, contestoQE,
   type Articolo, type Lavoro, type Revisione, type Voce,
+  misurePerStampa,
 } from '../../shared/lavoro'
 import { sommaMisurazioni } from '../../shared/compositore/misurazioni'
 import { importoQta } from '../../shared/importo'
@@ -67,7 +68,7 @@ function partitaDi(r: Revisione, c: Revisione, v: Voce, a: Articolo, introdottaS
     ...(!offerte && !sic && rib === 0 && (c.contratto?.ribassoPct ?? 0) > 0 ? { nonRibassata: true } : {}),
     ...(v.corpo
       ? { importoContrattuale: r2(qty * prezzo), ...(v.sottoComputo?.length ? { sottoComputo: v.sottoComputo.map((x) => ({ ...x })) } : {}) }
-      : { prezzoUnitario: prezzo, prezzoContratto: prezzo, qtyProgetto: qty, ...(v.misure.length ? { misurazioniProgetto: v.misure } : {}) }),
+      : { prezzoUnitario: prezzo, prezzoContratto: prezzo, qtyProgetto: qty, ...(v.misure.length ? { misurazioniProgetto: misurePerStampa(r, v.misure) } : {}) }),
     ...(offerte && a.prezzo != null ? { prezzoBase: a.prezzo } : {}),
     ...(introdottaSal && introdottaSal > 1 ? { introdottaSal } : {}),
   }
@@ -125,7 +126,7 @@ export function contabilitaMotore(l: Lavoro): ContabilitaMotore | null {
       voci: [
         ...p.voci.map((v) => (v.corpo
           ? { partitaId: v.id, importo: r2(quantitaVoce(v) * prezzoVoce(p, v, art.get(v.articolo)!)) }
-          : { partitaId: v.id, qty: quantitaVoce(v), ...(v.misure.length ? { misurazioni: v.misure } : {}) })),
+          : { partitaId: v.id, qty: quantitaVoce(v), ...(v.misure.length ? { misurazioni: misurePerStampa(p, v.misure) } : {}) })),
         // le voci che la perizia toglie: quantità zero
         ...[...vigenti].filter((id) => !qui.has(id)).map((id) => ({ partitaId: id, qty: 0 })),
       ],

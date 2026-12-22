@@ -6,7 +6,7 @@
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { type PacchettoProposte, contaPacchetto, leggiPacchetto } from '../../src/shared/lavoro/proposte'
+import { type PacchettoProposte, contaPacchetto, leggiPacchetto, tagliDi } from '../../src/shared/lavoro/proposte'
 import { type Destinazione, type LavoroAperto, cartellaProposte, ritiraProposte, scriviProposte } from './scambio'
 import { togliAllegatiDi } from './allegati'
 import type { ConfigMcp } from './tipi'
@@ -45,7 +45,12 @@ export function daSostituire(a: Record<string, unknown>, cfg: ConfigMcp, ap: Lav
 }
 
 /** Manda il pacchetto; restituisce che ne è stato di quello sostituito, da dire nella risposta. */
-export function invia(cfg: ConfigMcp, ap: LavoroAperto, p: PacchettoProposte, sostituisce: string | null = null): { sostituita?: string; avvisoSostituzione?: string } {
+export function invia(cfg: ConfigMcp, ap: LavoroAperto, p: PacchettoProposte, sostituisce: string | null = null): Risposta {
+  const t = tagliDi(p), testiAccorciati = t.length ? { testiAccorciati: t } : {}
+  return { ...manda(cfg, ap, p, sostituisce), ...testiAccorciati }
+}
+type Risposta = { sostituita?: string; avvisoSostituzione?: string; testiAccorciati?: string[] }
+function manda(cfg: ConfigMcp, ap: LavoroAperto, p: PacchettoProposte, sostituisce: string | null): Risposta {
   if (!cfg.dati) throw new Error('Quadra non è collegato (manca QUADRA_DATI)')
   const dest = { posto: ap.posto, percorso: ap.percorso }
   p.quante = contaPacchetto(p)

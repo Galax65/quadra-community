@@ -162,6 +162,9 @@ function rigaVoce(r: Revisione, v: Voce, a: Articolo, vista: Vista, n: number, c
     : { tipo: 'numero', testo: a.prezzo ? fmt(prezzoVoce(r, v, a)) : '—' }
   const meta: string[] = []
   if (sic) meta.push(`<span class="lv-chip is-sic" title="Oneri della sicurezza: non soggetti a ribasso${v.sicurezza != null && v.sicurezza !== !!a.sicurezza ? ' (scelto per questa voce)' : ''}">sicurezza</span>`)
+  if (a.prezzo == null && a.origine === 'prezzario') meta.push(scrive && r.tipo !== 'perizia'
+    ? `<button class="lv-chip is-oltre" onclick="lvSenzaPrezzo(${q(r.id)},${q(a.id)})" title="Il prezzario non ne pubblica il prezzo: scrivine uno con la sua fonte, fanne un'analisi, o scegli un'altra voce">prezzo non pubblicato</button>`
+    : '<span class="lv-chip is-oltre">prezzo non pubblicato</span>')
   if (v.corpo) meta.push('<span class="lv-chip" title="Lavoro a corpo">a corpo</span>')
   // categoria e WBS non stanno sulla riga della voce: le dice l'intestazione del
   // gruppo, nelle viste per categoria e per WBS; nell'ordine manuale la riga resta libera

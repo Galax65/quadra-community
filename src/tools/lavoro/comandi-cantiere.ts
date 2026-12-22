@@ -13,6 +13,7 @@ import { giornaleHTML, listaEconomiaHTML, scadenze, scadenziarioHTML } from '../
 import { prospettoRiserveHTML } from './cantiere'
 import { lvRegistroAttiStampa } from './comandi-contabilita'
 import { lvApStampa } from './comandi-elenco-analisi'
+import { lvStampaRev } from './comandi-offerte'
 
 import { contabilitaMotore } from './motore-contabilita'
 import { L, aggiorna, oggi, render, toast } from './stato'
@@ -90,6 +91,7 @@ export function motoreOAvviso(): ReturnType<typeof contabilitaMotore> {
 }
 export async function stampaPagina(p: string): Promise<void> {
   if (p.startsWith('analisi:')) { lvApStampa(p.slice(8)); return }
+  if (p.startsWith('qe:')) { await lvStampaRev(p.slice(3), 'quadro-economico'); return }
   const m = motoreOAvviso(); if (!m) return
   if (p === 'giornale') stampaHtml('Giornale dei lavori', giornaleHTML(m.appalto, m.giornale, m.sals, m.verbali, m.riserve))
   else if (p === 'riserve') stampaHtml('Prospetto delle riserve', prospettoRiserveHTML(m, oggiISO(), oggi()))

@@ -4,13 +4,13 @@
  */
 import { leggiNumeroTesto } from '../../shared/campo-numero'
 import { leggiCampo } from '../../shared/compositore/misure-edit'
-import { type AppuntiVoci, type Articolo, type Lavoro, cambiaArticoloVoci, copiaVoci, aggiungiRigaAnalisi, aggiungiVoce, contratto, modificaArticolo, modificaRigaAvanzamento, modificaVoce, registraPrezzario, rigaDi, sigla, spostaVoce, tipoDaVoce, voceDaArticolo } from '../../shared/lavoro'
+import { segnaVerificato, type AppuntiVoci, type Articolo, type Lavoro, cambiaArticoloVoci, copiaVoci, aggiungiRigaAnalisi, aggiungiVoce, contratto, modificaArticolo, modificaRigaAvanzamento, modificaVoce, registraPrezzario, rigaDi, sigla, spostaVoce, tipoDaVoce, voceDaArticolo } from '../../shared/lavoro'
 import { aggiornaRighePrezzario, fileArchivio, ricordaUltimo, salvaPrezzario, togliPrezzario, ultimoPrezzario } from '../../shared/prezzari/archivio'
 import { sendToHub } from '../../shared/bus'
 import { caricaPrezzario, cercaNelPrezzario, dimenticaPrezzario, prezzariDisponibili } from '../../shared/prezzari/carica'
 import { articoloDaRiga } from '../../shared/prezzari/cerca-codici'
 import { ordinaTrovate } from '../../shared/prezzari/cerca-simile'
-import { type LibXlsx, leggiPrezzarioFile } from '../../shared/prezzari/leggi-file'
+import { type LibXlsx, leggiPrezzarioFile, riepilogoLettura } from '../../shared/prezzari/leggi-file'
 import { parseProgettoQuadra } from '../../shared/progetto-quadra'
 import { openModal } from '../../shared/ui/components/modal'
 import { loadXLSX } from '../../shared/vendor'
@@ -18,14 +18,15 @@ import { type PriceRow } from '../computo/engine/types'
 import { assegnaArticoloBim, bimSenzaScelta, inAssegnazioneBim } from './comandi-bim'
 import { assegnaArticoloPdf, inAssegnazionePdf, pdfSenzaScelta } from './comandi-tavole'
 import { copiaAppunti, incollaAppunti, selezionate } from './comandi-selezione'
-import { finestraVoce, misuraNelSalLibero } from './comandi-voci'
-import { lvPrezziDaPrezzario } from './comandi-prezzi'
+import { finestraVoce, lvCambiaArticolo, misuraNelSalLibero } from './comandi-voci'
+import { lvElAnalisi } from './comandi-elenco-analisi'
+import { dimenticaScaffale, lvPrezziDaPrezzario } from './comandi-prezzi'
 import { campo, finestra, scelta } from './finestre'
 import { apAperta, revAperta } from './main'
 import { BLOCCO, nuovoStatoPrezzario } from './prezzario-pagina'
 import { type SchedaPrezzi, chiaveEstesa, filtraPrezzario } from './prezzi'
 import { fmt } from './schermata'
-import { $, L, aggiorna, apriMisure, av, corrente, esc, impostaCorrente, impostaFuocoDopo, pubblica, pz, render, rev, revDiAv, toast, vista } from './stato'
+import { $, L, aggiorna, apriMisure, av, corrente, esc, oggi, impostaCorrente, impostaFuocoDopo, pubblica, pz, render, rev, revDiAv, toast, vista } from './stato'
 
 /* ── Il pannello prezzi ───────────────────────────────────────────────── */
 
@@ -143,12 +144,12 @@ export function prendi(a: Omit<Articolo, 'id'>, prezzario?: { id: string; nome: 
   }
   const r = rev()
   if (!r) { toast('Apri prima una revisione (o creane una dalla sidebar)'); return }
-  let voceId = ''
+  let voceId = '', art = ''
   const ok = aggiorna((l) => {
     let x = prezzario ? registraPrezzario(l, prezzario) : l
     // in perizia un articolo che il contratto non ha è un nuovo prezzo
     const v = voceDaArticolo(x, r.id, r.tipo === 'perizia' ? { ...a, origine: 'np', codiceOrig: a.codiceOrig || a.codice } : a)
-    voceId = v.id
+    voceId = v.id; art = v.articolo
     // la voce nasce con una riga di misura vuota, aperta: si misura subito
     x = modificaVoce(v.lavoro, r.id, v.id, { misure: [{ descrizione: '', quantita: 0 }] })
     return primaDi === undefined ? x : spostaVoce(x, r.id, v.id, primaDi)
@@ -157,7 +158,34 @@ export function prendi(a: Omit<Articolo, 'id'>, prezzario?: { id: string; nome: 
     apriMisure(voceId); impostaFuocoDopo(`mis|${voceId}|0:descrizione`); render()
     toast(`${a.codice || 'Voce'} ${r.tipo === 'perizia' ? 'nella perizia' : 'nel computo'}: scrivi le misure`)
     requestAnimationFrame(() => document.querySelector(`[data-voce="${CSS.escape(voceId)}"]`)?.scrollIntoView({ block: 'center' }))
+    if (a.prezzo == null && a.origine === 'prezzario') void lvSenzaPrezzo(r.id, art)
   }
+}
+/**
+ * Una voce di cui il prezzario non pubblica il prezzo: resta senza prezzo, e si propone di
+ * scriverne uno con la sua fonte, di farne un'analisi, o di scegliere un'altra voce.
+ */
+export async function lvSenzaPrezzo(revId: string, artId: string): Promise<void> {
+  const r = L.revisioni.find((x) => x.id === revId), a = r?.articoli.find((x) => x.id === artId)
+  if (!r || !a || r.stato !== 'aperta') return
+  const body = document.createElement('div'); body.className = 'lv-form'
+  body.innerHTML = `<p>${esc(a.codice)} — ${esc(a.descrizione)}</p>
+    <p class="lv-nota">Il prezzario ha questa voce ma non ne pubblica il prezzo: nel computo resta senza prezzo, e non conta nel totale. Scrivi un prezzo dicendo da dove viene, fanne un'analisi, o scegli un'altra voce. Si può fare anche dopo, da «prezzo non pubblicato» sulla voce.</p>
+    <div class="lv-righe">${campo('prezzo', `Prezzo €${a.um ? ` al ${a.um}` : ''}`, '', 'inputmode="decimal" style="width:130px"')}${campo('fonte', 'Fonte del prezzo', '', 'placeholder="listino della discarica, preventivo del 12/01…"')}</div>`
+  const voci = r.voci.filter((v) => v.articolo === artId).map((v) => v.id)
+  const esito = await openModal({ title: 'Prezzo non pubblicato', body, actions: [
+    { label: 'Dopo', variant: 'ghost', value: false }, ...(r.tipo === 'computo' && voci.length ? [{ label: 'Un\'altra voce…', variant: 'ghost' as const, value: 'altra' }] : []),
+    { label: 'Fai un\'analisi', variant: 'ghost', value: 'analisi' }, { label: 'Scrivi il prezzo', variant: 'accent', value: 'prezzo' }] })
+  if (esito === 'analisi') { lvElAnalisi(revId, artId); return }
+  if (esito === 'altra') { lvCambiaArticolo(voci); return }
+  if (esito !== 'prezzo') return
+  const val = (n: string): string => body.querySelector<HTMLInputElement>(`[name="${n}"]`)?.value.trim() ?? ''
+  const prezzo = val('prezzo') ? leggiNumeroTesto(val('prezzo')) : null
+  if (prezzo == null || !Number.isFinite(prezzo) || prezzo <= 0) { toast('Scrivi un prezzo valido'); void lvSenzaPrezzo(revId, artId); return }
+  if (!val('fonte')) { toast('Scrivi anche da dove viene il prezzo'); void lvSenzaPrezzo(revId, artId); return }
+  // la fonte resta nello storico, e l'articolo è già verificato: i controlli non la richiedono di nuovo
+  const nota = `prezzo non pubblicato dal prezzario; fonte: ${val('fonte')}`
+  aggiorna((l) => segnaVerificato(modificaArticolo(l, revId, artId, { prezzo }, nota), revId, artId, nota, oggi()), `${a.codice}: € ${fmt(prezzo)}, con la fonte nello storico del prezzo`)
 }
 /** ▸ su una riga del pannello: la descrizione per intero, o di nuovo su due righe. */
 export function lvPzEstesa(b: HTMLElement): void {
@@ -304,12 +332,19 @@ export async function filePrezzario(input: HTMLInputElement): Promise<void> {
     const p = await leggiPrezzarioFile(f, async () => { await loadXLSX(); return (window as unknown as { XLSX: LibXlsx }).XLSX })
     await salvaPrezzario({ filename: f.name, format: p.formato, regione: p.regione, anno: p.anno, tipo: p.tipo, rows: p.rows, salvato: Date.now() })
     sendToHub({ type: 'app:prezzari' })
-    dimenticaPrezzario(`arc:${f.name}`)
+    dimenticaPrezzario(`arc:${f.name}`); dimenticaScaffale()
     ricordaUltimo(f.name)
     await aggiornaPrezzari()
     if (corrente?.startsWith('§prezzario')) await lvPpScegli(`arc:${f.name}`)
     else { pz.scheda = 'prezzario'; pz.aperto = true; await lvPzScegli(`arc:${f.name}`) }
-    toast(`${f.name}: ${p.rows.length.toLocaleString('it-IT')} voci (${p.regione}${p.anno ? ' ' + p.anno : ''}), nell'archivio del programma`)
+    const x = riepilogoLettura(p), n = (k: number): string => k.toLocaleString('it-IT')
+    if (!x.senzaPrezzo.length && !x.scartate) { toast(`${f.name}: ${n(x.voci)} voci (${p.regione}${p.anno ? ' ' + p.anno : ''}), nell'archivio del programma`); return }
+    const body = document.createElement('div'); body.className = 'lv-form'
+    body.innerHTML = `<p>${esc(p.regione)}${p.anno ? ' ' + esc(p.anno) : ''}, nell'archivio del programma.</p><ul>
+      <li><b>${n(x.voci)}</b> voci lette</li>
+      <li><b>${n(x.senzaPrezzo.length)}</b> senza prezzo pubblicato${x.senzaPrezzo.length ? `: si trovano nella ricerca, segnate${x.senzaPrezzo.length <= 30 ? ` (${esc(x.senzaPrezzo.join(', '))})` : ''}` : ''}</li>
+      <li><b>${n(x.scartate)}</b> righe scartate${x.scartate ? ': hanno un codice ma non il prezzo né l\'unità di misura' : ''}</li></ul>`
+    await openModal({ title: `${f.name} importato`, body, actions: [{ label: 'Va bene', variant: 'accent', value: true }] })
   } catch (e) { toast('Prezzario non leggibile: ' + ((e as Error).message || e)) }
 }
 
@@ -389,6 +424,7 @@ export function lvPpSet(i: number, campo: string, valore: string): void {
     const n = numeroPp(valore)
     if (n == null) { toast('Numero non valido'); render(); return }
     r[campo] = n
+    if (campo === 'prezzo' && n) delete r.senzaPrezzo // il prezzo ora c'è, l'ha scritto lo studio
   } else if (campo === 'codice' || campo === 'um') r[campo] = String(valore).trim()
   else if (campo === 'desc_short') {
     const v = String(valore).trim()
@@ -424,7 +460,7 @@ export async function lvPpVoce(i: number): Promise<void> {
   const scrive = !!(_pp.id && fileArchivio(_pp.id))
   if (!scrive) {
     await finestra(r.codice || 'Voce', `<p><b>${esc(r.desc_short || '')}</b></p>${r.declaratoria && r.declaratoria !== r.desc_short ? `<p class="lv-nota">${esc(r.declaratoria)}</p>` : ''}
-      <p class="lv-nota">${esc(r.um)} · € ${fmt(r.prezzo)}${r.ru ? ` · manodopera ${fmt(r.ru, 2)}%` : ''}</p>
+      <p class="lv-nota">${esc(r.um)} · ${r.senzaPrezzo ? 'prezzo non pubblicato' : `€ ${fmt(r.prezzo)}`}${r.ru ? ` · manodopera ${fmt(r.ru, 2)}%` : ''}</p>
       ${[r.disciplina, r.sistema, r.settore].filter(Boolean).length ? `<p class="lv-nota">${esc([r.disciplina, r.sistema, r.settore].filter(Boolean).join(' › '))}</p>` : ''}`, 'Chiudi')
     return
   }
@@ -432,7 +468,7 @@ export async function lvPpVoce(i: number): Promise<void> {
     <div class="lv-righe">
       ${campo('codice', 'Codice', r.codice || '', 'style="width:160px"')}
       ${campo('um', 'U.M.', r.um || '', 'style="width:70px"')}
-      ${campo('prezzo', 'Prezzo €', fmt(r.prezzo), 'inputmode="decimal" style="width:110px"')}
+      ${campo('prezzo', 'Prezzo €', r.senzaPrezzo ? '' : fmt(r.prezzo), 'inputmode="decimal" style="width:110px"')}
       ${campo('ru', 'Manodopera %', r.ru ? fmt(r.ru, 2) : '', 'inputmode="decimal" style="width:110px"')}
     </div>
     ${campo('desc_short', 'Descrizione', r.desc_short || '')}
@@ -440,6 +476,7 @@ export async function lvPpVoce(i: number): Promise<void> {
   if (!x) return
   const prezzo = numeroPp(x.prezzo), ru = numeroPp(x.ru)
   if (prezzo == null || ru == null) { toast('Numero non valido'); return }
+  if (prezzo) delete r.senzaPrezzo
   Object.assign(r, { codice: x.codice.trim(), um: x.um.trim(), prezzo, ru, desc_short: x.desc_short.trim(), declaratoria: x.declaratoria.trim() || x.desc_short.trim() })
   ppSalva(); render()
 }
@@ -448,16 +485,14 @@ export function lvPpPrendi(i: number): void {
   const x = _pp.righe[i]; if (!x) return
   const r = revAperta(); if (!r) { toast('Nessun computo o perizia aperti in cui portare la voce'); return }
   const p = pz.prezzari.find((y) => y.id === _pp.id)
-  const a: Omit<Articolo, 'id'> = {
-    codice: x.codice || '', descrizione: (x.desc_short || x.declaratoria || '').trim(),
-    ...(x.declaratoria && x.declaratoria !== x.desc_short ? { estesa: x.declaratoria } : {}),
-    um: x.um || '', prezzo: Number.isFinite(x.prezzo) ? x.prezzo : null, origine: 'prezzario', ...(_pp.id ? { prezzario: _pp.id } : {}),
-    ...(x.ru ? { incMdo: x.ru } : {}),
-  }
-  aggiorna((l) => {
+  const a = articoloDaRiga(x, _pp.id || undefined)
+  let art = ''
+  const ok = aggiorna((l) => {
     const y = p ? registraPrezzario(l, { id: p.id, nome: p.nome, ...(p.regione ? { regione: p.regione } : {}), ...(p.anno ? { anno: p.anno } : {}) }) : l
-    return voceDaArticolo(y, r.id, r.tipo === 'perizia' ? { ...a, origine: 'np', codiceOrig: a.codice } : a).lavoro
+    const v = voceDaArticolo(y, r.id, r.tipo === 'perizia' ? { ...a, origine: 'np', codiceOrig: a.codice } : a); art = v.articolo
+    return v.lavoro
   }, `${a.codice || 'Voce'} nel ${r.tipo === 'perizia' ? 'la perizia' : 'computo'} ${sigla(r.numero)}`)
+  if (ok && a.prezzo == null) void lvSenzaPrezzo(r.id, art)
 }
 /** Copia di un prezzario installato nell'archivio: lì si può modificare. */
 export async function lvPpCopia(): Promise<void> {

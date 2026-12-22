@@ -64,7 +64,7 @@ async function trovaNeiPrezzari(xx: ConCodice[]): Promise<void> {
       const { riga: r, prezzario: p } = t
       x.prezzario = p.id
       x.trovata = {
-        codice: r.codice, desc_short: r.desc_short, declaratoria: r.declaratoria, um: r.um, prezzo: r.prezzo, ...(r.ru ? { ru: r.ru } : {}),
+        codice: r.codice, desc_short: r.desc_short, declaratoria: r.declaratoria, um: r.um, prezzo: r.senzaPrezzo ? null : r.prezzo, ...(r.ru ? { ru: r.ru } : {}),
         da: { id: p.id, nome: p.nome, ...(p.regione ? { regione: p.regione } : {}), ...(p.anno ? { anno: p.anno } : {}) },
       }
     }

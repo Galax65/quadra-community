@@ -18,6 +18,7 @@
 import { composeDesc } from '../descriptions'
 import { makeParser, num, toArray } from '../xml'
 import type { ParseResult, PriceRow } from '../types'
+import { VociSenzaPrezzo } from './senza-prezzo'
 
 // parseTagValue:false → i codici con zeri iniziali ("001") restano stringhe.
 const parser = makeParser({ parseTagValue: false })
@@ -44,6 +45,7 @@ export function parseBasilicata(xml: string, fallback: { regione?: string; anno?
   const anno = str(root.anno) || (fallback.anno ?? null)
 
   const rows: PriceRow[] = []
+  const senza = new VociSenzaPrezzo([]) // le Sottovoci sono foglie
   for (const cap of toArray<Capitolo>(root.capitoli?.Capitolo)) {
     const liv1 = str(cap.descrizione)
     for (const cat of toArray<Categoria>(cap.categorie?.Categoria)) {
@@ -52,9 +54,11 @@ export function parseBasilicata(xml: string, fallback: { regione?: string; anno?
         const liv3 = str(voce.descrizione)
         for (const sv of toArray<Sottovoce>(voce.sottovoci?.Sottovoce)) {
           const prezzo = num(sv.prezzo)
-          if (prezzo === 0) continue
           const descSub = str(sv.descrizione)
           const codice = [cap.codice, cat.codice, voce.codice, sv.codice].map(str).filter(Boolean).join('.')
+          const um = str(sv.unitaMisura?.codice)
+          const segno = senza.segno(codice, um, prezzo)
+          if (!segno) continue
 
           // self-contained: liv3 ("Veicolo peso totale:") è il padre, descSub la foglia
           const estesa = [liv3, descSub].filter(Boolean).join(' — ') || codice
@@ -64,8 +68,8 @@ export function parseBasilicata(xml: string, fallback: { regione?: string; anno?
             codice,
             declaratoria: estesa,
             desc_short: sintetica,
-            um: str(sv.unitaMisura?.codice),
-            prezzo,
+            um,
+            prezzo, ...segno,
             importo_netto: 0,
             ru: num(sv.manodopera),
             liv1, liv2, liv3, liv4: '',
@@ -84,5 +88,5 @@ export function parseBasilicata(xml: string, fallback: { regione?: string; anno?
     }
   }
 
-  return { rows, regione, anno }
+  return { rows, regione, anno, scartate: senza.scartate }
 }

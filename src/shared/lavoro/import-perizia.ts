@@ -16,11 +16,11 @@
  * voci del file si accodano.
  */
 import {
-  misurata, nuovoId, revisione,
+  allacciaRichiami, misurata, nuovoId, revisione, risolviRichiami,
   type Articolo, type Lavoro, type Voce,
 } from './modello'
 
-export interface RigaImport { articolo: Omit<Articolo, 'id'>; voce: Omit<Voce, 'id' | 'articolo'> }
+export interface RigaImport { articolo: Omit<Articolo, 'id'>; voce: Omit<Voce, 'id' | 'articolo'>; /** Come la chiamano i «vedi voce» delle altre righe. */ chiave?: string }
 
 export interface EsitoImportPerizia {
   lavoro: Lavoro
@@ -69,7 +69,7 @@ export function importaPerizia(l: Lavoro, perId: string, righe: RigaImport[], mo
   }
 
   const libere = modo === 'sostituisci' ? [...r.voci] : []
-  const voci: Voce[] = []
+  const voci: Voce[] = [], nuoveId = new Map<string, string>()
   let aggiornate = 0, nuove = 0
   for (const riga of righe) {
     const art = articoloPer(riga.articolo)
@@ -83,6 +83,7 @@ export function importaPerizia(l: Lavoro, perId: string, righe: RigaImport[], mo
       voci.push({ id: nuovoId('voce'), articolo: art.id, ...riga.voce, misure: riga.voce.misure.map((m) => ({ ...m })) })
       nuove++
     }
+    if (riga.chiave) nuoveId.set(riga.chiave, voci[voci.length - 1]!.id)
   }
   const tenute: EsitoImportPerizia['tenute'] = []
   let tolte = 0
@@ -94,10 +95,12 @@ export function importaPerizia(l: Lavoro, perId: string, righe: RigaImport[], mo
       voci.push(v)
     } else tolte++
   }
-  const tutte = modo === 'aggiungi' ? [...r.voci, ...voci] : voci
+  // le voci del file; quelle tenute, in coda, hanno già i loro id
+  const dalFile = allacciaRichiami(voci.slice(0, righe.length), 0, nuoveId)
+  const tutte = [...(modo === 'aggiungi' ? r.voci : []), ...dalFile, ...voci.slice(righe.length)]
   // gli articoli che nessuna voce usa più restano solo se erano del contratto
   const usati = new Set(tutte.map((v) => v.articolo))
   const art = articoli.filter((a) => usati.has(a.id) || r.articoli.some((x) => x.id === a.id))
-  const lavoro: Lavoro = { ...l, revisioni: l.revisioni.map((x) => (x.id === perId ? { ...x, articoli: art, voci: tutte } : x)) }
+  const lavoro: Lavoro = { ...l, revisioni: l.revisioni.map((x) => (x.id === perId ? risolviRichiami({ ...x, articoli: art, voci: tutte }) : x)) }
   return { lavoro, aggiornate, nuove, tolte, np, tenute }
 }

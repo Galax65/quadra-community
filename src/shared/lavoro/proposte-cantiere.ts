@@ -8,21 +8,21 @@
  * chiusa, SAL emesso, voce già contabilizzata, sospensione già aperta…).
  */
 
-import { sommaMisurazioni, type MisurazioneRiga } from '../compositore/misurazioni'
+import { calcolaRigaMisurazione, sommaMisurazioni, type MisurazioneRiga } from '../compositore/misurazioni'
 import { modificaAtto, aggiungiAtto, aggiungiGiorno, aggiungiLista, aggiungiRiserva, attiDi, modificaGiorno, modificaLista, modificaRiserva, valoreLista } from './atti'
 import { aggiungiProroga, aggiungiSospensione, datiContabilita, modificaProroga, modificaSospensione } from './contabilita'
 import { analisiDi, applicaAnalisi } from './analisi'
 import { improntaMisure, righeLette, testoRiga } from './misure-lette'
-import { cambiaArticoloVoci, descrivi, registraPrezzario, sigla, type Lavoro, type Revisione, eliminaVoce, modificaRigaAvanzamento, modificaVoce, quantitaVoce, revisione } from './modello'
+import { cambiaArticoloVoci, descrivi, registraPrezzario, sigla, type Lavoro, type Revisione, type Voce, eliminaVoce, modificaRigaAvanzamento, modificaVoce, quantitaVoce, revisione } from './modello'
 import {
-  type MisuraProposta, type MisuraTavola, type PacchettoProposte, type PropostaAtto, type PropostaMisuraSal, type PropostaModifica,
+  type MisuraProposta, type RigaCorretta, type MisuraTavola, type PacchettoProposte, type PropostaAtto, type PropostaMisuraSal, type PropostaModifica,
   type PropostaGiorno, type PropostaLista, type PropostaRiserva, type PropostaCompleta,
-  TIPI_ATTO_PROPOSTO, articoloDaPrezzario, misureDaProposta, togliDalPacchetto,
+  TIPI_ATTO_PROPOSTO, articoloDaPrezzario, controllaRichiami, misureDaProposta, togliDalPacchetto,
 } from './proposte'
 
 /** Le misure proposte (scritte e dalle tavole) come righe di Quadra. */
-const righe = (x: { misure?: MisuraProposta[]; tavole?: MisuraTavola[] }, l: Lavoro): MisurazioneRiga[] =>
-  misureDaProposta({ id: '', ...(x.misure ? { misure: x.misure } : {}), ...(x.tavole ? { tavole: x.tavole } : {}) }, l)
+const righe = (x: { misure?: MisuraProposta[]; tavole?: MisuraTavola[] }, l: Lavoro, r?: Revisione | null): MisurazioneRiga[] =>
+  misureDaProposta({ id: '', ...(x.misure ? { misure: x.misure } : {}), ...(x.tavole ? { tavole: x.tavole } : {}) }, l, r)
 
 /** La revisione a cui vanno le modifiche: quella del pacchetto, o l'ultima aperta. */
 export function revisioneDelleModifiche(l: Lavoro, p: Pick<PacchettoProposte, 'revisione'>): Revisione | null {
@@ -51,6 +51,33 @@ function cambiaArticolo(l: Lavoro, revId: string, m: PropostaModifica): Lavoro {
   return cambiaArticoloVoci(m.trovata.da ? registraPrezzario(l, m.trovata.da) : l, revId, [m.voce], articoloDaPrezzario(m.trovata, m.prezzario)).lavoro
 }
 
+/**
+ * Le misure di una voce con singole righe corrette: cambia solo quel che la proposta dice, le
+ * altre righe e gli altri campi restano com'erano, formule e richiami compresi.
+ */
+export function misureCorrette(r: Revisione, v: Voce, righe: RigaCorretta[]): MisurazioneRiga[] {
+  controllaRichiami(r, righe, v.id)
+  const out = [...v.misure]
+  for (const c of righe) {
+    const m = v.misure[c.riga - 1]
+    if (!m) throw new Error(`La riga ${c.riga} non c'è: la voce ha ${v.misure.length || 'nessuna'} rig${v.misure.length === 1 ? 'a' : 'he'} di misura`)
+    const x: MisurazioneRiga = { ...m }
+    if (c.descrizione != null) x.descrizione = c.descrizione
+    const campi = (['n', 'l1', 'l2', 'h'] as const).filter((k) => c[k] !== undefined)
+    if (campi.length || c.vediVoce !== undefined) {
+      if (m.pdf || m.bim) throw new Error(`La riga ${c.riga} viene da una ${m.pdf ? 'tavola' : 'misura del modello BIM'}: si corregge lì, qui solo la descrizione`)
+      const f = { ...m.formule }
+      for (const k of campi) { x[k] = c[k]; delete f[k]; if (c.formule?.[k]) f[k] = c.formule[k] }
+      if (c.vediVoce) { x.vediVoce = c.vediVoce; x.l1 = quantitaVoce(r.voci.find((y) => y.id === c.vediVoce)!); delete f.l1 } else if (c.vediVoce === null) delete x.vediVoce
+      else if (m.vediVoce && c.l1 !== undefined) throw new Error(`La lunghezza della riga ${c.riga} è un richiamo a un'altra voce: per scriverla va tolto («vediVoce»: null)`)
+      if (Object.keys(f).length) x.formule = f; else delete x.formule
+      x.quantita = calcolaRigaMisurazione(x)
+    }
+    out[c.riga - 1] = x
+  }
+  return out
+}
+
 /* ── Applicare ──────────────────────────────────────────────────────────── */
 
 export function applicaModifica(l: Lavoro, revId: string, m: PropostaModifica): Lavoro {
@@ -59,9 +86,10 @@ export function applicaModifica(l: Lavoro, revId: string, m: PropostaModifica): 
   const v = r.voci.find((x) => x.id === m.voce)
   if (!v) throw new Error(`La voce «${m.voce}» non è nella revisione`)
   // chi ha proposto non ha visto le righe di adesso: non le si sostituisce in silenzio
-  if (m.impronta && (m.togli || m.misure || m.tavole || m.quantita != null) && m.impronta !== improntaMisure(v)) throw new Error('Le misure della voce sono cambiate dopo la proposta: va rifatta')
+  if (m.impronta && (m.togli || m.misure || m.righe || m.tavole || m.quantita != null) && m.impronta !== improntaMisure(v)) throw new Error('Le misure della voce sono cambiate dopo la proposta: va rifatta')
   if (m.togli) return eliminaVoce(l, revId, m.voce)
-  const mm = righe(m, l)
+  const mm = m.righe ? misureCorrette(r, v, m.righe) : righe(m, l, r)
+  controllaRichiami(r, m.misure ?? [], v.id)
   if ((m.tavole?.length ?? 0) > 0 && mm.length < (m.misure?.length ?? 0) + 1) throw new Error('Una misura dalle tavole non si trova (o la tavola non ha la scala)')
   const x = m.codice || m.analisi ? cambiaArticolo(l, revId, m) : l
   const patch: Record<string, unknown> = {}
@@ -278,11 +306,12 @@ export function descriviModifica(l: Lavoro, revId: string | null, m: PropostaMod
       : `articolo ${m.codice ?? m.analisi}`
     : ''
   const um2 = nuovo ? (nuovo.um ? ` ${nuovo.um}` : '') : um
-  const mm = righe(m, l)
+  let mm: MisurazioneRiga[] = []
+  try { mm = m.righe && r && v ? misureCorrette(r, v, m.righe) : righe(m, l, r) } catch { /* lo dice l'errore */ }
   const q = mm.length ? sommaMisurazioni(mm) : m.quantita
-  const dopo = [art, q != null ? `${n3(q)}${um2}${mm.length ? ` (${mm.length} rig${mm.length === 1 ? 'a' : 'he'} di misura)` : ''}` : '', m.categoria ? `categoria ${m.categoria}` : ''].filter(Boolean).join(' · ')
+  const dopo = [art, q != null ? `${n3(q)}${um2}${mm.length ? ` (${m.righe ? `corrett${m.righe.length === 1 ? 'a la riga' : 'e le righe'} ${m.righe.map((x) => x.riga).join(', ')}` : `${mm.length} rig${mm.length === 1 ? 'a' : 'he'} di misura`})` : ''}` : '', m.categoria ? `categoria ${m.categoria}` : ''].filter(Boolean).join(' · ')
   if (!mm.length && m.quantita == null) return { voce, ora, dopo }
-  const testi = (rr: MisurazioneRiga[]): string[] => righeLette(l, rr).map(testoRiga)
+  const testi = (rr: MisurazioneRiga[]): string[] => righeLette(l, rr, r).map(testoRiga)
   return { voce, ora, dopo, righeOra: v?.misure?.length ? testi(v.misure) : ['nessuna riga: quantità scritta'], righeDopo: mm.length ? testi(mm) : ['nessuna riga: quantità scritta'] }
 }
 

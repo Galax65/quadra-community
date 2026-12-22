@@ -73,6 +73,8 @@ export function packPrezzario(meta: PrezzarioMeta, rows: PriceRow[]): PackedPrez
     dict,
     rows: packed,
   }
+  const senza = rows.flatMap((r, i) => (r.senzaPrezzo ? [i] : []))
+  if (senza.length) out.senzaPrezzo = senza
   if (Object.keys(byRow).length) out.componenti = { cols: [...COMPONENTI_COLS], byRow }
   return out
 }
@@ -89,6 +91,7 @@ export function unpackPrezzario(p: PackedPrezzario): { meta: PrezzarioMeta; rows
     for (const c of dictCols) row[c] = dict[tuple[k++] as number]
     return row as unknown as PriceRow
   })
+  for (const i of p.senzaPrezzo ?? []) if (rows[i]) rows[i]!.senzaPrezzo = true
   // Scomposizioni: riattacca `risorse` solo alle righe che le portano.
   if (p.componenti) unpackComponenti(p.componenti, dict, rows)
   return { meta: p.meta, rows }

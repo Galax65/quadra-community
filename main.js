@@ -8,6 +8,7 @@ const inLavorazione = require('./in-lavorazione')
 const caratteri = require('./caratteri')
 const recupero = require('./recupero')
 const ia = require('./ia')
+const cartelleDocumenti = require('./cartelle-documenti')
 const { execFile } = require('child_process')
 
 // ── Progetto Quadra: cartella di salvataggio ricordata (scelta la prima volta) ──
@@ -563,18 +564,13 @@ ipcMain.handle('ehub:modelli', async (_e, { azione, nome, testo } = {}) => {
 
 /* I DOCUMENTI EMESSI DI UN LAVORO: stanno in una cartella accanto al suo file
    («Lavoro.quadra» → «Lavoro - Documenti/»), divisa per fase ed emissione
-   (Documenti, shared/documenti/emissioni.ts). Si scrive solo lì dentro: la
+   (Documenti, shared/documenti/emissioni.ts); emissioni ed esportazioni possono
+   uscire in un'altra, scelta per lavoro (cartelle-documenti.js). Si scrive solo lì dentro: la
    cartella interna arriva come percorso relativo e non può uscirne.
    Il PDF di un documento HTML si fa qui, con il motore di stampa di Chromium,
    in una finestra nascosta: lo stesso foglio dell'anteprima, senza finestre di dialogo. */
-function cartellaDocumenti(progetto, rel) {
-  const p = String(progetto || '')
-  if (!p || !/\.quadra$/i.test(p) || !path.isAbsolute(p)) throw new Error('Il lavoro non è ancora salvato: salvalo, poi riprova.')
-  const base = path.join(path.dirname(p), path.basename(p).replace(/\.quadra$/i, '') + ' - Documenti')
-  const dentro = path.resolve(base, String(rel || '.'))
-  if (dentro !== base && !dentro.startsWith(base + path.sep)) throw new Error('Cartella non valida: ' + rel)
-  return dentro
-}
+const cartellaDocumenti = (progetto, rel) => cartelleDocumenti.cartella(readConfig(), progetto, rel)
+const trovaDocumenti = (progetto, rel) => cartelleDocumenti.trova(readConfig(), progetto, rel)
 const nomeFileSicuro = (n) => {
   const s = path.basename(String(n || '')).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim()
   if (!s || s === '.' || s === '..') throw new Error('Nome di file non valido')
@@ -652,10 +648,14 @@ ipcMain.handle('ehub:documenti', async (_e, a = {}) => {
     }
     // un'emissione annullata: la sua cartella si sposta da parte, non si cancella
     if (a.azione === 'sposta-cartella') {
-      const da = cartellaDocumenti(a.progetto, a.cartella)
+      const da = trovaDocumenti(a.progetto, a.cartella)
       if (!fs.existsSync(da)) return { ok: true }
-      let a2 = cartellaDocumenti(a.progetto, a.verso)
-      for (let k = 2; fs.existsSync(a2); k++) a2 = cartellaDocumenti(a.progetto, `${a.verso} ${k}`)
+      // nella stessa radice in cui sta: un'emissione uscita accanto al lavoro resta lì
+      const radice = da.slice(0, da.length - path.normalize(String(a.cartella)).length)
+      const verso = path.relative(cartelleDocumenti.accanto(a.progetto), path.resolve(cartelleDocumenti.accanto(a.progetto), String(a.verso)))
+      if (!verso || verso.startsWith('..') || path.isAbsolute(verso)) throw new Error('Cartella non valida: ' + a.verso)
+      let a2 = path.join(radice, verso)
+      for (let k = 2; fs.existsSync(a2); k++) a2 = path.join(radice, `${verso} ${k}`)
       fs.mkdirSync(path.dirname(a2), { recursive: true })
       fs.renameSync(da, a2)
       return { percorso: a2 }
@@ -762,10 +762,27 @@ ipcMain.handle('ehub:documenti', async (_e, a = {}) => {
       if (fatto) return { dati: new Uint8Array(fatto) }
       return { error: `Manca il PDF di «${path.basename(String(a.file))}»: in Word, File › Salva con nome › PDF, nella stessa cartella e con lo stesso nome.` }
     }
-    if (a.azione === 'esiste') return { esiste: fs.existsSync(cartellaDocumenti(a.progetto, a.cartella)) }
-    if (a.azione === 'leggi') return { dati: new Uint8Array(fs.readFileSync(path.join(cartellaDocumenti(a.progetto, a.cartella), nomeFileSicuro(a.nome)))) }
+    if (a.azione === 'esiste') return { esiste: fs.existsSync(trovaDocumenti(a.progetto, a.cartella)) }
+    if (a.azione === 'leggi') return { dati: new Uint8Array(fs.readFileSync(path.join(trovaDocumenti(a.progetto, a.cartella), nomeFileSicuro(a.nome)))) }
+    // DOVE ESCONO I DOCUMENTI DI QUESTO LAVORO: si legge, si sceglie, si torna accanto al lavoro. I file già usciti restano dove sono
+    if (a.azione === 'uscita') return cartelleDocumenti.uscita(readConfig(), a.progetto)
+    if (a.azione === 'scegli-uscita') {
+      const adesso = cartelleDocumenti.uscita(readConfig(), a.progetto)
+      const res = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), { title: 'La cartella in cui escono i documenti di questo lavoro', buttonLabel: 'Scegli', defaultPath: path.dirname(adesso.percorso), properties: ['openDirectory', 'createDirectory'] })
+      if (res.canceled || !res.filePaths || !res.filePaths.length) return { canceled: true }
+      writeConfig(cartelleDocumenti.scegli(readConfig(), a.progetto, res.filePaths[0]))
+      return cartelleDocumenti.uscita(readConfig(), a.progetto)
+    }
+    if (a.azione === 'rinomina-uscita') {
+      writeConfig(cartelleDocumenti.rinomina(readConfig(), a.progetto, a.nome))
+      return cartelleDocumenti.uscita(readConfig(), a.progetto)
+    }
+    if (a.azione === 'uscita-accanto') {
+      writeConfig(cartelleDocumenti.scegli(readConfig(), a.progetto, null))
+      return cartelleDocumenti.uscita(readConfig(), a.progetto)
+    }
     if (a.azione === 'apri') {
-      const dir = cartellaDocumenti(a.progetto, a.cartella)
+      const dir = trovaDocumenti(a.progetto, a.cartella)
       fs.mkdirSync(dir, { recursive: true })
       const f = a.nome ? path.join(dir, nomeFileSicuro(a.nome)) : dir
       if (a.nome && !fs.existsSync(f)) return { error: 'Il file non c\'è più: ' + path.basename(f) }

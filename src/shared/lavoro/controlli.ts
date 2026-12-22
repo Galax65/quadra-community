@@ -18,6 +18,8 @@ import { contaProposte } from './proposte'
 import { ambitoDi, descrittoreAmbito, titoloNellAmbitoEsiste } from './normativa'
 import { nomePratica, praticheDi } from './pratiche'
 import { contestoQE } from './qe-lavoro'
+import { type ScaffaleControlli, controlliPrezzario } from './controllo-prezzario'
+import { controlliRichiami } from './richiami'
 import { DOCUMENTI_SPECIFICA, specificheDi } from './specifiche'
 
 export type LivelloControllo = 'errore' | 'avviso' | 'nota'
@@ -31,6 +33,10 @@ export interface Controllo {
   campo?: string
   /** La revisione, l'analisi, la tavola: l'id, per andarci. */
   dove?: string
+  /** L'articolo dell'elenco prezzi (in `dove`), se il rimedio è lì. */
+  articolo?: string
+  /** Una scritta «vedi voce» che può diventare un richiamo: la voce e l'indice della riga (richiami.ts). */
+  richiamo?: { voce: string; riga: number }
 }
 
 const ORDINE: Record<LivelloControllo, number> = { errore: 0, avviso: 1, nota: 2 }
@@ -177,9 +183,9 @@ function controlliNormativa(l: Lavoro): Controllo[] {
     .map((p): Controllo => ({ livello: 'errore', area: 'dati', campo: 'contabilita.ambitoNormativo', testo: `La pratica «${nomePratica(l, p)}» è un titolo che c'è solo nel Codice regionale del FVG, ma la normativa del lavoro è ${descrittoreAmbito(a).nome.toLowerCase()} (${descrittoreAmbito(a).legge}): cambia il titolo o la normativa.` }))
 }
 
-/** Tutti i controlli del lavoro, dagli errori alle note. */
-export function controllaLavoro(l: Lavoro): Controllo[] {
-  const out = [...controlliDati(l), ...controlliNormativa(l), ...controlliComputo(l), ...controlliAnalisi(l), ...controlliQE(l), ...controlliSpecifiche(l)]
+/** Tutti i controlli del lavoro, dagli errori alle note. Con i prezzari di chi chiama, anche gli articoli contro il prezzario. */
+export function controllaLavoro(l: Lavoro, prezzari?: ScaffaleControlli): Controllo[] {
+  const out = [...controlliDati(l), ...controlliNormativa(l), ...controlliComputo(l), ...controlliRichiami(l), ...(prezzari ? controlliPrezzario(l, prezzari) : []), ...controlliAnalisi(l), ...controlliQE(l), ...controlliSpecifiche(l)]
   const n = contaProposte(l)
   if (n) out.push({ livello: 'nota', area: 'proposte', testo: `${n === 1 ? 'Una proposta' : `${n} proposte`} dell'assistente IA da rivedere: sopra il computo, sopra il SAL, in Contabilità, nel cronoprogramma o nei registri di cantiere.` })
   return out.sort((a, b) => ORDINE[a.livello] - ORDINE[b.livello])

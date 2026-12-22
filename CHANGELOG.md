@@ -1,5 +1,24 @@
 # Novità di Quadra
 
+## 2.3.0 — 22 dicembre 2026
+
+**Quadro economico e computo** (dalla 3.4 e dalla 3.5 di Quadra)
+
+- Il **quadro economico** è nella barra laterale, sotto COMPUTO, col totale dell'intervento. Con più
+  revisioni si sceglie quale in testa alla pagina.
+- Le voci di prezzario **senza prezzo pubblicato** restano, segnate, e Quadra propone come dar loro un
+  prezzo. Un prezzario già importato va importato di nuovo per vederle.
+- La scheda «Controlli» confronta gli articoli «prezzario» col prezzario di riferimento: prezzo, unità
+  e codice diversi. Una differenza voluta si segna «Verificato» con una nota.
+- Il **«vedi voce»** di un file XPWE resta un richiamo, che segue la voce richiamata. Nei lavori importati
+  prima la scheda «Controlli» propone «Trasforma in richiamo».
+
+**L'assistente IA**
+
+- Le misure proposte accettano formule e «vedi voce»; una riga sbagliata si corregge da sola, senza
+  riscrivere le altre.
+- Nessun testo delle proposte si taglia di nascosto; le risposte lunghe arrivano a 20.000 caratteri.
+
 ## 2.2.0 — 22 dicembre 2026
 
 **L'assistente IA legge e propone di più** (dalla 3.2 e dalla 3.3 di Quadra)

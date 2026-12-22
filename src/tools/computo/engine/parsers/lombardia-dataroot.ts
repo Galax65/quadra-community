@@ -28,6 +28,7 @@ import { REGIONS } from '../regions'
 import { firstLinePreview } from '../codes'
 import { makeParser, num, toArray } from '../xml'
 import type { ParseResult, PriceRow } from '../types'
+import { VociSenzaPrezzo } from './senza-prezzo'
 
 // parseTagValue:false → codici e u.m. ("100 kg") restano stringhe intatte.
 const parser = makeParser({ parseTagValue: false })
@@ -82,12 +83,14 @@ export function parseLombardiaDataroot(xml: string, fallback: { regione?: string
   }
 
   const rows: PriceRow[] = []
+  const senza = new VociSenzaPrezzo(records.map((r) => str(r.Codice)))
   for (const rec of records) {
     const codice = str(rec.Codice)
     if (!codice) continue
     // Le righe-categoria non hanno <Prezzo>: non diventano voci (solo gerarchia).
-    if (rec.Prezzo == null || str(rec.Prezzo) === '') continue
     const prezzo = num(rec.Prezzo)
+    const segno = senza.segno(codice, str(rec.U_M), prezzo)
+    if (!segno) continue
 
     if (!regione) {
       const pfx = codice.substring(0, 3).toUpperCase()
@@ -102,7 +105,7 @@ export function parseLombardiaDataroot(xml: string, fallback: { regione?: string
       declaratoria: declaratoria || codice,                 // estesa: Declaratoria intera
       desc_short: firstLinePreview(declaratoria) || codice,  // sintetica: prima riga (già self-contained)
       um: str(rec.U_M),
-      prezzo,
+      prezzo, ...segno,
       importo_netto: num(rec.Importo_senza_SG_e_UI),
       ru: num(rec.Rapporto_RU),                              // rapporto manodopera (frazione 0..1)
       liv1: livelli[0] ?? '', liv2: livelli[1] ?? '', liv3: livelli[2] ?? '', liv4: livelli[3] ?? '',
@@ -120,5 +123,5 @@ export function parseLombardiaDataroot(xml: string, fallback: { regione?: string
 
   // riempi regione sulle righe se rilevata dopo le prime
   if (regione) for (const r of rows) r.regione = regione
-  return { rows, regione, anno }
+  return { rows, regione, anno, scartate: senza.scartate }
 }

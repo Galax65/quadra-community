@@ -33,6 +33,8 @@ export interface PriceRow {
   desc_short: string
   um: string
   prezzo: number
+  /** La voce c'è ma il prezzario non ne pubblica il prezzo (prezzo 0): vedi parsers/senza-prezzo.ts. */
+  senzaPrezzo?: true
   /** Importo senza spese generali e utili d'impresa (0 se non disponibile). */
   importo_netto: number
   /** Incidenza/rapporto manodopera (%). */
@@ -94,6 +96,8 @@ export interface PackedPrezzario {
   dict: string[]
   /** Una tupla per voce: prima i valori `inlineCols`, poi gli indici `dictCols`. */
   rows: (string | number)[][]
+  /** Gli indici delle voci senza prezzo pubblicato — ADDITIVO: assente se non ce ne sono. */
+  senzaPrezzo?: number[]
   /** Scomposizioni per componenti — ADDITIVO: assente nei prezzari senza analisi. */
   componenti?: PackedComponenti
 }
@@ -114,6 +118,8 @@ export interface PackedComponenti {
 /** Esito di un parser: righe + metadati rilevati dal contenuto. */
 export interface ParseResult extends Detected {
   rows: PriceRow[]
+  /** Righe col codice rimaste fuori: senza prezzo, senza unità di misura e senza sottovoci. */
+  scartate?: number
 }
 
 /** Cella generica di un foglio (output di XLSX.utils.sheet_to_json header:1). */

@@ -52,10 +52,18 @@ export function analisiDellaRevisione(l: Lavoro, r: Revisione): AnalisiPrezzi[] 
   return [...per.values()].sort((a, b) => (posto.get(a.id) ?? 1e9) - (posto.get(b.id) ?? 1e9))
 }
 
-/** Le analisi da stampare o esportare per una revisione: chiusa, le sue; se no tutte quelle del lavoro. */
-export function analisiDaStampare(l: Lavoro, r: Revisione | null | undefined): AnalisiPrezzi[] {
-  if (r?.stato === 'chiusa') { const sue = analisiDellaRevisione(l, r); if (sue.length) return sue }
-  return vive(l)
+/** La revisione coi soli articoli che qualche voce usa. */
+const soloUsati = (r: Revisione): Revisione => { const usati = new Set(r.voci.map((v) => v.articolo)); return { ...r, articoli: r.articoli.filter((a) => usati.has(a.id)) } }
+
+/** Le analisi da stampare o esportare: di una revisione, quelle dei prezzi che le sue voci usano; senza revisione, tutte quelle del lavoro. */
+export const analisiDaStampare = (l: Lavoro, r: Revisione | null | undefined): AnalisiPrezzi[] => (r ? analisiDellaRevisione(l, soloUsati(r)) : vive(l))
+
+/** Da dove vengono i prezzi che una revisione usa: qualcuno da un'analisi o nuovo, tutti dal prezzario, o anche scritti a mano. */
+export function fontePrezzi(r: Revisione): 'analisi' | 'prezzario' | 'altri' | null {
+  const aa = soloUsati(r).articoli
+  if (!aa.length) return null
+  if (aa.some((a) => a.analisi || a.origine === 'np' || a.origine === 'analisi')) return 'analisi'
+  return aa.every((a) => a.origine === 'prezzario') ? 'prezzario' : 'altri'
 }
 
 /** La copia da tenere nella revisione che si chiude (vuota se non usa analisi). */

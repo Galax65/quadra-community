@@ -18,12 +18,13 @@ import { sigla, type Lavoro, type Revisione } from '../../src/shared/lavoro/mode
 import { valoreCampo } from '../../src/shared/lavoro/campi-lavoro'
 import { confrontaAnalisi, contaProgetto, improntaRighe, descriviArticolo, descriviCrono, erroriProgetto } from '../../src/shared/lavoro/proposte-progetto'
 import { applicaAtto, applicaRiserva, descriviCompleta, erroreCompleta, descriviGiorno, descriviLista, descriviRiserva, erroreRiserva, contaCantiere, descriviAtto, descriviMisuraSal, descriviModifica, erroreAtto, erroriCantiere, revisioneDelleModifiche, trovaAnalisi } from '../../src/shared/lavoro/proposte-cantiere'
+import type { ScaffaleControlli } from '../../src/shared/lavoro/controllo-prezzario'
 import { improntaMisure } from '../../src/shared/lavoro/misure-lette'
 import { type Scarto, effettoProposte, importiProposte, pacchettiInConflitto } from '../../src/shared/lavoro/effetto-proposte'
-import { aggiungiPacchetto, togliProposta, analisiDaProposta, leggiPacchetto, misureTavolaMancanti, quantitaProposta, type PacchettoProposte, type RigaPerProposta } from '../../src/shared/lavoro/proposte'
+import { controllaRichiami, aggiungiPacchetto, contaPacchetto, togliProposta, analisiDaProposta, leggiPacchetto, misureTavolaMancanti, quantitaProposta, type PacchettoProposte, type RigaPerProposta } from '../../src/shared/lavoro/proposte'
 import { P_SOSTITUISCE, daSostituire, invia, pacchettiDocumenti, pacchettiInArrivo } from './invio'
 import { cartellaPrezzariImportati, lavoriAperti, lavoriRecenti, prezzariImportati, ritirate, ritiraProposte, versioneApp, type LavoroAperto } from './scambio'
-import { SEZIONI_LAVORO, campiDelLavoro, cercaInElenco, controlliDelLavoro, cronoDelLavoro, attiDelLavoro, lavoroDelProgetto, librettoSal, paginaVoci, registriLavoro, parteLavoro, riepilogoRevisione, scegliRevisione, sintesiLavoro, tavoleLavoro, voceDiPrezzario } from './lettura'
+import { PREZZO_NON_PUBBLICATO, SEZIONI_LAVORO, campiDelLavoro, cercaInElenco, controlliDelLavoro, cronoDelLavoro, attiDelLavoro, lavoroDelProgetto, librettoSal, pacchettoInBreve, paginaVoci, propostaInBreve, registriLavoro, parteLavoro, riepilogoRevisione, scegliRevisione, sintesiLavoro, tavoleLavoro, voceDiPrezzario } from './lettura'
 import { type EsitoRiga, coseDelPacchetto, normalizzaEsiti, statoPacchetto } from '../../src/shared/lavoro/esito-proposte'
 import { NON_LEGGIBILE_DA_QUI, avvisoVersioni, oraColFuso, proposteInAttesa, salvataggio } from '../../src/shared/lavoro/stato-assistente'
 import { cartellaAllegati, togliAllegatiDi } from './allegati'
@@ -84,6 +85,21 @@ function prezzario(nome: string, cfg: ConfigMcp): { meta: PrezzarioMeta; rows: P
   const p = { mtime, ...unpackPrezzario(packed()) }
   cachePrezzari.set(file, p)
   return p
+}
+
+/** I prezzari di questo computer, per controllare gli articoli del lavoro (controllo-prezzario.ts). */
+function scaffale(cfg: ConfigMcp): ScaffaleControlli {
+  const importati = new Map(prezzariImportati(cfg.dati).map((x) => [x.slug, x]))
+  return {
+    disponibili: slugPrezzari(cfg).map((slug) => {
+      // dello slug dei prezzari del programma si leggono regione e anno; di quelli importati si apre il file
+      const m = /^(.*?)-(20\d{2}.*)$/.exec(slug)
+      let regione = m?.[1]?.replace(/-/g, ' ') ?? slug, anno = m?.[2] ?? ''
+      if (importati.has(slug)) try { const x = prezzario(slug, cfg).meta; regione = x.regione ?? regione; anno = x.anno ?? anno } catch { /* illeggibile: resta il nome */ }
+      return { id: idPrezzario(slug, cfg), nome: [regione, anno].filter(Boolean).join(' '), regione, anno }
+    }),
+    righe: (id) => { try { return prezzario(id, cfg).rows } catch { return null } },
+  }
 }
 
 /** La ricerca come in Quadra: per somiglianza (cerca-simile.ts); un codice scritto per intero vince. */
@@ -187,8 +203,8 @@ function cercaCodice(l: Lavoro, r: Revisione | null, x: ConCodice, cfg: ConfigMc
     const riga = p.rows.find((y) => y.codice === c) ?? p.rows.find((y) => y.codice.trim().toLowerCase() === c.toLowerCase())
     if (riga) {
       x.prezzario = idPrezzario(slug, cfg); x.codice = riga.codice
-      x.trovata = { codice: riga.codice, desc_short: riga.desc_short, um: riga.um, prezzo: riga.prezzo, ...(riga.ru ? { ru: riga.ru } : {}) }
-      return { esito: `nel prezzario ${slug}`, descrizione: riga.desc_short, um: riga.um, prezzo: riga.prezzo }
+      x.trovata = { codice: riga.codice, desc_short: riga.desc_short, um: riga.um, prezzo: riga.senzaPrezzo ? null : riga.prezzo, ...(riga.ru ? { ru: riga.ru } : {}) }
+      return { esito: `nel prezzario ${slug}${riga.senzaPrezzo ? `, ${PREZZO_NON_PUBBLICATO}` : ''}`, descrizione: riga.desc_short, um: riga.um, prezzo: riga.senzaPrezzo ? null : riga.prezzo }
     }
   }
   return { esito: 'codice non trovato in nessun prezzario né nell\'elenco del lavoro: in Quadra non si può accettare finché non lo si corregge. Cercalo con cerca_prezzario e riproponi', nonTrovato: true }
@@ -235,7 +251,7 @@ function esitiProposte(ap: LavoroAperto, cfg: ConfigMcp) {
   }
   for (const e of [...normalizzaEsiti(ap.lavoro.esitiProposte), ...normalizzaEsiti(docs?.esitiProposte)]) { const x = di(e); x.righe.push(...e.righe); if (e.sostituitaDa) x.sostituitaDa = e.sostituitaDa }
   const attesa = (p: PacchettoProposte): { tipo: string; cosa: string }[] => Object.entries(coseDelPacchetto(ap.lavoro, p)).flatMap(([tipo, xx]) => xx.map((y) => ({ tipo, cosa: y.cosa })))
-  const documenti = (xx: unknown): { tipo: string; cosa: string }[] => (Array.isArray(xx) ? xx as { elaborato?: string; tipo?: string }[] : []).map((d) => ({ tipo: 'documenti', cosa: `${d.elaborato}: ${d.tipo}` }))
+  const documenti = (xx: unknown): { tipo: string; cosa: string }[] => coseDocumenti(xx).map((cosa) => ({ tipo: 'documenti', cosa }))
   for (const p of ap.lavoro.proposte ?? []) di(p).attesa.push(...attesa(p))
   for (const p of pacchettiDocumenti(ap)) if (p.id) di(p).attesa.push(...documenti(p.documenti))
   for (const p of pacchettiInArrivo(cfg.dati, ap)) { if (tutti.has(p.id)) continue; const x = di(p); x.nonPresa = true; x.attesa.push(...attesa(p), ...documenti(p.documenti)) }
@@ -256,6 +272,20 @@ function esitiProposte(ap: LavoroAperto, cfg: ConfigMcp) {
   })
 }
 
+const coseDocumenti = (xx: unknown): string[] => (Array.isArray(xx) ? xx as { elaborato?: string; tipo?: string }[] : []).map((d) => `${d.elaborato}: ${d.tipo}`)
+/** I pacchetti ancora da rivedere, dalle stesse tre fonti di esito_proposte: Lavoro, Documenti, quelli che Quadra non ha ancora preso. */
+function pacchettiDaRivedere(ap: LavoroAperto, cfg: ConfigMcp) {
+  const l = ap.lavoro
+  const inLavoro = (p: PacchettoProposte) => ({ siAccettaIn: 'Lavoro', ...propostaInBreve(l, p) })
+  const inDocumenti = (p: { id?: string; da?: string; titolo?: string; documenti?: unknown[] }) => ({ siAccettaIn: 'Documenti', ...pacchettoInBreve(p, { documenti: coseDocumenti(p.documenti) }) })
+  const vivi = [...(l.proposte ?? []).map(inLavoro), ...pacchettiDocumenti(ap).map(inDocumenti)], presi = new Set(vivi.map((x) => x.id))
+  const arrivo = pacchettiInArrivo(cfg.dati, ap).filter((p) => !presi.has(p.id)).flatMap((p) => {
+    const { documenti, ...resto } = p, nota = 'Quadra non l\'ha ancora presa'
+    return [...(contaPacchetto(resto) ? [{ ...inLavoro(resto), nota }] : []), ...(documenti?.length ? [{ ...inDocumenti(p), nota }] : [])]
+  })
+  return [...vivi, ...arrivo].filter((x) => x.inAttesa)
+}
+
 /** Il lavoro aperto rispetto al suo file. Quello che non si sa si dice: mai «false» per ignoranza. */
 function suDisco(ap: LavoroAperto): { haUnFile: boolean; modificheNonSalvate: boolean | string; ultimoSalvataggio: string } {
   const ignoto = 'non leggibile da qui'
@@ -265,6 +295,12 @@ function suDisco(ap: LavoroAperto): { haUnFile: boolean; modificheNonSalvate: bo
   return { haUnFile: true, modificheNonSalvate: ap.daSalvare ?? ignoto, ultimoSalvataggio: ultimo }
 }
 
+/** Un fattore di misura: un numero o una formula, che resta nella riga. */
+const P_FATTORE = { type: ['number', 'string'], description: 'Un numero, o una formula in testo («7.6+11+9.5»): resta formula. Punto o virgola per i decimali, niente separatore delle migliaia' }
+const P_RIGA_MISURA = { type: 'object', properties: {
+  descrizione: { type: 'string' }, n: { ...P_FATTORE, description: `Parti uguali. ${P_FATTORE.description}` }, l1: { ...P_FATTORE, description: 'Lunghezza: numero o formula' }, l2: { ...P_FATTORE, description: 'Larghezza: numero o formula' }, h: { ...P_FATTORE, description: 'Altezza o peso: numero o formula' },
+  vediVoce: { type: 'string', description: 'Richiamo «vedi voce»: l\'id di un\'altra voce della revisione (voci_computo). La sua quantità prende il posto di l1, che non si scrive, e la segue quando cambia' },
+} }
 export const STRUMENTI_BASE: StrumentoMcp[] = [
   {
     nome: 'stato_quadra',
@@ -306,7 +342,7 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
   },
   {
     nome: 'cerca_prezzario',
-    descrizione: 'Cerca voci in un prezzario installato come fa Quadra: per somiglianza, con parole proprie («cordolo in cls» trova «cordonata in calcestruzzo»); un codice scritto per intero vince. Restituisce codice, descrizione, unità di misura e prezzo ufficiali.',
+    descrizione: 'Cerca voci in un prezzario installato come fa Quadra: per somiglianza, con parole proprie («cordolo in cls» trova «cordonata in calcestruzzo»); un codice scritto per intero vince. Restituisce codice, descrizione, unità di misura e prezzo ufficiali. Una voce con «senzaPrezzo» esiste ma il prezzario non ne pubblica il prezzo: serve un prezzo con la sua fonte, un\'analisi o un\'altra voce.',
     schema: { type: 'object', properties: { prezzario: P_PREZZARIO, testo: { type: 'string', description: 'Che cosa cercare, es. «demolizione pavimentazione»' }, limite: { type: 'number', description: 'Numero massimo di voci (predefinito 10, al massimo 50)' } }, required: ['prezzario', 'testo'] },
     run(a, cfg) {
       const { meta, rows } = prezzario(testo(a['prezzario'], 'prezzario'), cfg)
@@ -316,7 +352,7 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
   },
   {
     nome: 'voce_prezzario',
-    descrizione: 'Legge una voce di un prezzario installato dal suo codice: descrizione estesa, capitolo, unità di misura, prezzo, incidenza della manodopera.',
+    descrizione: 'Legge una voce di un prezzario installato dal suo codice: descrizione estesa, capitolo, unità di misura, prezzo, incidenza della manodopera. Con «senzaPrezzo» la voce c\'è ma il suo prezzo non è pubblicato.',
     schema: { type: 'object', properties: { prezzario: P_PREZZARIO, codice: { type: 'string', description: 'Codice della voce' } }, required: ['prezzario', 'codice'] },
     run(a, cfg) {
       const { rows } = prezzario(testo(a['prezzario'], 'prezzario'), cfg)
@@ -362,7 +398,7 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
   },
   {
     nome: 'voci_computo',
-    descrizione: 'Le voci di una revisione del lavoro, nell\'ordine del computo: codice, descrizione, unità di misura, quantità, prezzo, importo, categoria. A pagine (da, limite) e filtrabili per categoria o per testo. Con «misure» (o chiedendo una «voce») anche le RIGHE DI MISURA: descrizione, n (parti uguali), l1 (lunghezza), l2 (larghezza), h (altezza o peso), quantità, e la misura della tavola a cui la riga è legata. Leggile prima di proporre misure nuove a una voce che ne ha: le righe proposte sostituiscono tutte quelle di adesso.',
+    descrizione: 'Le voci di una revisione del lavoro, nell\'ordine del computo: codice, descrizione, unità di misura, quantità, prezzo, importo, categoria. A pagine (da, limite) e filtrabili per categoria o per testo. Con «misure» (o chiedendo una «voce») anche le RIGHE DI MISURA: descrizione, n (parti uguali), l1 (lunghezza), l2 (larghezza), h (altezza o peso), quantità, e la misura della tavola a cui la riga è legata. Di un fattore scritto come formula dà anche la formula («formule»), di un richiamo «vedi voce» l\'id e il codice dell\'altra voce («vediVoce», «voceRichiamata»). Leggile prima di proporre misure nuove a una voce che ne ha: le righe proposte in «misure» sostituiscono tutte quelle di adesso; per correggerne una basta «righe» in proponi_cantiere.',
     schema: { type: 'object', properties: {
       file: P_FILE, revisione: P_REV,
       categoria: { type: 'string', description: 'Solo le voci la cui categoria inizia così (percorso «Super · Categoria · Sub»)' },
@@ -405,15 +441,18 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
   },
   {
     nome: 'parte_lavoro',
-    descrizione: `Una parte del lavoro, per intero: ${SEZIONI_LAVORO.join(', ')}. Il quadro economico e l'elenco prezzi sono di una revisione (predefinita quella vigente o l'ultima); le analisi con righe, fonti dei prezzi (prezzario, preventivi) e dove sono applicate (con «revisione» di una chiusa: com'erano alla chiusura, anche se poi sono cambiate).`,
+    descrizione: `Una parte del lavoro, per intero: ${SEZIONI_LAVORO.join(', ')}. Il quadro economico e l'elenco prezzi sono di una revisione (predefinita quella vigente o l'ultima); le analisi con righe, fonti dei prezzi (prezzario, preventivi) e dove sono applicate (con «revisione» di una chiusa: com'erano alla chiusura, anche se poi sono cambiate). Le proposte sono quelle ancora in attesa, di Lavoro e di Documenti: «siAccettaIn» dice dove.`,
     schema: { type: 'object', properties: { file: P_FILE, sezione: { type: 'string', enum: [...SEZIONI_LAVORO] }, revisione: P_REV }, required: ['sezione'] },
-    run(a, cfg) { return parteLavoro(lavoroDa(a, cfg), testo(a['sezione'], 'sezione'), typeof a['revisione'] === 'string' ? a['revisione'] : null) },
+    run(a, cfg) {
+      if (a['sezione'] === 'proposte' && !a['file']) return pacchettiDaRivedere(lavoroAperto(cfg), cfg)
+      return parteLavoro(lavoroDa(a, cfg), testo(a['sezione'], 'sezione'), typeof a['revisione'] === 'string' ? a['revisione'] : null)
+    },
   },
   {
     nome: 'controlla_lavoro',
-    descrizione: 'Il controllo del lavoro, lo stesso della scheda «Controlli» di Quadra: che cosa MANCA (dati per la fase in cui è il lavoro: progetto, contratto, contabilità) e che cosa NON TORNA (date fuori ordine, voci senza prezzo o a quantità zero, analisi da riapplicare o con prezzi da verificare, quadro economico che non torna, testi legati ad articoli spariti). Usalo per guidare l\'utente: spiega, poi proponi i rimedi con proponi_voci.',
+    descrizione: 'Il controllo del lavoro, lo stesso della scheda «Controlli» di Quadra: che cosa MANCA (dati per la fase in cui è il lavoro: progetto, contratto, contabilità) e che cosa NON TORNA (date fuori ordine, voci senza prezzo o a quantità zero, analisi da riapplicare o con prezzi da verificare, quadro economico che non torna, articoli «prezzario» che nel prezzario non ci sono, o hanno un altro prezzo o un\'altra unità, testi legati ad articoli spariti). Usalo per guidare l\'utente: spiega, poi proponi i rimedi con proponi_voci.',
     schema: { type: 'object', properties: { file: P_FILE } },
-    run(a, cfg) { return controlliDelLavoro(lavoroDa(a, cfg)) },
+    run(a, cfg) { return controlliDelLavoro(lavoroDa(a, cfg), scaffale(cfg)) },
   },
   {
     nome: 'proponi_voci',
@@ -443,9 +482,7 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
           k: { type: 'number', description: 'Correttivo in H/PESO: l\'altezza di un muro misurato in pianta, lo spessore di un massetto' },
           nota: { type: 'string', description: 'Che cos\'è il correttivo («altezza 2,70»)' },
         }, required: ['tavola', 'misura'] } },
-        misure: { type: 'array', description: 'Righe di misura scritte da te: i fattori presenti si moltiplicano. Restano da controllare', items: { type: 'object', properties: {
-          descrizione: { type: 'string' }, n: { type: 'number', description: 'parti uguali' }, l1: { type: 'number', description: 'lunghezza' }, l2: { type: 'number', description: 'larghezza' }, h: { type: 'number', description: 'altezza o peso' },
-        } } },
+        misure: { type: 'array', description: 'Righe di misura scritte da te: i fattori presenti si moltiplicano. Restano da controllare', items: P_RIGA_MISURA },
         categoria: { type: 'string', description: 'Categoria, come quelle del computo («Super · Categoria · Sub»)' },
         nota: { type: 'string', description: 'Perché la proponi (da dove viene la quantità, che cosa hai supposto)' },
       } } },
@@ -520,6 +557,7 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
       })
       const voci = pacchetto.voci.map((v) => {
         const base = v.analisi ? { analisi: v.analisi, esito: 'nuovo prezzo dall\'analisi' } : v.codice ? { codice: v.codice, ...cerca(v) } : { proposta: v.descrizione, esito: 'nuovo prezzo da completare (senza prezzo)' }
+        if (r) controllaRichiami(r, v.misure ?? [])
         const mancanti = misureTavolaMancanti(l, v)
         return {
           ...base, quantita: quantitaProposta(v, l),
@@ -671,7 +709,7 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
     propone: true,
     descrizione: [
       'Propone a Quadra cose di CANTIERE e di contabilità, da accettare: niente si scrive da solo.',
-      '«modifiche»: voci che il computo ha già (l\'id da voci_computo), con la quantità o le misure nuove (scritte o dalle tavole), la categoria, un altro ARTICOLO («codice» di un prezzario o dell\'elenco, o «analisi» del lavoro: la voce resta al suo posto, con misure e categoria; solo in un computo), o da togliere; vanno alla revisione aperta (in una perizia una voce già contabilizzata non si toglie: se ne cambia la quantità).',
+      '«modifiche»: voci che il computo ha già (l\'id da voci_computo), con la quantità o le misure nuove (scritte o dalle tavole), o singole righe di misura corrette («righe»: le altre restano identiche, formule comprese), la categoria, un altro ARTICOLO («codice» di un prezzario o dell\'elenco, o «analisi» del lavoro: la voce resta al suo posto, con misure e categoria; solo in un computo), o da togliere; vanno alla revisione aperta (in una perizia una voce già contabilizzata non si toglie: se ne cambia la quantità).',
       '«misureSal»: l\'eseguito di una voce nel SAL in bozza (leggi_sal), A TUTTO IL SAL, cioè compreso quello dei SAL precedenti: quantità, misure (dal giornale, dalle misure prese in cantiere, dalle tavole) o, per le voci a corpo, la quota in %.',
       '«atti»: ordini di servizio, verbali di accertamento, relazioni del RUP, sospensioni (motivo, stato dei lavori, cautele; parziale con le lavorazioni sospese), riprese (chiudono la sospensione in corso), proroghe (giorni, motivo, atto che la concede). Nei lavori privati solo ordini e accertamenti.',
       '«giornale»: giorni del giornale dei lavori (meteo, lavorazioni, manodopera, mezzi, note) dagli appunti, dalle foto, dai rapportini; un giorno che c\'è già si completa.',
@@ -688,7 +726,12 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
       modifiche: { type: 'array', items: { type: 'object', properties: {
         voce: { type: 'string', description: 'L\'id della voce (voci_computo)' },
         quantita: { type: 'number', description: 'La quantità nuova, se non dai misure (sostituisce le misure che c\'erano)' },
-        misure: { type: 'array', description: 'Le righe di misura nuove: sostituiscono quelle di adesso', items: { type: 'object', properties: { descrizione: { type: 'string' }, n: { type: 'number' }, l1: { type: 'number' }, l2: { type: 'number' }, h: { type: 'number' } } } },
+        misure: { type: 'array', description: 'Le righe di misura nuove: sostituiscono TUTTE quelle di adesso, formule comprese. Per correggerne una sola usa «righe»', items: P_RIGA_MISURA },
+        righe: { type: 'array', description: 'Singole righe di misura da CORREGGERE: il numero e solo quel che cambia; il resto della riga e le altre righe restano identici, formule e richiami compresi. null svuota un campo', items: { type: 'object', properties: {
+          riga: { type: 'number', description: 'Il numero della riga nella voce, da 1, nell\'ordine di voci_computo' }, descrizione: { type: 'string' },
+          n: { ...P_FATTORE, type: ['number', 'string', 'null'] }, l1: { ...P_FATTORE, type: ['number', 'string', 'null'] }, l2: { ...P_FATTORE, type: ['number', 'string', 'null'] }, h: { ...P_FATTORE, type: ['number', 'string', 'null'] },
+          vediVoce: { type: ['string', 'null'], description: 'L\'id della voce da richiamare; null toglie il richiamo' },
+        }, required: ['riga'] } },
         tavole: { type: 'array', description: 'Misure dalle tavole (tavole_lavoro)', items: { type: 'object', properties: { tavola: { type: 'string' }, misura: { type: 'string' }, k: { type: 'number' }, nota: { type: 'string' } }, required: ['tavola', 'misura'] } },
         categoria: { type: 'string', description: 'La categoria nuova («Super · Categoria · Sub»)' },
         codice: { type: 'string', description: 'L\'articolo nuovo della voce: il codice, dell\'elenco prezzi o di un prezzario' }, prezzario: { type: 'string', description: 'Lo slug del prezzario del codice' },
@@ -700,7 +743,7 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
         avanzamento: { type: 'string', description: 'L\'id del SAL in bozza (leggi_sal)' },
         voce: { type: 'string', description: 'L\'id della voce del contratto (leggi_sal)' },
         quantita: { type: 'number', description: 'L\'eseguito a tutto il SAL, se non dai misure' },
-        misure: { type: 'array', description: 'Le righe del libretto, a tutto il SAL: sostituiscono quelle di adesso', items: { type: 'object', properties: { descrizione: { type: 'string' }, n: { type: 'number' }, l1: { type: 'number' }, l2: { type: 'number' }, h: { type: 'number' } } } },
+        misure: { type: 'array', description: 'Le righe del libretto, a tutto il SAL: sostituiscono quelle di adesso', items: { type: 'object', properties: { descrizione: { type: 'string' }, n: P_FATTORE, l1: P_FATTORE, l2: P_FATTORE, h: P_FATTORE } } },
         tavole: { type: 'array', items: { type: 'object', properties: { tavola: { type: 'string' }, misura: { type: 'string' }, k: { type: 'number' }, nota: { type: 'string' } }, required: ['tavola', 'misura'] } },
         quotaPct: { type: 'number', description: 'Solo per una voce a corpo: la quota eseguita a tutto il SAL, in %' },
         nota: { type: 'string', description: 'Da dove viene (il giornale del giorno, la misura presa in contraddittorio)' },

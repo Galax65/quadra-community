@@ -8,7 +8,7 @@
 import { testataHtml } from '../../shared/griglia'
 import { basiDisponibili, normalizzaQE } from '../../shared/quadro-economico'
 import { valutaOfferte, prezzoOfferto, type Offerta } from '../../shared/offerte'
-import { contratto, contestoQE, parcelleDi, qeRevisione, sigla, type Lavoro, type Revisione } from '../../shared/lavoro'
+import { contratto, contestoQE, nomeFase, parcelleDi, qeRevisione, sigla, type Lavoro, type Revisione } from '../../shared/lavoro'
 import type { VoceComputo } from '../../shared/xpwe/xpwe'
 import { eur, fmt } from './schermata'
 
@@ -16,9 +16,9 @@ const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => (
 const q = (s: string): string => `'${String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
 const num = (n: number | null | undefined): string => (n == null ? '' : String(n).replace('.', ','))
 
-function pagina(titolo: string, sottotitolo: string, corpo: string, stampa: { onclick: string; titolo: string }): string {
+function pagina(titolo: string, sottotitolo: string, corpo: string, stampa: { onclick: string; titolo: string }, azioni = ''): string {
   return `<section class="lv-page lv-dati">
-    ${testataHtml({ titolo, sottotitolo, pastiglie: [{ testo: 'progetto', tono: 'fase' }], stampa })}
+    ${testataHtml({ titolo, sottotitolo, pastiglie: [{ testo: 'progetto', tono: 'fase' }], stampa, azioni })}
     <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">${corpo}</div>
   </section>`
 }
@@ -63,6 +63,11 @@ export function paginaQE(l: Lavoro | null, r: Revisione, privato = false): strin
   const parcelle = l ? parcelleDi(l) : []
   const fisso = qe.totaleFisso ?? null
   const diff = qe.righeB.some((x) => x.tipo === 'differenza')
+  // la voce della sidebar porta all'ultimo computo: gli altri si scelgono da qui
+  const computi = (l?.revisioni ?? []).filter((x) => x.tipo === 'computo').sort((x, y) => x.ordine - y.ordine)
+  const sceltaRev = computi.length > 1
+    ? `<select class="lv-el-rev" onchange="lvApri('pagina:qe:'+this.value)" aria-label="Revisione" title="Il quadro economico di un'altra revisione">${computi.map((x) => `<option value="${esc(x.id)}"${x.id === id ? ' selected' : ''}>${esc(sigla(x.numero))} · ${esc(x.nome || nomeFase(x.fase, privato))}</option>`).join('')}</select>`
+    : ''
   return pagina(`Quadro economico — ${sigla(r.numero)}`, `totale dell'intervento ${eur(t.totale)}`, `
     <section class="lv-ct">
       <h2>A) Lavori</h2>
@@ -91,7 +96,7 @@ export function paginaQE(l: Lavoro | null, r: Revisione, privato = false): strin
       </tbody></table>
       ${t.controlliIva?.length ? `<ul class="lv-nota lv-qe__avviso lv-qe__controlli">${t.controlliIva.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
       <p class="lv-nota">Le righe sono libere: si aggiungono, si descrivono e si spostano come servono, e ogni importo entra nel totale; i codici B si rinumerano da soli. Una percentuale si calcola su una base: A, A1, A2; una riga B che viene prima (anche più righe: «B2+B3»); una categoria del computo («cat:Opere edili», per l'IVA diversa da una categoria all'altra).${categorie.length ? '' : ' Le categorie si assegnano alle voci del computo.'} Con il totale fisso, la riga «per differenza» (imprevisti e arrotondamenti) prende quello che manca.</p>
-    </section>`, { onclick: `lvStampaRev(${q(id)},'quadro-economico')`, titolo: 'Il quadro economico, da stampare' })
+    </section>`, { onclick: `lvStampaRev(${q(id)},'quadro-economico')`, titolo: 'Il quadro economico, da stampare' }, sceltaRev)
 }
 
 /* ── Le offerte di gara ───────────────────────────────────────────────── */

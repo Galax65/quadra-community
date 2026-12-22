@@ -15,6 +15,7 @@
  * Un file che nessun lettore riconosce non diventa un prezzario vuoto: si dice.
  */
 import type { PriceRow } from '../../tools/computo/engine/types'
+import { VociSenzaPrezzo } from '../../tools/computo/engine/parsers/senza-prezzo'
 import { FAMIGLIE_XML } from '../../tools/computo/engine/parsers/famiglie'
 import { isVenetoAnalisi } from '../../tools/computo/engine/parsers/veneto-analisi'
 import { isFvg, parseFvg } from '../../tools/computo/engine/parsers/fvg'
@@ -30,6 +31,13 @@ export interface PrezzarioLetto {
   /** Il lettore che l'ha riconosciuto: «veneto», «fvg», «generico», «xpwe»… */
   formato: string
   tipo: 'pubblico' | 'privato'
+  /** Righe col codice rimaste fuori, perché non hanno né prezzo né unità di misura. */
+  scartate?: number
+}
+
+/** Il riepilogo di un'importazione: voci lette, voci senza prezzo, righe scartate. */
+export function riepilogoLettura(p: Pick<PrezzarioLetto, 'rows' | 'scartate'>): { voci: number; senzaPrezzo: string[]; scartate: number } {
+  return { voci: p.rows.length, senzaPrezzo: p.rows.filter((r) => r.senzaPrezzo).map((r) => r.codice), scartate: p.scartate ?? 0 }
 }
 
 /** Le sigle regionali in testa ai codici (VEN25-…, LOM…): dicono la regione. */
@@ -93,12 +101,13 @@ function livelliCodice(cod: string): string[] {
 
 /**
  * Un foglio qualunque: si cerca la riga d'intestazione (quella con più nomi di
- * colonna riconosciuti), poi una voce per ogni riga con codice e prezzo. Le
+ * colonna riconosciuti), poi una voce per ogni riga con codice e prezzo (o con codice e unità,
+ * senza sottovoci: è una voce di cui il prezzo non è pubblicato). Le
  * righe-capitolo (codice senza prezzo) danno le categorie; una voce con la
  * descrizione corta eredita quella del padre. Senza codice o prezzo
  * riconoscibili restituisce null: non è un listino che questo lettore sa leggere.
  */
-export function righeDaGrigliaGenerica(raw: unknown[][], o: { regione?: string; anno?: string } = {}): { rows: PriceRow[]; regione: string | null; anno: string | null } | null {
+export function righeDaGrigliaGenerica(raw: unknown[][], o: { regione?: string; anno?: string } = {}): { rows: PriceRow[]; regione: string | null; anno: string | null; scartate: number } | null {
   if (raw.length < 2) return null
   let hi = 0, migliore = 0
   for (let i = 0; i < Math.min(10, raw.length); i++) {
@@ -151,12 +160,15 @@ export function righeDaGrigliaGenerica(raw: unknown[][], o: { regione?: string; 
   }
 
   const rows: PriceRow[] = []
+  const senza = new VociSenzaPrezzo(raw.slice(hi + 1).map((r) => get(r || [], 'cod')))
   let regione: string | null = null, anno: string | null = null
   for (let i = hi + 1; i < raw.length; i++) {
     const r = raw[i] || []
     const cod = get(r, 'cod'); if (!cod) continue
     const p = numero(get(r, 'prez'))
-    if (!p) continue
+    const um = get(r, 'um').replace(/^[0-9\s]+/, '').trim()
+    const segno = senza.segno(cod, um, p)
+    if (!segno) continue
     if (!regione && cod.length >= 3) regione = REGIONI[cod.substring(0, 3).toUpperCase()] || null
     if (!anno) { const m = /20(\d{2})/.exec(cod); if (m) anno = '20' + m[1] }
     const lunga = get(r, 'decl'), breve = get(r, 'descbreve')
@@ -173,15 +185,15 @@ export function righeDaGrigliaGenerica(raw: unknown[][], o: { regione?: string; 
     let disc = get(r, 'disc'), sis = get(r, 'sis'), set = get(r, 'set')
     if (!categorieEsplicite) { const c = categorieDi(cod); disc = disc || c.disc; sis = sis || c.sis; set = set || c.set }
     rows.push({
-      codice: cod, declaratoria: decl, desc_short: ds || cod, um: get(r, 'um').replace(/^[0-9\s]+/, '').trim(),
-      prezzo: p, importo_netto: numero(get(r, 'netto')), ru: numero(get(r, 'ru')),
+      codice: cod, declaratoria: decl, desc_short: ds || cod, um,
+      prezzo: p, ...segno, importo_netto: numero(get(r, 'netto')), ru: numero(get(r, 'ru')),
       liv1: get(r, 'l1'), liv2: get(r, 'l2'), liv3: get(r, 'l3'), liv4: get(r, 'l4'),
       materia: get(r, 'materia'), disciplina: disc, sistema: sis, attivita: get(r, 'att'), settore: set,
       keywords: get(r, 'kw'), tipologia: get(r, 'tip'),
       regione: o.regione || '', anno: o.anno || '',
     })
   }
-  return { rows, regione, anno }
+  return { rows, regione, anno, scartate: senza.scartate }
 }
 
 /* ── Il riconoscimento ──────────────────────────────────────────────────── */
@@ -204,7 +216,7 @@ export function leggiPrezzarioTesto(nome: string, testo: string): PrezzarioLetto
   const r = fam.parse(testo, { ...(annoNome ? { anno: annoNome } : {}) })
   if (!r.rows.length) throw new Error(`${nome}: nessuna voce riconosciuta`)
   const regione = r.regione || nomeDalFile(nome), anno = r.anno || annoNome
-  return { rows: r.rows.map((x) => ({ ...x, regione: x.regione || regione, anno: x.anno || anno })), regione, anno, formato: fam.name, tipo: fam.categoria || 'pubblico' }
+  return { rows: r.rows.map((x) => ({ ...x, regione: x.regione || regione, anno: x.anno || anno })), regione, anno, formato: fam.name, tipo: fam.categoria || 'pubblico', scartate: r.scartate }
 }
 
 /** Un foglio (Excel o CSV) già letto in righe di celle. */
@@ -213,22 +225,22 @@ export function leggiPrezzarioGriglia(nome: string, griglia: unknown[][], o: { c
   if (o.csv) {
     const r = parseCratere(griglia, { regione: 'Cratere Centro Italia', anno: annoNome || undefined })
     if (!r.rows.length) throw new Error(`${nome}: CSV non riconosciuto (atteso il Prezzario Unico del Cratere, separato da punto e virgola)`)
-    return { rows: r.rows, regione: r.regione || 'Cratere Centro Italia', anno: r.anno || annoNome, formato: 'cratere', tipo: 'pubblico' }
+    return { rows: r.rows, regione: r.regione || 'Cratere Centro Italia', anno: r.anno || annoNome, formato: 'cratere', tipo: 'pubblico', scartate: r.scartate }
   }
   if (isFvg(griglia)) {
     const r = parseFvg(griglia, { regione: 'Friuli V.G.', anno: annoNome || undefined })
     const anno = String(r.anno || annoNome).split('/')[0]
-    return { rows: r.rows.map((x) => ({ ...x, regione: 'Friuli V.G.', anno })), regione: 'Friuli V.G.', anno, formato: 'fvg', tipo: 'pubblico' }
+    return { rows: r.rows.map((x) => ({ ...x, regione: 'Friuli V.G.', anno })), regione: 'Friuli V.G.', anno, formato: 'fvg', tipo: 'pubblico', scartate: r.scartate }
   }
   const g = righeDaGrigliaGenerica(griglia)
   if (g && g.rows.length) {
     const regione = g.regione || nomeDalFile(nome), anno = g.anno || annoNome
-    return { rows: g.rows.map((x) => ({ ...x, regione, anno })), regione, anno, formato: 'generico', tipo: g.regione ? 'pubblico' : 'privato' }
+    return { rows: g.rows.map((x) => ({ ...x, regione, anno })), regione, anno, formato: 'generico', tipo: g.regione ? 'pubblico' : 'privato', scartate: g.scartate }
   }
   const d = parseDei(griglia, { anno: annoNome || undefined })
   if (d.rows.length) {
     const regione = d.regione || 'Listino editoriale', anno = d.anno || annoNome
-    return { rows: d.rows.map((x) => ({ ...x, regione, anno })), regione, anno, formato: 'editoriale', tipo: 'privato' }
+    return { rows: d.rows.map((x) => ({ ...x, regione, anno })), regione, anno, formato: 'editoriale', tipo: 'privato', scartate: d.scartate }
   }
   throw new Error(`${nome}: nel foglio non trovo le colonne di un prezzario (codice, descrizione, unità di misura, prezzo)`)
 }

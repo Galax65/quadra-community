@@ -10,12 +10,14 @@
  * La gerarchia è nel codice puntato, a segmenti:
  *   01 (capitolo) › 01.1 (sezione) › 01.1.AB1 (gruppo) › 01.1.AB1.01 (voce)
  *   › 01.1.AB1.01.A (sottovoce/variante).
+ * Una voce senza prezzo (la Regione non lo pubblica) resta, segnata: senza-prezzo.ts.
  * È voce di prezzario ogni riga con prezzo, a qualunque profondità (la maggior
  * parte sono sottovoci a 5 segmenti, ma molte voci a 4 hanno prezzo proprio).
  * Le sottovoci di norma NON hanno la descrizione estesa: la ereditano dalla voce
  * madre (stesso codice senza l'ultimo segmento) e vi aggiungono la propria breve.
  */
 import type { ParseResult, PriceRow } from '../types'
+import { VociSenzaPrezzo } from './senza-prezzo'
 
 const clean = (s: unknown): string => String(s ?? '').replace(/\s+/g, ' ').trim()
 
@@ -42,7 +44,8 @@ export function isFvg(grid: unknown[][]): boolean {
 /** Codice della voce madre: toglie l'ultimo segmento ("01.1.AB1.01.A" → "01.1.AB1.01"). */
 const parentOf = (codice: string): string => codice.split('.').slice(0, -1).join('.')
 
-interface Nodo { breve: string; estesa: string }
+interface Nodo { breve: string; estesa: string; um: string }
+const eCodice = (c: string): boolean => /^[0-9A-Za-z]+(\.[0-9A-Za-z]+)*$/.test(c)
 
 /**
  * @param grid righe del foglio (XLSX.utils.sheet_to_json header:1)
@@ -56,16 +59,21 @@ export function parseFvg(grid: unknown[][], fallback: { regione?: string; anno?:
 
   const nodi = new Map<string, Nodo>()
   const rows: PriceRow[] = []
+  const senza = new VociSenzaPrezzo(grid.map((r) => clean(r?.[0])).filter(eCodice))
 
   for (const row of grid) {
     const codice = clean(row?.[0])
-    if (!codice || !/^[0-9A-Za-z]+(\.[0-9A-Za-z]+)*$/.test(codice)) continue // titolo, intestazioni, righe vuote
+    if (!codice || !eCodice(codice)) continue // titolo, intestazioni, righe vuote
     const breve = clean(row[1])
     const estesa = clean(row[2])
-    nodi.set(codice, { breve, estesa })
+    const um = clean(row[5]) || clean(row[4])
+    nodi.set(codice, { breve, estesa, um })
 
     const prezzo = num(row[6])
-    if (prezzo <= 0) continue
+    if (prezzo < 0) { senza.scartate++; continue }
+    const umVoce = um || (prezzo ? '' : nodi.get(parentOf(codice))?.um ?? '')
+    const segno = senza.segno(codice, umVoce, prezzo)
+    if (!segno) continue
 
     // antenati per livello (capitolo, sezione, gruppo, voce madre…)
     const segs = codice.split('.')
@@ -88,8 +96,8 @@ export function parseFvg(grid: unknown[][], fallback: { regione?: string; anno?:
       codice,
       declaratoria,
       desc_short,
-      um: clean(row[5]) || clean(row[4]),
-      prezzo,
+      um: umVoce,
+      prezzo, ...segno,
       importo_netto: 0,
       ru: num(row[8]),
       liv1: lv[0] ?? '', liv2: lv[1] ?? '', liv3: lv[2] ?? '', liv4: madre?.breve ?? '',
@@ -99,5 +107,5 @@ export function parseFvg(grid: unknown[][], fallback: { regione?: string; anno?:
     })
   }
 
-  return { rows, regione, anno }
+  return { rows, regione, anno, scartate: senza.scartate }
 }

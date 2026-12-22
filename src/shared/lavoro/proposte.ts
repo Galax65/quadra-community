@@ -21,17 +21,34 @@
  */
 import type { MisurazioneRiga } from '../compositore/misurazioni'
 import { calcolaRigaMisurazione } from '../compositore/misurazioni'
+import { valutaFormula } from '../xpwe/xpwe'
+import { richiamoCircolare } from './richiami'
 import { calcolaAnalisi, testoPreventivo, type AnalisiPrezzi, type AnalisiRiga, type PreventivoMateriale } from '../compositore/analisi-prezzi'
 import { nomeBreve, righeDaMisure, valoreMisura, type MisuraPdf, type Tavola } from '../tavole/tavole'
 import { aggiungiRigaAnalisi, analisiDi, applicaAnalisi, modificaAnalisi, nuovaAnalisi, tipoDaVoce } from './analisi'
-import { type Articolo, type Lavoro, type Prezzario, aggiungiVoce, impostaQE, modificaVoce, registraPrezzario, revisione, voceDaArticolo } from './modello'
+import { type Articolo, type Lavoro, type Prezzario, type Revisione, quantitaVoce, aggiungiVoce, impostaQE, modificaVoce, registraPrezzario, revisione, voceDaArticolo } from './modello'
 import { accodaRighe, normalizzaQE, type RigaQE } from '../quadro-economico'
 import { segnaEsiti } from './esito-proposte'
 import { campoLavoro, impostaCampo, valoreValido } from './campi-lavoro'
 import { type DocumentoSpecifica, aggiungiSpecifica, eDocumentoSpecifica } from './specifiche'
 
 /** Una riga di misura proposta: i fattori presenti si moltiplicano (assenti = 1). */
-export interface MisuraProposta { descrizione?: string; n?: number; l1?: number; l2?: number; h?: number }
+export interface MisuraProposta {
+  descrizione?: string; n?: number; l1?: number; l2?: number; h?: number
+  /** I fattori arrivati come formula («7.6+11+9.5»): il numero qui sopra è il loro valore. */
+  formule?: MisurazioneRiga['formule']
+  /** «Vedi voce»: l'id di un'altra voce della revisione; la sua quantità è la lunghezza della riga. */
+  vediVoce?: string
+}
+
+/** Una riga di misura che c'è, corretta: il suo numero (da 1) e solo quel che cambia. `null` vuota il campo. */
+export interface RigaCorretta {
+  riga: number
+  descrizione?: string
+  n?: number | null; l1?: number | null; l2?: number | null; h?: number | null
+  formule?: MisurazioneRiga['formule']
+  vediVoce?: string | null
+}
 
 /**
  * Una misura già disegnata su una TAVOLA del lavoro (Misure da PDF e DXF): la riga
@@ -332,6 +349,8 @@ export interface PropostaModifica {
   quantita?: number
   misure?: MisuraProposta[]
   tavole?: MisuraTavola[]
+  /** Singole righe da correggere: le altre restano com'erano, formule comprese. */
+  righe?: RigaCorretta[]
   categoria?: string
   /** L'articolo nuovo della voce: un codice dell'elenco prezzi o di un prezzario. Posto, misure e categoria restano. */
   codice?: string
@@ -441,11 +460,11 @@ const TIPI_DOCUMENTO: TipoPropostaDocumento[] = ['incluso', 'stato', 'risposta',
 
 /** La forma di una proposta per Documenti (che la domanda o la sezione esistano lo controlla chi la manda, e Documenti). */
 export function leggiPropostaDocumento(p: Record<string, unknown>, i: number, pacchetto: string): PropostaDocumento {
-  const elaborato = str(p['elaborato'], 200), tipo = p['tipo'] as TipoPropostaDocumento
+  const elaborato = str(p['elaborato'], 200, 'elaborato'), tipo = p['tipo'] as TipoPropostaDocumento
   const dove = `Proposta per i documenti ${i + 1}`
   if (!elaborato) throw new Error(`${dove}: manca l'elaborato (il suo id, da documenti_lavoro)`)
   if (!TIPI_DOCUMENTO.includes(tipo)) throw new Error(`${dove}: tipo «${String(tipo)}» sconosciuto (${TIPI_DOCUMENTO.join(', ')})`)
-  const out: PropostaDocumento = { id: str(p['id'], 100) ?? `${pacchetto}-d${i + 1}`, elaborato, tipo, valore: '' }
+  const out: PropostaDocumento = { id: str(p['id'], 100, 'id') ?? `${pacchetto}-d${i + 1}`, elaborato, tipo, valore: '' }
   const v = p['valore']
   const siNo = (x: unknown): boolean | undefined => (typeof x === 'boolean' ? x : x === 'sì' || x === 'si' || x === 'true' ? true : x === 'no' || x === 'false' ? false : undefined)
   if (tipo === 'incluso' || tipo === 'sezione') {
@@ -463,21 +482,21 @@ export function leggiPropostaDocumento(p: Record<string, unknown>, i: number, pa
     if (cerca === con) throw new Error(`${dove}: il testo da mettere è uguale a quello cercato`)
     out.cerca = cerca; out.valore = con
   } else if (tipo === 'allegato') {
-    const nome = str(v, 200), copia = str(p['copia'], 300)
+    const nome = str(v, 200, 'nome del file'), copia = str(p['copia'], 300, 'copia')
     if (!nome || /[\\/]/.test(nome) || !copia || !/^[\w-][\w.-]{0,99}\/[^\\/]{1,200}$/.test(copia) || copia.endsWith('/..')) throw new Error(`${dove}: il file dell'allegato non è valido`)
     out.valore = nome; out.copia = copia
     const b = num(p['byte']); if (b != null) out.byte = b
-    for (const k of ['codice', 'titolo', 'disegno'] as const) { const x = str(p[k], 300); if (x) out[k] = x }
+    for (const k of ['codice', 'titolo', 'disegno'] as const) { const x = str(p[k], 300, k); if (x) out[k] = x }
   } else if (tipo === 'risposta' && Array.isArray(v)) {
-    out.valore = v.map((x) => str(x, 200)).filter((x): x is string => !!x)
+    out.valore = v.map((x) => str(x, 200, 'risposta')).filter((x): x is string => !!x)
   } else {
-    const t = str(v, tipo === 'testo' ? 20000 : tipo === 'documento' ? 60000 : 4000); if (!t) throw new Error(`${dove}: manca il valore`)
+    const t = str(v, LIMITI_DOCUMENTI[tipo === 'testo' || tipo === 'documento' ? tipo : 'risposta'], tipo); if (!t) throw new Error(`${dove}: manca il valore`)
     out.valore = t
   }
-  if (tipo === 'risposta') { const d = str(p['domanda'], 200); if (!d) throw new Error(`${dove}: manca la domanda (il suo id, da documento_composto)`); out.domanda = d }
-  if (tipo === 'sezione' || tipo === 'testo') { const x = str(p['sezione'], 200); if (!x) throw new Error(`${dove}: manca la sezione (il suo id, da documento_composto)`); out.sezione = x }
-  if (tipo === 'sostituisci') { const x = str(p['sezione'], 200); if (x) out.sezione = x }
-  const nota = str(p['nota'], 1000); if (nota) out.nota = nota
+  if (tipo === 'risposta') { const d = str(p['domanda'], 200, 'domanda'); if (!d) throw new Error(`${dove}: manca la domanda (il suo id, da documento_composto)`); out.domanda = d }
+  if (tipo === 'sezione' || tipo === 'testo') { const x = str(p['sezione'], 200, 'sezione'); if (!x) throw new Error(`${dove}: manca la sezione (il suo id, da documento_composto)`); out.sezione = x }
+  if (tipo === 'sostituisci') { const x = str(p['sezione'], 200, 'sezione'); if (x) out.sezione = x }
+  const nota = str(p['nota'], 1000, 'nota'); if (nota) out.nota = nota
   return out
 }
 
@@ -489,25 +508,91 @@ const perSezione = (p: Record<string, unknown>): Record<string, unknown>[] => {
 }
 
 const MAX_VOCI = 500
-const str = (v: unknown, max = 2000): string | undefined => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined)
+/** Quanto può essere lungo il testo di una proposta per Documenti (detto anche nelle descrizioni degli strumenti). */
+export const LIMITI_DOCUMENTI = { risposta: 20000, testo: 20000, documento: 60000 } as const
+/** Quel che accompagna la proposta e non finisce in un documento: troppo lungo si taglia, e si dice. Tutto il resto si rifiuta. */
+const SECONDARI = new Set(['nota', 'fonte', 'fonti', 'titolo del pacchetto'])
+let tagliInCorso: string[] = []
+const tagli = new WeakMap<object, string[]>()
+/** Che cosa è stato accorciato leggendo il pacchetto (solo note, fonti, titolo): lo ripete la risposta dello strumento. */
+export const tagliDi = (p: PacchettoProposte): string[] => tagli.get(p) ?? []
+const migliaia = (n: number): string => String(n).replace(/\B(?=(\d{3})+$)/g, '.')
+function str(v: unknown, max: number, campo: string): string | undefined {
+  if (typeof v !== 'string' || !v.trim()) return undefined
+  const t = v.trim(); if (t.length <= max) return t
+  const quanto = `«${campo}» è di ${migliaia(t.length)} caratteri, il massimo è ${migliaia(max)}`
+  if (!SECONDARI.has(campo)) throw new Error(`Testo troppo lungo: ${quanto} (comincia con «${t.slice(0, 40)}…»). Accorcialo o dividilo: Quadra non lo taglia`)
+  tagliInCorso.push(`${quanto}: il resto è stato tolto`)
+  return t.slice(0, max)
+}
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() && Number.isFinite(Number(v.replace(',', '.'))) ? Number(v.replace(',', '.')) : undefined)
-const lista = (v: unknown, max: number): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object').slice(0, max) : [])
+function lista(v: unknown, max: number, campo: string): Record<string, unknown>[] {
+  const xx = Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object') : []
+  if (xx.length > max) throw new Error(`Troppe righe in «${campo}»: ${xx.length}, al massimo ${max}. Dividi la proposta in più pacchetti`)
+  return xx
+}
 const TIPI_RIGA: AnalisiRiga['tipo'][] = ['manodopera', 'materiale', 'nolo', 'varie']
 
-/** Valida e normalizza un pacchetto arrivato da fuori (il file del server MCP). */
+const FATTORI = ['n', 'l1', 'l2', 'h'] as const
+/**
+ * Un fattore di misura arrivato da fuori: un numero, o una formula in testo, col punto o la
+ * virgola per i decimali e senza separatore delle migliaia. Una formula che non si calcola lancia.
+ */
+function leggiFattore(v: unknown, formula?: unknown): { valore: number; formula?: string } | null {
+  const t = typeof formula === 'string' && formula.trim() ? formula : v
+  if (typeof t !== 'string') return typeof t === 'number' && Number.isFinite(t) ? { valore: t } : null
+  if (!t.trim()) return null
+  if (t.length > 500) throw new Error(`Formula di misura troppo lunga: «${t.slice(0, 40)}…»`)
+  const f = t.trim().replace(/^=/, '').replace(/\s+/g, '').replace(/,/g, '.').replace(/[x×]/gi, '*').replace(/:/g, '/')
+  const x = valutaFormula(f, true)
+  if (x == null || !Number.isFinite(x)) throw new Error(`La formula «${t.trim()}» non si calcola: numeri (punto o virgola per i decimali, niente separatore delle migliaia), + - * / e parentesi`)
+  const valore = Number(x.toFixed(9))
+  return /^[+-]?\d+(\.\d+)?$/.test(f) ? { valore } : { valore, formula: f }
+}
+/** I fattori di una riga, con le loro formule; con `vuoti` un null resta (la riga corretta svuota il campo). */
+function leggiFattori(r: Record<string, unknown>, vuoti = false): Pick<RigaCorretta, 'n' | 'l1' | 'l2' | 'h' | 'formule'> {
+  const out: Pick<RigaCorretta, 'n' | 'l1' | 'l2' | 'h' | 'formule'> = {}
+  const ff = (r['formule'] && typeof r['formule'] === 'object' ? r['formule'] : {}) as Record<string, unknown>
+  for (const k of FATTORI) {
+    const x = leggiFattore(r[k], ff[k])
+    if (x) { out[k] = x.valore; if (x.formula) out.formule = { ...out.formule, [k]: x.formula } } else if (vuoti && (r[k] === null || r[k] === '')) out[k] = null
+  }
+  return out
+}
+
+/** Le righe di misura che ci sono, da correggere una per una. */
+function leggiRigheCorrette(v: unknown, dove: string): RigaCorretta[] {
+  const out = lista(v, 200, 'righe').map((r): RigaCorretta => {
+    const riga = num(r['riga'])
+    if (riga == null || riga < 1 || !Number.isInteger(riga)) throw new Error(`${dove}: «riga» è il numero della riga di misura di adesso, da 1 (voci_computo le elenca)`)
+    const x: RigaCorretta = { riga, ...leggiFattori(r, true) }
+    if (typeof r['descrizione'] === 'string') x.descrizione = str(r['descrizione'], 300, 'descrizione') ?? ''
+    const vv = str(r['vediVoce'], 100, 'vediVoce')
+    if (vv) x.vediVoce = vv; else if (r['vediVoce'] === null || r['vediVoce'] === '') x.vediVoce = null
+    if (vv && x.l1 != null) throw new Error(`${dove}, riga ${riga}: con «vediVoce» la lunghezza (l1) è la quantità della voce richiamata, non si scrive`)
+    if (Object.keys(x).length === 1) throw new Error(`${dove}, riga ${riga}: non cambia niente`)
+    return x
+  })
+  const doppia = out.find((x, i) => out.findIndex((y) => y.riga === x.riga) !== i)
+  if (doppia) throw new Error(`${dove}: la riga ${doppia.riga} è corretta due volte`)
+  return out
+}
+
+/** Valida e normalizza le misure di una proposta. */
 function leggiMisure(p: Record<string, unknown>): { misure?: MisuraProposta[]; tavole?: MisuraTavola[] } {
-  const misure = lista(p['misure'], 200).map((r) => {
-    const out: MisuraProposta = {}
-    const d = str(r['descrizione'], 300); if (d) out.descrizione = d
-    for (const k of ['n', 'l1', 'l2', 'h'] as const) { const n = num(r[k]); if (n != null) out[k] = n }
+  const misure = lista(p['misure'], 200, 'misure').map((r) => {
+    const out: MisuraProposta = leggiFattori(r) as MisuraProposta
+    const d = str(r['descrizione'], 300, 'descrizione'); if (d) out.descrizione = d
+    const vv = str(r['vediVoce'], 100, 'vediVoce')
+    if (vv) { if (out.l1 != null) throw new Error('Misure: con «vediVoce» la lunghezza (l1) è la quantità della voce richiamata, non si scrive'); out.vediVoce = vv }
     return out
-  }).filter((m) => m.n != null || m.l1 != null || m.l2 != null || m.h != null)
-  const tavole = lista(p['tavole'], 200).map((r): MisuraTavola | null => {
-    const tavola = str(r['tavola'], 300), misura = str(r['misura'], 200)
+  }).filter((m) => m.n != null || m.l1 != null || m.l2 != null || m.h != null || !!m.vediVoce)
+  const tavole = lista(p['tavole'], 200, 'tavole').map((r): MisuraTavola | null => {
+    const tavola = str(r['tavola'], 300, 'tavola'), misura = str(r['misura'], 200, 'misura')
     if (!tavola || !misura) return null
     const out: MisuraTavola = { tavola, misura }
     const k = num(r['k']); if (k != null && k !== 0) out.k = k
-    const nota = str(r['nota'], 200); if (nota) out.nota = nota
+    const nota = str(r['nota'], 200, 'nota'); if (nota) out.nota = nota
     return out
   }).filter((m): m is MisuraTavola => !!m)
   return { ...(misure.length ? { misure } : {}), ...(tavole.length ? { tavole } : {}) }
@@ -516,7 +601,7 @@ function leggiMisure(p: Record<string, unknown>): { misure?: MisuraProposta[]; t
 /** Una riga d'analisi, nuova o (con «riga») una di quelle che ci sono. */
 function leggiRigaAnalisi(r: Record<string, unknown>, dove: string): PropostaRigaModificata {
   const riga = num(r['riga']), quantita = num(r['quantita'])
-  const codice = str(r['codice'], 100), descr = str(r['descrizione'], 500)
+  const codice = str(r['codice'], 100, 'codice'), descr = str(r['descrizione'], 500, 'descrizione')
   if (riga != null && (riga < 1 || !Number.isInteger(riga))) throw new Error(`${dove}: «riga» è il numero della riga di adesso, da 1`)
   if (riga == null && quantita == null) throw new Error(`${dove}: manca la quantità`)
   if (riga == null && !codice && !descr) throw new Error(`${dove}: serve un codice o una descrizione`)
@@ -525,19 +610,19 @@ function leggiRigaAnalisi(r: Record<string, unknown>, dove: string): PropostaRig
   if (quantita != null) out.quantita = quantita
   const tipo = r['tipo']; if (TIPI_RIGA.includes(tipo as AnalisiRiga['tipo'])) out.tipo = tipo as AnalisiRiga['tipo']
   if (codice) out.codice = codice
-  const prezzario = str(r['prezzario'], 200); if (prezzario) out.prezzario = prezzario
+  const prezzario = str(r['prezzario'], 200, 'prezzario'); if (prezzario) out.prezzario = prezzario
   if (descr) out.descrizione = descr
-  const u = str(r['um'], 20); if (u) out.um = u
+  const u = str(r['um'], 20, 'um'); if (u) out.um = u
   const prezzo = num(r['prezzo']); if (prezzo != null && prezzo >= 0) out.prezzo = prezzo
-  const fonte = str(r['fonte'], 300); if (fonte) out.fonte = fonte
+  const fonte = str(r['fonte'], 300, 'fonte'); if (fonte) out.fonte = fonte
   const inc = num(r['incMdo']); if (inc != null) { if (inc < 0 || inc > 100) throw new Error(`${dove}: l'incidenza della manodopera va da 0 a 100`); out.incMdo = inc }
-  const prev = lista(r['preventivi'], 10).map((x, k): PreventivoMateriale => {
-    const ditta = str(x['ditta'], 200), prezzo = num(x['prezzo'])
+  const prev = lista(r['preventivi'], 10, 'preventivi').map((x, k): PreventivoMateriale => {
+    const ditta = str(x['ditta'], 200, 'ditta'), prezzo = num(x['prezzo'])
     if (!ditta || prezzo == null || prezzo < 0) throw new Error(`${dove}, preventivo ${k + 1}: servono la ditta e il prezzo`)
     const pv: PreventivoMateriale = { ditta, prezzo }
-    const numero = str(x['numero'], 50); if (numero) pv.numero = numero
-    const data = str(x['data'], 30); if (data) pv.data = data
-    const file = str(x['file'], 300); if (file) pv.file = file
+    const numero = str(x['numero'], 50, 'numero'); if (numero) pv.numero = numero
+    const data = str(x['data'], 30, 'data'); if (data) pv.data = data
+    const file = str(x['file'], 300, 'file'); if (file) pv.file = file
     return pv
   })
   if (prev.length) out.preventivi = prev
@@ -546,38 +631,41 @@ function leggiRigaAnalisi(r: Record<string, unknown>, dove: string): PropostaRig
 
 /** Le proposte di cantiere: la forma (che la voce, il SAL, la sospensione ci siano lo dice proposte-cantiere.ts). */
 function leggiCantiere(o: Record<string, unknown>, id: string): Pick<PacchettoProposte, 'modifiche' | 'misureSal' | 'atti' | 'giornale' | 'economie' | 'riserve' | 'articoli' | 'analisiModifiche' | 'crono' | 'completa' | 'pratiche'> {
-  const modifiche = lista(o['modifiche'], 300).map((p, i): PropostaModifica => {
-    const voce = str(p['voce'], 100)
+  const modifiche = lista(o['modifiche'], 300, 'modifiche').map((p, i): PropostaModifica => {
+    const voce = str(p['voce'], 100, 'voce')
     if (!voce) throw new Error(`Modifica ${i + 1}: manca la voce (il suo id, da voci_computo)`)
-    const out: PropostaModifica = { id: str(p['id'], 100) ?? `${id}-m${i + 1}`, voce, ...leggiMisure(p) }
+    const out: PropostaModifica = { id: str(p['id'], 100, 'id') ?? `${id}-m${i + 1}`, voce, ...leggiMisure(p) }
     const q = num(p['quantita']); if (q != null) out.quantita = q
-    for (const k of ['categoria', 'codice', 'prezzario', 'analisi'] as const) { const c = str(p[k], 300); if (c) out[k] = c }
+    for (const k of ['categoria', 'codice', 'prezzario', 'analisi'] as const) { const c = str(p[k], 300, k); if (c) out[k] = c }
     if (p['togli'] === true) out.togli = true
+    const righe = leggiRigheCorrette(p['righe'], `Modifica ${i + 1}`); if (righe.length) out.righe = righe
+    if (out.righe && (out.quantita != null || out.misure || out.tavole)) throw new Error(`Modifica ${i + 1}: o si correggono singole righe («righe»), o si sostituiscono tutte le misure`)
     if (out.codice && out.analisi) throw new Error(`Modifica ${i + 1}: l'articolo nuovo è un codice o un'analisi, non tutti e due`)
-    if (out.togli && (out.quantita != null || out.misure || out.tavole || out.categoria || out.codice || out.analisi)) throw new Error(`Modifica ${i + 1}: una voce da togliere non si cambia anche`)
-    if (!out.togli && out.quantita == null && !out.misure && !out.tavole && !out.categoria && !out.codice && !out.analisi) throw new Error(`Modifica ${i + 1}: non cambia niente (codice, analisi, quantità, misure, tavole, categoria o togli)`)
-    const nota = str(p['nota'], 1000); if (nota) out.nota = nota
-    const impronta = str(p['impronta'], 40); if (impronta) out.impronta = impronta
+    if (out.togli && (out.quantita != null || out.misure || out.righe || out.tavole || out.categoria || out.codice || out.analisi)) throw new Error(`Modifica ${i + 1}: una voce da togliere non si cambia anche`)
+    if (!out.togli && out.quantita == null && !out.misure && !out.righe && !out.tavole && !out.categoria && !out.codice && !out.analisi) throw new Error(`Modifica ${i + 1}: non cambia niente (codice, analisi, quantità, misure, righe, tavole, categoria o togli)`)
+    const nota = str(p['nota'], 1000, 'nota'); if (nota) out.nota = nota
+    const impronta = str(p['impronta'], 40, 'impronta'); if (impronta) out.impronta = impronta
     return out
   })
-  const misureSal = lista(o['misureSal'], 500).map((p, i): PropostaMisuraSal => {
-    const avanzamento = str(p['avanzamento'], 100), voce = str(p['voce'], 100)
+  const misureSal = lista(o['misureSal'], 500, 'misureSal').map((p, i): PropostaMisuraSal => {
+    const avanzamento = str(p['avanzamento'], 100, 'avanzamento'), voce = str(p['voce'], 100, 'voce')
     if (!avanzamento || !voce) throw new Error(`Misura del SAL ${i + 1}: servono l'avanzamento e la voce`)
-    const out: PropostaMisuraSal = { id: str(p['id'], 100) ?? `${id}-s${i + 1}`, avanzamento, voce, ...leggiMisure(p) }
+    const out: PropostaMisuraSal = { id: str(p['id'], 100, 'id') ?? `${id}-s${i + 1}`, avanzamento, voce, ...leggiMisure(p) }
     const q = num(p['quantita']); if (q != null) out.quantita = q
+    if (out.misure?.some((m) => m.vediVoce)) throw new Error(`Misura del SAL ${i + 1}: nel libretto non si richiama un'altra voce, si scrive la misura`)
     const qp = num(p['quotaPct']); if (qp != null) { if (qp < 0 || qp > 100) throw new Error(`Misura del SAL ${i + 1}: la quota va da 0 a 100%`); out.quotaPct = qp }
     if (out.quantita == null && !out.misure && !out.tavole && out.quotaPct == null) throw new Error(`Misura del SAL ${i + 1}: serve la quantità, le misure o la quota`)
-    const nota = str(p['nota'], 1000); if (nota) out.nota = nota
+    const nota = str(p['nota'], 1000, 'nota'); if (nota) out.nota = nota
     return out
   })
-  const atti = lista(o['atti'], 100).map((p, i): PropostaAtto => {
-    const tipo = p['tipo'] as TipoAttoProposto, data = str(p['data'], 20)
+  const atti = lista(o['atti'], 100, 'atti').map((p, i): PropostaAtto => {
+    const tipo = p['tipo'] as TipoAttoProposto, data = str(p['data'], 20, 'data')
     if (!(tipo in TIPI_ATTO_PROPOSTO)) throw new Error(`Atto ${i + 1}: tipo «${String(tipo)}» sconosciuto (${Object.keys(TIPI_ATTO_PROPOSTO).join(', ')})`)
     const d = data?.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1')
     if (!d || !/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(d)) throw new Error(`Atto ${i + 1}: serve la data, gg/mm/aaaa`)
-    const out: PropostaAtto = { id: str(p['id'], 100) ?? `${id}-t${i + 1}`, tipo, data: d }
-    for (const k of ['oggetto', 'motivo', 'atto', 'lavorazioniSospese', 'statoLavori', 'cautele', 'nota'] as const) { const v = str(p[k], 2000); if (v) out[k] = v }
-    const t = str(p['testo'], 20000); if (t) out.testo = t
+    const out: PropostaAtto = { id: str(p['id'], 100, 'id') ?? `${id}-t${i + 1}`, tipo, data: d }
+    for (const k of ['oggetto', 'motivo', 'atto', 'lavorazioniSospese', 'statoLavori', 'cautele', 'nota'] as const) { const v = str(p[k], 2000, k); if (v) out[k] = v }
+    const t = str(p['testo'], 20000, 'testo'); if (t) out.testo = t
     const g = num(p['giorni']); if (g != null) out.giorni = Math.round(g)
     if (p['parziale'] === true) out.parziale = true
     if (tipo === 'proroga' && !(out.giorni && out.giorni > 0)) throw new Error(`Atto ${i + 1}: la proroga vuole i giorni`)
@@ -585,34 +673,34 @@ function leggiCantiere(o: Record<string, unknown>, id: string): Pick<PacchettoPr
     return out
   })
   const data = (v: unknown, cosa: string): string => {
-    const d = str(v, 20)?.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1')
+    const d = str(v, 20, 'data')?.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1')
     if (!d || !/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(d)) throw new Error(`${cosa}: serve la data, gg/mm/aaaa`)
     return d
   }
-  const giornale = lista(o['giornale'], 400).map((p, i): PropostaGiorno => {
-    const out: PropostaGiorno = { id: str(p['id'], 100) ?? `${id}-g${i + 1}`, data: data(p['data'], `Giorno ${i + 1}`) }
-    for (const k of ['meteo', 'manodopera', 'mezzi', 'lavorazioni', 'note', 'nota'] as const) { const v = str(p[k], 4000); if (v) out[k] = v }
+  const giornale = lista(o['giornale'], 400, 'giornale').map((p, i): PropostaGiorno => {
+    const out: PropostaGiorno = { id: str(p['id'], 100, 'id') ?? `${id}-g${i + 1}`, data: data(p['data'], `Giorno ${i + 1}`) }
+    for (const k of ['meteo', 'manodopera', 'mezzi', 'lavorazioni', 'note', 'nota'] as const) { const v = str(p[k], 4000, k); if (v) out[k] = v }
     if (!out.meteo && !out.manodopera && !out.mezzi && !out.lavorazioni && !out.note) throw new Error(`Giorno ${i + 1}: non dice niente (meteo, manodopera, mezzi, lavorazioni, note)`)
     return out
   })
   const pos = (v: unknown): number | undefined => { const n = num(v); return n != null && n >= 0 ? n : undefined }
   const pulito = <T extends object>(x: T): T => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined && v !== '')) as T
-  const economie = lista(o['economie'], 100).map((p, i): PropostaLista => {
+  const economie = lista(o['economie'], 100, 'economie').map((p, i): PropostaLista => {
     const out: PropostaLista = {
-      id: str(p['id'], 100) ?? `${id}-e${i + 1}`, data: data(p['data'], `Lista ${i + 1}`),
-      operai: lista(p['operai'], 200).map((r) => pulito({ qualifica: str(r['qualifica'], 200), nominativo: str(r['nominativo'], 200), ore: pos(r['ore']), tariffaOraria: pos(r['tariffaOraria']), lavorazione: str(r['lavorazione'], 300) })),
-      mezzi: lista(p['mezzi'], 200).map((r) => pulito({ descrizione: str(r['descrizione'], 300) ?? '', ore: pos(r['ore']), tariffaOraria: pos(r['tariffaOraria']) })).filter((r) => r.descrizione),
-      provviste: lista(p['provviste'], 200).map((r) => pulito({ descrizione: str(r['descrizione'], 300) ?? '', um: str(r['um'], 30), quantita: pos(r['quantita']), prezzoUnitario: pos(r['prezzoUnitario']) })).filter((r) => r.descrizione),
+      id: str(p['id'], 100, 'id') ?? `${id}-e${i + 1}`, data: data(p['data'], `Lista ${i + 1}`),
+      operai: lista(p['operai'], 200, 'operai').map((r) => pulito({ qualifica: str(r['qualifica'], 200, 'qualifica'), nominativo: str(r['nominativo'], 200, 'nominativo'), ore: pos(r['ore']), tariffaOraria: pos(r['tariffaOraria']), lavorazione: str(r['lavorazione'], 300, 'lavorazione') })),
+      mezzi: lista(p['mezzi'], 200, 'mezzi').map((r) => pulito({ descrizione: str(r['descrizione'], 300, 'descrizione') ?? '', ore: pos(r['ore']), tariffaOraria: pos(r['tariffaOraria']) })).filter((r) => r.descrizione),
+      provviste: lista(p['provviste'], 200, 'provviste').map((r) => pulito({ descrizione: str(r['descrizione'], 300, 'descrizione') ?? '', um: str(r['um'], 30, 'um'), quantita: pos(r['quantita']), prezzoUnitario: pos(r['prezzoUnitario']) })).filter((r) => r.descrizione),
     }
     const sal = num(p['salNumero']); if (sal != null && sal > 0) out.salNumero = Math.round(sal)
-    for (const k of ['ordineRef', 'note', 'nota'] as const) { const v = str(p[k], 1000); if (v) out[k] = v }
+    for (const k of ['ordineRef', 'note', 'nota'] as const) { const v = str(p[k], 1000, k); if (v) out[k] = v }
     if (!out.operai.length && !out.mezzi.length && !out.provviste.length) throw new Error(`Lista ${i + 1}: vuota (operai, mezzi o provviste)`)
     return out
   })
-  const riserve = lista(o['riserve'], 100).map((p, i): PropostaRiserva => {
-    const out: PropostaRiserva = { id: str(p['id'], 100) ?? `${id}-r${i + 1}` }
+  const riserve = lista(o['riserve'], 100, 'riserve').map((p, i): PropostaRiserva => {
+    const out: PropostaRiserva = { id: str(p['id'], 100, 'id') ?? `${id}-r${i + 1}` }
     const n = num(p['numero']); if (n != null && n > 0) out.numero = Math.round(n)
-    for (const k of ['oggetto', 'attoIscrizione', 'esplicitazione', 'controdeduzioni', 'nota'] as const) { const v = str(p[k], 8000); if (v) out[k] = v }
+    for (const k of ['oggetto', 'attoIscrizione', 'esplicitazione', 'controdeduzioni', 'nota'] as const) { const v = str(p[k], 8000, k); if (v) out[k] = v }
     if (p['data'] != null) out.data = data(p['data'], `Riserva ${i + 1}`)
     if (p['dataEsplicitazione'] != null) out.dataEsplicitazione = data(p['dataEsplicitazione'], `Riserva ${i + 1}, esplicitazione`)
     const imp = pos(p['importo']); if (imp != null) out.importo = imp
@@ -621,12 +709,12 @@ function leggiCantiere(o: Record<string, unknown>, id: string): Pick<PacchettoPr
     if (out.numero != null && !out.esplicitazione && !out.controdeduzioni && out.importo == null && !out.dataEsplicitazione) throw new Error(`Riserva ${i + 1}: alla riserva n. ${out.numero} non aggiunge niente (esplicitazione, importo, controdeduzioni)`)
     return out
   })
-  const articoli = lista(o['articoli'], 300).map((p, i): PropostaArticolo => {
-    const articolo = str(p['articolo'], 100)
+  const articoli = lista(o['articoli'], 300, 'articoli').map((p, i): PropostaArticolo => {
+    const articolo = str(p['articolo'], 100, 'articolo')
     if (!articolo) throw new Error(`Articolo ${i + 1}: serve il codice dell'articolo (o il suo id)`)
-    const out: PropostaArticolo = { id: str(p['id'], 100) ?? `${id}-a${i + 1}`, articolo }
-    for (const k of ['descrizione', 'um', 'analisi', 'nota'] as const) { const v = str(p[k], 1000); if (v) out[k] = v }
-    const e = str(p['estesa'], 8000); if (e) out.estesa = e
+    const out: PropostaArticolo = { id: str(p['id'], 100, 'id') ?? `${id}-a${i + 1}`, articolo }
+    for (const k of ['descrizione', 'um', 'analisi', 'nota'] as const) { const v = str(p[k], 1000, k); if (v) out[k] = v }
+    const e = str(p['estesa'], 8000, 'estesa'); if (e) out.estesa = e
     const pr = pos(p['prezzo']); if (pr != null) out.prezzo = Math.round(pr * 100) / 100
     const im = pos(p['incMdo']); if (im != null) { if (im > 100) throw new Error(`Articolo ${i + 1}: l'incidenza della manodopera va da 0 a 100`); out.incMdo = im }
     for (const k of ['sicurezza', 'soggettoRibasso'] as const) if (typeof p[k] === 'boolean') out[k] = p[k] as boolean
@@ -638,14 +726,14 @@ function leggiCantiere(o: Record<string, unknown>, id: string): Pick<PacchettoPr
     if (Object.keys(out).length <= 2 + (out.nota ? 1 : 0)) throw new Error(`Articolo ${i + 1}: non cambia niente`)
     return out
   })
-  const analisiModifiche = lista(o['analisiModifiche'], 100).map((p, i): PropostaModificaAnalisi => {
+  const analisiModifiche = lista(o['analisiModifiche'], 100, 'analisiModifiche').map((p, i): PropostaModificaAnalisi => {
     const dove = `Modifica dell'analisi ${i + 1}`
-    const analisi = str(p['analisi'], 100)
+    const analisi = str(p['analisi'], 100, 'analisi')
     if (!analisi) throw new Error(`${dove}: serve il codice dell'analisi (o il suo id)`)
-    const out: PropostaModificaAnalisi = { id: str(p['id'], 100) ?? `${id}-an${i + 1}`, analisi }
-    const d = str(p['descrizione'], 500); if (d) out.descrizione = d
-    const e = str(p['estesa'], 8000); if (e) out.estesa = e
-    const u = str(p['um'], 20); if (u) out.um = u
+    const out: PropostaModificaAnalisi = { id: str(p['id'], 100, 'id') ?? `${id}-an${i + 1}`, analisi }
+    const d = str(p['descrizione'], 500, 'descrizione'); if (d) out.descrizione = d
+    const e = str(p['estesa'], 8000, 'estesa'); if (e) out.estesa = e
+    const u = str(p['um'], 20, 'um'); if (u) out.um = u
     const q = num(p['quantitaRiferimento']); if (q != null) { if (q <= 0) throw new Error(`${dove}: la quantità di riferimento è maggiore di zero`); out.quantitaRiferimento = q }
     for (const k of ['oneriAccessoriPct', 'speseGeneraliPct', 'utileImpresaPct'] as const) {
       const v = num(p[k]); if (v == null) continue
@@ -653,19 +741,19 @@ function leggiCantiere(o: Record<string, unknown>, id: string): Pick<PacchettoPr
       out[k] = v
     }
     if (Array.isArray(p['righe'])) {
-      const righe = lista(p['righe'], 100).map((x, j) => leggiRigaAnalisi(x, `${dove}, riga ${j + 1}`))
+      const righe = lista(p['righe'], 100, 'righe').map((x, j) => leggiRigaAnalisi(x, `${dove}, riga ${j + 1}`))
       if (!righe.length) throw new Error(`${dove}: un'analisi senza righe non fa un prezzo`)
       out.righe = righe
     }
     if (Object.keys(out).length <= 2) throw new Error(`${dove}: non cambia niente`)
-    const nota = str(p['nota'], 1000); if (nota) out.nota = nota
-    const im = str(p['impronta'], 100); if (im) out.impronta = im
+    const nota = str(p['nota'], 1000, 'nota'); if (nota) out.nota = nota
+    const im = str(p['impronta'], 100, 'impronta'); if (im) out.impronta = im
     return out
   })
-  const crono = lista(o['crono'], 200).map((p, i): PropostaCrono => {
+  const crono = lista(o['crono'], 200, 'crono').map((p, i): PropostaCrono => {
     const tipo = p['tipo'] === 'impostazioni' ? 'impostazioni' : p['tipo'] === 'fase' ? 'fase' : null
     if (!tipo) throw new Error(`Cronoprogramma ${i + 1}: il tipo è «impostazioni» o «fase»`)
-    const out: PropostaCrono = { id: str(p['id'], 100) ?? `${id}-c${i + 1}`, tipo }
+    const out: PropostaCrono = { id: str(p['id'], 100, 'id') ?? `${id}-c${i + 1}`, tipo }
     const intero = (k: 'oreGiorno' | 'squadraTipo' | 'giorniSfavorevoli' | 'squadra' | 'durata', max: number): void => {
       const n = num(p[k]); if (n == null) return
       if (n < 0 || n > max) throw new Error(`Cronoprogramma ${i + 1}: ${k} fuori misura (0–${max})`)
@@ -675,31 +763,31 @@ function leggiCantiere(o: Record<string, unknown>, id: string): Pick<PacchettoPr
       if (p['inizio'] != null) out.inizio = data(p['inizio'], `Cronoprogramma ${i + 1}, inizio`)
       if (typeof p['sabato'] === 'boolean') out.sabato = p['sabato']
       intero('oreGiorno', 12); intero('squadraTipo', 50); intero('giorniSfavorevoli', 200)
-      const ch = lista(p['chiusure'], 100).map((c) => ({ data: data(c['data'], `Cronoprogramma ${i + 1}, chiusura`), ...(str(c['descrizione'], 200) ? { descrizione: str(c['descrizione'], 200)! } : {}) }))
+      const ch = lista(p['chiusure'], 100, 'chiusure').map((c) => ({ data: data(c['data'], `Cronoprogramma ${i + 1}, chiusura`), ...(str(c['descrizione'], 200, 'descrizione') ? { descrizione: str(c['descrizione'], 200, 'descrizione')! } : {}) }))
       if (ch.length) out.chiusure = ch
       if (Object.keys(out).length <= 2) throw new Error(`Cronoprogramma ${i + 1}: le impostazioni non cambiano niente`)
     } else {
-      for (const k of ['fase', 'titolo', 'impresa'] as const) { const v = str(p[k], 300); if (v) out[k] = v }
-      if (typeof p['dopo'] === 'string') out.dopo = p['dopo'].trim().slice(0, 300)
+      for (const k of ['fase', 'titolo', 'impresa'] as const) { const v = str(p[k], 300, k); if (v) out[k] = v }
+      if (typeof p['dopo'] === 'string') out.dopo = str(p['dopo'], 300, 'dopo') ?? ''
       intero('squadra', 50); intero('durata', 2000)
       const inc = num(p['incidenza']); if (inc != null) { if (inc < 0 || inc > 100) throw new Error(`Cronoprogramma ${i + 1}: l'incidenza va da 0 a 100`); out.incidenza = inc }
       const sf = num(p['sfasamento']); if (sf != null) out.sfasamento = Math.round(sf)
       if (!out.fase && !out.titolo) throw new Error(`Cronoprogramma ${i + 1}: una fase nuova vuole il titolo (o «fase», l'id di una che c'è)`)
       if (!out.fase && !out.durata) throw new Error(`Cronoprogramma ${i + 1}: una fase nuova vuole la durata (giorni lavorativi)`)
     }
-    const nota = str(p['nota'], 1000); if (nota) out.nota = nota
+    const nota = str(p['nota'], 1000, 'nota'); if (nota) out.nota = nota
     return out
   })
-  const completa = lista(o['completa'], 200).map((p, i): PropostaCompleta => {
+  const completa = lista(o['completa'], 200, 'completa').map((p, i): PropostaCompleta => {
     const atto = p['atto'] as PropostaCompleta['atto']
     if (!['sospensione', 'proroga', 'atto', 'perizia'].includes(atto)) throw new Error(`Completamento ${i + 1}: «atto» è sospensione, proroga, atto o perizia`)
-    const out: PropostaCompleta = { id: str(p['id'], 100) ?? `${id}-k${i + 1}`, atto }
+    const out: PropostaCompleta = { id: str(p['id'], 100, 'id') ?? `${id}-k${i + 1}`, atto }
     if (p['data'] != null) out.data = data(p['data'], `Completamento ${i + 1}`)
     if (p['nuovaData'] != null) out.nuovaData = data(p['nuovaData'], `Completamento ${i + 1}, nuova data`)
     const ta = p['tipoAtto']; if (ta === 'ordine' || ta === 'accertamento' || ta === 'relazioneRup') out.tipoAtto = ta
     const n = num(p['numero']); if (n != null && n > 0) out.numero = Math.round(n)
-    for (const k of ['revisione', 'motivo', 'lavorazioniSospese', 'statoLavori', 'cautele', 'concessaCon', 'oggetto', 'attoApprovazione', 'nota'] as const) { const v = str(p[k], 2000); if (v) out[k] = v }
-    for (const k of ['testo', 'motivazione'] as const) { const v = str(p[k], 20000); if (v) out[k] = v }
+    for (const k of ['revisione', 'motivo', 'lavorazioniSospese', 'statoLavori', 'cautele', 'concessaCon', 'oggetto', 'attoApprovazione', 'nota'] as const) { const v = str(p[k], 2000, k); if (v) out[k] = v }
+    for (const k of ['testo', 'motivazione'] as const) { const v = str(p[k], 20000, k); if (v) out[k] = v }
     if (typeof p['parziale'] === 'boolean') out.parziale = p['parziale']
     const chi = { sospensione: out.data, proroga: out.data, atto: out.tipoAtto && out.numero, perizia: out.revisione }[atto]
     if (!chi) throw new Error(`Completamento ${i + 1}: quale ${atto}? ${{ sospensione: 'la data del verbale di sospensione («data»)', proroga: 'la data della proroga («data»)', atto: '«tipoAtto» e «numero»', perizia: 'la «revisione»' }[atto]}`)
@@ -707,9 +795,9 @@ function leggiCantiere(o: Record<string, unknown>, id: string): Pick<PacchettoPr
     if (!campi.length) throw new Error(`Completamento ${i + 1}: non aggiunge niente`)
     return out
   })
-  const pratiche = lista(o['pratiche'], 50).map((p, i): PropostaPratica => {
-    const out: PropostaPratica = { id: str(p['id'], 100) ?? `${id}-p${i + 1}` }
-    for (const k of ['pratica', 'tipo', 'nome', 'estremi', 'computo', 'nota'] as const) { const v = str(p[k], 500); if (v) out[k] = v }
+  const pratiche = lista(o['pratiche'], 50, 'pratiche').map((p, i): PropostaPratica => {
+    const out: PropostaPratica = { id: str(p['id'], 100, 'id') ?? `${id}-p${i + 1}` }
+    for (const k of ['pratica', 'tipo', 'nome', 'estremi', 'computo', 'nota'] as const) { const v = str(p[k], 500, k); if (v) out[k] = v }
     if (p['data'] != null) out.data = data(p['data'], `Pratica ${i + 1}`)
     if (!out.pratica && !out.tipo) throw new Error(`Pratica ${i + 1}: una pratica nuova vuole il tipo (il titolo abilitativo), una che c'è il suo id`)
     if (out.pratica && !out.tipo && !out.nome && !out.data && !out.estremi && !out.computo) throw new Error(`Pratica ${i + 1}: non aggiunge niente`)
@@ -726,26 +814,27 @@ function leggiCantiere(o: Record<string, unknown>, id: string): Pick<PacchettoPr
 export function leggiPacchetto(x: unknown): PacchettoProposte {
   if (!x || typeof x !== 'object') throw new Error('Pacchetto di proposte non valido')
   const o = x as Record<string, unknown>
-  const id = str(o['id'], 100)
+  tagliInCorso = []
+  const id = str(o['id'], 100, 'id')
   if (!id) throw new Error('Pacchetto di proposte senza id')
   const vociIn = Array.isArray(o['voci']) ? o['voci'] as unknown[] : []
   if (vociIn.length > MAX_VOCI) throw new Error(`Troppe voci in un pacchetto (al massimo ${MAX_VOCI})`)
 
-  const analisi = lista(o['analisi'], 100).map((p, i): PropostaAnalisi => {
-    const descrizione = str(p['descrizione'], 500), um = str(p['um'], 20)
+  const analisi = lista(o['analisi'], 100, 'analisi').map((p, i): PropostaAnalisi => {
+    const descrizione = str(p['descrizione'], 500, 'descrizione'), um = str(p['um'], 20, 'um')
     if (!descrizione || !um) throw new Error(`Analisi ${i + 1}: servono una descrizione e un'unità di misura`)
-    const righe = lista(p['righe'], 100).map((r, j): PropostaRigaAnalisi => {
+    const righe = lista(p['righe'], 100, 'righe').map((r, j): PropostaRigaAnalisi => {
       const dove = `Analisi ${i + 1}, riga ${j + 1}`
       const { riga: _riga, quantita, ...resto } = leggiRigaAnalisi({ ...r, riga: undefined }, dove)
       return { quantita: quantita!, ...resto }
     })
     if (!righe.length) throw new Error(`Analisi ${i + 1}: nessuna riga`)
-    const out: PropostaAnalisi = { id: str(p['id'], 100) ?? `${id}-a${i + 1}`, descrizione, um, righe }
-    const codice = str(p['codice'], 100); if (codice) out.codice = codice
-    const estesa = str(p['estesa'], 4000); if (estesa) out.estesa = estesa
+    const out: PropostaAnalisi = { id: str(p['id'], 100, 'id') ?? `${id}-a${i + 1}`, descrizione, um, righe }
+    const codice = str(p['codice'], 100, 'codice'); if (codice) out.codice = codice
+    const estesa = str(p['estesa'], 4000, 'estesa'); if (estesa) out.estesa = estesa
     const q = num(p['quantitaRiferimento']); if (q != null && q > 0) out.quantitaRiferimento = q
     for (const k of ['speseGeneraliPct', 'utileImpresaPct'] as const) { const v = num(p[k]); if (v != null && v >= 0 && v < 100) out[k] = v }
-    const nota = str(p['nota'], 1000); if (nota) out.nota = nota
+    const nota = str(p['nota'], 1000, 'nota'); if (nota) out.nota = nota
     return out
   })
   const idAnalisi = new Set(analisi.map((a) => a.id))
@@ -753,91 +842,80 @@ export function leggiPacchetto(x: unknown): PacchettoProposte {
   const voci = vociIn.map((v, i): PropostaVoce => {
     if (!v || typeof v !== 'object') throw new Error(`Proposta ${i + 1} non valida`)
     const p = v as Record<string, unknown>
-    const codice = str(p['codice'], 100), descrizione = str(p['descrizione']), an = str(p['analisi'], 100)
+    const codice = str(p['codice'], 100, 'codice'), descrizione = str(p['descrizione'], 2000, 'descrizione'), an = str(p['analisi'], 100, 'analisi')
     if (an && !idAnalisi.has(an)) throw new Error(`Proposta ${i + 1}: l'analisi «${an}» non è nel pacchetto`)
     if (!codice && !descrizione && !an) throw new Error(`Proposta ${i + 1}: serve un codice, un'analisi o, per un nuovo prezzo, una descrizione`)
-    const misure = lista(p['misure'], 200).map((r) => {
-      const out: MisuraProposta = {}
-      const d = str(r['descrizione'], 300); if (d) out.descrizione = d
-      for (const k of ['n', 'l1', 'l2', 'h'] as const) { const n = num(r[k]); if (n != null) out[k] = n }
-      return out
-    }).filter((m) => m.n != null || m.l1 != null || m.l2 != null || m.h != null)
-    const tavole = lista(p['tavole'], 200).map((r): MisuraTavola | null => {
-      const tavola = str(r['tavola'], 300), misura = str(r['misura'], 200)
-      if (!tavola || !misura) return null
-      const out: MisuraTavola = { tavola, misura }
-      const k = num(r['k']); if (k != null && k !== 0) out.k = k
-      const nota = str(r['nota'], 200); if (nota) out.nota = nota
-      return out
-    }).filter((m): m is MisuraTavola => !!m)
+    const { misure, tavole } = leggiMisure(p)
     const quantita = num(p['quantita'])
-    const out: PropostaVoce = { id: str(p['id'], 100) ?? `${id}-${i + 1}` }
+    const out: PropostaVoce = { id: str(p['id'], 100, 'id') ?? `${id}-${i + 1}` }
     if (codice) out.codice = codice
-    const prezzario = str(p['prezzario'], 200); if (prezzario) out.prezzario = prezzario
+    const prezzario = str(p['prezzario'], 200, 'prezzario'); if (prezzario) out.prezzario = prezzario
     if (an) out.analisi = an
     if (descrizione) out.descrizione = descrizione
-    const um = str(p['um'], 20); if (um) out.um = um
-    if (tavole.length) out.tavole = tavole
-    if (misure.length) out.misure = misure
-    else if (quantita != null && !tavole.length) out.quantita = quantita
-    const categoria = str(p['categoria'], 300); if (categoria) out.categoria = categoria
-    const nota = str(p['nota'], 1000); if (nota) out.nota = nota
+    const um = str(p['um'], 20, 'um'); if (um) out.um = um
+    if (tavole) out.tavole = tavole
+    if (misure) out.misure = misure
+    else if (quantita != null && !tavole) out.quantita = quantita
+    const categoria = str(p['categoria'], 300, 'categoria'); if (categoria) out.categoria = categoria
+    const nota = str(p['nota'], 1000, 'nota'); if (nota) out.nota = nota
     return out
   })
   const idVoci = new Set(voci.map((v) => v.id))
 
-  const testi = lista(o['testi'], 100).map((p, i): PropostaTesto => {
-    const documento = p['documento'], titolo = str(p['titolo'], 300), testo = str(p['testo'], 20000), voce = str(p['voce'], 100)
+  const testi = lista(o['testi'], 100, 'testi').map((p, i): PropostaTesto => {
+    const documento = p['documento'], titolo = str(p['titolo'], 300, 'titolo'), testo = str(p['testo'], 20000, 'testo'), voce = str(p['voce'], 100, 'voce')
     if (!eDocumentoSpecifica(documento)) throw new Error(`Testo ${i + 1}: documento sconosciuto (capitolato, psc, fascicolo, manutenzione)`)
     if (!titolo || !testo) throw new Error(`Testo ${i + 1}: servono un titolo e un testo`)
     if (voce && !idVoci.has(voce)) throw new Error(`Testo ${i + 1}: la voce «${voce}» non è nel pacchetto`)
-    const out: PropostaTesto = { id: str(p['id'], 100) ?? `${id}-t${i + 1}`, documento, titolo, testo }
-    const dopo = str(p['dopo'], 200); if (dopo) out.dopo = dopo
+    const out: PropostaTesto = { id: str(p['id'], 100, 'id') ?? `${id}-t${i + 1}`, documento, titolo, testo }
+    const dopo = str(p['dopo'], 200, 'dopo'); if (dopo) out.dopo = dopo
     if (voce) out.voce = voce
-    const nota = str(p['nota'], 1000); if (nota) out.nota = nota
+    const nota = str(p['nota'], 1000, 'nota'); if (nota) out.nota = nota
     return out
   })
 
-  const campi = lista(o['campi'], 200).map((p, i): PropostaCampo => {
-    const campo = str(p['campo'], 100) ?? ''
+  const campi = lista(o['campi'], 200, 'campi').map((p, i): PropostaCampo => {
+    const campo = str(p['campo'], 100, 'campo') ?? ''
     const c = campoLavoro(campo)
     if (!c) throw new Error(`Campo ${i + 1}: «${campo}» non è un campo del lavoro (campi_lavoro li elenca)`)
     const valore = valoreValido(c, p['valore'])
     if (valore == null) throw new Error(`Campo ${i + 1} (${c.etichetta}): manca il valore`)
-    const out: PropostaCampo = { id: str(p['id'], 100) ?? `${id}-c${i + 1}`, campo, valore }
-    const nota = str(p['nota'], 1000); if (nota) out.nota = nota
+    const out: PropostaCampo = { id: str(p['id'], 100, 'id') ?? `${id}-c${i + 1}`, campo, valore }
+    const nota = str(p['nota'], 1000, 'nota'); if (nota) out.nota = nota
     return out
   })
   const doppi = campi.map((c) => c.campo).filter((c, i, a) => a.indexOf(c) !== i)
   if (doppi.length) throw new Error(`Lo stesso campo proposto due volte: ${doppi[0]}`)
 
-  const qe = lista(o['qe'], 50).map((p, i): PropostaRigaQE => {
-    const descrizione = str(p['descrizione'], 300), valore = num(p['valore'])
+  const qe = lista(o['qe'], 50, 'qe').map((p, i): PropostaRigaQE => {
+    const descrizione = str(p['descrizione'], 300, 'descrizione'), valore = num(p['valore'])
     const tipo = (p['tipo'] ?? 'importo') as RigaQE['tipo']
     if (!descrizione) throw new Error(`Riga ${i + 1} del quadro economico: serve una descrizione`)
     if (!['importo', 'percentuale', 'differenza'].includes(tipo)) throw new Error(`Riga ${i + 1} del quadro economico: tipo «${String(tipo)}» sconosciuto (importo, percentuale, differenza)`)
     if (tipo !== 'differenza' && (valore == null || valore < 0)) throw new Error(`Riga ${i + 1} del quadro economico: serve un valore`)
-    const out: PropostaRigaQE = { id: str(p['id'], 100) ?? `${id}-q${i + 1}`, descrizione, tipo, valore: valore ?? 0 }
-    const codice = str(p['codice'], 20); if (codice) out.codice = codice
-    const base = str(p['base'], 200); if (base && tipo === 'percentuale') out.base = base
-    const nota = str(p['nota'], 1000); if (nota) out.nota = nota
+    const out: PropostaRigaQE = { id: str(p['id'], 100, 'id') ?? `${id}-q${i + 1}`, descrizione, tipo, valore: valore ?? 0 }
+    const codice = str(p['codice'], 20, 'codice'); if (codice) out.codice = codice
+    const base = str(p['base'], 200, 'base'); if (base && tipo === 'percentuale') out.base = base
+    const nota = str(p['nota'], 1000, 'nota'); if (nota) out.nota = nota
     return out
   })
 
-  const documenti = lista(o['documenti'], 300).flatMap(perSezione).map((p, i) => leggiPropostaDocumento(p, i, id))
+  const documenti = lista(o['documenti'], 300, 'documenti').flatMap(perSezione).map((p, i) => leggiPropostaDocumento(p, i, id))
   const cantiere = leggiCantiere(o, id)
 
   if (!voci.length && !analisi.length && !testi.length && !campi.length && !qe.length && !documenti.length && !Object.keys(cantiere).length) throw new Error('Il pacchetto non propone niente')
   const ts = num(o['ts'])
-  return {
-    id, ts: ts ?? Date.now(), da: str(o['da'], 100) ?? 'Assistente IA', voci,
+  const out: PacchettoProposte = {
+    id, ts: ts ?? Date.now(), da: str(o['da'], 100, 'da') ?? 'Assistente IA', voci,
     ...(analisi.length ? { analisi } : {}), ...(testi.length ? { testi } : {}),
     ...(campi.length ? { campi } : {}), ...(qe.length ? { qe } : {}), ...(documenti.length ? { documenti } : {}), ...cantiere,
-    ...(str(o['revisione'], 100) ? { revisione: str(o['revisione'], 100) } : {}),
-    ...(str(o['sostituisce'], 100) ? { sostituisce: str(o['sostituisce'], 100) } : {}), ...((num(o['quante']) ?? 0) > 0 ? { quante: num(o['quante'])! } : {}),
-    ...(str(o['titolo'], 300) ? { titolo: str(o['titolo'], 300) } : {}),
-    ...(str(o['fonti'], 1000) ? { fonti: str(o['fonti'], 1000) } : {}),
+    ...(str(o['revisione'], 100, 'revisione') ? { revisione: str(o['revisione'], 100, 'revisione') } : {}),
+    ...(str(o['sostituisce'], 100, 'sostituisce') ? { sostituisce: str(o['sostituisce'], 100, 'sostituisce') } : {}), ...((num(o['quante']) ?? 0) > 0 ? { quante: num(o['quante'])! } : {}),
+    ...(str(o['titolo'], 300, 'titolo del pacchetto') ? { titolo: str(o['titolo'], 300, 'titolo del pacchetto') } : {}),
+    ...(str(o['fonti'], 1000, 'fonti') ? { fonti: str(o['fonti'], 1000, 'fonti') } : {}),
   }
+  if (tagliInCorso.length) tagli.set(out, [...new Set(tagliInCorso)])
+  return out
 }
 
 /** Le analisi usate da qualche voce del pacchetto, e i testi legati a una voce: si accettano e si scartano con lei. */
@@ -911,7 +989,9 @@ export const togliDalPacchetto = (l: Lavoro, pacchetto: string, cosa: { modifica
 
 /** Una riga di prezzario quanto basta per farne un articolo. */
 export interface RigaPerProposta {
-  codice: string; desc_short: string; declaratoria?: string; um: string; prezzo: number; ru?: number
+  codice: string; desc_short: string; declaratoria?: string; um: string
+  /** null: la voce c'è, ma il prezzario non ne pubblica il prezzo. */
+  prezzo: number | null; ru?: number
   /** Il prezzario in cui Quadra l'ha trovata: accettando la proposta il lavoro lo registra fra i suoi. */
   da?: Prezzario
 }
@@ -946,7 +1026,7 @@ export function fonteProposta(l: Lavoro, revId: string, v: PropostaVoce, riga: R
 /** L'articolo dell'elenco prezzi da una riga di prezzario trovata per una proposta. */
 export function articoloDaPrezzario(rg: RigaPerProposta, prezzario?: string): Omit<Articolo, 'id'> {
   return {
-    codice: rg.codice, descrizione: rg.desc_short, um: rg.um, prezzo: rg.prezzo, origine: 'prezzario', prezzoListino: rg.prezzo,
+    codice: rg.codice, descrizione: rg.desc_short, um: rg.um, prezzo: rg.prezzo, origine: 'prezzario', ...(rg.prezzo != null ? { prezzoListino: rg.prezzo } : {}),
     ...(rg.declaratoria && rg.declaratoria !== rg.desc_short ? { estesa: rg.declaratoria } : {}),
     ...(rg.ru ? { incMdo: rg.ru } : {}), ...(prezzario ? { prezzario } : {}),
   }
@@ -1015,8 +1095,22 @@ export function misureTavolaMancanti(l: Lavoro, v: PropostaVoce): MisuraTavola[]
   return (v.tavole ?? []).filter((m) => { const t = trovaMisuraTavola(l, m); return !t || valoreMisura(t.tavola, t.misura) == null })
 }
 
+/** La quantità della voce che una proposta richiama: nella revisione data, o nell'ultima che ce l'ha. */
+export function quantitaRichiamata(l: Lavoro, voce: string, r?: Revisione | null): number | null {
+  for (const x of r ? [r] : [...l.revisioni].reverse()) { const v = x.voci.find((y) => y.id === voce); if (v) return quantitaVoce(v) }
+  return null
+}
+
+/** I richiami di righe nuove devono trovare la loro voce nella revisione, e non chiudere un cerchio. */
+export function controllaRichiami(r: Revisione, righe: { vediVoce?: string | null }[], voce?: string): void {
+  for (const m of righe) if (m.vediVoce) {
+    if (!r.voci.some((v) => v.id === m.vediVoce)) throw new Error(`La voce «${m.vediVoce}» da richiamare non è nella revisione`)
+    if (voce && richiamoCircolare(r, voce, m.vediVoce)) throw new Error('Il richiamo sarebbe circolare: la voce finirebbe per misurare sé stessa')
+  }
+}
+
 /** Le righe di misura di Quadra dalle misure proposte: prima quelle dalle tavole (legate), poi quelle scritte. */
-export function misureDaProposta(v: PropostaVoce, l?: Lavoro): MisurazioneRiga[] {
+export function misureDaProposta(v: PropostaVoce, l?: Lavoro, r?: Revisione | null): MisurazioneRiga[] {
   const out: MisurazioneRiga[] = []
   if (l) {
     for (const m of v.tavole ?? []) {
@@ -1025,8 +1119,9 @@ export function misureDaProposta(v: PropostaVoce, l?: Lavoro): MisurazioneRiga[]
     }
   }
   for (const m of v.misure ?? []) {
-    const r: MisurazioneRiga = { quantita: 0, ...(m.descrizione ? { descrizione: m.descrizione } : {}), n: m.n ?? null, l1: m.l1 ?? null, l2: m.l2 ?? null, h: m.h ?? null }
-    out.push({ ...r, quantita: calcolaRigaMisurazione(r) })
+    const r1: MisurazioneRiga = { quantita: 0, ...(m.descrizione ? { descrizione: m.descrizione } : {}), n: m.n ?? null, l1: m.l1 ?? null, l2: m.l2 ?? null, h: m.h ?? null, ...(m.formule ? { formule: { ...m.formule } } : {}) }
+    if (m.vediVoce) { r1.vediVoce = m.vediVoce; r1.l1 = l ? quantitaRichiamata(l, m.vediVoce, r) : null }
+    out.push({ ...r1, quantita: m.vediVoce && r1.l1 == null ? 0 : calcolaRigaMisurazione(r1) })
   }
   return out
 }
@@ -1040,7 +1135,7 @@ export function quantitaProposta(v: PropostaVoce, l?: Lavoro): number {
 /* ── Le analisi ─────────────────────────────────────────────────────────── */
 
 /** Da dove viene il prezzo di una riga d'analisi proposta. */
-export type FonteRiga = { tipo: 'prezzario'; riga: RigaPerProposta; prezzario?: string } | { tipo: 'elenco'; articolo: Articolo } | { tipo: 'fonte'; testo?: string }
+export type FonteRiga = { tipo: 'prezzario'; riga: RigaPerProposta & { prezzo: number }; prezzario?: string } | { tipo: 'elenco'; articolo: Articolo } | { tipo: 'fonte'; testo?: string }
 
 export function fonteRiga(l: Lavoro, revId: string | null, r: PropostaRigaAnalisi): FonteRiga {
   const c = r.codice?.trim().toLowerCase()
@@ -1048,7 +1143,8 @@ export function fonteRiga(l: Lavoro, revId: string | null, r: PropostaRigaAnalis
     const a = revisione(l, revId).articoli.find((x) => x.codice.trim().toLowerCase() === c && x.prezzo != null)
     if (a) return { tipo: 'elenco', articolo: a }
   }
-  if (c && r.trovata) return { tipo: 'prezzario', riga: r.trovata, ...(r.prezzario ? { prezzario: r.prezzario } : {}) }
+  // una voce senza prezzo pubblicato non fa il prezzo: vale quello letto dalla fonte, se c'è
+  if (c && r.trovata?.prezzo != null) return { tipo: 'prezzario', riga: { ...r.trovata, prezzo: r.trovata.prezzo }, ...(r.prezzario ? { prezzario: r.prezzario } : {}) }
   return { tipo: 'fonte', ...(r.fonte ? { testo: r.fonte } : {}) }
 }
 
@@ -1077,17 +1173,18 @@ export function analisiDaProposta(l: Lavoro, revId: string | null, a: PropostaAn
       const x = f.articolo
       return { tipo: r.tipo ?? tipoDaVoce(x), descrizione: x.descrizione, um: x.um, quantita: r.quantita, prezzoUnitario: x.prezzo ?? 0, ...(x.incMdo ? { incMdo: x.incMdo } : {}), fonte: { codice: x.codice, regione: 'elenco prezzi del lavoro', anno: '' } }
     }
-    const descr = r.descrizione || r.codice || `Riga ${i + 1}`
+    const t = r.trovata
+    const descr = r.descrizione || t?.desc_short || r.codice || `Riga ${i + 1}`
     const prev = r.preventivi ?? []
     const prezzo = r.prezzo ?? (prev.length ? Math.min(...prev.map((p) => p.prezzo)) : undefined)
     const usato = prezzo != null ? prev.find((p) => Math.abs(p.prezzo - prezzo) < 0.005) : undefined
-    const nonTrovato = r.codice && prezzo == null ? `il codice «${r.codice}» non si trova nei prezzari: da correggere` : ''
+    const nonTrovato = t && prezzo == null ? `il prezzario non pubblica il prezzo di «${t.codice}»: da completare` : r.codice && prezzo == null ? `il codice «${r.codice}» non si trova nei prezzari: da correggere` : ''
     const perche = nonTrovato ? nonTrovato : usato
       ? `prezzo trascritto dall'assistente dal preventivo ${testoPreventivo(usato)}${prev.length > 1 ? ` (il più basso di ${prev.length})` : ''}: confrontalo col documento`
       : prezzo == null ? 'senza prezzo: da completare' : `prezzo letto dall'assistente${r.fonte ? ` (${r.fonte})` : ', senza fonte'}`
     daVerificare.push(`${descr}: ${prezzo != null ? `€ ${prezzo.toLocaleString('it-IT', { minimumFractionDigits: 2 })}` : 'senza prezzo'} — ${perche}`)
     return {
-      tipo: r.tipo ?? tipoDaVoce({ um: r.um, descrizione: r.descrizione }), descrizione: descr, um: r.um || '', quantita: r.quantita, prezzoUnitario: prezzo ?? 0,
+      tipo: r.tipo ?? tipoDaVoce({ um: r.um, descrizione: r.descrizione }), descrizione: descr, um: r.um || t?.um || '', quantita: r.quantita, prezzoUnitario: prezzo ?? 0,
       ...(r.incMdo ? { incMdo: r.incMdo } : {}), ...(prev.length ? { preventivi: prev } : {}), daVerificare: perche,
     }
   })
@@ -1169,7 +1266,8 @@ export function accettaProposta(l: Lavoro, revId: string, pacchetto: string, v: 
     const n = voceDaArticolo(x, revId, art, v.categoria ? { categoria: v.categoria } : {})
     lavoro = n.lavoro; voce = n.id; codice = art.codice
   }
-  const misure = misureDaProposta(v, l)
+  const misure = misureDaProposta(v, l, r)
+  controllaRichiami(r, v.misure ?? [])
   const q = o.quantita ?? v.quantita
   const patch = misure.length && o.quantita == null ? { misure } : q != null ? { quantita: q } : null
   if (patch) lavoro = modificaVoce(lavoro, revId, voce, patch)

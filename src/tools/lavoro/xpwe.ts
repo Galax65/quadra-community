@@ -15,8 +15,9 @@ const soloQuantita = (v: VoceComputo): boolean => v.misurazioni?.length === 1 &&
 })()
 
 /** Una voce XPWE → un articolo e una voce del lavoro. */
-export function daXpwe(v: VoceComputo): { articolo: Omit<Articolo, 'id'>; voce: Omit<Voce, 'id' | 'articolo'> } {
+export function daXpwe(v: VoceComputo): { articolo: Omit<Articolo, 'id'>; voce: Omit<Voce, 'id' | 'articolo'>; chiave?: string } {
   return {
+    ...(v.chiave ? { chiave: v.chiave } : {}),
     articolo: {
       codice: v.codice || '', descrizione: (v.desc_short || v.declaratoria || '').trim(), ...(v.declaratoria && v.declaratoria !== v.desc_short ? { estesa: v.declaratoria } : {}),
       um: v.um || '', prezzo: v.prezzo ?? null, origine: v.np ? 'np' : v.analisiPrezzi ? 'analisi' : 'prezzario',
@@ -45,7 +46,7 @@ export function versoXpwe(l: Lavoro, r: Revisione): VoceComputo[] {
     const a = art.get(v.articolo)!
     const an = analisiDellArticolo(l, r, a)
     return {
-      codice: a.codice, desc_short: a.descrizione, declaratoria: a.estesa || a.descrizione, um: a.um, prezzo: prezzoVoce(r, v, a) ?? 0,
+      chiave: v.id, codice: a.codice, desc_short: a.descrizione, declaratoria: a.estesa || a.descrizione, um: a.um, prezzo: prezzoVoce(r, v, a) ?? 0,
       qty: quantitaVoce(v), ...(v.misure.length ? { misurazioni: v.misure } : {}),
       ...(v.categoria ? { categoria: v.categoria } : {}), ...(v.wbs ? { wbs: v.wbs } : {}),
       ...(diSicurezza(v, a) ? { sicurezza: true } : {}), ...(v.corpo ? { corpo: true } : {}),
@@ -86,7 +87,7 @@ export function computoDaVoci(l: Lavoro, revId: string, voci: VoceComputo[]): La
 }
 
 export function computoDaXpwe(l: Lavoro, revId: string, doc: XpweDoc): { lavoro: Lavoro; voci: number; analisi: number } {
-  const voci = xpweToVoci(doc)
+  const voci = xpweToVoci(doc, { richiami: true })
   const analisi = analisiDelleVoci(voci)
   let x = caricaVoci(l, revId, voci.map(daXpwe))
   x = importaAnalisi(x, revId, analisi).lavoro

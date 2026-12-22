@@ -109,6 +109,10 @@ Province autonome di Trento e di Bolzano sono in arrivo. Decide i titoli abilita
 norme citate negli elaborati della pratica e dell'agibilità; `leggi_lavoro` la dice all'assistente (`normativa`),
 e il campo `contabilita.ambitoNormativo` si può proporre.
 
+**Righe di misura**: ogni fattore è un numero o una formula («3*(1,20+0,80)»); decimali col punto o con la
+virgola, senza separatore delle migliaia. `vediVoce` richiama la quantità di un'altra voce del computo (non nei
+SAL). In `proponi_cantiere`, `righe` corregge una riga sola di una voce che c'è già.
+
 **Cantiere** (fase 6, `src/shared/lavoro/proposte-cantiere.ts`): `proponi_cantiere` porta modifiche a voci che
 il computo ha già (si rivedono sopra il computo, con la quantità di adesso e quella proposta), misure
 dell'eseguito per il SAL in bozza, a tutto il SAL (sopra il libretto del SAL) e atti di cantiere (in testa alla

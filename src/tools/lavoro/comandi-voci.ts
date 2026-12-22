@@ -5,7 +5,7 @@
 import { leggiNumeroTesto } from '../../shared/campo-numero'
 import { type MisurazioneRiga } from '../../shared/compositore/misurazioni'
 import { type Fattore, copiaRighe, impostaCampo, leggiCampo, misureATesto, spostaRiga, testoAMisure } from '../../shared/compositore/misure-edit'
-import { type Articolo, type Lavoro, type Revisione, type RigaAvanzamento, type Voce, aggiungiArticolo, aggiungiVoce, avanzamento, contratto, duplicaVoce, eliminaVoce, modificaArticolo, modificaRigaAvanzamento, modificaVoce, modificabile, quantitaVoce, ribassoRisultante, rigaDi, sigla, spostaVoce, voceNelContrattoLibero } from '../../shared/lavoro'
+import { eVerificato, misurePerStampa, scrittaInRichiamo, type Articolo, type Lavoro, type Revisione, type RigaAvanzamento, type Voce, aggiungiArticolo, aggiungiVoce, avanzamento, contratto, duplicaVoce, eliminaVoce, modificaArticolo, modificaRigaAvanzamento, modificaVoce, modificabile, quantitaVoce, ribassoRisultante, rigaDi, sigla, spostaVoce, voceNelContrattoLibero } from '../../shared/lavoro'
 import { type VoceMenu, apriMenuContestuale } from '../../shared/ui/components/menu'
 import { azioniTappa } from './azioni'
 
@@ -66,6 +66,7 @@ export async function finestraVoce(r: Revisione, a: Partial<Articolo>, v: Partia
       ['no', 'non soggetto a ribasso'],
     ], a.soggettoRibasso === true ? 'si' : a.soggettoRibasso === false ? 'no' : '') : ''}
     ${a.storico?.length ? `<p class="lv-nota"><b>Storico del prezzo</b>${a.prezzoListino != null ? ` — listino € ${fmt(a.prezzoListino)}` : ''}</p><ul class="lv-nota">${a.storico.map((x) => `<li>${esc(x.data)}: ${x.da != null ? '€ ' + fmt(x.da) : '—'} → ${x.a != null ? '€ ' + fmt(x.a) : '—'}${x.nota ? ` (${esc(x.nota)})` : ''}</li>`).join('')}</ul>` : ''}
+    ${a.verificato ? `<p class="lv-nota"><b>Verificato</b> il ${esc(a.verificato.data)}: ${esc(a.verificato.nota)}${eVerificato(a as Articolo) ? '' : ' (il codice o il prezzo da allora sono cambiati: non vale più)'}</p>` : ''}
     ${usi > 1 ? `<p class="lv-nota">Codice, descrizione, unità e prezzo sono dell'<b>articolo</b>: valgono per tutte le ${usi} voci che lo usano.</p>` : ''}
   `, 'Salva')
   if (!x) return null
@@ -224,6 +225,10 @@ export async function lvMisVediVoce(voceId: string, i: number): Promise<void> {
   const misure = x.v.misure.map((y, j) => (j === i ? { ...y, ...(v.voce ? { vediVoce: v.voce } : {}), ...(!v.voce ? { vediVoce: undefined } : {}) } : y))
   aggiorna((l) => x.salva(l, { misure }))
 }
+/** Dalla pagina dei controlli: la scritta «(vedi voce CODICE)» di un vecchio import diventa un richiamo vero. */
+export function lvScrittaInRichiamo(revId: string, voceId: string, i: number): void {
+  aggiorna((l) => scrittaInRichiamo(l, revId, voceId, i), 'La riga ora richiama la voce: codice e quantità la seguono')
+}
 /** Toglie il richiamo «vedi voce»: la riga resta, con la lunghezza che aveva. */
 export function lvMisTogliVediVoce(voceId: string, i: number): void {
   const x = misureDi(voceId); if (!x?.v.misure[i]?.vediVoce) return
@@ -242,7 +247,7 @@ export function lvMisIncolla(ev: ClipboardEvent, voceId: string, i: number): voi
   misure.splice(vuota(misure[i]) ? i : i + 1, vuota(misure[i]) ? 1 : 0, ...nuove)
   aggiorna((l) => x.salva(l, { misure, quantita: undefined }), `${nuove.length} righe incollate`)
 }
-export function lvMisCopia(voceId: string): void { const x = misureDi(voceId); if (x?.v.misure.length) copia(misureATesto(x.v.misure)); else toast('Nessuna misura da copiare') }
+export function lvMisCopia(voceId: string): void { const x = misureDi(voceId); if (x?.v.misure.length) { const r = rev(); copia(misureATesto(r ? misurePerStampa(r, x.v.misure) : x.v.misure)) } else toast('Nessuna misura da copiare') }
 export async function lvMisIncollaTutte(voceId: string): Promise<void> {
   let testo = ''
   try { testo = await navigator.clipboard.readText() } catch { toast('Non riesco a leggere gli appunti: incolla con Ctrl/⌘+V in un campo delle misure'); return }

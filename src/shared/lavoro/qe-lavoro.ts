@@ -11,7 +11,7 @@
 import { importoQta } from '../importo'
 import { titoliGruppo } from '../ordine-computo'
 import { type ContestoQE, type RisultatoQE, calcolaQE, normalizzaQE } from '../quadro-economico'
-import { type Lavoro, type Revisione, importiRevisione, prezzoVoce, quantitaVoce, strutturaDi } from './modello'
+import { type Lavoro, type Revisione, diSicurezza, importiRevisione, prezzoVoce, quantitaVoce, strutturaDi } from './modello'
 import { totaliParcelle } from './parcelle'
 
 const r2 = (n: number): number => Math.round(n * 100) / 100
@@ -34,6 +34,36 @@ export function categorieQE(r: Revisione, livelli: 1 | 2 = 2): Record<string, nu
     for (const k of chiavi) out.set(k, (out.get(k) ?? 0) + imp)
   }
   return Object.fromEntries([...out].map(([k, v]) => [k, r2(v)]))
+}
+
+/**
+ * Le righe della tabella «le opere per categoria» delle relazioni: il primo livello, o quello sotto
+ * finché una categoria sola non dice niente (tutto il progetto, 100%). I costi della sicurezza hanno
+ * la loro riga e non contano per scendere; le voci senza categoria pure: la somma è il totale del
+ * computo. Vuoto se anche in fondo la riga è una.
+ */
+export function righeCategorie(r: Revisione): [string, number][] {
+  const st = strutturaDi(r), art = new Map(r.articoli.map((a) => [a.id, a]))
+  let sicurezza = 0, senza = 0
+  const voci: { percorso: string[]; imp: number }[] = []
+  for (const v of r.voci) {
+    const a = art.get(v.articolo); if (!a) continue
+    const imp = importoQta(quantitaVoce(v), prezzoVoce(r, v, a), a.um)
+    const percorso = v.categoria ? titoliGruppo('categorie', v.categoria, v.wbs, st.wbsNodi) : []
+    if (diSicurezza(v, a)) sicurezza += imp; else if (!percorso.length) senza += imp; else voci.push({ percorso, imp })
+  }
+  const gruppi = (livello: number): Map<string, number> => {
+    const m = new Map<string, number>()
+    for (const v of voci) { const k = v.percorso.slice(0, livello).join('\u0000'); m.set(k, (m.get(k) ?? 0) + v.imp) }
+    return m
+  }
+  const fondo = Math.max(1, ...voci.map((v) => v.percorso.length))
+  let livello = 1
+  while (livello < fondo && gruppi(livello).size === 1) livello++
+  const out: [string, number][] = [...gruppi(livello)].map(([k, v]) => [k.split('\u0000').pop()!, r2(v)])
+  if (senza) out.push(['Senza categoria', r2(senza)])
+  if (sicurezza) out.push(['Costi della sicurezza', r2(sicurezza)])
+  return out.length > 1 ? out : []
 }
 
 /** Le voci di una revisione con codice dell'articolo, categoria principale, importo, e se il prezzo è nuovo (NP). */

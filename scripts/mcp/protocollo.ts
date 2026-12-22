@@ -14,6 +14,9 @@ export type Risposta = { jsonrpc: '2.0'; id: string | number | null } & ({ resul
 const ok = (id: Richiesta['id'], result: unknown): Risposta => ({ jsonrpc: '2.0', id: id ?? null, result })
 const ko = (id: Richiesta['id'], code: number, message: string): Risposta => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } })
 
+/** Detto da ogni strumento che propone (i limiti sono in shared/lavoro/proposte.ts). */
+const LIMITI_TESTI = 'Un testo oltre il massimo è rifiutato, mai tagliato, e l\'errore dice campo, lunghezza e massimo: testi di atti e documenti 20.000 caratteri, riserve e descrizioni estese 8.000 (4.000 nelle analisi nuove), giornale 4.000, altri campi degli atti 2.000, descrizione di una voce 2.000, di una misura 300. Solo note (1.000), fonti e titolo del pacchetto si accorciano, e la risposta lo dice in «testiAccorciati».'
+
 export const ISTRUZIONI = [
   'Server di Quadra (computo metrico e contabilità dei lavori), locale.',
   'Comincia da stato_quadra: versioni, lavoro aperto, prezzari, proposte in attesa, e che cosa da qui non si legge. Quello che uno strumento dà «non leggibile da qui» c\'è o può esserci: non trattarlo come mancante.',
@@ -61,7 +64,7 @@ export async function gestisci(msg: unknown, strumenti: StrumentoMcp[], cfg: Con
     case 'tools/list':
       return ok(m.id, {
         tools: strumenti.map((s) => ({
-          name: s.nome, description: s.descrizione, inputSchema: s.schema,
+          name: s.nome, description: s.nome.startsWith('proponi_') ? `${s.descrizione} ${LIMITI_TESTI}` : s.descrizione, inputSchema: s.schema,
           annotations: { readOnlyHint: !s.propone, destructiveHint: false, idempotentHint: !s.propone, openWorldHint: false },
         })),
       })

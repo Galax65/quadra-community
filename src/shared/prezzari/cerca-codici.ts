@@ -15,7 +15,7 @@ export function articoloDaRiga(x: PriceRow, prezzarioId?: string): Omit<Articolo
   return {
     codice: x.codice || '', descrizione: (x.desc_short || x.declaratoria || '').trim(),
     ...(x.declaratoria && x.declaratoria !== x.desc_short ? { estesa: x.declaratoria } : {}),
-    um: x.um || '', prezzo: Number.isFinite(x.prezzo) ? x.prezzo : null, origine: 'prezzario', ...(prezzarioId ? { prezzario: prezzarioId } : {}),
+    um: x.um || '', prezzo: x.senzaPrezzo || !Number.isFinite(x.prezzo) ? null : x.prezzo, origine: 'prezzario', ...(prezzarioId ? { prezzario: prezzarioId } : {}),
     ...(x.ru ? { incMdo: x.ru } : {}),
   }
 }

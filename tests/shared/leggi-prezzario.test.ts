@@ -15,7 +15,7 @@ describe('i prezzari XML regionali: le famiglie della pipeline', () => {
     const xml = readFileSync(resolve(__dirname, '../computo/fixtures/veneto-sample.xml'), 'utf-8')
     const p = leggiPrezzarioTesto('prezzario.xml', xml)
     expect(p).toMatchObject({ formato: 'veneto', regione: 'Veneto', anno: '2025', tipo: 'pubblico' })
-    expect(p.rows.map((r) => r.codice)).toEqual(['VEN25-01.02.01.00', 'VEN25-01.02.02.00'])
+    expect(p.rows.map((r) => r.codice)).toEqual(['VEN25-01.02.01.00', 'VEN25-01.02.02.00', 'VEN25-01.02.02.01'])
   })
 
   it('un file di analisi prezzi o un XML sconosciuto: errore chiaro', () => {
@@ -45,7 +45,8 @@ describe('un foglio Excel', () => {
     ]
     const p = leggiPrezzarioGriglia('rossi-2026.xlsx', griglia)
     expect(p).toMatchObject({ formato: 'generico', regione: 'rossi', anno: '2026', tipo: 'privato' })   // senza regione: il nome del file
-    expect(p.rows.map((r) => [r.codice, r.desc_short, r.um, r.prezzo])).toEqual([['R-01', 'Tubo PVC 110', 'm', 12.5], ['R-02', 'Pozzetto 40x40', 'cad', 85]])
+    expect(p.rows.map((r) => [r.codice, r.desc_short, r.um, r.prezzo])).toEqual([['R-01', 'Tubo PVC 110', 'm', 12.5], ['R-02', 'Pozzetto 40x40', 'cad', 85], ['R-03', 'Voce senza prezzo', 'cad', 0]])
+    expect(p.rows.map((r) => !!r.senzaPrezzo)).toEqual([false, false, true])
   })
 
   it('la voce figlia con la descrizione corta eredita quella del padre; la regione dalla sigla del codice', () => {

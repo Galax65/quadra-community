@@ -7,6 +7,7 @@
  *
  * Modulo PURO: riceve il lavoro (e il profilo) e restituisce HTML.
  */
+import type { ScaffaleControlli } from '../../shared/lavoro/controllo-prezzario'
 import { testataHtml } from '../../shared/griglia'
 import { corpoDatiGenerali, corpoTecnico, sottotitoloDatiGenerali } from '../../shared/dati-generali-pagina'
 import type { ProfiloTecnico } from '../../shared/studio/profilo'
@@ -102,6 +103,7 @@ const escH = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => 
 function vaiA(l: Lavoro, c: Controllo): { apre: string; etichetta: string } | null {
   if (c.campo) return c.campo.startsWith('dati.') ? { apre: 'dati', etichetta: 'Dati generali' } : { apre: 'contabilita', etichetta: 'Contratto, tempi e pagamenti' }
   if (!c.dove) return null
+  if (c.articolo) return { apre: c.dove, etichetta: 'Apri l\'articolo' }
   if (c.area === 'quadro economico') return { apre: `pagina:qe:${c.dove}`, etichetta: 'Quadro economico' }
   if (c.area === 'analisi') return { apre: `pagina:analisi:${c.dove}`, etichetta: 'Analisi' }
   if (l.revisioni.some((r) => r.id === c.dove) || l.avanzamenti.some((a) => a.id === c.dove)) return { apre: c.dove, etichetta: 'Apri' }
@@ -113,22 +115,22 @@ function vaiA(l: Lavoro, c: Controllo): { apre: string; etichetta: string } | nu
  * (shared/lavoro/controlli.ts), con il posto dove si corregge. Le stesse regole che
  * legge l'assistente IA, quando è collegato: qui valgono anche senza.
  */
-export function paginaControlli(l: Lavoro): string {
-  const cc = controllaLavoro(l)
+export function paginaControlli(l: Lavoro, prezzari?: ScaffaleControlli | 'carica'): string {
+  const cc = controllaLavoro(l, prezzari === 'carica' ? undefined : prezzari)
   const n = riassuntoControlli(cc)
   const gruppi = (['errore', 'avviso', 'nota'] as const).map((liv) => {
     const xs = cc.filter((c) => c.livello === liv)
     if (!xs.length) return ''
     return `<section class="lv-ct lv-ctl lv-ctl--${liv}"><h2>${ICONA[liv]} ${TITOLO[liv]} <small>${xs.length}</small></h2><ul>${xs.map((c) => {
       const v = vaiA(l, c)
-      return `<li><span class="lv-ctl__area">${escH(c.area)}</span> ${escH(c.testo)}${c.campo ? ` <small class="lv-nota">(${escH(campoLavoro(c.campo)?.gruppo ?? '')})</small>` : ''}${v ? ` <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvApri('${escH(v.apre)}')">${escH(v.etichetta)} →</button>` : ''}</li>`
+      return `<li><span class="lv-ctl__area">${escH(c.area)}</span> ${escH(c.testo)}${c.campo ? ` <small class="lv-nota">(${escH(campoLavoro(c.campo)?.gruppo ?? '')})</small>` : ''}${v ? ` <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="${c.articolo ? `lvElModifica('${escH(c.dove)}','${escH(c.articolo)}')` : `lvApri('${escH(v.apre)}')`}">${escH(v.etichetta)} →</button>` : ''}${c.articolo && c.dove ? ` <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvVerificato('${escH(c.dove)}','${escH(c.articolo)}')" title="Lo hai controllato: con una nota (per esempio la fonte del prezzo) l'avviso non torna finché prezzo e codice restano questi">Verificato…</button>` : ''}${c.richiamo && c.dove ? ` <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvScrittaInRichiamo('${escH(c.dove)}','${escH(c.richiamo.voce)}',${c.richiamo.riga})" title="La riga richiama la voce: codice e quantità la seguono quando cambia">Trasforma in richiamo</button>` : ''}</li>`
     }).join('')}</ul></section>`
   }).join('')
   const sotto = cc.length ? [n.errore ? `${n.errore} da correggere` : '', n.avviso ? `${n.avviso} da guardare` : '', n.nota ? `${n.nota} promemoria` : ''].filter(Boolean).join(' · ') : 'niente da segnalare'
   return `<section class="lv-page lv-dati">
     ${testataDati('§controlli', `controlli · ${sotto}`)}
     <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">
-      <p class="lv-nota">Che cosa manca e che cosa non torna: dati del lavoro, contratto e tempi, computo, analisi, quadro economico, testi per i documenti. Si ricalcola a ogni modifica. Un assistente IA collegato legge gli stessi controlli e può proporre i valori che mancano.</p>
+      <p class="lv-nota">Che cosa manca e che cosa non torna: dati del lavoro, contratto e tempi, computo, analisi, quadro economico, testi per i documenti. Si ricalcola a ogni modifica. Un assistente IA collegato legge gli stessi controlli e può proporre i valori che mancano.${prezzari === 'carica' ? ' <b>Sto leggendo il prezzario, per controllare gli articoli…</b>' : ''}</p>
       ${gruppi || '<p class="lv-nota">✓ Nessuna mancanza e nessuna incoerenza trovata.</p>'}
     </div>
   </section>`

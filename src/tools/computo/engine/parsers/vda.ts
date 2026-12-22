@@ -12,6 +12,7 @@
  */
 import { composeDesc } from '../descriptions'
 import type { ParseResult, PriceRow } from '../types'
+import { VociSenzaPrezzo } from './senza-prezzo'
 
 const clean = (s: unknown): string => String(s ?? '').replace(/\s+/g, ' ').trim()
 
@@ -57,6 +58,7 @@ export function parseVda(grid: unknown[][], fallback: { regione?: string; anno?:
   const regione = fallback.regione ?? "Valle d'Aosta"
   const anno = fallback.anno ?? null
   const rows: PriceRow[] = []
+  const senza = new VociSenzaPrezzo(grid.map((r) => clean(r?.[0])).filter(isRealCode))
   // stack titoli per profondità (indice = n. di punti nel codice del titolo)
   const titoli: string[] = []
   // profondità dell'ultimo titolo con codice REALE (capitolo/sezione numerati).
@@ -115,7 +117,10 @@ export function parseVda(grid: unknown[][], fallback: { regione?: string; anno?:
   }
 
   function emit(codice: string, desc: string, um: string, prezzo: number, mdo: number): void {
-    if (!codice || prezzo <= 0) return
+    if (!codice || (!prezzo && !isRealCode(codice))) return
+    if (prezzo < 0) { senza.scartate++; return }
+    const segno = senza.segno(codice, um, prezzo)
+    if (!segno) return
     const ctx = titoli.filter(Boolean)
     const sintetica = composeDesc(ctx, desc) || desc || codice
     rows.push({
@@ -123,7 +128,7 @@ export function parseVda(grid: unknown[][], fallback: { regione?: string; anno?:
       declaratoria: sintetica,
       desc_short: desc || codice,
       um,
-      prezzo,
+      prezzo, ...segno,
       importo_netto: 0,
       ru: mdo,
       liv1: ctx[0] ?? '', liv2: ctx[1] ?? '', liv3: ctx[2] ?? '', liv4: ctx[3] ?? '',
@@ -133,5 +138,5 @@ export function parseVda(grid: unknown[][], fallback: { regione?: string; anno?:
     })
   }
 
-  return { rows, regione, anno }
+  return { rows, regione, anno, scartate: senza.scartate }
 }

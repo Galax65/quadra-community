@@ -12,6 +12,7 @@
  */
 import { composeDesc } from '../descriptions'
 import type { ParseResult, PriceRow } from '../types'
+import { VociSenzaPrezzo } from './senza-prezzo'
 
 const clean = (s: unknown): string => String(s ?? '').replace(/\s+/g, ' ').trim()
 
@@ -41,6 +42,7 @@ export function parseDei(grid: unknown[][], fallback: { regione?: string; anno?:
   const regione = fallback.regione ?? 'Prezzario editoriale · Impianti elettrici'
   const anno = fallback.anno ?? null
   const rows: PriceRow[] = []
+  const senza = new VociSenzaPrezzo(grid.map((r) => clean(r[0])))
   let cap = '', sez = '', padre = ''
 
   for (const r of grid) {
@@ -49,7 +51,9 @@ export function parseDei(grid: unknown[][], fallback: { regione?: string; anno?:
     if (!codice && !desc) continue
     const prezzo = parsePrezzo(r[3])
 
-    if (prezzo > 0) {
+    const um = clean(r[2])
+    const segno = prezzo > 0 || (!prezzo && codice && um && !isCapitolo(codice)) ? senza.segno(codice, um, prezzo) : null
+    if (segno) {
       // VOCE (variante con prezzo) → self-contained col padre della gerarchia
       const sintetica = composeDesc([cap, sez, padre], desc) || padre || desc || codice
       const estesa = padre && !padre.toLowerCase().includes(desc.toLowerCase())
@@ -58,8 +62,8 @@ export function parseDei(grid: unknown[][], fallback: { regione?: string; anno?:
         codice,
         declaratoria: estesa || codice,
         desc_short: sintetica,
-        um: clean(r[2]),
-        prezzo,
+        um,
+        prezzo, ...segno,
         importo_netto: 0,
         ru: parsePct(r[4]),
         liv1: cap, liv2: sez, liv3: padre, liv4: '',
@@ -75,5 +79,5 @@ export function parseDei(grid: unknown[][], fallback: { regione?: string; anno?:
     }
   }
 
-  return { rows, regione, anno }
+  return { rows, regione, anno, scartate: senza.scartate }
 }

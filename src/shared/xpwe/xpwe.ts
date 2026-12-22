@@ -98,6 +98,12 @@ export interface XpweRiga {
   quantita: number
   /** Formule originali dei fattori, quando non sono numeri semplici. */
   formule?: Partial<Record<'partiUguali' | 'lunghezza' | 'larghezza' | 'hPeso', string>>
+  /**
+   * «Vedi voce» (IDVV): l'id della voce richiamata nel file, la descrizione senza la scritta e
+   * i fattori della riga (L1 è la quantità richiamata). I campi qui sopra dicono la stessa
+   * riga con un numero, per chi non tiene i richiami (le misure di una contabilità).
+   */
+  richiamo?: { voce: string } & Pick<MisurazioneRiga, 'descrizione' | 'n' | 'l1' | 'l2' | 'h' | 'quantita' | 'formule'>
 }
 
 export interface XpweVoce {
@@ -329,9 +335,26 @@ export function parseXpwe(xml: string): XpweDoc {
     })
   }
 
-  const totali = new Map<string, number>()
+  const perId = new Map<string, Grezza>()
+  for (const g of grezze) if (!perId.has(g.id)) perId.set(g.id, g)
+  const richiama = (rg: XmlNode): string => { const x = text(rg, 'IDVV'); return x && !/^(0|-\d+)$/.test(x) ? x : '' }
+  /** Le voci che una voce richiama, anche attraverso altre: se c'è lei stessa, il richiamo è circolare. */
+  const raggiunge = (da: string, cerca: string): boolean => {
+    const viste = new Set<string>(), coda = [da]
+    while (coda.length) {
+      const id = coda.pop()!
+      if (id === cerca) return true
+      if (viste.has(id)) continue
+      viste.add(id)
+      for (const rg of perId.get(id)?.rg ?? []) { const x = richiama(rg); if (x) coda.push(x) }
+    }
+    return false
+  }
+  const fatte = new Map<Grezza, XpweVoce>()
   const voci: XpweVoce[] = []
-  const risolvi = (g: Grezza, profondita = 0): XpweVoce => {
+  const risolvi = (g: Grezza): XpweVoce => {
+    const gia = fatte.get(g)
+    if (gia) return gia
     const righe: XpweRiga[] = []
     for (const rg of g.rg) {
       const flags = Number(text(rg, 'Flags')) || 0
@@ -347,11 +370,16 @@ export function parseXpwe(xml: string): XpweDoc {
       const pu = fattore('PartiUguali'), lu = fattore('Lunghezza'), la = fattore('Larghezza'), hp = fattore('HPeso')
       const fattori = [pu, lu, la, hp].filter((f): f is number => f != null)
       let q: number
-      const idvv = text(rg, 'IDVV')
-      const rif = idvv && idvv !== '-2' ? grezze.find(x => x.id === idvv) : undefined
-      if (rif && profondita < 10) {
-        const base = totali.get(rif.id) ?? risolvi(rif, profondita + 1).quantita
+      const idvv = richiama(rg)
+      const rif = idvv ? perId.get(idvv) : undefined
+      const circolare = !!rif && raggiunge(rif.id, g.id)
+      const base = rif && !circolare ? risolvi(rif).quantita : 0
+      if (rif && !circolare) {
         q = fattori.reduce((p, f) => p * f, base)
+      } else if (idvv) {
+        // non si risolve: resta il numero che il file ha scritto
+        q = num(text(rg, 'Quantita')) || fattori.reduce((p, f) => p * f, fattori.length ? 1 : 0)
+        avvisi.push(`Voce ${g.ep.tariffa}: il richiamo «vedi voce»${rif ? ` a ${rif.ep.tariffa} è circolare` : ' a una voce che nel file non c\'è'}; resta il numero, ${String(round(q)).replace('.', ',')}`)
       } else if (fattori.length) {
         q = fattori.reduce((p, f) => p * f, 1)
       } else {
@@ -360,28 +388,43 @@ export function parseXpwe(xml: string): XpweDoc {
       if (negativa) q = -Math.abs(q)
       const desc = [text(rg, 'Descrizione').trim(), rif ? `(vedi voce ${rif.ep.tariffa})` : ''].filter(Boolean).join(' ')
       if (!fattori.length && !q && !desc) continue
-      if (rif) {
+      const testo = (tg: string): string | undefined => { const t = text(rg, tg).trim(); return t && !/^-?\d+(\.\d+)?$/.test(t) ? t : undefined }
+      /** La riga come richiamo: L1 è la quantità dell'altra voce, e la lunghezza del file, se c'è, va in un posto libero. */
+      const richiamoVero = (): XpweRiga['richiamo'] => {
+        let n = pu, l2 = la, h = hp, fn = testo('PartiUguali'), f2 = testo('Larghezza'), fh = testo('HPeso')
+        const fl = testo('Lunghezza')
+        if (lu != null) {
+          if (l2 == null) { l2 = lu; f2 = fl } else if (h == null) { h = lu; fh = fl } else if (n == null) { n = lu; fn = fl }
+          else { if (fn || fl) fn = `(${fn ?? n})*(${fl ?? lu})`; n = round(n * lu, 9) }
+        }
+        // detrazione con fattori tutti positivi: il segno va sulle parti uguali
+        if (negativa && fattori.reduce((p, f) => p * f, base) > 0) n = -(n ?? 1)
+        const formule = { ...(fn ? { n: fn } : {}), ...(f2 ? { l2: f2 } : {}), ...(fh ? { h: fh } : {}) }
+        return { voce: rif!.id, descrizione: text(rg, 'Descrizione').trim() || undefined, n, l1: base, l2, h, quantita: round(q), ...(Object.keys(formule).length ? { formule } : {}) }
+      }
+      if (idvv && (rif || fattori.length)) {
         // vedi voce: la quantità richiamata diventa un fattore esplicito, così il
         // prodotto dei fattori (come lo ricalcola Computo) resta uguale alla quantità
         const altri = fattori.length ? round(Math.abs(fattori.reduce((p, f) => p * f, 1)), 9) : null
-        const base = round(Math.abs(q) / (altri || 1), 4)
+        const valore = round(Math.abs(q) / (altri || 1), 4)
         // in detrazione il segno va sulle parti uguali, così il prodotto resta negativo
         const pu = negativa ? -(altri ?? 1) : altri
-        righe.push({ descrizione: desc, partiUguali: pu, lunghezza: base, larghezza: null, hPeso: null, quantita: round(q) })
+        righe.push({ descrizione: desc, partiUguali: pu, lunghezza: valore, larghezza: null, hPeso: null, quantita: round(q), ...(rif && !circolare ? { richiamo: richiamoVero() } : {}) })
         continue
       }
       const formule: XpweRiga['formule'] = {}
       for (const [tg, k] of [['PartiUguali', 'partiUguali'], ['Lunghezza', 'lunghezza'], ['Larghezza', 'larghezza'], ['HPeso', 'hPeso']] as const) {
-        const t = text(rg, tg).trim()
-        if (t && !/^-?\d+(\.\d+)?$/.test(t)) formule[k] = t
+        const t = testo(tg)
+        if (t) formule[k] = t
       }
       // detrazione con fattori tutti positivi: il segno va sulle parti uguali (−1 se mancano)
       const puSegno = negativa && fattori.length && fattori.every((f) => f >= 0) ? -(pu ?? 1) : pu
       righe.push({ descrizione: desc, partiUguali: puSegno, lunghezza: lu, larghezza: la, hPeso: hp, quantita: round(q), ...(Object.keys(formule).length ? { formule } : {}) })
     }
     const quantita = righe.length ? round(righe.reduce((s, r) => s + r.quantita, 0)) : round(g.quantitaFile)
-    totali.set(g.id, quantita)
-    return { id: g.id, ep: g.ep, categoria: g.categoria, wbs: g.wbs, righe, quantita, dataMis: g.dataMis }
+    const v: XpweVoce = { id: g.id, ep: g.ep, categoria: g.categoria, wbs: g.wbs, righe, quantita, dataMis: g.dataMis }
+    fatte.set(g, v)
+    return v
   }
   for (const g of grezze) voci.push(risolvi(g))
 
@@ -399,6 +442,8 @@ export function parseXpwe(xml: string): XpweDoc {
 
 /** Voce di computo nel formato condiviso di Computo/Contabilità (sottoinsieme di CartItem/VoceImport). */
 export interface VoceComputo {
+  /** Come la chiamano i richiami «vedi voce» delle altre voci (`vediVoce`). */
+  chiave?: string
   codice: string
   desc_short?: string
   declaratoria?: string
@@ -435,11 +480,16 @@ export interface VoceComputo {
 /** Separatore dei livelli di categoria usato da Computo/Contabilità. */
 export const CAT_SEP = ' · '
 
-/** Voci di computo XPWE → voci condivise Computo/Contabilità (una per VCItem). */
-export function xpweToVoci(doc: XpweDoc): VoceComputo[] {
+/**
+ * Voci di computo XPWE → voci condivise Computo/Contabilità (una per VCItem). Con `richiami`
+ * i «vedi voce» restano richiami, alla `chiave` dell'altra voce: chi li chiede deve riallacciarli
+ * (caricaVoci, importaPerizia); senza, sono un numero con la scritta nella descrizione.
+ */
+export function xpweToVoci(doc: XpweDoc, o: { richiami?: boolean } = {}): VoceComputo[] {
   const est = doc.estensioni
   return doc.voci.map(v => ({
     ...(est?.get(`${v.ep.tariffa}\u0000${round(v.ep.prezzo ?? 0, 2)}`) ?? {}),
+    ...(o.richiami ? { chiave: v.id } : {}),
     codice: v.ep.tariffa,
     desc_short: v.ep.desRidotta || v.ep.desBreve || v.ep.desEstesa.slice(0, 120),
     declaratoria: v.ep.desEstesa || v.ep.desRidotta,
@@ -453,7 +503,7 @@ export function xpweToVoci(doc: XpweDoc): VoceComputo[] {
     dataMis: v.dataMis || undefined,
     ...(v.ep.analisi ? { analisiPrezzi: true, analisi: v.ep.analisi } : {}),
     ...(v.sottoComputo?.length ? { sottoComputo: v.sottoComputo } : {}),
-    misurazioni: v.righe.map(r => ({
+    misurazioni: v.righe.map(r => o.richiami && r.richiamo ? (({ voce, ...m }) => ({ ...m, vediVoce: voce }))(r.richiamo) : ({
       descrizione: r.descrizione || undefined,
       n: r.partiUguali, l1: r.lunghezza, l2: r.larghezza, h: r.hPeso,
       quantita: r.quantita,
@@ -520,6 +570,8 @@ export function buildXpwe(voci: VoceComputo[], opts: BuildXpweOpts = {}): string
   const vcs: string[] = []
   const sotto: string[] = []
   let rgId = 0
+  // i «vedi voce» si scrivono con l'ID della voce richiamata nel file (IDVV)
+  const idVoce = new Map(voci.flatMap((v, i) => (v.chiave ? [[v.chiave, String(i + 1)] as const] : [])))
 
   voci.forEach((v, i) => {
     const key = `${v.codice}\u0000${v.prezzo ?? 0}`
@@ -535,10 +587,11 @@ export function buildXpwe(voci: VoceComputo[], opts: BuildXpweOpts = {}): string
       const neg = (r.quantita ?? 0) < 0
       // i fattori con tutti i loro decimali (fino a sei): un 0,12345 non diventa 0,123
       const val = (x: number | null | undefined): string => fmt(x == null ? x : (neg ? Math.abs(x) : x), 6)
-      return `<RGItem ID="${++rgId}">${tag('IDVV', '-2')}${tag('Descrizione', esc(r.descrizione ?? ''))}` +
-        tag('PartiUguali', esc(r.formule?.n ?? val(r.n))) + tag('Lunghezza', esc(r.formule?.l1 ?? val(r.l1))) +
+      const vv = r.vediVoce ? idVoce.get(r.vediVoce) : undefined
+      return `<RGItem ID="${++rgId}">${tag('IDVV', vv ?? '-2')}${tag('Descrizione', esc(r.descrizione ?? ''))}` +
+        tag('PartiUguali', esc(r.formule?.n ?? val(r.n))) + tag('Lunghezza', vv ? '' : esc(r.formule?.l1 ?? val(r.l1))) +
         tag('Larghezza', esc(r.formule?.l2 ?? val(r.l2))) + tag('HPeso', esc(r.formule?.h ?? val(r.h))) +
-        tag('Quantita', fmt(r.quantita ?? 0)) + tag('Flags', neg ? '1' : '0') + '</RGItem>'
+        tag('Quantita', fmt(r.quantita ?? 0)) + tag('Flags', String((vv ? 32768 : 0) + (neg ? 1 : 0))) + '</RGItem>'
     }).join('')
     const qty = righe.reduce((s, r) => s + (r.quantita || 0), 0)
     if (v.corpo && v.sottoComputo?.length) sotto.push(`<QVC ID="${i + 1}" Sotto="${esc(JSON.stringify(v.sottoComputo))}"/>`)

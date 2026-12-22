@@ -28,7 +28,8 @@ import { costoOrarioCrono, cronoDi, cronoLavoro } from '../../src/shared/lavoro/
 import { analisiDi, usiAnalisi } from '../../src/shared/lavoro/analisi'
 import { analisiDaStampare, analisiDellArticolo } from '../../src/shared/lavoro/analisi-congelate'
 import { campiLavoro, ePrivato } from '../../src/shared/lavoro/campi-lavoro'
-import { controllaLavoro, riassuntoControlli } from '../../src/shared/lavoro/controlli'
+import type { ScaffaleControlli } from '../../src/shared/lavoro/controllo-prezzario'
+import { type Controllo, controllaLavoro, riassuntoControlli } from '../../src/shared/lavoro/controlli'
 import { contestoQE } from '../../src/shared/lavoro/qe-lavoro'
 import { calcolaQE, normalizzaQE } from '../../src/shared/quadro-economico'
 import { fonteDellaRiga } from '../../src/shared/compositore/analisi-prezzi'
@@ -173,7 +174,7 @@ export function vociRevisione(r: Revisione, conMisure?: Lavoro): VoceLetta[] {
       id: v.id, codice: a.codice, descrizione: a.descrizione, um: a.um, quantita: Math.round(q * 1000) / 1000,
       prezzo: p, importo: importoQta(q, p, a.um), ...(v.categoria ? { categoria: v.categoria } : {}),
       ...(diSicurezza(v, a) ? { sicurezza: true as const } : {}), origine: a.origine,
-      ...(conMisure ? { misure: righeLette(conMisure, v.misure ?? []) } : {}),
+      ...(conMisure ? { misure: righeLette(conMisure, v.misure ?? [], r) } : {}),
     })
   }
   return out
@@ -319,10 +320,12 @@ export function cercaInElenco(r: Revisione, testo: string, limite = 10) {
     .map((a) => ({ codice: a.codice, descrizione: a.descrizione, um: a.um, prezzo: a.prezzo, origine: a.origine, usi: usi.get(a.id) ?? 0 }))
 }
 
+export const PREZZO_NON_PUBBLICATO = 'ma il prezzario non ne pubblica il prezzo: nel computo entra senza prezzo, poi servono un prezzo con la sua fonte, un\'analisi o un\'altra voce'
+
 /** Una voce di prezzario nella forma che si dà all'assistente (senza i campi interni del motore). */
 export function voceDiPrezzario(r: PriceRow, completa = false) {
   return {
-    codice: r.codice, descrizione: r.desc_short, um: r.um, prezzo: r.prezzo,
+    codice: r.codice, descrizione: r.desc_short, um: r.um, ...(r.senzaPrezzo ? { prezzo: null, senzaPrezzo: true, nota: 'prezzo non pubblicato dal prezzario' } : { prezzo: r.prezzo }),
     ...(r.ru ? { manodoperaPct: r.ru } : {}),
     ...(completa ? { estesa: r.declaratoria, capitolo: [r.liv1, r.liv2, r.liv3, r.liv4].filter(Boolean).join(' › ') || undefined } : {}),
   }
@@ -385,14 +388,14 @@ export function parteLavoro(l: Lavoro, sezione: string, revisione?: string | nul
     case 'cronoprogramma': return l.cronoprogramma ?? { messaggio: 'Nessun cronoprogramma' }
     case 'parcelle': return l.parcelle ?? []
     case 'specifiche': return specificheDi(l).map((s) => ({ documento: DOCUMENTI_SPECIFICA[s.documento], titolo: s.titolo, testo: s.testo, ...(s.articolo ? { articolo: s.articolo } : {}), ...(s.dopo ? { dopo: s.dopo } : {}) }))
-    case 'proposte': return (l.proposte ?? []).map((p) => propostaInBreve(l, p))
+    case 'proposte': return (l.proposte ?? []).map((p) => ({ siAccettaIn: 'Lavoro', ...propostaInBreve(l, p) }))
     default: throw new Error(`Sezione sconosciuta: «${sezione}». Sono: ${SEZIONI_LAVORO.join(', ')}`)
   }
 }
 
 /** Un pacchetto ancora da rivedere: quante cose per tipo (solo quelle che ha) e che cosa dice, una riga l'una. */
-function propostaInBreve(l: Lavoro, p: PacchettoProposte) {
-  const parti = Object.fromEntries(Object.entries(coseDelPacchetto(l, p)).map(([k, xx]) => [k, xx.map((x) => x.cosa)]))
+export const propostaInBreve = (l: Lavoro, p: PacchettoProposte) => pacchettoInBreve(p, Object.fromEntries(Object.entries(coseDelPacchetto(l, p)).map(([k, xx]) => [k, xx.map((x) => x.cosa)])))
+export function pacchettoInBreve(p: { id?: string; da?: string; titolo?: string }, parti: Record<string, string[]>) {
   const piene = Object.entries(parti).filter(([, v]) => v.length)
   return {
     id: p.id, da: p.da, titolo: p.titolo, inAttesa: piene.reduce((n, [, v]) => n + v.length, 0),
@@ -402,11 +405,12 @@ function propostaInBreve(l: Lavoro, p: PacchettoProposte) {
 }
 
 /** I controlli del lavoro (controlli.ts), raggruppati: che cosa manca e che cosa non torna. */
-export function controlliDelLavoro(l: Lavoro) {
-  const cc = controllaLavoro(l)
+export function controlliDelLavoro(l: Lavoro, prezzari?: ScaffaleControlli) {
+  const cc = controllaLavoro(l, prezzari)
+  const codice = (c: Controllo): string | undefined => l.revisioni.find((r) => r.id === c.dove)?.articoli.find((a) => a.id === c.articolo)?.codice
   return {
     riassunto: riassuntoControlli(cc),
-    controlli: cc.map((c) => ({ livello: c.livello, area: c.area, testo: c.testo, ...(c.campo ? { campo: c.campo } : {}) })),
+    controlli: cc.map((c) => ({ livello: c.livello, area: c.area, testo: c.testo, ...(c.campo ? { campo: c.campo } : {}), ...(c.articolo ? { articolo: codice(c) } : {}) })),
   }
 }
 

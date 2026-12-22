@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import {
   nuovoLavoro, nuovoComputo, aggiungiArticolo, aggiungiVoce, chiudi, revisione, impostaQE, impostaOfferte, promuoviAContratto, contratto, importiContratto, type Lavoro,
 } from '../../src/shared/lavoro'
+import { alberoLavoro } from '../../src/shared/lavoro/albero'
+import { azioniTappa } from '../../src/tools/lavoro/azioni'
 import { paginaQE, paginaOfferte } from '../../src/tools/lavoro/progetto-pagine'
 import { normalizzaQE } from '../../src/shared/quadro-economico'
 import type { VoceComputo } from '../../src/shared/xpwe/xpwe'
@@ -48,6 +50,21 @@ describe('il quadro economico', () => {
     expect(h).toContain('non è un dato del quadro')
     expect(h).toContain('＋ IVA per categoria')
     expect(h).toContain('value="cat:Opere edili"')
+  })
+
+  it('dalla sidebar: la voce apre il quadro dell\'ultimo computo, gli altri si scelgono dalla pagina', () => {
+    const { l, id } = computo()
+    const nodi = (x: Lavoro) => alberoLavoro(x).find((s) => s.id === 'computo')!.nodi.filter((n) => n.etichetta === 'Quadro economico')
+    expect(nodi(nuovoLavoro())).toEqual([])
+    expect(nodi(l)).toEqual([{ apre: { cosa: 'pagina', id: `qe:${id}` }, etichetta: 'Quadro economico', sigla: 'rev.00', nota: '€ 2.100,00' }])
+    expect(paginaQE(l, revisione(l, id))).not.toContain('aria-label="Revisione"')
+    expect(azioniTappa(l, `pagina:qe:${id}`).map((a) => a !== 'sep' && a.comando)).toEqual([`t:apri:pagina:qe:${id}`, `t:stampa:pagina:qe:${id}`])
+    const due = nuovoComputo(chiudi(l, id, D), { fase: 'esecutivo', data: D, da: id })
+    expect(nodi(due.lavoro).map((n) => n.apre.id)).toEqual([`qe:${due.id}`])
+    expect(paginaQE(due.lavoro, revisione(due.lavoro, id))).toContain(`<option value="${id}" selected>`)
+    // dopo il contratto resta quello del computo
+    const c = promuoviAContratto(chiudi(due.lavoro, due.id, D), due.id, { data: D })
+    expect(nodi(c.lavoro).map((n) => n.apre.id)).toEqual([`qe:${due.id}`])
   })
 })
 

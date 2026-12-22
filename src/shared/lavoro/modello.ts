@@ -82,6 +82,8 @@ export interface Articolo {
   prezzoListino?: number | null
   /** Le variazioni di prezzo: da, a, quando, perché. */
   storico?: { data: string; da: number | null; a: number | null; nota?: string }[]
+  /** Guardato dall'utente nei controlli contro il prezzario: vale finché codice e prezzo sono questi (controllo-prezzario.ts). */
+  verificato?: { codice: string; prezzo: number | null; nota: string; data: string }
 }
 
 /** Una voce di computo: un articolo, misurato. Lo stesso articolo può comparire più volte. */
@@ -800,12 +802,12 @@ export function duplicaVoce(l: Lavoro, revId: string, voceId: string): { lavoro:
  * articoli con lo stesso codice, unità e prezzo diventano uno solo, come in un
  * elenco prezzi; ogni voce tiene le sue misure.
  */
-export function caricaVoci(l: Lavoro, revId: string, righe: { articolo: Omit<Articolo, 'id'>; voce: Omit<Voce, 'id' | 'articolo'> }[]): Lavoro {
+export function caricaVoci(l: Lavoro, revId: string, righe: { articolo: Omit<Articolo, 'id'>; voce: Omit<Voce, 'id' | 'articolo'>; chiave?: string }[]): Lavoro {
   return conRevisioneAperta(l, revId, (r) => {
     const articoli = [...r.articoli]
     const chiave = (a: Omit<Articolo, 'id'>): string => `${a.codice.trim()}|${a.um}|${a.prezzo ?? ''}`
     const perChiave = new Map(articoli.map((a) => [chiave(a), a.id]))
-    const voci = [...r.voci]
+    const voci = [...r.voci], nuove = new Map<string, string>()
     for (const x of righe) {
       const k = chiave(x.articolo)
       let artId = x.articolo.codice.trim() ? perChiave.get(k) : undefined
@@ -814,9 +816,24 @@ export function caricaVoci(l: Lavoro, revId: string, righe: { articolo: Omit<Art
       const art = articoli.find((y) => y.id === artId)!
       const sic = x.voce.sicurezza ?? !!x.articolo.sicurezza
       voci.push({ ...copia(x.voce), ...(sic !== !!art.sicurezza ? { sicurezza: sic } : {}), id: nuovoId('voce'), articolo: artId })
+      if (x.chiave) nuove.set(x.chiave, voci[voci.length - 1]!.id)
     }
-    return { ...r, articoli, voci }
+    return risolviRichiami({ ...r, articoli, voci: allacciaRichiami(voci, r.voci.length, nuove) })
   })
+}
+
+/**
+ * I «vedi voce» delle voci appena entrate (da `da` in poi) verso gli id veri: `nuove` dice
+ * l'id di ogni chiave del file. Un richiamo a una voce che non c'è si scioglie, e resta il numero.
+ */
+export function allacciaRichiami(voci: Voce[], da: number, nuove: Map<string, string>): Voce[] {
+  return voci.map((v, i) => (i < da || !v.misure.some((m) => m.vediVoce) ? v : {
+    ...v, misure: v.misure.map((m) => {
+      if (!m.vediVoce) return m
+      const { vediVoce, ...resto } = m, id = nuove.get(vediVoce)
+      return id ? { ...resto, vediVoce: id } : resto
+    }),
+  }))
 }
 
 /** Cambia i dati del lavoro (ente, impresa, CUP…): valgono per tutta la catena. */

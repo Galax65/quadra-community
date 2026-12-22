@@ -13,11 +13,13 @@ describe('parseLombardia — famiglia report (golden su dati reali)', () => {
     expect(res.anno).toBe('2026')
   })
 
-  it('scarta le voci a prezzo 0', () => {
+  it('le voci a prezzo 0 restano, segnate senza prezzo', () => {
     expect(res.rows.map(r => r.codice)).toEqual([
       'LOM261.OC.EEA.Pa01.C0625.Sb010.0000.-',
       'LOM261.RM.00.10.00.Ba002.0000.0',
+      'LOM261.ZZ.00.00.00.0000.0000.-',
     ])
+    expect(res.rows.map(r => !!r.senzaPrezzo)).toEqual([false, false, true])
   })
 
   it('opera compiuta: sintetica da riga OPERA:, estesa da dettaglio, manodopera, importi, um', () => {

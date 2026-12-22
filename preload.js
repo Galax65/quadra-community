@@ -101,6 +101,8 @@ contextBridge.exposeInMainWorld('ehubNative', {
    * main.js). azione: 'pdf' ({ html, intestazione?, piede? }) → { dati } (i byte
    * del PDF); 'scrivi' ({ progetto, cartella, nome, dati }) → { percorso };
    * 'esiste' ({ progetto, cartella }) → { esiste }; 'apri' ({ progetto, cartella? });
+   * 'uscita' ({ progetto }) → { percorso, nome, scelta, rinominata?, manca? }, dove escono emissioni ed esportazioni;
+   * 'scegli-uscita', 'uscita-accanto' ({ progetto }) e 'rinomina-uscita' ({ progetto, nome }) la cambiano;
    * 'leggi' ({ progetto, cartella, nome }) → { dati }; 'scegli-allegato' ({ progetto }) → { nome }
    * (copiato in «Allegati»; con estensioni e nome, per i sorgenti); 'date-allegati' ({ progetto, file[] }) → { date }; 'apri-allegato' ({ progetto, file }); 'copia-allegato'
    * ({ progetto, file, cartella, nome }): il file di un elaborato fatto altrove in un'emissione;

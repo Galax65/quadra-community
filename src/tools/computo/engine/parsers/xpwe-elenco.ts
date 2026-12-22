@@ -6,6 +6,7 @@
  */
 import type { XpweDoc } from '../../../../shared/xpwe/xpwe'
 import type { PriceRow } from '../types'
+import { VociSenzaPrezzo } from './senza-prezzo'
 
 /** Regione/edizione dal nome del file d'origine: l'anno, e se è un listino editoriale. */
 export function edizioneDaNome(nome: string): { regione: string | null; anno: string | null } {
@@ -18,8 +19,11 @@ export function edizioneDaNome(nome: string): { regione: string | null; anno: st
 
 export function righeDaElencoXpwe(doc: XpweDoc, fallback: { regione: string; anno: string }): PriceRow[] {
   const out: PriceRow[] = []
+  const senza = new VociSenzaPrezzo(doc.elencoPrezzi.map((ep) => (ep.tariffa || '').trim()))
   for (const ep of doc.elencoPrezzi) {
-    if (!ep.tariffa || !(ep.prezzo > 0)) continue // titoli di capitolo e articoli senza prezzo
+    if (!ep.tariffa || ep.prezzo < 0) continue
+    const segno = senza.segno(ep.tariffa.trim(), ep.um || '', ep.prezzo || 0) // null: titolo di capitolo
+    if (!segno) continue
     const breve = (ep.desRidotta || ep.desBreve || ep.desEstesa || ep.tariffa).trim()
     const [l1 = '', l2 = '', l3 = ''] = ep.capitolo
     out.push({
@@ -27,7 +31,7 @@ export function righeDaElencoXpwe(doc: XpweDoc, fallback: { regione: string; ann
       declaratoria: (ep.desEstesa || breve).trim(),
       desc_short: breve,
       um: ep.um || '',
-      prezzo: ep.prezzo,
+      prezzo: ep.prezzo || 0, ...segno,
       importo_netto: 0,
       ru: ep.incMdo > 0 ? Math.round(ep.incMdo * 100) / 100 : 0,
       liv1: l1, liv2: l2, liv3: l3, liv4: '',

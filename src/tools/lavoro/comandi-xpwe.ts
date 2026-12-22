@@ -283,7 +283,7 @@ export async function fileXpwe(input: HTMLInputElement): Promise<void> {
   if (_xpwePerizia) {
     _xpwePerizia = false
     if (!f) return
-    try { await importaFilePerizia(f.name, xpweToVoci(parseXpwe(await f.text()))) }
+    try { const doc = parseXpwe(await f.text()); await importaFilePerizia(f.name, xpweToVoci(doc, { richiami: true })); await mostraAvvisi(f.name, doc.avvisi) }
     catch (e) { toast('File XPWE non leggibile: ' + ((e as Error).message || e)) }
     return
   }
@@ -296,6 +296,15 @@ export async function fileXpwe(input: HTMLInputElement): Promise<void> {
   }
   if (!f) return
   importaComputoXpwe(f.name, await f.text())
+}
+
+/** Quello che del file non è entrato com'era: righe con una formula che non si calcola, richiami che non si risolvono. */
+async function mostraAvvisi(nome: string, avvisi: string[]): Promise<void> {
+  const xs = [...new Set(avvisi)]; if (!xs.length) return
+  const body = document.createElement('div')
+  body.className = 'lv-form'
+  body.innerHTML = `<p class="lv-nota">Il file è entrato, ma ${xs.length === 1 ? 'una cosa va guardata' : `${xs.length} cose vanno guardate`}:</p><ul class="lv-nota">${xs.slice(0, 40).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${xs.length > 40 ? `<p class="lv-nota">…e altre ${xs.length - 40}.</p>` : ''}`
+  await openModal({ title: `Importato: ${nome}`, body, actions: [{ label: 'Ho capito', variant: 'accent', value: true }] })
 }
 
 /** Un computo XPWE (il testo del file) nella revisione aperta, con i dati generali se il lavoro non li ha. */
@@ -313,6 +322,7 @@ export function importaComputoXpwe(nome: string, testo: string): void {
       return dg && !l.dati.oggetto ? impostaDati(x.lavoro, normalizzaDatiGenerali(dg)) : x.lavoro
     }, `${voci.length} voci importate da ${nome} in ${sigla(r.numero)}`)
     if (nAnalisi) toast(`${voci.length} voci importate · ${nAnalisi} con la loro analisi prezzi`)
+    void mostraAvvisi(nome, doc.avvisi)
   } catch (e) { toast('File XPWE non leggibile: ' + ((e as Error).message || e)) }
 }
 

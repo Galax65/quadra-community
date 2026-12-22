@@ -23,6 +23,7 @@ import { calcolaAnalisi } from '../compositore/analisi-prezzi'
 import { cronoLavoro } from './cronoprogramma'
 import { esitoParcella, parcelleDi } from './parcelle'
 import { riepilogoPsc } from './psc'
+import { qeRevisione } from './qe-lavoro'
 
 export type IdSezione = 'dati' | 'analisi' | 'prezzi' | 'computo' | 'contratto' | 'contabilita' | 'cantiere'
 
@@ -130,6 +131,14 @@ function nodoStruttura(l: Lavoro): NodoAlbero[] {
   return [{ apre: { cosa: 'pagina', id: `struttura:${r.id}` }, etichetta: 'Categorie e WBS', sigla: sigla(r.numero), nota: r.stato === 'aperta' ? 'si ordinano e si creano qui' : 'si consultano' }]
 }
 
+/** Il quadro economico: quello dell'ultimo computo (gli altri si scelgono dalla pagina). Perizie e contratto non ne hanno uno. */
+function nodoQE(l: Lavoro): NodoAlbero[] {
+  const r = l.revisioni.filter((x) => x.tipo === 'computo').sort((a, b) => a.ordine - b.ordine).pop()
+  if (!r) return []
+  const { totale } = qeRevisione(l, r)
+  return [{ apre: { cosa: 'pagina', id: `qe:${r.id}` }, etichetta: 'Quadro economico', sigla: sigla(r.numero), nota: totale ? `€ ${totale.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true })}` : 'lavori e somme a disposizione' }]
+}
+
 /** Il cronoprogramma e il riepilogo per il PSC (sezioni 12 e 13): dal computo. */
 function nodoCrono(l: Lavoro): NodoAlbero[] {
   if (!l.revisioni.length) return []
@@ -224,7 +233,7 @@ export function alberoLavoro(l: Lavoro): SezioneAlbero[] {
       ...(npDellUltima(l) ? [{ apre: { cosa: 'analisi' as const }, etichetta: 'Nuovi prezzi della revisione', nota: `${npDellUltima(l)} articol${npDellUltima(l) === 1 ? 'o' : 'i'}` }] : []),
     ] },
     { id: 'prezzi', titolo: 'ELENCO PREZZI', nodi: [...nodoElenco(l), ...l.prezzari.map((p) => ({ apre: { cosa: 'prezzario' as const, id: p.id }, etichetta: p.nome, nota: ((n) => (n && n !== p.nome ? n : undefined))([p.regione, p.anno].filter(Boolean).join(' ')) }))] },
-    { id: 'computo', titolo: 'COMPUTO', nodi: [...computi.map((r) => nodoRevisione(r, !!datiContabilita(l).privato)), ...nodoStruttura(l), ...nodoCrono(l), nodoCorrispettivi(l), nodoModello(l), nodoTavole(l)] },
+    { id: 'computo', titolo: 'COMPUTO', nodi: [...computi.map((r) => nodoRevisione(r, !!datiContabilita(l).privato)), ...nodoStruttura(l), ...nodoQE(l), ...nodoCrono(l), nodoCorrispettivi(l), nodoModello(l), nodoTavole(l)] },
     ...(contabile ? [
       { id: 'contratto' as const, titolo: 'CONTRATTO', nodi: contr.map((r) => nodoRevisione(r)) },
       { id: 'contabilita' as const, titolo: 'CONTABILITÀ', nodi: conta.map((t) => (t.famiglia === 'avanzamento' ? nodoAvanzamento(l, t) : nodoRevisione(t))) },

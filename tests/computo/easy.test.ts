@@ -13,11 +13,12 @@ describe('parseEasy — famiglia EASY (golden su dati reali Calabria)', () => {
     expect(res.anno).toBe('2025')           // intestazione/dettaglio@anno
   })
 
-  it('emette solo le voci con prezzo (scarta prezzo 0)', () => {
-    expect(res.rows).toHaveLength(2)        // 3 articoli, 1 senza prezzo scartato
+  it('le voci con prezzo, e quella senza, segnata', () => {
+    expect(res.rows.map(r => !!r.senzaPrezzo)).toEqual([false, false, true])
     expect(res.rows.map(r => r.codice)).toEqual([
       'CAL25_01.A01.001.001',
       'CAL25_01.A01.001.002',
+      'CAL25_01.A01.999.000',
     ])
   })
 

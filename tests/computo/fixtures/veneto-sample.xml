@@ -14,7 +14,7 @@
         <estesa>Scavo a sezione aperta eseguito con mezzi meccanici fino a qualsiasi profondità in terreno di qualsiasi natura e consistenza, esclusa la roccia</estesa>
         <prezzi>
           <prezzo cod="VEN25-01.02.02.00" ex="E.02.02.00" umi="m³" val="7.99" man="37.21">SCAVO A SEZIONE APERTA - terreno naturale</prezzo>
-          <prezzo cod="VEN25-01.02.02.01" ex="E.02.02.01" umi="m³" val="0" man="0">VARIANTE SENZA PREZZO DA SCARTARE</prezzo>
+          <prezzo cod="VEN25-01.02.02.01" ex="E.02.02.01" umi="m³" val="0" man="0">VARIANTE SENZA PREZZO PUBBLICATO</prezzo>
         </prezzi>
       </paragrafo>
     </capitolo>

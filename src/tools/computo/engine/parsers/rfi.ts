@@ -97,7 +97,7 @@ export function parseRfi(xml: string, fallback: { regione?: string; anno?: strin
       declaratoria: desEst || desRid || codice,
       desc_short: desRid || codice,
       um,
-      prezzo,
+      prezzo, ...(prezzo === 0 ? { senzaPrezzo: true as const } : {}),
       importo_netto: 0,
       ru: num(childText(ep, 'IncMDO')),
       liv1, liv2, liv3, liv4: '',

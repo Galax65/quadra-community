@@ -20,6 +20,7 @@ import { composeDesc } from '../descriptions'
 import { makeParser, num, toArray } from '../xml'
 import { fixEmiliaRomagnaGlyph } from './emilia-romagna-glyphs'
 import type { ParseResult, PriceRow } from '../types'
+import { VociSenzaPrezzo } from './senza-prezzo'
 
 const parser = makeParser({ parseTagValue: true })
 
@@ -135,18 +136,20 @@ export function parseDocumento(xml: string, fallback: { regione?: string; anno?:
   }
 
   const rows: PriceRow[] = []
+  const senza = new VociSenzaPrezzo(prodotti.map((p) => String(p['@_prdId'] ?? '').trim()))
   for (const p of prodotti) {
     const codice = String(p['@_prdId'] ?? '').trim()
     if (!codice) continue
     const prezzo = pickPrezzo(p)
-    if (prezzo === 0) continue   // nodo-categoria o voce senza prezzo
+    const um = umById.get(String(p['@_unitaDiMisuraId'] ?? '')) ?? ''
+    const segno = senza.segno(codice, um, prezzo) // null: nodo-categoria
+    if (!segno) continue
 
     let { breve, estesa } = pickDescr(p)
     if (fallback.regione === 'Emilia-Romagna') {
       breve = fixEmiliaRomagnaGlyph(breve)
       estesa = fixEmiliaRomagnaGlyph(estesa)
     }
-    const um = umById.get(String(p['@_unitaDiMisuraId'] ?? '')) ?? ''
 
     // gerarchia: descrizioni dei prefissi-categoria (esclusa la voce stessa),
     // ADDITIVA con la catena gruppo/grpValore in testa (capitoli che nell'export
@@ -169,7 +172,7 @@ export function parseDocumento(xml: string, fallback: { regione?: string; anno?:
       declaratoria: estesaFull,            // estesa self-contained (estesa se c'è, es. Bolzano)
       desc_short: sintetica,               // sintetica self-contained
       um,
-      prezzo,
+      prezzo, ...segno,
       importo_netto: 0,
       ru: num(p.incidenzaManodopera),     // incidenza manodopera %
       liv1: levels[0] ?? '', liv2: levels[1] ?? '', liv3: levels[2] ?? '', liv4: levels[3] ?? '',
@@ -185,5 +188,5 @@ export function parseDocumento(xml: string, fallback: { regione?: string; anno?:
     })
   }
 
-  return { rows, regione: fallback.regione ?? null, anno: fallback.anno ?? null }
+  return { rows, regione: fallback.regione ?? null, anno: fallback.anno ?? null, scartate: senza.scartate }
 }
