@@ -192,3 +192,54 @@ describe('il modello dimostrativo (esempi/Modello-dimostrativo.ifc)', () => {
     expect(m.elementi.find((e) => e.id === '1 Soggiorno')!.q).toMatchObject({ perimetro: 22, altezza: 2.7, pavimento: 30 })
   })
 })
+
+describe('le unità del file', () => {
+  /** Un muro di 5 × 3 × 0,30 m, scritto nell'unità data. */
+  const file = (unita: string, l: string, sp: string, area: string, vol: string, q = '$'): string => `ISO-10303-21;
+DATA;
+${unita}
+#4=IFCPROJECT('p',$,'Prova',$,$,$,$,(),#3);
+#5=IFCBUILDINGSTOREY('st',$,'Primo',$,$,$,$,$,.ELEMENT.,${sp});
+#10=IFCWALL('w1',$,'M1',$,$,$,$,'t',$);
+#11=IFCQUANTITYLENGTH('Length',$,${q},${l},$);
+#12=IFCQUANTITYLENGTH('Width',$,$,${sp},$);
+#13=IFCQUANTITYAREA('NetSideArea',$,$,${area},$);
+#14=IFCQUANTITYVOLUME('NetVolume',$,$,${vol},$);
+#15=IFCELEMENTQUANTITY('q',$,'Qto_WallBaseQuantities',$,$,(#11,#12,#13,#14));
+#16=IFCRELDEFINESBYPROPERTIES('r',$,$,$,(#10),#15);
+#17=IFCRELCONTAINEDINSPATIALSTRUCTURE('c',$,$,$,(#10),#5);
+#20=IFCMATERIAL('Laterizio');
+#21=IFCMATERIALLAYER(#20,${sp},$);
+#22=IFCMATERIALLAYERSET((#21),$);
+#23=IFCRELASSOCIATESMATERIAL('m',$,$,$,(#10),#22);
+#30=IFCDOOR('d1',$,'P1',$,$,$,$,'x',${l},${sp});
+ENDSEC;`
+  const SI = (lun: string, area: string, vol: string): string => `#1=IFCSIUNIT(*,.LENGTHUNIT.,${lun},.METRE.);
+#2=IFCSIUNIT(*,.AREAUNIT.,${area},.SQUARE_METRE.);
+#6=IFCSIUNIT(*,.VOLUMEUNIT.,${vol},.CUBIC_METRE.);
+#3=IFCUNITASSIGNMENT((#1,#2,#6));`
+  const atteso = { lunghezza: 5, spessore: 0.3, superficie: 15, volume: 4.5 }
+
+  it.each([
+    ['metri', SI('$', '$', '$'), '5.', '0.3', '15.', '4.5'],
+    ['millimetri, aree e volumi in metri', SI('.MILLI.', '$', '$'), '5000.', '300.', '15.', '4.5'],
+    ['tutto in millimetri', SI('.MILLI.', '.MILLI.', '.MILLI.'), '5000.', '300.', '15000000.', '4500000000.'],
+    ['centimetri', SI('.CENTI.', '$', '$'), '500.', '30.', '15.', '4.5'],
+  ])('%s: il modello è in metri', (_n, u, l, sp, a, v) => {
+    const m = leggiIfc(file(u, l, sp, a, v)), muro = m.elementi.find((e) => e.id === 'M1')!
+    expect(muro.q).toMatchObject(atteso)
+    expect(muro.strati[0]!.q).toMatchObject({ spessore: 0.3, volume: 4.5 })
+    expect(m.quotePiani).toEqual({ Primo: 0.3 })
+    expect(m.elementi.find((e) => e.id === 'P1')!.q).toMatchObject({ altezza: 5, larghezza: 0.3, vano: 1.5 })
+  })
+
+  it('piedi (unità di conversione), e una quantità con la sua unità', () => {
+    const piedi = `#1=IFCCONVERSIONBASEDUNIT(#7,.LENGTHUNIT.,'FOOT',#8);
+#7=IFCDIMENSIONALEXPONENTS(1,0,0,0,0,0,0);
+#8=IFCMEASUREWITHUNIT(IFCRATIOMEASURE(0.3048),#9);
+#9=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);
+#3=IFCUNITASSIGNMENT((#1));`
+    expect(leggiIfc(file(piedi, '10.', '1.', '15.', '4.5')).elementi[0]!.q).toMatchObject({ lunghezza: 3.048, spessore: 0.3048, superficie: 15 })
+    expect(leggiIfc(file(SI('.MILLI.', '$', '$') + '\n#9=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);', '5.', '300.', '15.', '4.5', '#9')).elementi[0]!.q).toMatchObject({ lunghezza: 5, spessore: 0.3 })
+  })
+})

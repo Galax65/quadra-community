@@ -1,5 +1,38 @@
 # Novità di Quadra
 
+## 2.4.0 — 22 dicembre 2026
+
+**Salvataggio più sicuro** (dalla 3.6 di Quadra)
+
+- Se un collega ha salvato il lavoro mentre il tuo computer era in stop o scollegato, «Salva» non cancella
+  più le sue modifiche: ti avvisa, e scegli se salvare una copia o rileggere il file.
+- Se il salvataggio non riesce, Quadra si ferma: non apre un altro lavoro, non ne comincia uno nuovo e non
+  si chiude.
+- Se uno strumento non risponde, il file non si scrive senza la sua parte. Lo strumento ricaricato con il
+  tasto R tiene il lavoro aperto, che prima si azzerava.
+- Con il disco di rete scollegato, «Salva» lo dice e il lavoro resta da salvare; prima ne scriveva una copia
+  datata in un'altra cartella e lo segnava come salvato.
+- Il primo «Salva» di un lavoro nuovo non prende più il posto di un altro salvato lo stesso giorno: se il
+  nome c'è già, il file si chiama «… (2)». Da lì in poi «Salva» riscrive quel file.
+
+**Normativa del Veneto**
+
+- Nei dati del lavoro privato si sceglie anche il **Veneto**: i titoli del Testo unico con le leggi
+  regionali su SCIA alternativa, cambi d'uso e variazioni essenziali. Trento e Bolzano restano in arrivo.
+
+**File di altri programmi**
+
+- **IFC**: le quantità si leggono nelle unità dichiarate dal file (millimetri, centimetri, piedi). Prima un
+  muro di 5 m, in un file in millimetri, risultava lungo 5000. I lavori con un modello così vanno riletti.
+- **XPWE**: i capitoli dell'elenco prezzi letti da un file tornano in quello che si esporta.
+
+**Più leggibile**
+
+- Codici, totali e comandi colorati hanno un contrasto sufficiente in tutti i temi, soprattutto in quelli chiari.
+- Nel SAL una voce ancora da misurare sta su una riga: la freccia accanto al numero apre le sue misure.
+- Nel cronoprogramma date e numeri sono allineati ai campi, e gli importi della barra laterale hanno il
+  punto delle migliaia.
+
 ## 2.3.0 — 22 dicembre 2026
 
 **Quadro economico e computo** (dalla 3.4 e dalla 3.5 di Quadra)

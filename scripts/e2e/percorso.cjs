@@ -106,7 +106,10 @@ async function esegui(win) {
   // la foto non ferma la prova: su Windows, a finestra nascosta e appena aperta, capturePage può non tornare mai
   const foto = async (nome) => {
     if (!FOTO) return
-    const img = await Promise.race([win.capturePage(), attendi(10000).then(() => null)])
+    // a finestra nascosta il primo scatto può dare il quadro di prima: si ridisegna, e vale il secondo
+    const scatto = () => Promise.race([win.capturePage(), attendi(10000).then(() => null)])
+    win.webContents.invalidate(); if (await scatto()) await attendi(400)
+    const img = await scatto()
     if (!img) { console.log(`E2E-FOTO ${nome}: saltata (nessuna immagine in 10 s)`); return }
     fs.mkdirSync(FOTO, { recursive: true }); fs.writeFileSync(path.join(FOTO, nome + '.png'), img.toPNG())
   }
@@ -537,6 +540,14 @@ async function esegui(win) {
   const cfgFile = path.join(DATI, 'ehub-config.json')
   const cfg = fs.existsSync(cfgFile) ? JSON.parse(fs.readFileSync(cfgFile, 'utf8')) : {}
   fs.writeFileSync(cfgFile, JSON.stringify({ ...cfg, projectDir: cartella }))
+  // il primo «Salva» propone lo stesso nome di un file che c'è già: è di un altro lavoro, e resta com'era
+  const giaLi = path.join(cartella, 'altro-lavoro.quadra')
+  fs.writeFileSync(giaLi, '{"di":"un altro"}')
+  await passo('salvataggio: il primo «Salva» non prende il posto di un altro lavoro', `
+    const r=await window.ehubNative.saveProject('altro-lavoro.quadra','{"di":"questo"}');
+    return { ok: /altro-lavoro \\(2\\)\\.quadra$/.test(r.path||'') && !!r.firma, dettaglio: String(r.path||r.error).split('/').pop() }`)
+  riporta({ passo: "salvataggio: l'altro lavoro è intatto", ok: fs.readFileSync(giaLi, 'utf8') === '{"di":"un altro"}' })
+  fs.rmSync(giaLi); fs.rmSync(path.join(cartella, 'altro-lavoro (2).quadra'), { force: true })
   await passo('lavori recenti: salva, compare nei recenti, si riapre da lì', `
     await window.__quadraSalva(); await w(500);
     const r1=await window.ehubNative.recenti();
@@ -692,7 +703,7 @@ async function esegui(win) {
     const fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcUscitaNome); if(!fd) return { ok:false, dettaglio:'Documenti non si apre' };
     const DW=fd.contentWindow, DD=fd.contentDocument;
     const dove=()=>[...DD.querySelectorAll('code')].map(c=>c.textContent).find(t=>/^(\\/|[A-Z]:)/.test(t))||'';
-    const cambia=async(nome)=>{ B(/^Cambia nome…/,DD).click(); await w(400); const m=DD.querySelector('.ehb-modal, [role=dialog]'); m.querySelector('[name=nome]').value=nome; [...m.querySelectorAll('button')].find(b=>/^Cambia nome$/.test(b.textContent.trim())).click(); await w(700); return dove() };
+    const cambia=async(nome)=>{ B(/^Cambia nome…/,DD).click(); await w(400); const m=DD.querySelector('.ehb-modal, [role=dialog]'); m.querySelector('[name=nome]').value=nome; [...m.querySelectorAll('button')].find(b=>/^Cambia nome$/.test(b.textContent.trim())).click(); await w(700); const s=[...DD.querySelectorAll('button')].find(b=>/^Sposta$/.test(b.textContent.trim())); if(s){ s.click(); await w(900) } return dove() };
     const prima=dove(), dopo=await cambia('Consegne e2e'), pagina=DD.body.innerText.includes('«Consegne e2e»');
     const sbagliato=await cambia('a/b'); const avviso=(DD.getElementById('dc-toast')||{}).textContent||'';
     window.__e2eTorna=async()=>{ const x=await cambia(''); DW.dcVaiALavoro(); await w(400); return x===prima };
@@ -701,6 +712,35 @@ async function esegui(win) {
     await foto('cartella')
     const torna = await win.webContents.executeJavaScript('window.__e2eTorna ? window.__e2eTorna() : false')
     riporta({ passo: 'emissione: col nome vuoto torna la cartella di partenza', ok: torna })
+    // la cartella in cui sta il .quadra: tutto lì, senza sottocartella; la scelta resta dopo un salvataggio; poi si torna
+    const { dialog } = require('electron'), apri = dialog.showOpenDialog
+    const file = path.join(cartella, fs.readdirSync(cartella).find((n) => /\.quadra$/.test(n)) || '?')
+    const base = file.replace(/\.quadra$/, ' - Documenti')
+    const conta = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { recursive: true, withFileTypes: true }).filter((x) => x.isFile() && !/^\.DS_Store$/.test(x.name)).length : 0)
+    const prima = conta(base)
+    fs.mkdirSync(path.join(base, 'Allegati'), { recursive: true }); fs.writeFileSync(path.join(base, 'Allegati', 'prova e2e.txt'), 'x')
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [cartella] })
+    try {
+      await passo('cartella dei documenti: quella del .quadra, con tutto dentro', `
+        W.lvDocumenti('fase:pfte'); await w(1000);
+        const fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcUscita), DW=fd.contentWindow, DD=fd.contentDocument;
+        const sposta=async()=>{ await w(700); const s=[...DD.querySelectorAll('button')].find(b=>/^Sposta$/.test(b.textContent.trim())); if(s) s.click(); await w(1200); return !!s };
+        B(/^Cambia cartella…/,DD).click(); const chiesto=await sposta();
+        const scritto=DD.body.innerText;
+        window.__e2eAccanto=async()=>{ B(/^Di nuovo accanto al lavoro/,DD).click(); const s=await sposta(); DW.dcVaiALavoro(); await w(400); return s };
+        return { ok: chiesto && /quella del lavoro/.test(scritto) && !B(/^Cambia nome…/,DD), dettaglio: chiesto?'conferma chiesta':'nessuna conferma' }`)
+      await foto('cartella-del-lavoro')
+      const li = fs.readdirSync(cartella), campo = () => JSON.parse(fs.readFileSync(file, 'utf8')).cartellaDocumenti
+      const spostati = fs.existsSync(path.join(cartella, 'Allegati', 'prova e2e.txt')) && fs.existsSync(path.join(cartella, 'PFTE')) && !fs.existsSync(base)
+      const scritta = campo()
+      await win.webContents.executeJavaScript(`document.querySelector('.js-save-project').click()`)
+      await new Promise((ok) => setTimeout(ok, 3500))
+      const dopo = campo()
+      riporta({ passo: 'cartella dei documenti: sul disco, e nel .quadra anche dopo un salvataggio', ok: spostati && scritta?.relativa === '.' && dopo?.relativa === '.', dettaglio: li.filter((n) => !n.startsWith('.')).join(', ') })
+    } finally { dialog.showOpenDialog = apri }
+    const tornata = await win.webContents.executeJavaScript('window.__e2eAccanto ? window.__e2eAccanto() : false')
+    fs.rmSync(path.join(base, 'Allegati', 'prova e2e.txt'), { force: true })
+    riporta({ passo: 'cartella dei documenti: di nuovo accanto al lavoro, coi suoi file', ok: tornata && conta(base) === prima && !fs.existsSync(path.join(cartella, 'PFTE')), dettaglio: `${conta(base)} file su ${prima}` })
   }
 
   // LA DOCUMENTAZIONE FOTOGRAFICA: sei foto trascinate nella pagina (una coricata con l'EXIF che la
@@ -847,6 +887,43 @@ async function esegui(win) {
       dettaglio: `${word || 'NESSUN Word'}${word ? ` (${Math.round(fs.statSync(path.join(dirLav, word)).size / 1024)} kB)` : ''}, scheda ${sk ? `${sk.stato}, di ${sk.chi} su ${sk.computer}` : 'ASSENTE'}` })
     // il collega chiude: il blocco si toglie (la ripresa dopo il crash non deve trovarlo)
     try { fs.unlinkSync(fileBlocco) } catch { /* già tolto */ }
+  }
+
+  // SALVARE SENZA PERDERE NIENTE: il file cambiato da un collega, e il disco che non c'è mentre si esce
+  {
+    const { dialog } = require('electron'), chiedi = dialog.showMessageBox
+    const lavoro = fs.readdirSync(cartella).find((n) => /\.quadra$/.test(n)), file = path.join(cartella, lavoro)
+    const via = cartella + ' (scollegata)'
+    // il lavoro è in sola lettura (lo aveva il collega): si riprende
+    await passo('salvataggio: il collega chiude, il lavoro si riprende in modifica', `
+      const s=document.getElementById('sola-lettura'); [...s.querySelectorAll('button')].find(b=>/Prendilo/.test(b.textContent)).click();
+      for(let i=0;i<20;i++){ await w(200); const m=[...document.querySelectorAll('.ehb-modal')].find(x=>/Prendilo comunque|Rileggi e prendilo/.test(x.textContent)); if(m) [...m.querySelectorAll('button')].find(b=>/^(Prendilo comunque|Rileggi e prendilo)$/.test(b.textContent.trim())).click(); if(s.hidden) break }
+      await w(3500);
+      return { ok: s.hidden, dettaglio: s.hidden?'in modifica':'ancora in sola lettura' }`)
+    // un collega salva mentre il nostro blocco non c'era più
+    const suo = JSON.parse(fs.readFileSync(file, 'utf8')); suo.name = 'Salvato dal collega'
+    fs.writeFileSync(file, JSON.stringify(suo, null, 2)); fs.rmSync(path.join(cartella, `.${lavoro}.blocco`), { force: true })
+    const prima = fs.readFileSync(file, 'utf8')
+    await passo('salvataggio: il file cambiato da un collega non si sovrascrive', `
+      W.lvCt('rappresentante','Mario Prova quater'); await w(500);
+      const p=window.__quadraSalva(); let m=null;
+      for(let i=0;i<40&&!m;i++){ await w(200); m=[...document.querySelectorAll('.ehb-modal')].find(x=>/cambiato da un collega/i.test(x.textContent)) }
+      if(m) [...m.querySelectorAll('button')].find(b=>/Annulla/.test(b.textContent)).click();
+      const r=await p;
+      return { ok: !!m && r===false && !!document.querySelector('.js-save-project.dirty'), dettaglio: m?'avvisato, resta da salvare':'NESSUN avviso' }`)
+    riporta({ passo: 'salvataggio: il file del collega è intatto', ok: fs.readFileSync(file, 'utf8') === prima })
+    // la cartella sparisce (NAS scollegato); si chiude la finestra e si risponde «Salva»
+    fs.renameSync(cartella, via)
+    dialog.showMessageBox = async () => ({ response: 0 })
+    win.close()
+    await passo('salvataggio: il disco non c\'è, uscendo si avvisa e Quadra resta aperto', `
+      let m=null; for(let i=0;i<40&&!m;i++){ await w(200); m=[...document.querySelectorAll('.ehb-modal')].find(x=>/non è stato salvato/i.test(x.textContent)) }
+      if(m) [...m.querySelectorAll('button')].find(b=>/Annulla/.test(b.textContent)).click();
+      await w(1200);
+      return { ok: !!m && !!document.querySelector('.js-save-project.dirty'), dettaglio: m?'avvisato, resta da salvare':'NESSUN avviso' }`)
+    riporta({ passo: 'salvataggio: la finestra è aperta, e nessuna copia di nascosto', ok: !win.isDestroyed() && !fs.existsSync(cartella) })
+    dialog.showMessageBox = chiedi
+    fs.renameSync(via, cartella)
   }
 
   // la copia di recupero, poi un «crash»: si esce senza salvare

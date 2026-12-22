@@ -180,7 +180,7 @@ function controlliNormativa(l: Lavoro): Controllo[] {
   const a = ambitoDi(l)
   return praticheDi(l)
     .filter((p) => !titoloNellAmbitoEsiste(p.tipo, a))
-    .map((p): Controllo => ({ livello: 'errore', area: 'dati', campo: 'contabilita.ambitoNormativo', testo: `La pratica «${nomePratica(l, p)}» è un titolo che c'è solo nel Codice regionale del FVG, ma la normativa del lavoro è ${descrittoreAmbito(a).nome.toLowerCase()} (${descrittoreAmbito(a).legge}): cambia il titolo o la normativa.` }))
+    .map((p): Controllo => ({ livello: 'errore', area: 'dati', campo: 'contabilita.ambitoNormativo', testo: `La pratica «${nomePratica(l, p)}» è un titolo che c'è solo nel Codice regionale del FVG, ma la normativa del lavoro è ${descrittoreAmbito(a).breve} (${descrittoreAmbito(a).legge}): cambia il titolo o la normativa.` }))
 }
 
 /** Tutti i controlli del lavoro, dagli errori alle note. Con i prezzari di chi chiama, anche gli articoli contro il prezzario. */

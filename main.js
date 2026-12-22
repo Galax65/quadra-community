@@ -63,13 +63,13 @@ function dimenticaRecente(p) {
 function recentiPerIa() {
   try { ia.scriviRecenti(app.getPath('userData'), iaAttivo() ? readConfig().recenti || [] : null) } catch (e) { /* al prossimo cambio */ }
 }
-/** Legge un progetto e lo mette in cima ai recenti. Ritorna { path, content } | { error, mancante? }. */
+/** Legge un progetto e lo mette in cima ai recenti. Ritorna { path, content, firma } | { error, mancante? }. */
 function leggiProgetto(p) {
   if (!eProgetto(p)) return { error: 'non è un file di Quadra' }
   if (!fs.existsSync(p)) { dimenticaRecente(p); return { error: 'il file non c\'è più', mancante: true } }
   const content = fs.readFileSync(p, 'utf8')
   ricordaRecente(p)
-  return { path: p, content }
+  return { path: p, content, firma: cartelleDocumenti.firma(content) }
 }
 ipcMain.handle('ehub:recenti', async () => {
   const lista = Array.isArray(readConfig().recenti) ? readConfig().recenti : []
@@ -141,7 +141,7 @@ const tenuti = new Set() // i lavori presi in modifica da questa sessione: si la
 const osservati = new Map() // percorso → funzione dell'osservatore
 const io = (chi) => ({ sessione: SESSIONE, chi: String(chi || '').trim() || os.userInfo().username, computer: os.hostname().replace(/\.local$/i, '') })
 let chiUltimo = ''
-ipcMain.handle('ehub:blocco', async (e, { azione, percorso, chi, forza } = {}) => {
+ipcMain.handle('ehub:blocco', async (e, { azione, percorso, chi, forza, firma } = {}) => {
   try {
     if (azione === 'smetti') { for (const [p, f] of osservati) fs.unwatchFile(p, f); osservati.clear(); return { ok: true } }
     if (!eProgetto(percorso) || !path.isAbsolute(percorso)) return { error: 'percorso non valido' }
@@ -153,6 +153,9 @@ ipcMain.handle('ehub:blocco', async (e, { azione, percorso, chi, forza } = {}) =
       return r
     }
     if (azione === 'rinnova') {
+      // il blocco non c'è più (questo computer era in stop, un collega lo ha preso e lasciato): si
+      // riprende solo se il file è ancora quello che avevamo letto
+      if (!blocco.leggi(percorso) && cartelleDocumenti.cambiato(percorso, firma)) { tenuti.delete(percorso); return { cambiato: true } }
       const r = blocco.rinnova(percorso, me)
       if (!r.ok) tenuti.delete(percorso)
       return r
@@ -318,12 +321,13 @@ ipcMain.handle('ehub:save-project', async (_e, { filename, content }) => {
       if (!dir) return { canceled: true }
       writeConfig({ ...readConfig(), projectDir: dir })
     }
-    const safe = path.basename(String(filename || 'progetto.quadra'))
-    const full = path.join(dir, safe)
-    const occupato = bloccatoDaAltri(full); if (occupato) return { error: occupato }
+    // è il PRIMO salvataggio: se il nome c'è già è di un altro lavoro, e se ne prende uno libero
+    const { name, ext } = path.parse(path.basename(String(filename || 'progetto.quadra')))
+    let full = path.join(dir, name + ext)
+    for (let i = 2; fs.existsSync(full); i++) full = path.join(dir, `${name} (${i})${ext}`)
     scriviSicuro(full, content)
     ricordaRecente(full)
-    return { path: full }
+    return { path: full, firma: cartelleDocumenti.firma(content) }
   } catch (err) {
     return { error: String((err && err.message) || err) }
   }
@@ -331,7 +335,7 @@ ipcMain.handle('ehub:save-project', async (_e, { filename, content }) => {
 
 // «Salva con nome»: finestra di salvataggio nativa (nome + cartella, pulsante «Salva»).
 // La cartella scelta diventa quella dei progetti. Ritorna { path } | { canceled } | { error }.
-ipcMain.handle('ehub:save-project-as', async (_e, { filename, content }) => {
+ipcMain.handle('ehub:save-project-as', async (_e, { filename, content, da }) => {
   try {
     const win = BrowserWindow.getFocusedWindow()
     const cfg = readConfig()
@@ -346,24 +350,27 @@ ipcMain.handle('ehub:save-project-as', async (_e, { filename, content }) => {
     if (res.canceled || !res.filePath) return { canceled: true }
     const full = res.filePath.toLowerCase().endsWith('.quadra') ? res.filePath : res.filePath + '.quadra'
     const occupato = bloccatoDaAltri(full); if (occupato) return { error: occupato }
-    scriviSicuro(full, content)
+    // la cartella dei documenti resta al lavoro che ce l'ha: una copia comincia con la sua
+    scriviSicuro(full, full === da ? cartelleDocumenti.conserva(full, content) : content)
     writeConfig({ ...readConfig(), projectDir: path.dirname(full) })
     ricordaRecente(full)
-    return { path: full }
+    return { path: full, firma: cartelleDocumenti.firma(content) }
   } catch (err) {
     return { error: String((err && err.message) || err) }
   }
 })
 
-// Riscrive un progetto già salvato nello stesso file (dopo «Salva con nome»).
-ipcMain.handle('ehub:save-project-to', async (_e, { path: p, content }) => {
+// Riscrive un progetto già salvato nello stesso file (dopo «Salva con nome»). `firma`: com'era il file
+// quando lo si è letto o salvato; se adesso è un altro non si tocca → { error, cambiato: true }.
+ipcMain.handle('ehub:save-project-to', async (_e, { path: p, content, firma }) => {
   try {
     if (!p || typeof p !== 'string' || !p.toLowerCase().endsWith('.quadra')) return { error: 'percorso non valido' }
     if (!fs.existsSync(path.dirname(p))) return { error: 'cartella non trovata' }
     const occupato = bloccatoDaAltri(p); if (occupato) return { error: occupato, occupato: true }
-    scriviSicuro(p, content)
+    if (cartelleDocumenti.cambiato(p, firma)) return { error: 'il file è stato cambiato da un altro', cambiato: true }
+    scriviSicuro(p, cartelleDocumenti.conserva(p, content))
     ricordaRecente(p)
-    return { path: p }
+    return { path: p, firma: cartelleDocumenti.firma(content) }
   } catch (err) {
     return { error: String((err && err.message) || err) }
   }
@@ -562,15 +569,16 @@ ipcMain.handle('ehub:modelli', async (_e, { azione, nome, testo } = {}) => {
   } catch (err) { return { error: String((err && err.message) || err) } }
 })
 
-/* I DOCUMENTI EMESSI DI UN LAVORO: stanno in una cartella accanto al suo file
-   («Lavoro.quadra» → «Lavoro - Documenti/»), divisa per fase ed emissione
-   (Documenti, shared/documenti/emissioni.ts); emissioni ed esportazioni possono
-   uscire in un'altra, scelta per lavoro (cartelle-documenti.js). Si scrive solo lì dentro: la
+/* I DOCUMENTI DI UN LAVORO: allegati, Word in lavorazione, esportazioni ed emissioni divise per
+   fase (shared/documenti/emissioni.ts) stanno in una cartella sola, «Lavoro - Documenti» accanto
+   al file o quella scelta per il lavoro (cartelle-documenti.js). Si scrive solo lì dentro: la
    cartella interna arriva come percorso relativo e non può uscirne.
    Il PDF di un documento HTML si fa qui, con il motore di stampa di Chromium,
    in una finestra nascosta: lo stesso foglio dell'anteprima, senza finestre di dialogo. */
 const cartellaDocumenti = (progetto, rel) => cartelleDocumenti.cartella(readConfig(), progetto, rel)
 const trovaDocumenti = (progetto, rel) => cartelleDocumenti.trova(readConfig(), progetto, rel)
+/** La cartella scelta, in attesa della conferma. */
+let _uscitaInAttesa = null
 const nomeFileSicuro = (n) => {
   const s = path.basename(String(n || '')).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim()
   if (!s || s === '.' || s === '..') throw new Error('Nome di file non valido')
@@ -764,21 +772,28 @@ ipcMain.handle('ehub:documenti', async (_e, a = {}) => {
     }
     if (a.azione === 'esiste') return { esiste: fs.existsSync(trovaDocumenti(a.progetto, a.cartella)) }
     if (a.azione === 'leggi') return { dati: new Uint8Array(fs.readFileSync(path.join(trovaDocumenti(a.progetto, a.cartella), nomeFileSicuro(a.nome)))) }
-    // DOVE ESCONO I DOCUMENTI DI QUESTO LAVORO: si legge, si sceglie, si torna accanto al lavoro. I file già usciti restano dove sono
+    // LA CARTELLA DEI DOCUMENTI DI QUESTO LAVORO: si legge; si sceglie (o si rinomina, o torna accanto al lavoro),
+    // si vede quanti file si spostano, e solo dopo la conferma si applica. Il percorso non arriva mai dalla pagina.
     if (a.azione === 'uscita') return cartelleDocumenti.uscita(readConfig(), a.progetto)
-    if (a.azione === 'scegli-uscita') {
-      const adesso = cartelleDocumenti.uscita(readConfig(), a.progetto)
-      const res = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), { title: 'La cartella in cui escono i documenti di questo lavoro', buttonLabel: 'Scegli', defaultPath: path.dirname(adesso.percorso), properties: ['openDirectory', 'createDirectory'] })
-      if (res.canceled || !res.filePaths || !res.filePaths.length) return { canceled: true }
-      writeConfig(cartelleDocumenti.scegli(readConfig(), a.progetto, res.filePaths[0]))
-      return cartelleDocumenti.uscita(readConfig(), a.progetto)
+    if (a.azione === 'scegli-uscita' || a.azione === 'rinomina-uscita' || a.azione === 'uscita-accanto') {
+      const cfg = readConfig()
+      let dir = null
+      if (a.azione === 'rinomina-uscita') dir = cartelleDocumenti.conNome(cfg, a.progetto, a.nome)
+      if (a.azione === 'scegli-uscita') {
+        const adesso = cartelleDocumenti.uscita(cfg, a.progetto).percorso
+        const res = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), { title: 'La cartella dei documenti di questo lavoro', message: 'Allegati, In lavorazione, Esportazioni ed emissioni staranno dentro questa cartella', buttonLabel: 'Usa questa cartella', defaultPath: fs.existsSync(adesso) ? adesso : path.dirname(String(a.progetto)), properties: ['openDirectory', 'createDirectory'] })
+        if (res.canceled || !res.filePaths || !res.filePaths.length) return { canceled: true }
+        dir = res.filePaths[0]
+      }
+      const x = cartelleDocumenti.prepara(cfg, a.progetto, dir)
+      _uscitaInAttesa = { progetto: a.progetto, dir }
+      return { percorso: x.dir, file: x.mosse.length }
     }
-    if (a.azione === 'rinomina-uscita') {
-      writeConfig(cartelleDocumenti.rinomina(readConfig(), a.progetto, a.nome))
-      return cartelleDocumenti.uscita(readConfig(), a.progetto)
-    }
-    if (a.azione === 'uscita-accanto') {
-      writeConfig(cartelleDocumenti.scegli(readConfig(), a.progetto, null))
+    if (a.azione === 'applica-uscita') {
+      const x = _uscitaInAttesa; _uscitaInAttesa = null
+      if (!x || x.progetto !== a.progetto) throw new Error('Scegli di nuovo la cartella')
+      const occupato = bloccatoDaAltri(x.progetto); if (occupato) return { error: occupato }
+      writeConfig(cartelleDocumenti.applica(readConfig(), x.progetto, x.dir, scriviSicuro))
       return cartelleDocumenti.uscita(readConfig(), a.progetto)
     }
     if (a.azione === 'apri') {
@@ -992,11 +1007,14 @@ function createWindow(o = {}) {
      programma che tratta documenti. La domanda arriva solo se c'è davvero
      qualcosa da salvare (lo sa l'hub). */
   let chiusuraConfermata = false
+  let chiusuraInCorso = false
   win.on('close', (e) => {
     clearTimeout(timer)
     salvaFinestra(win)
     if (chiusuraConfermata || win.webContents.isDestroyed()) return
     e.preventDefault()
+    if (chiusuraInCorso) return // la domanda, o il salvataggio, è già davanti
+    chiusuraInCorso = true
     /* La domanda si fa una volta sola, e alla fine si CHIUDE PER DAVVERO
        (destroy): con win.close() si ripasserebbe di qui e la finestra non si
        chiuderebbe più, costringendo all'uscita forzata. Se la pagina non
@@ -1016,12 +1034,21 @@ function createWindow(o = {}) {
           message: 'Ci sono modifiche non salvate.',
           detail: 'Il lavoro di questa sessione non è ancora in un file .quadra. Salvandolo potrai riaprirlo da dove sei.',
         })
-        if (response === 2) return
+        if (response === 2) { chiusuraInCorso = false; return }
         if (response === 0) {
-          await Promise.race([
-            win.webContents.executeJavaScript('(async()=>{try{return await window.__quadraSalva()}catch(_){return false}})()').catch(() => false),
-            entro(15000),
-          ])
+          /* Si esce solo se il lavoro è salvato davvero. Se no (disco pieno, NAS scollegato, file
+             cambiato, finestra annullata) si resta: la pagina ha già detto perché. Il salvataggio
+             può avere una sua finestra aperta, quindi non ha un tempo massimo: si chiede se uscire
+             solo quando la pagina non risponde più. */
+          const salva = win.webContents.executeJavaScript('(async()=>{try{return await window.__quadraSalva()}catch(_){return false}})()').catch(() => false).then((ok) => ({ ok }))
+          let esito = null
+          while (!esito) {
+            esito = await Promise.race([salva, entro(20000)])
+            if (esito || await Promise.race([win.webContents.executeJavaScript('true').catch(() => false), entro(3000)])) continue
+            const r = await dialog.showMessageBox(win, { type: 'warning', buttons: ['Aspetta', 'Esci senza salvare'], defaultId: 0, cancelId: 0, title: 'Quadra', message: 'Quadra non risponde.', detail: 'Il lavoro non risulta ancora salvato. Uscendo adesso resta l\'ultima copia di recupero, che Quadra propone alla prossima apertura.' })
+            if (r.response === 1) break
+          }
+          if (esito && !esito.ok) { chiusuraInCorso = false; win.show(); return }
         }
         chiusuraConfermata = true
         win.destroy()

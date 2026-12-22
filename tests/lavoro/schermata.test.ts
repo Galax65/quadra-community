@@ -190,6 +190,18 @@ describe('contratto e SAL nella stessa pagina (tappa 4)', () => {
     expect(paginaRevisione(l2, computo, vista())).not.toContain('→ Contratto…')
   })
 
+  it('una voce del SAL senza misure sta su una riga; aprendola, o misurandola, tornano le righe', async () => {
+    const { m, paginaAvanzamento, l: l0, c, voce } = await catena()
+    const s = m.nuovoSal(chiudi(l0, c, D), D)
+    const l = m.modificaRigaAvanzamento(s.lavoro, s.id, voce, { misure: [], quantita: undefined })
+    const righe = (x: typeof l, v = vista()): number => (paginaAvanzamento(x, x.avanzamenti[0]!, { ...v, mostra: 'tutte' }).match(new RegExp(`<tr[^>]*data-voce="${voce}"`, 'g')) ?? []).length
+    expect(righe(l)).toBe(1)
+    expect(paginaAvanzamento(l, l.avanzamenti[0]!, { ...vista(), mostra: 'tutte' })).toContain(`id="lv-q-${voce}"`) // la quantità si scrive lì
+    const aperta = vista(); aperta.aperte.add(voce)
+    expect(righe(l, aperta)).toBeGreaterThan(1)
+    expect(righe(m.modificaRigaAvanzamento(l, s.id, voce, { misure: [{ descrizione: 'tratto', quantita: 3 }] }))).toBeGreaterThan(1)
+  })
+
   it("il SAL: si scrive l'eseguito, si legge il contratto, il piede fa i conti", async () => {
     const { m, paginaAvanzamento, l: l0, c, voce } = await catena()
     let l = chiudi(l0, c, D)

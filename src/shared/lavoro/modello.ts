@@ -78,6 +78,8 @@ export interface Articolo {
   analisi?: string
   /** Incidenza della manodopera sul prezzo, % (dal prezzario, dall'XPWE o dall'analisi). */
   incMdo?: number
+  /** I capitoli dell'elenco prezzi (Super, Capitolo, Sub), dal file XPWE: tornano nel file che si esporta. */
+  capitolo?: string[]
   /** Il prezzo di listino (del prezzario) prima della prima modifica. */
   prezzoListino?: number | null
   /** Le variazioni di prezzo: da, a, quando, perché. */

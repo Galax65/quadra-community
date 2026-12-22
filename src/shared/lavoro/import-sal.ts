@@ -282,6 +282,7 @@ export function contabilitaXpwe(l: Lavoro, avId: string): { voci: VoceComputo[];
     const base = {
       codice: ar.codice, desc_short: ar.descrizione, declaratoria: ar.estesa || ar.descrizione, um: ar.um, prezzo: prezzoVoce(r, v, ar),
       ...(v.categoria ? { categoria: v.categoria } : {}), ...(v.wbs ? { wbs: v.wbs } : {}), ...(diSicurezza(v, ar) ? { sicurezza: true } : {}),
+      ...(ar.capitolo?.length ? { capitolo: ar.capitolo } : {}),
     }
     if (riga.misure.length) {
       for (const p of partiteDelLibretto(riga.misure)) {

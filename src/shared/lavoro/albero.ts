@@ -145,7 +145,7 @@ function nodoCrono(l: Lavoro): NodoAlbero[] {
   const e = cronoLavoro(l)
   const nota = !e ? undefined : e.fine ? `fine ${e.fine}` : e.giorniLavorativi ? `${e.giorniLavorativi} giorni lavorativi` : 'dalle categorie del computo'
   const sic = riepilogoPsc(l)
-  const notaPsc = !sic ? undefined : sic.costi.voci.length ? `sicurezza € ${sic.costi.totale.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · ${sic.ug.adottata} u-g` : `${sic.ug.adottata} uomini-giorno`
+  const notaPsc = !sic ? undefined : sic.costi.voci.length ? `sicurezza € ${sic.costi.totale.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true })} · ${sic.ug.adottata} u-g` : `${sic.ug.adottata} uomini-giorno`
   return [
     { apre: { cosa: 'pagina', id: 'cronoprogramma' }, etichetta: 'Cronoprogramma', nota },
     { apre: { cosa: 'pagina', id: 'psc' }, etichetta: 'Riepilogo per il PSC', nota: notaPsc },
@@ -157,7 +157,7 @@ function nodoCorrispettivi(l: Lavoro): NodoAlbero {
   const pp = parcelleDi(l)
   const ultima = pp.at(-1)
   const nota = !ultima ? 'All. I.13'
-    : pp.length === 1 ? `€ ${esitoParcella(l, ultima).totale.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} oltre cassa e IVA`
+    : pp.length === 1 ? `€ ${esitoParcella(l, ultima).totale.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true })} oltre cassa e IVA`
     : `${pp.length} parcelle`
   return { apre: { cosa: 'pagina', id: 'corrispettivi' }, etichetta: 'Corrispettivi professionali', nota }
 }
@@ -228,7 +228,7 @@ export function alberoLavoro(l: Lavoro): SezioneAlbero[] {
     { id: 'analisi', titolo: 'ANALISI PREZZI', nodi: [
       ...analisiDi(l).map((a): NodoAlbero => {
         const p = calcolaAnalisi(a).prezzoUnitario
-        return { apre: { cosa: 'pagina', id: `analisi:${a.id}` }, etichetta: `${a.codice} ${a.descrizioneBreve}`, nota: `€ ${p.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${a.um ? ` al ${a.um}` : ''}` }
+        return { apre: { cosa: 'pagina', id: `analisi:${a.id}` }, etichetta: `${a.codice} ${a.descrizioneBreve}`, nota: `€ ${p.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true })}${a.um ? ` al ${a.um}` : ''}` }
       }),
       ...(npDellUltima(l) ? [{ apre: { cosa: 'analisi' as const }, etichetta: 'Nuovi prezzi della revisione', nota: `${npDellUltima(l)} articol${npDellUltima(l) === 1 ? 'o' : 'i'}` }] : []),
     ] },

@@ -23,7 +23,7 @@ const nomeDi = (p) => String(p || '').split(/[\\/]/).pop().replace(/\.(quadra|eh
 const corrente = { percorso: null, sola: null, libero: false }
 let _battito = null
 let _guarda = null
-let _ganci = null   // { ricarica(percorso), salvaCopia(), dirty(), avvisaTool() } — da progetto.js
+let _ganci = null   // { ricarica(percorso), salvaCopia(), dirty(), firma(), avvisaTool() } — da progetto.js
 
 /** progetto.js si presenta una volta: come rileggere il file, come salvarne una copia. */
 export function collegaBlocco(ganci) {
@@ -126,6 +126,44 @@ export async function bloccoPerso(blocco) {
   })
 }
 
+/**
+ * Il file non è più quello che avevamo letto: mentre il blocco era scaduto (questo computer in stop,
+ * la rete giù) un collega lo ha preso, salvato e chiuso. Il suo non si sovrascrive. → true se le
+ * modifiche di qui sono salvate (in una copia).
+ */
+let _avvisoCambiato = false
+export async function fileCambiato() {
+  const p = corrente.percorso
+  if (!p || !_ganci || _avvisoCambiato) return false
+  fermaTutto() // niente battito: il blocco non è più nostro finché non si rilegge
+  const rileggi = async () => {
+    if (!(await _ganci.ricarica(p, { scarta: true }))) return false
+    await entraNelLavoro(p)
+    return true
+  }
+  if (!_ganci.dirty()) {
+    if (!(await rileggi())) return false
+    hubToast('Aggiornato: un collega ha salvato il lavoro mentre questo computer era fermo')
+    return true
+  }
+  _avvisoCambiato = true
+  try {
+    const scelta = await openModal({
+      title: 'Il file è stato cambiato da un collega',
+      message: `«${nomeDi(p)}» non è più com'era quando lo hai aperto: qualcuno lo ha salvato mentre questo computer era fermo o scollegato. ` +
+        'Per non cancellare il suo lavoro, non lo sovrascrivo. Salva le tue modifiche come copia, oppure rileggi il file: le tue modifiche non salvate si perdono.',
+      actions: [
+        { label: 'Annulla', variant: 'ghost', value: 'annulla' },
+        { label: 'Rileggi il file', value: 'rileggi' },
+        { label: 'Salva una copia…', variant: 'accent', value: 'copia' },
+      ],
+    })
+    if (scelta === 'copia') return !!(await _ganci.salvaCopia())
+    if (scelta === 'rileggi') await rileggi()
+    return false
+  } finally { _avvisoCambiato = false }
+}
+
 /* ── gli stati ── */
 
 function fermaTutto() {
@@ -158,7 +196,8 @@ async function battito() {
   const n = nativo()
   if (!n || !corrente.percorso || corrente.sola) return
   let r = null
-  try { r = await n.blocco('rinnova', { percorso: corrente.percorso, chi: chi() }) } catch { return }
+  try { r = await n.blocco('rinnova', { percorso: corrente.percorso, chi: chi(), firma: _ganci ? _ganci.firma() : null }) } catch { return }
+  if (r && r.cambiato) { await fileCambiato(); return }
   if (r && r.perso) await bloccoPerso(r.perso)
 }
 

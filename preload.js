@@ -39,12 +39,12 @@ contextBridge.exposeInMainWorld('ehubNative', {
     return ipcRenderer.invoke('ehub:save-project', { filename, content })
   },
   /** «Salva con nome»: finestra di salvataggio nativa. Ritorna { path } | { canceled } | { error }. */
-  saveProjectAs(filename, content) {
-    return ipcRenderer.invoke('ehub:save-project-as', { filename, content })
+  saveProjectAs(filename, content, da) {
+    return ipcRenderer.invoke('ehub:save-project-as', { filename, content, da })
   },
-  /** Riscrive il progetto nel file scelto con «Salva con nome». */
-  saveProjectTo(absPath, content) {
-    return ipcRenderer.invoke('ehub:save-project-to', { path: absPath, content })
+  /** Riscrive il progetto nel suo file, se è ancora quello di `firma`. → { path, firma } | { error, occupato?, cambiato? }. */
+  saveProjectTo(absPath, content, firma) {
+    return ipcRenderer.invoke('ehub:save-project-to', { path: absPath, content, firma })
   },
   /** Apre un PDF nel visore del sistema (Anteprima su Mac), da cui si stampa. Ritorna { path } | { error }. */
   openPdf(data, filename) {
@@ -54,13 +54,13 @@ contextBridge.exposeInMainWorld('ehubNative', {
   recupero(azione, content) {
     return ipcRenderer.invoke('ehub:recupero', { azione, content })
   },
-  /** «Apri»: la finestra del sistema. Ritorna { path, content } | { canceled } | { error }. */
+  /** «Apri»: la finestra del sistema. Ritorna { path, content, firma } | { canceled } | { error }. */
   apriProgetto() {
     return ipcRenderer.invoke('ehub:apri-progetto')
   },
   /**
    * Il lavoro in più persone (main.js, blocco.js). azione: 'prendi' ({ percorso, chi, forza? })
-   * → { ok } | { occupato: { chi, computer, da, battito } }; 'rinnova' → { ok } | { perso };
+   * → { ok } | { occupato: { chi, computer, da, battito } }; 'rinnova' ({ firma }) → { ok } | { perso } | { cambiato };
    * 'lascia'; 'stato' → { blocco, mio }; 'osserva' (il file cambia → onProgettoCambiato); 'smetti'.
    */
   blocco(azione, argomenti) {
@@ -101,8 +101,9 @@ contextBridge.exposeInMainWorld('ehubNative', {
    * main.js). azione: 'pdf' ({ html, intestazione?, piede? }) → { dati } (i byte
    * del PDF); 'scrivi' ({ progetto, cartella, nome, dati }) → { percorso };
    * 'esiste' ({ progetto, cartella }) → { esiste }; 'apri' ({ progetto, cartella? });
-   * 'uscita' ({ progetto }) → { percorso, nome, scelta, rinominata?, manca? }, dove escono emissioni ed esportazioni;
-   * 'scegli-uscita', 'uscita-accanto' ({ progetto }) e 'rinomina-uscita' ({ progetto, nome }) la cambiano;
+   * 'uscita' ({ progetto }) → { percorso, nome, scelta, delLavoro?, divisa?, manca? }, la cartella dei documenti;
+   * 'scegli-uscita', 'uscita-accanto' ({ progetto }) e 'rinomina-uscita' ({ progetto, nome }) → { percorso, file } da
+   * spostare, e 'applica-uscita' ({ progetto }) lo fa;
    * 'leggi' ({ progetto, cartella, nome }) → { dati }; 'scegli-allegato' ({ progetto }) → { nome }
    * (copiato in «Allegati»; con estensioni e nome, per i sorgenti); 'date-allegati' ({ progetto, file[] }) → { date }; 'apri-allegato' ({ progetto, file }); 'copia-allegato'
    * ({ progetto, file, cartella, nome }): il file di un elaborato fatto altrove in un'emissione;

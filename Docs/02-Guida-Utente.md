@@ -73,7 +73,7 @@ toglie. Si scrivono anche formule: `2x3,5`, `12+250+65`.
 
 <!-- AUTO:tools:list:START -->
 <!-- ⚙️ generato da `npm run sync:docs` (fonte: src/hub/data/registry.ts) — NON editare a mano -->
-Strumenti: **2** (Quadra v2.3.0).
+Strumenti: **2** (Quadra v2.4.0).
 
 - **Lavoro** — Dal progetto alla contabilità, in una schermata sola _(beta)_
 - **Amministrazione** — Centro di controllo dell'hub _(stabile)_
@@ -200,7 +200,9 @@ STUDIO-1, da oggi alle 10:32») e lo apre **in sola lettura**: una striscia in a
 lavoro si aggiorna da solo ogni volta che Anna salva, e «Salva» propone solo una copia. Quando
 Anna chiude il lavoro, la striscia offre «Prendilo in modifica». Se il computer di Anna si è spento
 senza chiudere, dopo tre minuti il lavoro è di nuovo libero; si può anche prenderlo comunque, e
-Anna passa in sola lettura. Il nome che compare è quello della scheda del tecnico.
+Anna passa in sola lettura. Se un collega ha salvato il lavoro mentre il tuo computer era in stop o
+scollegato, Quadra se ne accorge e non sovrascrive il suo file: puoi salvare le tue modifiche come copia
+o rileggere il suo. Il nome che compare è quello della scheda del tecnico.
 
 ## 8. I miei dati si salvano? Servono account o internet?
 

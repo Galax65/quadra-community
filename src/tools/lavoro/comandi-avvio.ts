@@ -64,7 +64,7 @@ export async function lvAvviaPrivato(): Promise<void> {
     ${campiComuni(L, true)}${scelta('ambito', 'Normativa edilizia', opzAmbiti(), ambitoDi(L))}${percorso}`, 'Avvia')
   if (!v) return
   if (!v.oggetto.trim()) { toast('Scrivi l\'oggetto dei lavori: è il nome del lavoro'); return }
-  if (!ambitoAttivo(v.ambito)) { toast('Questa normativa è in arrivo: per ora si sceglie fra Friuli Venezia Giulia e nazionale', 5000); return }
+  if (!ambitoAttivo(v.ambito)) { toast('Questa normativa è in arrivo: per ora si sceglie fra Friuli Venezia Giulia, Veneto e nazionale', 5000); return }
   const ambito = v.ambito as AmbitoNormativo
   for (const [k, t] of [['sanatoria', v.tipoSanatoria], ['pratica', v.tipoPratica]] as const) {
     if (v[k] && t && !titoloNellAmbitoEsiste(t as TitoloAbilitativo, ambito)) { toast(`«${TITOLI_ABILITATIVI.find((x) => x.id === t)?.breve}» c'è solo nel Codice regionale del FVG: scegli un altro titolo`, 5000); return }

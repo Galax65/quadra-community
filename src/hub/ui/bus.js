@@ -99,7 +99,6 @@ window.addEventListener('message', event => {
       if (_collector && msg.appId) {
         _collector.states[msg.appId] = msg.state;
         if (_collector.expected.every(id => id in _collector.states)) {
-          clearTimeout(_collector.timer);
           _collector.finish();
         }
       }

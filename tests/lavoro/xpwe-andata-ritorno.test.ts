@@ -133,3 +133,21 @@ describe('i dettagli delle misure', () => {
     expect(r.quantita).toBe(20)
   })
 })
+
+describe("i capitoli dell'elenco prezzi", () => {
+  const conCapitoli = (capitolo: string[]): string[] | undefined => {
+    let l = nuovoLavoro({ oggetto: 'Prova' }); const c = nuovoComputo(l, { fase: 'esecutivo', data: '01/02/2026' }); l = c.lavoro
+    const a = aggiungiArticolo(l, c.id, { codice: 'A.01', descrizione: 'Scavo', um: 'm3', prezzo: 10, origine: 'prezzario', capitolo }); l = a.lavoro
+    l = aggiungiVoce(l, c.id, { articolo: a.id, categoria: 'Edili', quantita: 2 }).lavoro
+    const doc = parseXpwe(buildXpwe(versoXpwe(l, revisione(l, c.id))))
+    let n = nuovoLavoro({ oggetto: 'Ritorno' }); const d = nuovoComputo(n, { fase: 'esecutivo', data: '01/02/2026' }); n = d.lavoro
+    const r = revisione(computoDaXpwe(n, d.id, doc).lavoro, d.id)
+    expect(r.voci[0]!.categoria).toBe('Edili') // le categorie del computo sono un'altra cosa
+    return r.articoli[0]!.capitolo
+  }
+  it('tornano tutti e tre, e un livello che manca resta al suo posto', () => {
+    expect(conCapitoli(['Opere', 'Scavi & rinterri', 'A mano'])).toEqual(['Opere', 'Scavi & rinterri', 'A mano'])
+    expect(conCapitoli(['', 'Scavi'])).toEqual(['', 'Scavi'])
+  })
+  it('senza capitoli non se ne inventano', () => { expect(conCapitoli([])).toBeUndefined() })
+})

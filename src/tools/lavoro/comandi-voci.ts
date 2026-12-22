@@ -5,7 +5,7 @@
 import { leggiNumeroTesto } from '../../shared/campo-numero'
 import { type MisurazioneRiga } from '../../shared/compositore/misurazioni'
 import { type Fattore, copiaRighe, impostaCampo, leggiCampo, misureATesto, spostaRiga, testoAMisure } from '../../shared/compositore/misure-edit'
-import { eVerificato, misurePerStampa, scrittaInRichiamo, type Articolo, type Lavoro, type Revisione, type RigaAvanzamento, type Voce, aggiungiArticolo, aggiungiVoce, avanzamento, contratto, duplicaVoce, eliminaVoce, modificaArticolo, modificaRigaAvanzamento, modificaVoce, modificabile, quantitaVoce, ribassoRisultante, rigaDi, sigla, spostaVoce, voceNelContrattoLibero } from '../../shared/lavoro'
+import { eVerificato, misurePerStampa, scrittaInRichiamo, type Articolo, type Lavoro, type Revisione, type RigaAvanzamento, type Voce, aggiungiArticolo, aggiungiVoce, avanzamento, contratto, duplicaVoce, eliminaVoce, modificaArticolo, modificaRigaAvanzamento, modificaVoce, modificabile, quantitaVoce, revisione, ribassoRisultante, rigaDi, sigla, spostaVoce, voceNelContrattoLibero } from '../../shared/lavoro'
 import { type VoceMenu, apriMenuContestuale } from '../../shared/ui/components/menu'
 import { azioniTappa } from './azioni'
 
@@ -323,8 +323,13 @@ export function lvMisTasti(ev: KeyboardEvent, voceId: string, i: number, c: stri
 }
 /** L'ordine dei campi di una riga di misura, per Invio. */
 const ORDINE_CAMPI = ['descrizione', 'n', 'l1', 'l2', 'h']
+/** Una voce a misura del SAL aperto senza righe di misura: sta su una riga sola finché non la si apre. */
+function vuotaNelSal(voceId: string): boolean {
+  const a = av(); if (!a) return false
+  return !revisione(L, a.leggeDa).voci.find((v) => v.id === voceId)?.corpo && !rigaDi(a, voceId).misure.length
+}
 export function lvToggleMisure(voceId: string): void {
-  if (misureAVista(vista, voceId)) { vista.aperte.delete(voceId); vista.chiuse?.add(voceId) } else apriMisure(voceId)
+  if (misureAVista(vista, voceId, vuotaNelSal(voceId))) { vista.aperte.delete(voceId); vista.chiuse?.add(voceId) } else apriMisure(voceId)
   render()
 }
 /** Il foglio con le misure, o solo le voci (una riga ciascuna). */
@@ -391,7 +396,7 @@ export const azioniDellaTappa = (ev: MouseEvent): VoceMenu => ({
 export function lvMenuVoce(ev: MouseEvent, voceId: string): void {
   if (menuNativo(ev)) return
   ev.preventDefault(); ev.stopPropagation()
-  const aperta = misureAVista(vista, voceId)
+  const aperta = misureAVista(vista, voceId, vuotaNelSal(voceId))
   const misure: VoceMenu = { etichetta: aperta ? '▾ Nascondi le misure' : '▸ Mostra le misure', azione: () => lvToggleMisure(voceId) }
   const copiaMis: VoceMenu = { etichetta: '⧉ Copia le misure', titolo: 'Si incollano in un\'altra voce o in Excel', azione: () => lvMisCopia(voceId) }
   const a = av()

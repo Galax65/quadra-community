@@ -43,6 +43,10 @@ tr.lv-voce:hover .lv-voce-az, tr.lv-voce:focus-within .lv-voce-az { visibility: 
 .lv-voce-az .ehb-icon-btn { width: 24px; height: 22px; min-width: 0; padding: 0; font-size: 12px; }
 .lv-voce-az .ehb-icon-btn.is-pericolo:hover { color: var(--bad, var(--danger)); }
 
+/* Nel SAL la quantità di contratto sta in riga con la designazione: una voce da misurare è una riga. */
+.ehb-gr tr.lv-voce--sal .ehb-gr-des { display: inline; margin-right: 8px; }
+.ehb-gr tr.lv-voce--sal .ehb-gr-meta { display: inline-flex; margin-top: 0; vertical-align: middle; }
+
 /* I dati della voce sotto la designazione. */
 .lv-chip { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; padding: 0 6px; border: 1px solid var(--line2); border-radius: 999px; font-size: 11px; line-height: 16px; color: var(--muted); white-space: nowrap; }
 .lv-chip.is-sic { color: var(--warn, var(--accent)); border-color: currentColor; }
@@ -342,7 +346,7 @@ tr.lv-voce:hover .lv-voce-az, tr.lv-voce:focus-within .lv-voce-az { visibility: 
 .lv-bim-propaga { background: transparent; outline: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: -1px; white-space: nowrap; }
 .lv-bim-anteprima { margin-top: var(--space-2, 8px); }
 .lv-bim-stato { white-space: nowrap; }
-.lv-bim-ok { color: var(--accent); }
+.lv-bim-ok { color: var(--accent-text); }
 .lv-bim-non { color: var(--muted); }
 .lv-bim-parte { color: var(--text); }
 .lv-bim-piani { color: var(--muted); white-space: nowrap; }
@@ -400,7 +404,9 @@ tr.lv-voce:hover .lv-voce-az, tr.lv-voce:focus-within .lv-voce-az { visibility: 
 
 /* ── Il cronoprogramma (cronoprogramma-pagina.ts) ─────────────────────── */
 .lv-crono__scorre { overflow-x: auto; }
-.lv-crono__tab td { vertical-align: top; }
+/* testi e campi alla stessa altezza; con un avviso sotto il titolo la riga resta in alto */
+.lv-crono__tab td { vertical-align: middle; }
+.lv-crono__tab tr.is-avviso td { vertical-align: top; }
 .lv-crono__tab td:nth-child(1) { width: 28px; }
 .lv-crono__tab td:nth-child(2) { width: auto; min-width: 160px; }
 .lv-crono__tab td:nth-child(3) { width: 120px; }
@@ -449,7 +455,7 @@ tr.lv-voce:hover .lv-voce-az, tr.lv-voce:focus-within .lv-voce-az { visibility: 
 /* ── Corrispettivi professionali: sezioni una sotto l'altra, a tutta larghezza ── */
 .lv-co { display: flex; flex-direction: column; gap: var(--sp-3); }
 .lv-co__corpo { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
-.lv-co__totale { font-variant-numeric: tabular-nums; color: var(--accent); margin-left: 8px; }
+.lv-co__totale { font-variant-numeric: tabular-nums; color: var(--accent-text); margin-left: 8px; }
 .lv-co__nuova { max-width: 320px; }
 .lv-co__spazio { flex: 1 1 auto; }
 .lv-co__num { width: 140px; text-align: right; font-variant-numeric: tabular-nums; }
@@ -543,7 +549,7 @@ tr.lv-voce:hover .lv-voce-az, tr.lv-voce:focus-within .lv-voce-az { visibility: 
 .lv-tav-tab td, .lv-tav-tab th { padding: 3px 4px; vertical-align: middle; }
 .lv-tav-tab tr.is-sel td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .lv-tav-ic { width: 16px; text-align: center; color: var(--warn); }
-.lv-tav-tab tr.is-voce .lv-tav-ic { color: var(--accent); }
+.lv-tav-tab tr.is-voce .lv-tav-ic { color: var(--accent-text); }
 .lv-tav-nome { border: 0; padding: 0; background: none; font: inherit; color: var(--text); cursor: pointer; text-align: left; }
 .lv-tav-nome:hover { text-decoration: underline; }
 .lv-tav-tab small { color: var(--muted); }

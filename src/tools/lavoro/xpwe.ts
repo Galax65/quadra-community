@@ -22,6 +22,7 @@ export function daXpwe(v: VoceComputo): { articolo: Omit<Articolo, 'id'>; voce: 
       codice: v.codice || '', descrizione: (v.desc_short || v.declaratoria || '').trim(), ...(v.declaratoria && v.declaratoria !== v.desc_short ? { estesa: v.declaratoria } : {}),
       um: v.um || '', prezzo: v.prezzo ?? null, origine: v.np ? 'np' : v.analisiPrezzi ? 'analisi' : 'prezzario',
       ...(v.codiceOrig ? { codiceOrig: v.codiceOrig } : {}), ...(v.sicurezza ? { sicurezza: true } : {}),
+      ...(v.capitolo?.length ? { capitolo: v.capitolo } : {}),
       ...(v.incMdo ? { incMdo: v.incMdo } : {}), ...(v.soggettoRibasso != null ? { soggettoRibasso: v.soggettoRibasso } : {}),
     },
     voce: {
@@ -62,6 +63,7 @@ export function versoXpwe(l: Lavoro, r: Revisione): VoceComputo[] {
       } } : {}),
       ...(a.soggettoRibasso != null ? { soggettoRibasso: a.soggettoRibasso } : {}),
       ...(a.incMdo != null ? { incMdo: a.incMdo } : {}),
+      ...(a.capitolo?.length ? { capitolo: a.capitolo } : {}),
     }
   })
 }

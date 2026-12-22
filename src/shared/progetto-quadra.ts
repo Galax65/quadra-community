@@ -21,6 +21,8 @@ export interface ProgettoQuadra {
   ts: number
   /** Etichetta opzionale mostrata all'utente. */
   name?: string
+  /* Nel file c'è anche `cartellaDocumenti`, la cartella scelta per i documenti: la legge e la
+     conserva main.js (cartelle-documenti.js), qui non passa. */
   tools: StatiDeiTool
 }
 

@@ -401,6 +401,21 @@
      globale: la luminanza dell'accento varia troppo da tool a tool). */
 }
 
+/* ── L'accento come TESTO (codici, totali, comandi, schede) ──────────────────
+   L'accento pieno è un colore da fondo: scritto su un fondo chiaro non si legge
+   (il verde del Computo su bianco sta a 3:1). --accent-text è lo stesso colore
+   avvicinato a --text quanto basta per WCAG AA (≥4.5:1) su --bg, --panel, --panel2
+   e --accent-soft di OGNI palette; lo controlla tests/shared/contrasto.test.ts.
+   --accent-q: quanto accento resta. Ridefinito su [data-tool], non solo su :root,
+   perché la barra dell'hub porta l'accento di un tool diverso dalla pagina. */
+:root, [data-tool] { --accent-q: 80%; --accent-text: color-mix(in srgb, var(--accent) var(--accent-q), var(--text)); }
+[data-tool="contabilita"] { --accent-q: 60%; }
+[data-theme="light"], [data-theme="light"] [data-tool] { --accent-q: 40%; }
+[data-theme="light"][data-tool="computo"], [data-theme="light"] [data-tool="computo"],
+[data-theme="light"][data-tool="documenti"], [data-theme="light"] [data-tool="documenti"] { --accent-q: 54%; }
+[data-theme="light"][data-tool="contabilita"], [data-theme="light"] [data-tool="contabilita"] { --accent-q: 80%; }
+[data-theme="light"] { --eccede: #1d4ed8; }
+
 /* ── Testo su --ok/--warn/--bad pieno (badge, toast, pulsanti di stato) ─────
    A differenza di --on-accent (fisso per tool), qui il colore di sfondo CAMBIA
    con [data-theme] (scuro→tinte accese, chiaro→tinte scure): la regola è

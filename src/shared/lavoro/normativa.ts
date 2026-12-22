@@ -4,11 +4,13 @@
  * articoli, e quali norme citano gli elaborati della pratica e dell'agibilità.
  *
  * Si sceglie per lavoro (dati generali), perché lo stesso studio lavora in più
- * posti. Oggi gli ambiti sono due:
+ * posti. Oggi gli ambiti sono tre:
  *  - FRIULI VENEZIA GIULIA: il Codice regionale dell'edilizia (L.R. 19/2009);
  *  - NAZIONALE: il Testo unico dell'edilizia (D.P.R. 380/2001), che vale dove la
  *    regione non ha una legge propria che lo sostituisce.
- * In arrivo (si vedono, non si scelgono): Veneto, Provincia autonoma di Trento,
+ *  - VENETO: il Testo unico, con le leggi regionali che lo attuano (L.R. 61/1985 per
+ *    la parte in vigore, L.R. 11/2004, L.R. 27/2003 per la sismica, L.R. 19/2021);
+ * In arrivo (si vedono, non si scelgono): Provincia autonoma di Trento,
  * Provincia autonoma di Bolzano (il Trentino-Alto Adige non ha una legge sola:
  * ognuna delle due Province ha la sua). Tutto il resto è in attesa.
  *
@@ -43,7 +45,7 @@ export interface DescrittoreAmbito {
 export const AMBITI_NORMATIVI: DescrittoreAmbito[] = [
   { id: 'fvg', nome: 'Friuli Venezia Giulia', breve: 'FVG', legge: 'L.R. FVG 19/2009', leggeEstesa: 'Codice regionale dell\'edilizia (L.R. 11 novembre 2009, n. 19)', stato: 'attivo' },
   { id: 'nazionale', nome: 'Nazionale', breve: 'nazionale', legge: 'D.P.R. 380/2001', leggeEstesa: 'Testo unico dell\'edilizia (D.P.R. 6 giugno 2001, n. 380)', stato: 'attivo', nota: 'dove la regione non ha un codice dell\'edilizia che lo sostituisce' },
-  { id: 'veneto', nome: 'Veneto', breve: 'Veneto', legge: 'D.P.R. 380/2001 e leggi regionali venete', leggeEstesa: 'Testo unico dell\'edilizia con le leggi regionali del Veneto', stato: 'in-arrivo' },
+  { id: 'veneto', nome: 'Veneto', breve: 'Veneto', legge: 'D.P.R. 380/2001 e leggi regionali venete', leggeEstesa: 'Testo unico dell\'edilizia (D.P.R. 6 giugno 2001, n. 380), con le leggi regionali del Veneto (L.R. 61/1985, L.R. 11/2004, L.R. 27/2003, L.R. 19/2021)', stato: 'attivo' },
   { id: 'trento', nome: 'Provincia autonoma di Trento', breve: 'Trento', legge: 'L.P. Trento 15/2015', leggeEstesa: 'Legge provinciale per il governo del territorio (L.P. 4 agosto 2015, n. 15)', stato: 'in-arrivo' },
   { id: 'bolzano', nome: 'Provincia autonoma di Bolzano', breve: 'Bolzano', legge: 'L.P. Bolzano 9/2018', leggeEstesa: 'Legge provinciale Territorio e paesaggio (L.P. 10 luglio 2018, n. 9)', stato: 'in-arrivo' },
 ]
@@ -89,9 +91,30 @@ const TITOLI_NAZIONALI: DescrittoreTitolo[] = [
   { id: 'libera-asseverata-tardiva', etichetta: 'CILA tardiva', breve: 'CILA tardiva', norma: `${TU} art. 6 bis c. 5`, sanatoria: true, base: 'libera-asseverata', nota: 'sanzione di 1.000 €, ridotta di due terzi se la comunicazione si fa spontaneamente a lavori in corso' },
 ]
 
+/*
+ * IL VENETO non ha un codice dell'edilizia: i titoli sono quelli del Testo unico, e le leggi
+ * regionali ne precisano alcuni punti. Testi letti sul Bollettino ufficiale della Regione il
+ * 22/12/2026: L.R. 19/2021 art. 2 (che cosa si fa con la SCIA alternativa), L.R. 11/2004 art. 42 bis
+ * come riscritto dalla L.R. 6/2025 art. 22 (cambi d'uso), L.R. 61/1985 art. 79 bis come sostituito
+ * dalla L.R. 29/2019 (coperture), L.R. 27/2003 art. 66 come sostituito dalla L.R. 7/2021 (sismica).
+ * L'art. 92 della L.R. 61/1985 (variazioni essenziali) è citato come vigente da Corte cost. 217/2022.
+ * NON si cita l'art. 93 bis della L.R. 61/1985 (stato legittimo, tolleranze): la stessa sentenza lo ha
+ * dichiarato illegittimo, e valgono gli artt. 9 bis e 34 bis del Testo unico.
+ */
+const VE61 = 'L.R. Veneto 61/1985'
+const VE11 = 'L.R. Veneto 11/2004'
+const AGGIUNTE_VENETE: Partial<Record<TitoloAbilitativo, Partial<DescrittoreTitolo>>> = {
+  libera: { nota: `nessuna pratica; il glossario dell'edilizia libera (D.M. 2 marzo 2018) dice quali opere. Libero anche il cambio d'uso senza opere di una singola unità nella stessa categoria funzionale, se lo strumento urbanistico non lo impedisce (${VE11} art. 42 bis c. 10)` },
+  'libera-asseverata': { nota: `anche per il cambio d'uso senza opere fra categorie funzionali diverse, nella stessa unità e fino a 250 m² (${VE11} art. 42 bis c. 12 lett. c)` },
+  scia: { nota: `anche per il cambio d'uso senza opere fra categorie funzionali diverse, oltre i 250 m² (${VE11} art. 42 bis c. 12 lett. b)` },
+  'scia-alternativa': { norma: `${TU} art. 23; L.R. Veneto 19/2021 art. 2`, nota: 'nuova costruzione in diretta esecuzione dello strumento urbanistico, se questo fissa volume o superficie coperta, altezza o piani, distanze dai confini e dai fabbricati' },
+  'scia-sanatoria': { norma: `${TU} art. 36 bis; ${VE61} art. 92`, nota: 'conformità urbanistica di oggi ed edilizia dell\'epoca di realizzazione; oblazione secondo il c. 5. Quali variazioni sono essenziali lo dice la legge regionale (art. 92)' },
+}
+const TITOLI_VENETI: DescrittoreTitolo[] = TITOLI_NAZIONALI.map((t) => ({ ...t, ...AGGIUNTE_VENETE[t.id] }))
+
 /** I titoli che l'ambito ha, nell'ordine in cui si offrono. */
 export function titoliPer(a: AmbitoNormativo = AMBITO_PREDEFINITO): DescrittoreTitolo[] {
-  return a === 'fvg' ? TITOLI_FVG : TITOLI_NAZIONALI
+  return a === 'fvg' ? TITOLI_FVG : a === 'veneto' ? TITOLI_VENETI : TITOLI_NAZIONALI
 }
 
 /** Il titolo come lo dice l'ambito; per un titolo che l'ambito non ha, quello del FVG (per leggerlo, segnalato dai controlli). */
@@ -134,12 +157,23 @@ const NORME_NAZIONALI: Record<string, string> = {
   'agibilita.sca': `${TU} art. 24`,
 }
 
+/** Le norme regionali del VENETO, dove cambiano quelle nazionali. */
+const NORME_VENETE: Record<string, string> = {
+  'pratica.difformita': `${TU} artt. 36 e 36 bis; art. 6 bis c. 5; ${VE61} art. 92`,
+  'pratica.contributo': `${TU} artt. 16 e 19; ${VE61} artt. 81 e seguenti e tabelle allegate`,
+  'pratica.strutture': `${TU} artt. 65, 93, 94 e 94 bis; L.R. Veneto 27/2003 art. 66; NTC 2018`,
+  'pratica.copertura': `${VE61} art. 79 bis; D.Lgs. 81/2008`,
+  'esecutivo.copertura': `${VE61} art. 79 bis; D.Lgs. 81/2008`,
+  'agibilita.copertura': `${VE61} art. 79 bis c. 3`,
+}
+
 /** Il titolo della fase «pratica» e «agibilità» nell'ambito (la norma che le dice). */
 export const normaFasePratica = (a: AmbitoNormativo, fase: 'pratica' | 'agibilita'): string =>
   a === 'fvg' ? (fase === 'pratica' ? LR : `${LR} artt. 16 bis, 26, 27`) : (fase === 'pratica' ? TU : `${TU} art. 24`)
 
 /** La norma di una voce del catalogo nell'ambito: quella scritta (FVG) o quella dell'ambito, se la voce cita la legge regionale. */
 export function normaVoceNellAmbito(id: string, norma: string | undefined, a: AmbitoNormativo): string | undefined {
+  if (a === 'veneto' && id in NORME_VENETE) return NORME_VENETE[id]
   if (a === 'fvg' || !norma) return norma
   if (id in NORME_NAZIONALI) return NORME_NAZIONALI[id]
   // una norma regionale del FVG che non ha un corrispondente: non si cita

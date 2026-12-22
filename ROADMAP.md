@@ -37,7 +37,7 @@ Dove sta andando Quadra. Le novità già rilasciate sono in [CHANGELOG.md](CHANG
 
 - [ ] **Firma del codice** per macOS (e Windows): installazione senza passaggi manuali. Richiede l'Apple Developer Program.
 - [ ] **Libretto dei ferri.**
-- [ ] **Normativa edilizia, seconda fase**: Veneto, Provincia di Trento (L.P. 15/2015), Provincia di Bolzano (L.P. 9/2018); le altre regioni dopo.
+- [ ] **Normativa edilizia, seconda fase**: Provincia di Trento (L.P. 15/2015), Provincia di Bolzano (L.P. 9/2018); le altre regioni dopo. Il Veneto c'è, da rivedere con chi ci lavora.
 - [ ] Versione **iPad** via web (Safari / PWA): comandi touch, uso offline. *In pausa.*
 
 ## Modello BIM e computo assistito

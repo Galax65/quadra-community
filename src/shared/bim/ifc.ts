@@ -11,6 +11,8 @@
  *    con area dell'elemento × spessore.
  * Niente geometria: per le quantità bastano gli insiemi di quantità del file.
  * Niente quantità inventate: se il file non le ha, l'elemento resta senza.
+ * Le UNITÀ sono quelle dichiarate dal file (millimetri, piedi…): il modello è
+ * sempre in metri, metri quadrati e metri cubi.
  *
  * Modulo PURO: riceve il testo del file, restituisce il modello.
  */
@@ -184,6 +186,32 @@ export function leggiIfc(testo: string, nomeFile = 'modello.ifc', geometria?: Ma
   for (const [id, e] of E) { const l = perTipo.get(e.tipo) ?? []; l.push(id); perTipo.set(e.tipo, l) }
   const di = (tipo: string): number[] => perTipo.get(tipo) ?? []
 
+  // le unità del file → metri, m², m³ (senza dichiarazione: già in metri)
+  const PREFISSO: Record<string, number> = { KILO: 1e3, HECTO: 1e2, DECA: 10, DECI: 1e-1, CENTI: 1e-2, MILLI: 1e-3, MICRO: 1e-6 }
+  const sigla = (v: Val | undefined): string => (v && typeof v === 'object' && 'e' in v ? v.e : '')
+  /** Quanti metri (m², m³) vale un'unità del file; null se non è una lunghezza, un'area o un volume. */
+  function fattoreUnita(id: number | null, giri = 0): number | null {
+    const e = id === null ? undefined : E.get(id)
+    if (!e || giri > 5) return null
+    const a = args(id!)
+    if (e.tipo === 'IFCSIUNIT') {
+      const esp = ({ METRE: 1, SQUARE_METRE: 2, CUBIC_METRE: 3 } as Record<string, number>)[sigla(a[3])]
+      return esp ? (PREFISSO[sigla(a[2])] ?? 1) ** esp : null
+    }
+    if (e.tipo.startsWith('IFCCONVERSIONBASEDUNIT')) { // piedi, pollici: tanti di un'altra unità
+      const m = args(ref(a[3]) ?? -1); const v = numeroDi(m[0]); const base = fattoreUnita(ref(m[1]), giri + 1)
+      return v && base ? v * base : null
+    }
+    return null
+  }
+  const unita = { LENGTHUNIT: 1, AREAUNIT: 1, VOLUMEUNIT: 1 }
+  for (const u of refs(args(ref(args(di('IFCPROJECT')[0] ?? -1)[8]) ?? di('IFCUNITASSIGNMENT')[0] ?? -1)[0])) {
+    const k = sigla(args(u)[1]) as keyof typeof unita; const f = fattoreUnita(u)
+    if (f && k in unita) unita[k] = f
+  }
+  const metri = (v: number | null): number | null => (v === null ? null : v * unita.LENGTHUNIT)
+  const UNITA_DI: Record<string, keyof typeof unita> = { IFCQUANTITYLENGTH: 'LENGTHUNIT', IFCQUANTITYAREA: 'AREAUNIT', IFCQUANTITYVOLUME: 'VOLUMEUNIT' }
+
   // piani: contenimento e aggregazione
   const piano = new Map<number, string>()
   const genitore = new Map<number, number>()
@@ -200,7 +228,7 @@ export function leggiIfc(testo: string, nomeFile = 'modello.ifc', geometria?: Ma
   // le quote dei piani (Elevation), per metterli in ordine dal basso
   const quotePiani: Record<string, number> = {}
   for (const id of di('IFCBUILDINGSTOREY')) {
-    const n = nomePiano(id); const z = numeroDi(args(id)[9])
+    const n = nomePiano(id); const z = metri(numeroDi(args(id)[9]))
     if (n && z !== null && !(n in quotePiani)) quotePiani[n] = z
   }
   // proprietà, quantità, tipo, materiale
@@ -238,7 +266,8 @@ export function leggiIfc(testo: string, nomeFile = 'modello.ifc', geometria?: Ma
       for (const q of refs(args(d)[5])) {
         const e = E.get(q); if (!e || !/^IFCQUANTITY/.test(e.tipo)) continue
         const a = args(q); const nome = testoDi(a[0]); const v = numeroDi(a[3])
-        if (nome && v !== null && !out.has(nome)) out.set(nome, v)
+        const k = UNITA_DI[e.tipo] // la quantità può avere un'unità sua; se no, quella del progetto
+        if (nome && v !== null && !out.has(nome)) out.set(nome, k ? v * (fattoreUnita(ref(a[2])) ?? unita[k]) : v)
       }
     }
     return out
@@ -276,7 +305,7 @@ export function leggiIfc(testo: string, nomeFile = 'modello.ifc', geometria?: Ma
     let id = m
     if (E.get(id)?.tipo === 'IFCMATERIALLAYERSETUSAGE') id = ref(args(id)[0]) ?? -1
     if (E.get(id)?.tipo !== 'IFCMATERIALLAYERSET') return []
-    return refs(args(id)[0]).map((l) => ({ materiale: nomeMateriale(ref(args(l)[0]) ?? undefined) || testoDi(args(l)[3]) || 'Strato', spessore: numeroDi(args(l)[1]) ?? 0 }))
+    return refs(args(id)[0]).map((l) => ({ materiale: nomeMateriale(ref(args(l)[0]) ?? undefined) || testoDi(args(l)[3]) || 'Strato', spessore: metri(numeroDi(args(l)[1])) ?? 0 }))
   }
 
   const arrotonda = (x: number): number => Math.round(x * 1e6) / 1e6
@@ -314,7 +343,7 @@ export function leggiIfc(testo: string, nomeFile = 'modello.ifc', geometria?: Ma
     // serramenti: la superficie del vano (Area della Qto, o larghezza × altezza dell'elemento)
     if (categoria === 'porta' || categoria === 'finestra') {
       const area = qs.get('Area') ?? qs.get('GrossArea')
-      const h = numeroDi(a[8]); const l = numeroDi(a[9])
+      const h = metri(numeroDi(a[8])); const l = metri(numeroDi(a[9]))
       if (area !== undefined) q.vano = arrotonda(area)
       else if (h && l) q.vano = arrotonda(h * l)
       if (h && q.altezza === undefined) q.altezza = arrotonda(h)

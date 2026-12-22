@@ -72,9 +72,12 @@ export function percorsoGruppo(r: Revisione, v: Voce, ordine: Vista['ordine']): 
   return parti.map((t, i) => ({ chiave: `cat|${parti.slice(0, i + 1).join(CAT_SEP)}`, titolo: t }))
 }
 
-/** Le misure di una voce sono a vista? Nel foglio sì, salvo le chiuse; con «solo voci» no, salvo le riaperte. */
-export function misureAVista(vista: Vista, id: string): boolean {
-  return vista.soloVoci ? vista.aperte.has(id) : !vista.chiuse?.has(id)
+/**
+ * Le misure di una voce sono a vista? Nel foglio sì, salvo le chiuse; con «solo voci» no, salvo le riaperte.
+ * `vuota`: una voce del SAL senza misure sta su una riga sola, finché non la si apre per scriverle.
+ */
+export function misureAVista(vista: Vista, id: string, vuota = false): boolean {
+  return vista.soloVoci || vuota ? vista.aperte.has(id) : !vista.chiuse?.has(id)
 }
 
 /** I comandi delle righe di misura di una voce: gli stessi nel computo e nel libretto. */
@@ -520,7 +523,7 @@ export function titoloAvanzamento(a: Avanzamento): string {
 function rigaSal(a: Avanzamento, r: Revisione, v: Voce, ar: Articolo, vista: Vista, n: number, c: Revisione | null = null): RigaVoce {
   const scrive = a.stato === 'bozza' && a.tipo !== 'cre'
   const riga = rigaDi(a, v.id)
-  const aperta = misureAVista(vista, v.id)
+  const aperta = misureAVista(vista, v.id, !v.corpo && !riga.misure.length)
   const qtyContratto = quantitaVoce(v)
   const eseguito = quantitaEseguita(riga)
   const qSotto = v.corpo ? quotaDaSotto(v, riga) : null
@@ -557,9 +560,9 @@ function rigaSal(a: Avanzamento, r: Revisione, v: Voce, ar: Articolo, vista: Vis
     importo: { tipo: 'numero', testo: fmt(importo), id: `lv-i-${v.id}` },
   }
   return {
-    classe: (eccede ? 'lv-voce is-eccede' : 'lv-voce') + (foglio ? ' is-foglio' : ''),
+    classe: (eccede ? 'lv-voce is-eccede lv-voce--sal' : 'lv-voce lv-voce--sal') + (foglio ? ' is-foglio' : ''),
     attributi: `data-voce="${esc(v.id)}" oncontextmenu="lvMenuVoce(event,${q(v.id)})"`,
-    sel: `<span class="lv-n">${n}</span>${v.corpo && !v.sottoComputo?.length ? '' : `<button class="lv-piega" onclick="lvToggleMisure(${q(v.id)})" title="${aperta ? 'Chiudi' : 'Apri'} ${v.corpo ? 'il sotto-computo' : 'le misure'}" aria-expanded="${aperta}">${aperta ? '▾' : '▸'}</button>`}`,
+    sel: `<span class="lv-n">${n}</span>${(v.corpo ? !v.sottoComputo?.length : !scrive && !riga.misure.length) ? '' : `<button class="lv-piega" onclick="lvToggleMisure(${q(v.id)})" title="${aperta ? 'Chiudi' : 'Apri'} ${v.corpo ? 'il sotto-computo' : 'le misure'}" aria-expanded="${aperta}">${aperta ? '▾' : '▸'}</button>`}`,
     celle: foglio ? testa : { ...testa, ...numeri },
     dopo: aperta && v.corpo && v.sottoComputo?.length ? rigaDettaglioHtml(FASE_SAL, {
       conSelezione: true, attributi: `data-voce="${esc(v.id)}"`,

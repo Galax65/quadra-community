@@ -6,7 +6,7 @@ import { effectiveFont, effectiveMotion, effectiveShadow, effectiveTextSize, sui
 import { currentCompanyBrand } from './auth.js'
 import { pushStateToFrame } from './bus.js'
 import { filterList, renderWelcomeCards, setFocusIndex } from './navigazione.js'
-import { flushPendingRestore, projectDirty } from './progetto.js'
+import { flushPendingRestore, projectDirty, tieniStatoPerRicarica } from './progetto.js'
 import { mostraSezioniDi } from './revisioni-nav.js'
 import { LOGO_MAP, logoHTML, escHtml } from './shell.js'
 import { applyContextTheme, effectivePalette, injectSuiteThemeIntoHtml, setContextTool, toolKeyOf } from './tema.js'
@@ -222,11 +222,14 @@ export function hideOverlay() {
 /* ══════════════════════════════════════════════
    RELOAD APP
    ══════════════════════════════════════════════ */
-export function reloadApp() {
-  if (!currentId) return;
-  const f = loadedFrames[currentId];
-  if (f) { f.remove(); delete loadedFrames[currentId]; }
-  launchApp(currentId);
+/* Lo strumento riparte con lo stato che aveva: vuoto, il «Salva» dopo scriverebbe un file senza la sua parte. */
+export async function reloadApp() {
+  const id = currentId;
+  if (!id) return;
+  if (loadedFrames[id] && !(await tieniStatoPerRicarica(id))) return;
+  const f = loadedFrames[id];
+  if (f) { f.remove(); delete loadedFrames[id]; }
+  await launchApp(id);
 }
 
 /* Chiude la sessione di un tool dal welcome: scarica il frame (lo stato non

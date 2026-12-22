@@ -33,7 +33,7 @@
 import { frecceFraCaselle } from '../../shared/ui/frecce-caselle'
 import { type HubToTool, type LavoroRecente, applySuiteAesthetics, bindThemeShortcut, escDalHub, onHubMessage, sendToHub } from '../../shared'
 import { oggiISO } from '../../shared/date-it'
-import { type AnalisiPrezzi, type Lavoro, type Revisione, alberoLavoro, analisiDi, congelaAnalisi, convertiCorrispettivi, notaTempi, applicaRichiesta, contratto, datiContabilita, leggiRichiesta, vigente } from '../../shared/lavoro'
+import { type AnalisiPrezzi, type Lavoro, type Revisione, alberoLavoro, analisiDi, congelaAnalisi, convertiCorrispettivi, notaTempi, applicaRichiesta, contratto, datiContabilita, leggiRichiesta, nuovoLavoro, vigente } from '../../shared/lavoro'
 import { impostaStileStampaPdf, impostaStudioStampe, inBozza } from '../../shared/stampa/registro-pdf'
 import { codiceProgetto, fonteCodiceProgetto, fonteEmissioneProgetto } from '../../shared/codice-progetto'
 import { leggiPreferenzeStampa } from '../../shared/stampe/preferenze'
@@ -307,6 +307,8 @@ onHubMessage((hm) => {
   applySuiteAesthetics(m as HubToTool)
   if (m.type === 'hub:set-company') { impostaStudioStampe((m.company as { name?: string } | null)?.name); studioNome = String((m.company as { name?: string } | null)?.name ?? '').trim() }
   if (m.type === 'hub:collect-state') sendToHub({ type: 'app:full-state', appId: 'lavoro', state: L } as never)
+  // il file aperto non ha la parte di Lavoro: non resta quella del lavoro di prima
+  if (m.type === 'hub:restore-state' && !m.state) { impostaL(nuovoLavoro(), true); impostaCorrente(null); apri(null) }
   if (m.type === 'hub:restore-state' && m.state) {
     const s = m.state as Lavoro
     if (s && s.versione === 1) { impostaL(congelaAnalisi(convertiCorrispettivi(s)), true); impostaCorrente(null); apri(L.revisioni.at(-1)?.id ?? null) }

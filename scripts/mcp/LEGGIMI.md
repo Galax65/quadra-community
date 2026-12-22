@@ -104,7 +104,7 @@ Il **controllo del lavoro** (`src/shared/lavoro/controlli.ts`) vale anche senza 
 «Controlli» dei dati del lavoro. I campi compilabili sono in `src/shared/lavoro/campi-lavoro.ts`.
 
 La **normativa** che vale per il lavoro (`src/shared/lavoro/normativa.ts`) si sceglie nei dati del lavoro
-privato: Friuli Venezia Giulia (L.R. 19/2009, il predefinito) o nazionale (D.P.R. 380/2001); Veneto e le
+privato: Friuli Venezia Giulia (L.R. 19/2009, il predefinito), Veneto (D.P.R. 380/2001 con le leggi regionali) o nazionale (D.P.R. 380/2001); le
 Province autonome di Trento e di Bolzano sono in arrivo. Decide i titoli abilitativi con i loro articoli e le
 norme citate negli elaborati della pratica e dell'agibilità; `leggi_lavoro` la dice all'assistente (`normativa`),
 e il campo `contabilita.ambitoNormativo` si può proporre.

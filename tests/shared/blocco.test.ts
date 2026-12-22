@@ -133,3 +133,25 @@ describe('hub:progetto dice ai tool se il lavoro è in sola lettura', () => {
     expect(parseHubMessage({ type: 'hub:progetto', percorso: '/NAS/Piazza.quadra', solaLettura: {} })).toBeNull()
   })
 })
+
+describe('il file cambiato mentre il blocco era scaduto', () => {
+  const cd = require('../../cartelle-documenti.js') as { firma: (t: string) => string; cambiato: (p: string, f: string | null) => boolean }
+  it('Anna in stop, Marco salva e chiude: il blocco torna libero, ma la firma dice che il file è un altro', () => {
+    const letto = JSON.stringify({ v: 1, tools: { lavoro: 1 } })
+    fs.writeFileSync(lavoro, letto)
+    const t = Date.now(), firma = cd.firma(letto)
+    blocco.prendi(lavoro, anna, { ora: t - 10 * 60_000 })
+    expect(blocco.prendi(lavoro, marco, { ora: t })).toEqual({ ok: true })
+    expect(cd.cambiato(lavoro, firma)).toBe(false) // aperto e chiuso senza salvare: è lo stesso
+    fs.writeFileSync(lavoro, JSON.stringify({ v: 1, tools: { lavoro: 2 } })); blocco.lascia(lavoro, marco)
+    expect(blocco.puoScrivere(lavoro, anna, t)).toBe(true) // il blocco da solo non basta
+    expect(cd.cambiato(lavoro, firma)).toBe(true)
+  })
+  it('la cartella dei documenti e gli spazi non contano; senza firma, o senza file, non si sa', () => {
+    const letto = JSON.stringify({ v: 1, tools: { lavoro: 1 } })
+    fs.writeFileSync(lavoro, JSON.stringify({ v: 1, cartellaDocumenti: { relativa: '.' }, tools: { lavoro: 1 } }, null, 2))
+    expect(cd.cambiato(lavoro, cd.firma(letto))).toBe(false)
+    expect(cd.cambiato(lavoro, null)).toBe(false)
+    expect(cd.cambiato(lavoro + '-manca', 'x')).toBe(false)
+  })
+})

@@ -93,7 +93,7 @@
 .ehb-btn--accent-soft {
   border-color: color-mix(in srgb, var(--accent) 50%, transparent);
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .ehb-btn--accent-soft:hover {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
@@ -101,7 +101,7 @@
 .ehb-btn--ghost { background: transparent; box-shadow: none; color: var(--muted); }
 .ehb-btn--ghost:hover { background: var(--panel2); color: var(--text); box-shadow: none; transform: none; }
 /* un interruttore acceso (la colonna dei prezzi aperta): il tono dell'accento, senza segni in più */
-.ehb-btn[aria-pressed="true"] { background: var(--accent-soft, var(--panel2)); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.ehb-btn[aria-pressed="true"] { background: var(--accent-soft, var(--panel2)); color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent); }
 .ehb-btn--sm { font-size: var(--fs-sm); padding: 6px 10px; min-height: 30px; }
 .ehb-btn--icon { padding: 8px; min-width: 32px; min-height: 32px; justify-content: center; }
 /* Accessibilità: garantisce un'area cliccabile adeguata sui bottoni standard. */
@@ -115,7 +115,7 @@
   width: 30px; height: 30px; font: inherit; font-size: 14px;
   background: var(--accent-soft);
   border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
-  color: var(--accent); border-radius: var(--radius-pill);
+  color: var(--accent-text); border-radius: var(--radius-pill);
   cursor: pointer; transition: var(--tr);
 }
 .ehb-icon-btn:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
@@ -125,11 +125,11 @@
 .ehb-icon-btn--danger { background: transparent; border-color: var(--line2); color: var(--muted); }
 .ehb-icon-btn--danger:hover:not(:disabled) { background: var(--panel2); border-color: color-mix(in srgb, var(--bad) 55%, transparent); color: var(--bad); }
 /* Import che si "arma" quando la sorgente ha pubblicato, con badge conteggio. */
-.ehb-btn.is-ready { border-color: color-mix(in srgb, var(--accent) 50%, transparent); color: var(--accent); }
+.ehb-btn.is-ready { border-color: color-mix(in srgb, var(--accent) 50%, transparent); color: var(--accent-text); }
 .ehb-btn__count {
   display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px;
   padding: 0 4px; border-radius: var(--radius-pill); font-size: 10px; line-height: 16px;
-  background: var(--accent-soft); color: var(--accent);
+  background: var(--accent-soft); color: var(--accent-text);
 }
 /* .ehb-btn/.ehb-icon-btn usano display:inline-flex, che vince sul default UA
    [hidden]{display:none}: ripristina il nascondimento via attributo hidden. */
@@ -147,7 +147,7 @@
   border-radius: var(--radius-pill); transition: var(--tr);
 }
 .ehb-tab:hover { color: var(--text); }
-.ehb-tab.is-active { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.ehb-tab.is-active { color: var(--accent-text); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 
 /* ── Sistema dei pulsanti a 5 famiglie (✨ Livia) — colori in tokens.css.
    1 Naviga/Filtra: grigio neutro, reversibile, non deve competere con le
@@ -163,7 +163,7 @@
 .ehb-btn-fam-nav:hover { background: var(--panel3); border-color: var(--line2); color: var(--text); }
 .ehb-btn-fam-create { background: var(--accent); border: 1px solid var(--accent); color: var(--on-accent, #fff); border-radius: var(--radius-sm); font-weight: 700; transition: var(--tr); }
 .ehb-btn-fam-create:hover { background: var(--accent-h); }
-.ehb-btn-fam-create-ghost { background: transparent; border: 1px dashed var(--accent); color: var(--accent); border-radius: var(--radius-sm); font-weight: 600; transition: var(--tr); }
+.ehb-btn-fam-create-ghost { background: transparent; border: 1px dashed var(--accent); color: var(--accent-text); border-radius: var(--radius-sm); font-weight: 600; transition: var(--tr); }
 .ehb-btn-fam-create-ghost:hover { background: var(--accent-soft); }
 .ehb-btn-fam-assign { background: color-mix(in srgb, var(--fam-assign) 14%, var(--panel)); border: 1px solid color-mix(in srgb, var(--fam-assign) 55%, transparent); color: var(--fam-assign); border-radius: 999px; font-weight: 600; transition: var(--tr); }
 .ehb-btn-fam-assign:hover { background: color-mix(in srgb, var(--fam-assign) 26%, var(--panel)); }
@@ -209,7 +209,7 @@
 .ehb-rail-step:hover { color: var(--text2); background: var(--panel2); }
 .ehb-rail-step .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--line2); flex: none; }
 .ehb-rail-step.active { color: var(--text); background: var(--panel2); }
-.ehb-rail-step.active[data-fam="create"] { color: var(--accent-h); }
+.ehb-rail-step.active[data-fam="create"] { color: var(--accent-text); }
 .ehb-rail-step.active[data-fam="create"] .dot { background: var(--accent); }
 .ehb-rail-step.active[data-fam="assign"] { color: var(--fam-assign); }
 .ehb-rail-step.active[data-fam="assign"] .dot { background: var(--fam-assign); }
@@ -323,7 +323,7 @@
   font: 600 var(--fs-xs)/1 var(--sans);
   padding: 4px 9px;
   border-radius: var(--radius-pill);
-  color: var(--accent);
+  color: var(--accent-text);
   background: var(--accent-dim);
 }
 .ehb-badge--ok { color: var(--ok); background: var(--ok-soft); }
@@ -375,7 +375,7 @@
 .ehb-guide__search::placeholder { color: var(--faint); }
 .ehb-guide__search:focus { outline: none; border-color: var(--accent); }
 .ehb-guide__nav { overflow-y: auto; min-height: 0; flex: 1; padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); }
-.ehb-guide__full-link { flex: none; margin: 0 var(--sp-3) var(--sp-3); padding: 8px 10px; border: 1px dashed var(--line2); border-radius: var(--radius-sm); background: transparent; color: var(--accent); font: 600 var(--fs-sm)/1.2 var(--sans); text-align: left; cursor: pointer; }
+.ehb-guide__full-link { flex: none; margin: 0 var(--sp-3) var(--sp-3); padding: 8px 10px; border: 1px dashed var(--line2); border-radius: var(--radius-sm); background: transparent; color: var(--accent-text); font: 600 var(--fs-sm)/1.2 var(--sans); text-align: left; cursor: pointer; }
 .ehb-guide__full-link:hover { background: var(--accent-soft); border-style: solid; }
 
 /* Gruppo per sezione (tool): header collassabile + capitoli indentati sotto.
@@ -391,7 +391,7 @@
   font: 700 var(--fs-sm)/1.2 var(--sans); color: var(--text); text-align: left;
 }
 .ehb-guide__section-toggle:hover { background: var(--panel3); }
-.ehb-guide__section-glyph { width: 15px; height: 15px; flex: none; color: var(--accent); }
+.ehb-guide__section-glyph { width: 15px; height: 15px; flex: none; color: var(--accent-text); }
 .ehb-guide__section-title { flex: 1; min-width: 0; }
 .ehb-guide__section-count {
   flex: none; font: 600 var(--fs-xs)/1 var(--mono, monospace); color: var(--faint);
@@ -404,7 +404,7 @@
 .ehb-guide__nav-item { width: 100%; text-align: left; padding: 6px 8px 6px 30px; border-radius: var(--radius-sm); border: 1px solid transparent; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
 .ehb-guide__nav-item.is-hidden { display: none; }
 .ehb-guide__nav-item:hover { background: var(--panel3); }
-.ehb-guide__nav-item.is-active { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--accent); font-weight: 600; }
+.ehb-guide__nav-item.is-active { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--accent-text); font-weight: 600; }
 .ehb-guide__content { overflow-y: auto; min-height: 0; padding: var(--sp-5) var(--sp-6); }
 .ehb-guide__section { margin: 0 0 var(--sp-6); }
 /* Accento del tool anche nel pannello contenuti (data-tool su .ehb-guide__section
@@ -428,7 +428,7 @@
 .ehb-guide__chapter details { border: 1px solid var(--line2); border-radius: var(--radius); padding: 8px 12px; margin: 0 0 6px; }
 .ehb-guide__chapter summary { cursor: pointer; font: 600 var(--fs-sm)/1.4 var(--sans); list-style: none; }
 .ehb-guide__chapter summary::-webkit-details-marker { display: none; }
-.ehb-guide__chapter summary::before { content: '＋'; color: var(--accent); font-weight: 700; margin-right: 8px; }
+.ehb-guide__chapter summary::before { content: '＋'; color: var(--accent-text); font-weight: 700; margin-right: 8px; }
 .ehb-guide__chapter details[open] summary::before { content: '−'; }
 .ehb-guide__foot { margin-top: var(--sp-4); color: var(--muted); font-size: var(--fs-xs); font-style: italic; }
 @media (max-width: 720px) {
@@ -493,7 +493,7 @@
   transition: var(--tr);
 }
 .ehb-dropzone:hover {
-  color: var(--accent);
+  color: var(--accent-text);
   border-color: var(--accent);
   background: var(--accent-soft);
 }
@@ -518,7 +518,7 @@
 .ehb-mis-in.is-formula { font-style: italic; text-decoration: underline dotted; }
 .ehb-mis-in.is-richiamo { background: color-mix(in srgb, var(--accent) 12%, transparent); font-weight: 600; }
 .ehb-mis-in[readonly] { opacity: .75; }
-.ehb-mis-vv { font-size: var(--fs-2xs, 9.5px); color: var(--accent); white-space: nowrap; }
+.ehb-mis-vv { font-size: var(--fs-2xs, 9.5px); color: var(--accent-text); white-space: nowrap; }
 /* colonne: la designazione prende lo spazio, i fattori restano stretti */
 
 /* ── La barra delle voci ──────────────────────────────────────────────────
@@ -595,7 +595,7 @@
 /* le intestazioni vanno a capo: «ESEGUITO A TUTTO IL SAL» su una riga sola
    dettava da sé la larghezza della colonna, e i numeri uscivano dalla pagina */
 .ehb-gr > thead th.ehb-gr-num { text-align: right; }
-.ehb-gr > thead th.ehb-gr-h--scrive { color: var(--accent); }
+.ehb-gr > thead th.ehb-gr-h--scrive { color: var(--accent-text); }
 .ehb-gr > tbody > tr > td { padding: 5px 8px; height: 30px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .ehb-gr > tbody > tr.ehb-gr-voce:hover > td { background: color-mix(in srgb, var(--accent) 4%, transparent); }
 .ehb-gr > tbody > tr.ehb-gr-voce:focus-within > td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
@@ -648,7 +648,7 @@
 .ehb-gr > tbody > tr.ehb-gr-gruppo--lv1 > td { padding-left: 20px; letter-spacing: .04em; }
 .ehb-gr > tbody > tr.ehb-gr-gruppo--lv2 > td { padding-left: 32px; letter-spacing: 0; text-transform: none; font-weight: 600; }
 .ehb-gr-nota { font-weight: 400; letter-spacing: 0; text-transform: none; margin-left: 4px; }
-.ehb-gr > tbody > tr.ehb-gr-sezione > td { height: auto; padding: 12px 8px 4px; border-top: 2px solid var(--line2); font-size: var(--fs-xs); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.ehb-gr > tbody > tr.ehb-gr-sezione > td { height: auto; padding: 12px 8px 4px; border-top: 2px solid var(--line2); font-size: var(--fs-xs); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
 .ehb-gr > tbody > tr.ehb-gr-sezione--sicurezza > td { color: var(--warn, var(--accent)); }
 .ehb-gr > tbody > tr.ehb-gr-totale > td { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
 .ehb-gr > tbody > tr.ehb-gr-dett > td { height: auto; padding: 0 10px 8px 24px; background: color-mix(in srgb, var(--accent) 5%, transparent); }
@@ -669,7 +669,7 @@
 .ehb-testata__n { font-family: var(--mono); font-size: var(--fs-sm); color: var(--faint, var(--muted)); }
 .ehb-testata__s { font-size: var(--fs-sm); color: var(--muted); }
 .ehb-pastiglia { font-size: var(--fs-xs); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line2); color: var(--muted); white-space: nowrap; }
-.ehb-pastiglia.is-bozza { border-color: transparent; background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--warn); }
+.ehb-pastiglia.is-bozza { border-color: transparent; background: color-mix(in srgb, var(--warn) 22%, transparent); color: color-mix(in srgb, var(--warn) 75%, var(--text)); }
 
 /* ── Il piede: i valori di controllo, in calce e sempre visibili ─────────── */
 .ehb-piede { position: sticky; bottom: 0; z-index: 4; display: flex; align-items: center; gap: 16px; padding: 10px 20px; border-top: 1px solid var(--line); background: var(--panel); }
@@ -678,7 +678,7 @@
 .ehb-piede__muto { color: var(--muted); }
 .ehb-piede__dx { margin-left: auto; text-align: right; }
 .ehb-piede__lab { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-.ehb-piede__n { font: 700 var(--fs-lg)/1.1 var(--mono); color: var(--accent); font-variant-numeric: tabular-nums; }
+.ehb-piede__n { font: 700 var(--fs-lg)/1.1 var(--mono); color: var(--accent-text); font-variant-numeric: tabular-nums; }
 .ehb-piede__n.is-allarme { color: var(--bad); }
 .ehb-piede__sub { font-size: var(--fs-xs); color: var(--muted); }
 
@@ -787,8 +787,8 @@
 .ehb-gr .ehb-gr-som-az { display: inline-flex; gap: 4px; }
 .ehb-gr .ehb-gr-som-lab { float: right; padding-right: 6px; font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--muted); line-height: 22px; }
 .ehb-gr .ehb-gr-som-n { font-weight: 400; letter-spacing: 0; }
-.ehb-gr .ehb-gr-som-b { border: 0; background: none; padding: 2px 6px; border-radius: 4px; font: inherit; font-size: 12px; color: var(--accent-text, var(--accent)); cursor: pointer; opacity: .75; }
-.ehb-gr .ehb-gr-som-b:hover { opacity: 1; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.ehb-gr .ehb-gr-som-b { border: 0; background: none; padding: 2px 6px; border-radius: 4px; font: inherit; font-size: 12px; color: var(--accent-text, var(--accent)); cursor: pointer; }
+.ehb-gr .ehb-gr-som-b:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .ehb-gr .ehb-gr-som-b.is-neg { color: var(--bad, var(--danger)); }
 /* Colonne fisse, come in un foglio: i numeri hanno la loro larghezza, la
    designazione prende tutto il resto e va a capo (non spinge più i numeri

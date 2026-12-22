@@ -105,7 +105,7 @@ export function sintesiLavoro(l: Lavoro) {
 
 /**
  * La NORMATIVA che si applica: opera pubblica (Codice dei contratti) o privata, e nel
- * privato l'ambito della legge sull'edilizia (FVG o nazionale), con le pratiche e i
+ * privato l'ambito della legge sull'edilizia (FVG, Veneto o nazionale), con le pratiche e i
  * titoli come li dice quell'ambito. Le norme da citare si prendono da qui, non a memoria.
  */
 export function normativaDelLavoro(l: Lavoro) {

@@ -20,7 +20,29 @@ export const ESTENSIONI_ALLEGATO = ['.pdf', '.png', '.jpg', '.jpeg', '.docx', '.
 const MAX_MESSAGGIO = 10 * 1024 * 1024, MAX_DISCO = 50 * 1024 * 1024
 
 const dentro = (f: string, dir: string): boolean => f === dir || f.startsWith(dir.endsWith(sep) ? dir : dir + sep)
-export const cartellaDocumentiDi = (percorso: string): string => join(dirname(percorso), `${basename(percorso).replace(/\.quadra$/i, '')} - Documenti`)
+const campoLetto = new Map<string, { firma: string; valore: { relativa?: unknown; assoluta?: unknown } | null }>()
+/**
+ * La cartella dei documenti di un lavoro: quella scelta in Quadra (`cartellaDocumenti` nel
+ * .quadra, vedi cartelle-documenti.js: stessa lettura), o «Lavoro - Documenti».
+ */
+export function cartellaDocumentiDi(percorso: string): string {
+  const dir = dirname(percorso)
+  try {
+    const st = statSync(percorso), firma = `${st.mtimeMs}|${st.size}|${st.ino}`
+    if (campoLetto.get(percorso)?.firma !== firma) {
+      const v = (JSON.parse(readFileSync(percorso, 'utf8')) as { cartellaDocumenti?: unknown }).cartellaDocumenti
+      campoLetto.set(percorso, { firma, valore: v && typeof v === 'object' ? v : null })
+    }
+    const o = campoLetto.get(percorso)!.valore
+    const rel = typeof o?.relativa === 'string' && o.relativa ? resolve(dir, o.relativa) : null
+    const ass = typeof o?.assoluta === 'string' && isAbsolute(o.assoluta) ? o.assoluta : null
+    const scelta = [rel, ass].find((d) => d && existsSync(d)) || ass || rel
+    if (scelta) return scelta
+  } catch { /* il file non si legge: la cartella di partenza */ }
+  return join(dir, `${basename(percorso).replace(/\.quadra$/i, '')} - Documenti`)
+}
+/** Le cartelle di Quadra lì dentro: la cartella scelta può avere anche file che col lavoro non c'entrano. */
+const DI_QUADRA = /^(Allegati|In lavorazione|Modelli compilati|Esportazioni|[^/]+\/((Emissione|Bozza) \d+|Annullate))\//
 
 /* ── leggere ─────────────────────────────────────────────────────────────── */
 
@@ -29,7 +51,7 @@ export function fileDeiDocumenti(percorso: string | null, nome: string): string 
   if (!percorso) throw new Error('Il lavoro non è ancora salvato: i suoi allegati stanno in una cartella accanto al file. Chiedi all\'utente di salvarlo')
   if (!nome.trim() || nome.includes('\0') || nome.split(/[\\/]/).includes('..')) throw new Error(`«${nome}»: percorso non valido`)
   const base = cartellaDocumentiDi(percorso)
-  const f = [join(base, 'Allegati', nome), resolve(base, nome)].find((x) => dentro(x, base) && existsSync(x) && statSync(x).isFile())
+  const f = [join(base, 'Allegati', nome), resolve(base, nome)].find((x) => DI_QUADRA.test(relative(base, x).split(sep).join('/')) && existsSync(x) && statSync(x).isFile())
   if (!f) throw new Error(`«${nome}» non c'è nella cartella dei documenti del lavoro (${base})`)
   const vero = realpathSync(f)
   if (!dentro(vero, realpathSync(base))) throw new Error(`«${nome}» sta fuori dalla cartella dei documenti del lavoro`)

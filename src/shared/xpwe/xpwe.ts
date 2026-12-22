@@ -60,6 +60,7 @@ export interface XpweEp {
   incSic: number
   /** Voce della sicurezza (Flags = 134217728 nell'XPWE). */
   sicurezza: boolean
+  /** Super capitolo, capitolo, sub capitolo: ognuno al suo posto ('' se manca quello sopra). */
   capitolo: string[]
   /** L'ANALISI del prezzo, se il file la porta (blocco PweEPAnalisi con le sue righe). */
   analisi?: XpweAnalisi
@@ -194,6 +195,13 @@ export function valutaFormula(src: string | number | null | undefined, puntoDeci
 }
 
 /** Tabella `PweDG{tag}` → mappa ID → DesSintetica. */
+/** I livelli al loro posto, senza i vuoti in coda. */
+function finoAllUltimo(livelli: (string | undefined)[]): string[] {
+  const l = livelli.map((x) => x ?? '')
+  while (l.length && !l.at(-1)) l.pop()
+  return l
+}
+
 function tabella(dgCapCat: XmlNode | undefined, tag: string): Map<string, string> {
   const out = new Map<string, string>()
   const wrapper = dgCapCat?.['PweDG' + tag] as XmlNode | undefined
@@ -276,7 +284,7 @@ export function parseXpwe(xml: string): XpweDoc {
       incMdo: num(text(el, 'IncMDO')),
       incSic: num(text(el, 'IncSIC')),
       sicurezza: text(el, 'Flags') === '134217728',
-      capitolo: [spCap.get(text(el, 'IDSpCap')), cap.get(text(el, 'IDCap')), sbCap.get(text(el, 'IDSbCap'))].filter((x): x is string => !!x),
+      capitolo: finoAllUltimo([spCap.get(text(el, 'IDSpCap')), cap.get(text(el, 'IDCap')), sbCap.get(text(el, 'IDSbCap'))]),
     }
     epById.set(ep.id, ep)
     elencoPrezzi.push(ep)
@@ -450,6 +458,8 @@ export interface VoceComputo {
   um?: string
   prezzo?: number
   qty?: number | null
+  /** I capitoli dell'elenco prezzi (Super, Capitolo, Sub), diversi dalle categorie del computo. */
+  capitolo?: string[]
   categoria?: string
   /** Codice WBS (gerarchico a punti, es. "01.02.03"). */
   wbs?: string
@@ -495,6 +505,7 @@ export function xpweToVoci(doc: XpweDoc, o: { richiami?: boolean } = {}): VoceCo
     declaratoria: v.ep.desEstesa || v.ep.desRidotta,
     um: v.ep.um,
     prezzo: v.ep.prezzo,
+    ...(v.ep.capitolo.length ? { capitolo: v.ep.capitolo } : {}),
     qty: v.quantita,
     categoria: v.categoria.join(CAT_SEP) || undefined,
     wbs: v.wbs || undefined,
@@ -567,6 +578,13 @@ export function buildXpwe(voci: VoceComputo[], opts: BuildXpweOpts = {}): string
   // l'ordine dei rami è quello della struttura: le tabelle del file lo portano con i loro ID
   opts.ordineCategorie?.forEach((nomi, k) => { if (k < 3) for (const n of nomi) if (n) idLivello(k, n) })
   const eps = new Map<string, { id: number; v: VoceComputo }>()
+  const capitoli: Map<string, number>[] = [new Map(), new Map(), new Map()]
+  const idCapitolo = (v: VoceComputo, k: number): string => {
+    const nome = v.capitolo?.[k]; if (!nome) return '0'
+    const m = capitoli[k]!
+    if (!m.has(nome)) m.set(nome, m.size + 1)
+    return String(m.get(nome))
+  }
   const vcs: string[] = []
   const sotto: string[] = []
   let rgId = 0
@@ -607,7 +625,7 @@ export function buildXpwe(voci: VoceComputo[], opts: BuildXpweOpts = {}): string
     `<EPItem ID="${id}">${tag('TipoEP', '0')}${tag('Tariffa', esc(v.codice))}${tag('Articolo', '')}` +
     `${tag('DesRidotta', esc(v.desc_short ?? ''))}${tag('DesEstesa', esc(v.declaratoria ?? v.desc_short ?? ''))}${tag('DesBreve', esc((v.desc_short ?? '').slice(0, 250)))}` +
     `${tag('UnMisura', esc(v.um ?? ''))}${tag('Prezzo1', fmt(v.prezzo ?? 0, 6))}${tag('Prezzo2', '0')}${tag('Prezzo3', '0')}${tag('Prezzo4', '0')}${tag('Prezzo5', '0')}` +
-    `${v.incMdo ? tag('IncMDO', fmt(v.incMdo)) : ''}${tag('IDSpCap', '0')}${tag('IDCap', '0')}${tag('IDSbCap', '0')}${tag('Flags', v.sicurezza ? '134217728' : '0')}${tag('Data', esc(oggi))}${tag('AdrInternet', '')}${analisiXml(v.analisi)}</EPItem>`,
+    `${v.incMdo ? tag('IncMDO', fmt(v.incMdo)) : ''}${tag('IDSpCap', idCapitolo(v, 0))}${tag('IDCap', idCapitolo(v, 1))}${tag('IDSbCap', idCapitolo(v, 2))}${tag('Flags', v.sicurezza ? '134217728' : '0')}${tag('Data', esc(oggi))}${tag('AdrInternet', '')}${analisiXml(v.analisi)}</EPItem>`,
   ).join('')
   // spese generali e utile: nel tracciato valgono per tutto il documento (quelli della prima analisi);
   // quelli di ogni analisi, con la quantità di riferimento e il tipo delle righe, vanno nell'estensione
@@ -642,7 +660,9 @@ export function buildXpwe(voci: VoceComputo[], opts: BuildXpweOpts = {}): string
     tag('Comune', esc(dg.comune ?? '')) + tag('Provincia', esc(dg.provincia ?? '')) + tag('Oggetto', esc(dg.oggetto ?? '')) +
     tag('Committente', esc(dg.committente ?? '')) + tag('Impresa', esc(dg.impresa ?? '')) + tag('ParteOpera', esc(dg.parteOpera ?? '')) +
     '</PweDGDatiGenerali></PweDGProgetto><PweDGCapitoliCategorie>' +
-    '<PweDGSuperCapitoli/><PweDGCapitoli/><PweDGSubCapitoli/>' +
+    tabellaXml('PweDGSuperCapitoli', 'DGSuperCapitoliItem', capitoli[0]!) +
+    tabellaXml('PweDGCapitoli', 'DGCapitoliItem', capitoli[1]!) +
+    tabellaXml('PweDGSubCapitoli', 'DGSubCapitoliItem', capitoli[2]!) +
     tabellaXml('PweDGSuperCategorie', 'DGSuperCategorieItem', livelli[0]) +
     tabellaXml('PweDGCategorie', 'DGCategorieItem', livelli[1]) +
     tabellaXml('PweDGSubCategorie', 'DGSubCategorieItem', livelli[2]) +
