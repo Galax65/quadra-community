@@ -18,7 +18,8 @@ import { type DatiContabilita, datiContabilita, impostaContabilita, modificaPror
 import { type TipoAttoLibero, aggiungiAtto, modificaAtto, registraConsegna, togliAtto } from './atti'
 import { type TitoloAbilitativo, titoloValido } from './contabilita'
 import { type FaseProgettoPrivato, type TappaPercorso, FASI_PROGETTO_PRIVATO, aggiungiFaseProgetto, aggiungiPratica, mettiTappa, spostaTappa, togliTappa } from './pratiche'
-import { type PacchettoProposte, aggiungiPacchetto, leggiPacchetto } from './proposte'
+import { segnaEsiti } from './esito-proposte'
+import { type PacchettoProposte, aggiungiPacchetto, leggiPacchetto, togliProposta } from './proposte'
 
 /**
  * I campi dei dati della contabilità che appartengono agli ATTI, e che quindi si
@@ -93,6 +94,8 @@ export type RichiestaLavoro =
    * lavoro come proposte da rivedere, non come voci. Le accetta chi lavora.
    */
   | { cosa: 'proposte'; pacchetto: PacchettoProposte }
+  /** L'assistente ritira un suo pacchetto ancora da rivedere (`da` è chi l'aveva mandato). */
+  | { cosa: 'ritira-proposte'; id: string; da: string }
 
 /** «12.500,50», «12500.5», «€ 1.000» → numero; vuoto → null; altro → null (e chi chiama lo dice). */
 export function numeroIt(x: string): number | null {
@@ -151,6 +154,7 @@ export function leggiRichiesta(x: unknown): RichiestaLavoro | null {
       return { cosa: 'stampa', id: r.id as string, tipo: r.tipo as string, titolo: r.titolo, ...(rv ? { revisione: rv } : {}), ...(av ? { avanzamento: av } : {}), ...(em !== undefined ? { emissione: em } : {}), ...(r.bozza === true ? { bozza: true } : {}), ...(elaborato ? { elaborato } : {}) }
     }
     case 'proposte': try { return { cosa: 'proposte', pacchetto: leggiPacchetto(r.pacchetto) } } catch { return null }
+    case 'ritira-proposte': return id && testo(r.da) ? { cosa: 'ritira-proposte', id, da: testo(r.da) } : null
     case 'apri': return typeof r.fase === 'string' && r.fase ? { cosa: 'apri', fase: r.fase, ...(typeof r.tipo === 'string' && r.tipo ? { tipo: r.tipo } : {}) } : null
     case 'percorso': {
       const tappa = (t: unknown): t is TappaPercorso => typeof t === 'string' && ((FASI_PROGETTO_PRIVATO as readonly string[]).includes(t) || /^pratica:./.test(t))
@@ -219,6 +223,8 @@ export function applicaRichiesta(l: Lavoro, r: RichiestaLavoro): Lavoro {
       return r.tipo === 'pfte' || r.tipo === 'esecutivo' ? aggiungiFaseProgetto(l, r.tipo) : aggiungiPratica(l, r.tipo).lavoro
     }
     case 'proposte': return aggiungiPacchetto(l, r.pacchetto)
+    // solo chi l'aveva mandato; quello già accettato resta
+    case 'ritira-proposte': return (l.proposte ?? []).some((p) => p.id === r.id && p.da === r.da) ? segnaEsiti(l, togliProposta(l, r.id), 'ritirata') : l
     case 'apri': case 'stampa': case 'file': return l
   }
 }

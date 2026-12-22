@@ -34,6 +34,9 @@ export const CAMPI_MODELLO: CampoModello[] = [
   // dal computo e dal cronoprogramma (il riepilogo per il PSC di Lavoro)
   { chiave: 'computo.lavori', etichetta: 'Importo dei lavori, senza la sicurezza (computo)', gruppo: 'Computo' },
   { chiave: 'computo.sicurezza', etichetta: 'Costi della sicurezza (computo)', gruppo: 'Computo' },
+  { chiave: 'qe.totale', etichetta: 'Totale del quadro economico', gruppo: 'Computo' },
+  { chiave: 'data.stipula', etichetta: 'Data del contratto', gruppo: 'Date' },
+  { chiave: 'data.consegna', etichetta: 'Data della consegna dei lavori', gruppo: 'Date' },
   { chiave: 'durata', etichetta: 'Durata dei lavori in giorni (Lavoro, o il cronoprogramma)', gruppo: 'Computo' },
   { chiave: 'psc.uominiGiorno', etichetta: 'Entità presunta del cantiere, uomini-giorno', gruppo: 'Computo' },
   { chiave: 'psc.notifica', etichetta: 'Notifica preliminare: serve o no, e perché', gruppo: 'Computo' },

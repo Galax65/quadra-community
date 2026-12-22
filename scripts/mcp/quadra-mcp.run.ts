@@ -21,15 +21,20 @@ import { delimiter, dirname, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { gestisci } from './protocollo'
+import { segnalaServer, togliServer } from './scambio'
 import { STRUMENTI } from './strumenti'
 import type { ConfigMcp } from './tipi'
+
+// su stdout solo il protocollo: anche una libreria che scrive in console (pdf.js) va su stderr
+console.log = console.info = console.debug = console.warn = console.error
 
 // dai sorgenti si parte da scripts/mcp/, impacchettato da mcp/ (accanto a package.json, anche nell'app)
 const QUI = dirname(fileURLToPath(import.meta.url))
 const ROOT = [resolve(QUI, '..'), resolve(QUI, '..', '..')].find((d) => existsSync(resolve(d, 'package.json'))) ?? resolve(QUI, '..')
-let versione = '0'
-try { versione = (JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf-8')) as { version: string }).version } catch { /* senza package.json */ }
+let versione = process.env['QUADRA_VERSIONE_SERVER'] || ''
+if (!versione) try { versione = (JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf-8')) as { version: string }).version } catch { versione = '0' /* senza package.json */ }
 const cfg: ConfigMcp = {
+  versione,
   prezzari: resolve(process.env['QUADRA_PREZZARI'] || resolve(ROOT, 'prezzari')),
   ...(process.env['QUADRA_DATI'] ? { dati: resolve(process.env['QUADRA_DATI']) } : {}),
   lavori: (process.env['QUADRA_LAVORI'] || '').split(delimiter).map((s) => s.trim()).filter(Boolean).map((s) => resolve(s)),
@@ -48,9 +53,10 @@ rl.on('line', (riga) => {
   }
   inCorso++
   void gestisci(msg, STRUMENTI, cfg, info)
-    .then((r) => { if (r) process.stdout.write(JSON.stringify(r) + '\n') })
-    .finally(() => { inCorso--; if (chiuso && !inCorso) process.exit(0) })
+    .then((r) => { if ((msg as { method?: unknown })?.method === 'initialize') segnalaServer(cfg); if (r) process.stdout.write(JSON.stringify(r) + '\n') })
+    .finally(() => { inCorso--; if (chiuso && !inCorso) esci() })
 })
 // chiuso stdin, si esce dopo aver dato le risposte ancora in corso
 let inCorso = 0, chiuso = false
-rl.on('close', () => { chiuso = true; if (!inCorso) process.exit(0) })
+rl.on('close', () => { chiuso = true; if (!inCorso) esci() })
+function esci(): void { togliServer(cfg); process.exit(0) }

@@ -133,6 +133,11 @@ export function lvApRiga(id: string, i: number, k: string, testo: string): void 
     if (n == null || !Number.isFinite(n)) { toast('Numero non valido'); render(); return }
     v = n
   }
+  if (k === 'incMdo') {
+    const n = t ? leggiNumeroTesto(t) : 0
+    if (n == null || !(n >= 0 && n <= 100)) { toast('L\'incidenza della manodopera va da 0 a 100'); render(); return }
+    v = n || undefined
+  }
   aggiorna((l) => modificaRigaAnalisi(l, id, i, { [k]: v } as Partial<AnalisiRiga>))
 }
 export function lvApRigaTogli(id: string, i: number): void { aggiorna((l) => togliRigaAnalisi(l, id, i)) }
@@ -165,9 +170,9 @@ export function lvApAggiorna(id: string): void {
   if (!pz.righe.length) { toast('Scegli prima un prezzario a destra: da lì si riprendono i prezzi elementari'); lvPzApri('prezzario'); return }
   const a: AnalisiPrezzi = JSON.parse(JSON.stringify(analisiDi(L).find((x) => x.id === id)))
   const p = pz.prezzari.find((y) => y.id === pz.prezzario)
-  const cambiate = aggiornaRigheDaListino(a, pz.righe.map((x) => ({ codice: x.codice, prezzo: x.prezzo, regione: p?.regione || x.regione, anno: p?.anno || x.anno })))
+  const cambiate = aggiornaRigheDaListino(a, pz.righe.map((x) => ({ codice: x.codice, prezzo: x.prezzo, ru: x.ru, regione: p?.regione || x.regione, anno: p?.anno || x.anno })))
   if (!cambiate.length) { toast('Nessun prezzo elementare cambiato rispetto al prezzario scelto'); return }
-  aggiorna((l) => ({ ...l, analisi: analisiDi(l).map((x) => (x.id === id ? a : x)) }), `${cambiate.length} prezz${cambiate.length === 1 ? 'o' : 'i'} elementar${cambiate.length === 1 ? 'e' : 'i'} aggiornat${cambiate.length === 1 ? 'o' : 'i'}`)
+  aggiorna((l) => modificaAnalisi(l, id, { righe: a.righe }), `${cambiate.length} prezz${cambiate.length === 1 ? 'o' : 'i'} elementar${cambiate.length === 1 ? 'e' : 'i'} aggiornat${cambiate.length === 1 ? 'o' : 'i'}`)
 }
 export function lvApStampa(id: string): void {
   const a = analisiDi(L).find((x) => x.id === id); if (!a) return

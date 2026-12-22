@@ -12,6 +12,8 @@ export interface ConfigMcp {
   lavori: string[]
   /** La cartella dati di Quadra (QUADRA_DATI): il lavoro aperto e le proposte. Assente = niente app collegata. */
   dati?: string
+  /** La versione di questo server (quella di Quadra con cui è stato fatto). */
+  versione?: string
   /** Il nome dell'assistente collegato (dall'initialize): firma le proposte. */
   cliente?: string
 }

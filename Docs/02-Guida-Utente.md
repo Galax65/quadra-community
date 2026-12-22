@@ -73,7 +73,7 @@ toglie. Si scrivono anche formule: `2x3,5`, `12+250+65`.
 
 <!-- AUTO:tools:list:START -->
 <!-- ⚙️ generato da `npm run sync:docs` (fonte: src/hub/data/registry.ts) — NON editare a mano -->
-Strumenti: **2** (Quadra v2.1.1).
+Strumenti: **2** (Quadra v2.2.0).
 
 - **Lavoro** — Dal progetto alla contabilità, in una schermata sola _(beta)_
 - **Amministrazione** — Centro di controllo dell'hub _(stabile)_

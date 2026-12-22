@@ -91,6 +91,7 @@ export function analisiPrezziAOA(a: AnalisiPrezzi): AoaRow[] {
     ['', '', '', '', `Utile d'Impresa (${a.utileImpresaPct}%)`, t.utileImpresa],
     ...(t.quantitaRiferimento !== 1 ? [['', '', '', '', `Totale dell'analisi per ${t.quantitaRiferimento} ${a.um}`, t.totaleAnalisi]] : []),
     ['', '', '', '', `PREZZO DI APPLICAZIONE (€/${a.um})${t.quantitaRiferimento !== 1 ? ` = totale ÷ ${t.quantitaRiferimento}` : ''}`, t.prezzoUnitario],
+    ...(t.manodoperaCompresa ? [['', '', '', '', 'Manodopera compresa nelle altre voci', t.manodoperaCompresa] as AoaRow] : []),
     ['', '', '', '', 'Incidenza manodopera', `${String(incidenzaMO).replace('.', ',')}%`],
   ]
   if (a.note) rows.push([], ['Note', a.note])

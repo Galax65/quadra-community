@@ -6,7 +6,7 @@
  * Quello che il tracciato non prevede viaggia nell'estensione Quadra del file.
  * Modulo puro: lo usano main.ts e i test.
  */
-import { analisiDi, caricaVoci, cambiaStruttura, importaAnalisi, nuovoId, diSicurezza, prezzoVoce, quantitaVoce, strutturaDi, type AnalisiImportata, type Articolo, type Lavoro, type Revisione, type Voce } from '../../shared/lavoro'
+import { analisiDellArticolo, caricaVoci, cambiaStruttura, importaAnalisi, nuovoId, diSicurezza, prezzoVoce, quantitaVoce, strutturaDi, type AnalisiImportata, type Articolo, type Lavoro, type Revisione, type Voce } from '../../shared/lavoro'
 import { xpweToVoci, type BuildXpweOpts, type VoceComputo, type XpweDoc } from '../../shared/xpwe/xpwe'
 
 const soloQuantita = (v: VoceComputo): boolean => v.misurazioni?.length === 1 && (() => {
@@ -41,10 +41,9 @@ export function daXpwe(v: VoceComputo): { articolo: Omit<Articolo, 'id'>; voce: 
  */
 export function versoXpwe(l: Lavoro, r: Revisione): VoceComputo[] {
   const art = new Map(r.articoli.map((a) => [a.id, a]))
-  const analisi = new Map(analisiDi(l).map((a) => [a.id, a]))
   return r.voci.map((v) => {
     const a = art.get(v.articolo)!
-    const an = a.analisi ? analisi.get(a.analisi) : undefined
+    const an = analisiDellArticolo(l, r, a)
     return {
       codice: a.codice, desc_short: a.descrizione, declaratoria: a.estesa || a.descrizione, um: a.um, prezzo: prezzoVoce(r, v, a) ?? 0,
       qty: quantitaVoce(v), ...(v.misure.length ? { misurazioni: v.misure } : {}),

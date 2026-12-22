@@ -230,6 +230,22 @@ function frontespizio(st: Stato, el: Element): void {
   salto(st)
 }
 
+/* ── Le immagini ─────────────────────────────────────────────────────────
+   Quelle incorporate nella pagina (data:image/jpeg o png), con le dimensioni in pixel
+   (data-px) e l'ingombro massimo sul foglio in millimetri (data-mm). */
+const RE_IMMAGINE = /^data:image\/(jpeg|png);base64,/
+const RID = 'rIdQuadraFoto'
+const immaginiDi = (doc: Document): Element[] => Array.from(doc.getElementsByTagName('img')).filter((x) => RE_IMMAGINE.test(x.getAttribute('src') || '') && /^\d+x\d+$/.test(x.getAttribute('data-px') || ''))
+/** Il paragrafo di un'immagine, che resta con la didascalia sotto. */
+function figura(el: Element): string {
+  const n = Number(el.getAttribute('data-n'))
+  if (!n) return ''
+  const [l, a] = el.getAttribute('data-px')!.split('x').map(Number), [ml, ma] = (/^\d+x\d+$/.test(el.getAttribute('data-mm') || '') ? el.getAttribute('data-mm')! : '168x200').split('x').map(Number)
+  const k = Math.min(ml / l, ma / a) * 36000 // millimetri per pixel, in EMU
+  const cx = Math.round(l * k), cy = Math.round(a * k), nome = xesc(el.getAttribute('alt') || `Foto ${n}`)
+  return paragrafo({ stile: 'QuadraTesto', jc: 'center', dopo: 60, keepNext: true }, `<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${9000 + n}" name="Foto ${n}" descr="${nome}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${9000 + n}" name="Foto ${n}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${RID}${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`)
+}
+
 interface Ctx { stile: string; f?: Fmt }
 
 /** I figli di un contenitore: i blocchi uno per uno, il testo in linea fra un blocco e l'altro in un paragrafo. */
@@ -250,6 +266,7 @@ function blocchi(st: Stato, el: Element, ctx: Ctx = { stile: 'QuadraTesto' }): v
 
 function blocco(st: Stato, el: Element, ctx: Ctx): void {
   const t = el.tagName, cl = el.classList
+  if (t === 'IMG') { metti(st, figura(el)); return }
   if (SALTA.has(t) || cl.contains('doc-bar') || cl.contains('doc-filigrana') || cl.contains('docfoot') || cl.contains('dochead') || el.getAttribute('aria-hidden') === 'true') return
   if (saltoPrima(el) && !/^H[1-6]$/.test(t)) salto(st)
   if (cl.contains('fr-pagina')) { frontespizio(st, el); return }
@@ -260,7 +277,8 @@ function blocco(st: Stato, el: Element, ctx: Ctx): void {
     if (r.some((n) => !eInline(n) && n.nodeType === ELEMENT)) blocchi(st, el, ctx)
     else paragrafoDa(st, el, r, { stile: ctx.stile, ...(t === 'BLOCKQUOTE' || t === 'DD' ? { rientro: 567 } : {}) }, { ...ctx.f, ...(corpo(el) ? { sz: corpo(el) } : {}) })
   } else if (t === 'UL' || t === 'OL') elenco(st, el, 0)
-  else if (t === 'TABLE') tabella(st, el)
+  // la griglia delle foto impagina e basta: niente bordi
+  else if (t === 'TABLE') tabella(st, el, { bordi: !cl.contains('foto-griglia') })
   else if (t === 'HR') metti(st, '<w:p><w:pPr><w:pStyle w:val="QuadraTesto"/><w:pBdr><w:bottom w:val="single" w:sz="4" w:space="1" w:color="A6A6A6"/></w:pBdr></w:pPr></w:p>')
   else blocchi(st, el, ctx)
   if (saltoDopo(el)) salto(st)
@@ -286,7 +304,10 @@ function testata(st: Stato, doc: Document): void {
  * per una pagina HTML di Quadra. Gli stili che usa sono in `stiliQuadra()`.
  */
 export function htmlACorpoWord(html: string): string {
-  const doc = new DOMParser().parseFromString(html, 'text/html')
+  return corpoDa(new DOMParser().parseFromString(html, 'text/html'))
+}
+function corpoDa(doc: Document): string {
+  immaginiDi(doc).forEach((x, i) => x.setAttribute('data-n', String(i + 1)))
   const st: Stato = { out: [], primo: true }
   if (doc.querySelector('.doc-filigrana')) metti(st, paragrafo({ stile: 'QuadraNota', jc: 'center' }, runTesto('COPIA DI LAVORO — documento non emesso, non valido come atto', { b: true, color: 'B42318' })))
   const body = doc.querySelector('.docbody')
@@ -306,16 +327,26 @@ const DOC_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/></Relationships>`
 const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
 
+export const relazioneImmagine = (id: string, file: string): string => `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="${file}"/>`
+/** [Content_Types].xml coi formati delle immagini, se non li ha già. */
+export const conTipiImmagine = (xml: string): string => ['jpeg', 'png'].reduce((x, e) => (new RegExp(`Extension="${e}"`, 'i').test(x) ? x : x.replace(/(<Types\b[^>]*>)/, `$1<Default Extension="${e}" ContentType="image/${e}"/>`)), xml)
+
 /** Il pacchetto .docx (percorso → contenuto) di una pagina HTML di Quadra: A4, margini di 2 cm. */
-export function pacchettoWord(html: string, o: OpzioniWord = {}): Record<string, string> {
+export function pacchettoWord(html: string, o: OpzioniWord = {}): Record<string, string | Uint8Array> {
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const immagini = immaginiDi(doc).map((x, i) => {
+    const src = x.getAttribute('src')!, ext = RE_IMMAGINE.exec(src)![1]!
+    return { id: `${RID}${i + 1}`, file: `media/quadra-foto-${i + 1}.${ext}`, dati: Uint8Array.from(atob(src.slice(src.indexOf(',') + 1)), (c) => c.charCodeAt(0)) }
+  })
   const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${FONT[o.carattere ?? 'sans']}" w:hAnsi="${FONT[o.carattere ?? 'sans']}"/><w:sz w:val="21"/><w:lang w:val="it-IT"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>${stiliQuadra(o)}</w:styles>`
   const document = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document ${W}><w:body>${htmlACorpoWord(html)}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`
+<w:document ${W}><w:body>${corpoDa(doc)}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`
   return {
-    '[Content_Types].xml': CONTENT_TYPES,
+    '[Content_Types].xml': immagini.length ? conTipiImmagine(CONTENT_TYPES) : CONTENT_TYPES,
     '_rels/.rels': RELS,
-    'word/_rels/document.xml.rels': DOC_RELS,
+    'word/_rels/document.xml.rels': DOC_RELS.replace('</Relationships>', `${immagini.map((x) => relazioneImmagine(x.id, x.file)).join('')}</Relationships>`),
+    ...Object.fromEntries(immagini.map((x) => [`word/${x.file}`, x.dati])),
     'word/styles.xml': styles,
     'word/settings.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings ${W}><w:defaultTabStop w:val="284"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`,
     'word/document.xml': document,

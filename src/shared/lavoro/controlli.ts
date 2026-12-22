@@ -12,6 +12,7 @@ import { calcolaAnalisi } from '../compositore/analisi-prezzi'
 import { calcolaQE, normalizzaQE } from '../quadro-economico'
 import { campoLavoro, campiPer, ePrivato, leggiData, valoreCampo } from './campi-lavoro'
 import { analisiDi, usiAnalisi } from './analisi'
+import { composizioniPerse } from './analisi-congelate'
 import { contratto, importiRevisione, quantitaVoce, sigla, type Lavoro, type Revisione } from './modello'
 import { contaProposte } from './proposte'
 import { ambitoDi, descrittoreAmbito, titoloNellAmbitoEsiste } from './normativa'
@@ -132,10 +133,15 @@ function controlliAnalisi(l: Lavoro): Controllo[] {
     if (daVer.length) out.push({ livello: 'nota', area: 'analisi', dove: a.id, testo: `L'analisi ${nome} ha ${daVer.length === 1 ? 'un prezzo' : `${daVer.length} prezzi`} da verificare: ${daVer.map((r) => r.descrizione).join('; ')}.` })
     const zero = a.righe.filter((r) => !(r.prezzoUnitario > 0) || !(r.quantita > 0))
     if (zero.length) out.push({ livello: 'avviso', area: 'analisi', dove: a.id, testo: `L'analisi ${nome}: ${zero.length === 1 ? 'una riga è' : `${zero.length} righe sono`} senza prezzo o quantità (${zero.map((r) => r.descrizione || '—').join('; ')}).` })
-    if (!a.righe.some((r) => r.tipo === 'manodopera')) out.push({ livello: 'nota', area: 'analisi', dove: a.id, testo: `L'analisi ${nome} non ha manodopera: la posa è compresa nel prezzo del fornitore?` })
+    if (!a.righe.some((r) => r.tipo === 'manodopera' || (r.incMdo ?? 0) > 0)) out.push({ livello: 'nota', area: 'analisi', dove: a.id, testo: `L'analisi ${nome} non ha manodopera: la posa è compresa nel prezzo del fornitore?` })
     for (const u of usiAnalisi(l, a.id)) {
       if (!u.aggiornato && u.aperta) out.push({ livello: 'avviso', area: 'analisi', dove: a.id, testo: `L'analisi ${nome} dà ${calcolaAnalisi(a).prezzoUnitario.toLocaleString('it-IT', { minimumFractionDigits: 2 })} €, ma in ${sigla(u.numero)} il prezzo è ${u.prezzo == null ? 'vuoto' : `${u.prezzo.toLocaleString('it-IT', { minimumFractionDigits: 2 })} €`}: va riapplicata.` })
     }
+  }
+  // una composizione consegnata che non c'è più (lavori di prima delle copie congelate): si dice, non si inventa
+  for (const r of l.revisioni) {
+    const perse = composizioniPerse(l, r)
+    if (perse.length) out.push({ livello: 'avviso', area: 'analisi', dove: r.id, testo: `${sigla(r.numero)} è chiusa, ma ${perse.length === 1 ? 'l\'analisi di un suo prezzo è stata cambiata' : `le analisi di ${perse.length} suoi prezzi sono state cambiate`} dopo: ${perse.slice(0, 5).map((a) => a.codice).join(', ')}${perse.length > 5 ? '…' : ''}. La composizione consegnata non è più nel lavoro (si ritrova in una copia precedente del file).` })
   }
   return out
 }

@@ -17,13 +17,14 @@
  *
  * PURO: niente DOM, niente file. JSZip si passa da fuori.
  */
+import { conTipiImmagine } from '../doc/html-docx'
 import { compilaXmlWord, escXml } from './modelli'
 import { type Contesto as ContestoWord, intestazioneHtml, stiliWord } from './word-layout'
 
-interface ZipFile { async(t: 'string'): Promise<string>; async(t: 'base64'): Promise<string> }
+interface ZipFile { async(t: 'string'): Promise<string>; async(t: 'base64'): Promise<string>; async(t: 'uint8array'): Promise<Uint8Array> }
 interface Zip {
   file(nome: string): ZipFile | null
-  file(nome: string, dati: string): unknown
+  file(nome: string, dati: string | Uint8Array): unknown
   files: Record<string, unknown>
   generateAsync(o: { type: 'uint8array'; compression?: 'DEFLATE' | 'STORE' }): Promise<Uint8Array>
 }
@@ -125,6 +126,16 @@ export async function inCartaIntestata(corpoDocx: Uint8Array | ArrayBuffer, mode
     const l = legaStili(corpo, cStili, mStili)
     corpo = l.corpo
     mz.file('word/styles.xml', l.stili)
+  }
+  // le foto del testo (html-docx.ts): i file, i loro rimandi e i formati passano nel modello
+  const foto = Object.keys(cz.files).filter((n) => /^word\/media\/quadra-foto-\d+\.(jpeg|png)$/.test(n))
+  if (foto.length) {
+    const nomeRels = 'word/_rels/document.xml.rels', nomeTipi = '[Content_Types].xml'
+    const delCorpo = [...((await cz.file(nomeRels)?.async('string')) ?? '').matchAll(/<Relationship\b[^>]*media\/quadra-foto-[^>]*\/>/g)].map((m) => m[0]).join('')
+    const rels = (await mz.file(nomeRels)?.async('string')) ?? '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>'
+    mz.file(nomeRels, rels.replace(/<Relationships\b([^>]*)\/>/, '<Relationships$1></Relationships>').replace('</Relationships>', `${delCorpo}</Relationships>`))
+    mz.file(nomeTipi, conTipiImmagine((await mz.file(nomeTipi)?.async('string')) ?? ''))
+    for (const n of foto) mz.file(n, await cz.file(n)!.async('uint8array'))
   }
   mz.file('word/document.xml', innestaCorpo((await mz.file('word/document.xml')!.async('string')), corpo))
   return mz.generateAsync({ type: 'uint8array', compression: 'DEFLATE' })

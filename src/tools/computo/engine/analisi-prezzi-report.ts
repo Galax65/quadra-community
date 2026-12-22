@@ -50,7 +50,7 @@ function sezioneRowsHTML(tipo: AnalisiRiga['tipo'], righe: AnalisiRiga[], subtot
   const rows = rr
     .map(
       (r) => `<tr>
-      <td><b>${esc(r.descrizione)}</b>${fonteDellaRiga(r) ? `<span class="sub">${esc(fonteDellaRiga(r))}</span>` : ''}</td>
+      <td><b>${esc(r.descrizione)}</b>${fonteDellaRiga(r) ? `<span class="sub">${esc(fonteDellaRiga(r))}</span>` : ''}${r.incMdo && r.tipo !== 'manodopera' ? `<span class="sub">manodopera compresa ${numIt(r.incMdo)}%</span>` : ''}</td>
       <td class="num">${esc(r.um)}</td>
       <td class="num">€ ${numIt(r.prezzoUnitario)}</td>
       <td class="num">${qtyIt(r.quantita)}</td>
@@ -78,6 +78,7 @@ function totaliHTML(a: AnalisiPrezzi, t: AnalisiTotali): string {
       <tr><td>Utile d'Impresa (${esc(String(a.utileImpresaPct))}%)</td><td class="num">€ ${numIt(t.utileImpresa)}</td></tr>
       ${t.quantitaRiferimento !== 1 ? `<tr class="tot"><td>Totale dell'analisi per ${numIt(t.quantitaRiferimento)} ${esc(a.um)}</td><td class="num">€ ${numIt(t.totaleAnalisi)}</td></tr>` : ''}
       <tr class="tot"><td><b>Prezzo di applicazione (€/${esc(a.um)})${t.quantitaRiferimento !== 1 ? ` = € ${numIt(t.totaleAnalisi)} ÷ ${numIt(t.quantitaRiferimento)}` : ''}</b></td><td class="num"><b>€ ${numIt(t.prezzoUnitario)}</b></td></tr>
+      ${t.manodoperaCompresa ? `<tr><td>Manodopera compresa nelle voci ${lettere.filter((x) => x !== 'A').join('+')} (opere compiute)</td><td class="num">€ ${numIt(t.manodoperaCompresa)}</td></tr>` : ''}
       <tr><td>Incidenza manodopera</td><td class="num">${numIt(incMO)}%</td></tr>
     </tbody>
   </table>`

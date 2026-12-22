@@ -36,13 +36,14 @@ export function paginaAnalisi(l: Lavoro, a: AnalisiPrezzi, aperta: Revisione | n
   const cella = (i: number, k: string, v: string, extra = ''): string => `<input value="${esc(v)}" onchange="lvApRiga(${q(id)},${i},'${k}',this.value)" ${extra}>`
   const righe = a.righe.map((r, i) => `<tr>
       <td><select onchange="lvApRiga(${q(id)},${i},'tipo',this.value)">${TIPI_RIGA.map(([v, e]) => `<option value="${v}"${r.tipo === v ? ' selected' : ''}>${esc(e)}</option>`).join('')}</select></td>
-      <td>${cella(i, 'descrizione', r.descrizione)}${r.fonte ? `<div class="lv-nota" title="Prezzo elementare dal prezzario">${esc(fonteDellaRiga(r))}</div>` : ''}</td>
+      <td>${cella(i, 'descrizione', r.descrizione, 'aria-label="Descrizione"')}${r.fonte ? `<div class="lv-nota" title="Prezzo elementare dal prezzario">${esc(fonteDellaRiga(r))}</div>` : ''}</td>
       <td>${cella(i, 'um', r.um, 'style="width:60px"')}</td>
       <td>${cella(i, 'quantita', num(r.quantita), 'inputmode="decimal" style="width:80px"')}</td>
       <td>${cella(i, 'prezzoUnitario', num(r.prezzoUnitario), 'inputmode="decimal" style="width:90px"')}</td>
+      <td>${r.tipo === 'manodopera' ? '<span class="lv-nota">100</span>' : cella(i, 'incMdo', num(r.incMdo), 'inputmode="decimal" style="width:60px" aria-label="Manodopera compresa, %" title="La manodopera compresa nel prezzo della riga (opera compiuta, nolo con operatore), in %"')}</td>
       <td class="lv-ct-n">${eur((r.quantita || 0) * (r.prezzoUnitario || 0))}</td>
       <td><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina la riga" onclick="lvApRigaTogli(${q(id)},${i})">✕</button></td>
-    </tr>${r.preventivi?.length || r.daVerificare ? `<tr class="lv-ap-sotto"><td></td><td colspan="6">${preventiviRiga(id, i, r)}</td></tr>` : ''}`).join('')
+    </tr>${r.preventivi?.length || r.daVerificare ? `<tr class="lv-ap-sotto"><td></td><td colspan="7">${preventiviRiga(id, i, r)}</td></tr>` : ''}`).join('')
   const usi = usiAnalisi(l, id)
   const quadro = `<table class="lv-cfr lv-ct-quadro"><tbody>
       <tr><th>Manodopera</th><td>${eur(t.totManodopera)}</td></tr>
@@ -55,10 +56,11 @@ export function paginaAnalisi(l: Lavoro, a: AnalisiPrezzi, aperta: Revisione | n
       <tr><th>Utile d'impresa ${fmt(a.utileImpresaPct, 1)}%</th><td>${eur(t.utileImpresa)}</td></tr>
       <tr><th>Totale dell'analisi${t.quantitaRiferimento !== 1 ? ` (per ${fmt(t.quantitaRiferimento)} ${esc(a.um)})` : ''}</th><td>${eur(t.totaleAnalisi)}</td></tr>
       <tr class="is-ok"><th>Prezzo unitario${a.um ? ` al ${esc(a.um)}` : ''}</th><td>${eur(t.prezzoUnitario)}</td></tr>
+      ${t.manodoperaCompresa ? `<tr><th>Manodopera compresa nelle altre righe</th><td>${eur(t.manodoperaCompresa)}</td></tr>` : ''}
       <tr><th>Incidenza della manodopera</th><td>${fmt(incidenzaManodopera(t))}%</td></tr>
     </tbody></table>`
   const doveUsata = usi.length
-    ? `<ul class="lv-nota">${usi.map((u) => `<li>${esc(sigla(u.numero))}: ${u.prezzo != null ? eur(u.prezzo) : '—'}${u.aggiornato ? ' ✓' : ` — <b>diverso dall'analisi</b>${u.aperta ? ' (si riapplica qui sotto)' : ' (revisione chiusa: resta com\'è)'}`}</li>`).join('')}</ul>`
+    ? `<ul class="lv-nota">${usi.map((u) => `<li>${esc(sigla(u.numero))}: ${u.prezzo != null ? eur(u.prezzo) : '—'}${u.aggiornato ? ' ✓' : ` — <b>diverso dall'analisi</b>${u.aperta ? ' (si riapplica qui sotto)' : (u.congelata ? ' (revisione chiusa: tiene la sua copia dell\'analisi, con questo prezzo)' : ' (revisione chiusa: resta com\'è, ma l\'analisi che dava questo prezzo non è più nel lavoro)')}`}</li>`).join('')}</ul>`
     : '<p class="lv-nota">Non ancora applicata a una revisione.</p>'
   return `<section class="lv-page lv-dati" oncontextmenu="lvMenuAnalisi(event,${q(id)})">
     ${testataHtml({ titolo: `${a.codice} — ${a.descrizioneBreve}`, sottotitolo: `analisi prezzi · ${eur(t.prezzoUnitario)}${a.um ? ` al ${a.um}` : ''}`, pastiglie: [{ testo: 'analisi', tono: 'fase' }], stampa: { onclick: `lvApStampa(${q(id)})`, titolo: "La stampa dell'analisi" } })}
@@ -80,7 +82,7 @@ export function paginaAnalisi(l: Lavoro, a: AnalisiPrezzi, aperta: Revisione | n
       </section>
       <section class="lv-ct">
         <h2>Le righe</h2>
-        ${a.righe.length ? `<table class="lv-ct-tab"><thead><tr><th>Tipo</th><th>Descrizione</th><th>U.M.</th><th>Quantità</th><th>€ unit.</th><th>Importo</th><th></th></tr></thead><tbody>${righe}</tbody></table>` : '<p class="lv-nota">Nessuna riga: aggiungile qui, o pescale dal prezzario a destra con «＋».</p>'}
+        ${a.righe.length ? `<table class="lv-ct-tab"><thead><tr><th>Tipo</th><th>Descrizione</th><th>U.M.</th><th>Quantità</th><th>€ unit.</th><th title="Manodopera compresa nel prezzo">Mdo %</th><th>Importo</th><th></th></tr></thead><tbody>${righe}</tbody></table>` : '<p class="lv-nota">Nessuna riga: aggiungile qui, o pescale dal prezzario a destra con «＋».</p>'}
         <div class="lv-righe">
           ${TIPI_RIGA.map(([v, e]) => `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvApRigaNuova(${q(id)},'${v}')">＋ ${esc(e)}</button>`).join('')}
           <button class="ehb-btn ehb-btn--sm" onclick="lvPzAlterna()" aria-pressed="${prezziAperti}" title="${prezziAperti ? 'Chiudi la colonna dei prezzi a destra' : 'Apri a destra i prezzi: «＋» aggiunge la voce come riga dell\'analisi'}">≡ Prezzi</button>

@@ -11,11 +11,13 @@
 import { sommaMisurazioni, type MisurazioneRiga } from '../compositore/misurazioni'
 import { modificaAtto, aggiungiAtto, aggiungiGiorno, aggiungiLista, aggiungiRiserva, attiDi, modificaGiorno, modificaLista, modificaRiserva, valoreLista } from './atti'
 import { aggiungiProroga, aggiungiSospensione, datiContabilita, modificaProroga, modificaSospensione } from './contabilita'
-import { descrivi, sigla, type Lavoro, type Revisione, eliminaVoce, modificaRigaAvanzamento, modificaVoce, quantitaVoce, revisione } from './modello'
+import { analisiDi, applicaAnalisi } from './analisi'
+import { improntaMisure, righeLette, testoRiga } from './misure-lette'
+import { cambiaArticoloVoci, descrivi, registraPrezzario, sigla, type Lavoro, type Revisione, eliminaVoce, modificaRigaAvanzamento, modificaVoce, quantitaVoce, revisione } from './modello'
 import {
   type MisuraProposta, type MisuraTavola, type PacchettoProposte, type PropostaAtto, type PropostaMisuraSal, type PropostaModifica,
   type PropostaGiorno, type PropostaLista, type PropostaRiserva, type PropostaCompleta,
-  TIPI_ATTO_PROPOSTO, misureDaProposta, togliDalPacchetto,
+  TIPI_ATTO_PROPOSTO, articoloDaPrezzario, misureDaProposta, togliDalPacchetto,
 } from './proposte'
 
 /** Le misure proposte (scritte e dalle tavole) come righe di Quadra. */
@@ -28,20 +30,45 @@ export function revisioneDelleModifiche(l: Lavoro, p: Pick<PacchettoProposte, 'r
   return [...l.revisioni].reverse().find((r) => r.stato === 'aperta') ?? null
 }
 
+/** L'analisi del lavoro indicata col codice o con l'id. */
+export const trovaAnalisi = (l: Lavoro, chi: string): ReturnType<typeof analisiDi>[number] | undefined => {
+  const c = chi.trim().toLowerCase()
+  return analisiDi(l).find((x) => x.id === chi) ?? analisiDi(l).find((x) => x.codice.trim().toLowerCase() === c)
+}
+
+/** L'articolo nuovo di una voce: dell'elenco, del prezzario trovato, o quello che l'analisi fa. La voce resta la stessa. */
+function cambiaArticolo(l: Lavoro, revId: string, m: PropostaModifica): Lavoro {
+  if (m.analisi) {
+    const an = trovaAnalisi(l, m.analisi)
+    if (!an) throw new Error(`L'analisi «${m.analisi}» non c'è nel lavoro`)
+    const ap = applicaAnalisi(l, an.id, revId)
+    return cambiaArticoloVoci(ap.lavoro, revId, [m.voce], ap.articolo).lavoro
+  }
+  const c = m.codice!.trim().toLowerCase()
+  const art = revisione(l, revId).articoli.find((x) => x.codice.trim().toLowerCase() === c)
+  if (art) return cambiaArticoloVoci(l, revId, [m.voce], art.id).lavoro
+  if (!m.trovata) throw new Error(`Codice «${m.codice}» non trovato nell'elenco prezzi né nei prezzari`)
+  return cambiaArticoloVoci(m.trovata.da ? registraPrezzario(l, m.trovata.da) : l, revId, [m.voce], articoloDaPrezzario(m.trovata, m.prezzario)).lavoro
+}
+
 /* ── Applicare ──────────────────────────────────────────────────────────── */
 
 export function applicaModifica(l: Lavoro, revId: string, m: PropostaModifica): Lavoro {
   const r = revisione(l, revId)
   if (r.stato !== 'aperta') throw new Error(`La revisione è chiusa: per cambiarne le voci va riaperta`)
-  if (!r.voci.some((v) => v.id === m.voce)) throw new Error(`La voce «${m.voce}» non è nella revisione`)
+  const v = r.voci.find((x) => x.id === m.voce)
+  if (!v) throw new Error(`La voce «${m.voce}» non è nella revisione`)
+  // chi ha proposto non ha visto le righe di adesso: non le si sostituisce in silenzio
+  if (m.impronta && (m.togli || m.misure || m.tavole || m.quantita != null) && m.impronta !== improntaMisure(v)) throw new Error('Le misure della voce sono cambiate dopo la proposta: va rifatta')
   if (m.togli) return eliminaVoce(l, revId, m.voce)
   const mm = righe(m, l)
   if ((m.tavole?.length ?? 0) > 0 && mm.length < (m.misure?.length ?? 0) + 1) throw new Error('Una misura dalle tavole non si trova (o la tavola non ha la scala)')
+  const x = m.codice || m.analisi ? cambiaArticolo(l, revId, m) : l
   const patch: Record<string, unknown> = {}
   if (mm.length) { patch['misure'] = mm; patch['quantita'] = undefined }
   else if (m.quantita != null) { patch['misure'] = []; patch['quantita'] = m.quantita }
   if (m.categoria) patch['categoria'] = m.categoria
-  return modificaVoce(l, revId, m.voce, patch)
+  return Object.keys(patch).length ? modificaVoce(x, revId, m.voce, patch) : x
 }
 
 export function applicaMisuraSal(l: Lavoro, s: PropostaMisuraSal): Lavoro {
@@ -231,8 +258,8 @@ export function erroriCantiere(l: Lavoro, p: PacchettoProposte): string[] {
 
 const n3 = (x: number): string => (Math.round(x * 1000) / 1000).toLocaleString('it-IT')
 
-/** Com'è la voce adesso e come sarebbe. */
-export function descriviModifica(l: Lavoro, revId: string | null, m: PropostaModifica): { voce: string; ora: string; dopo: string } {
+/** Com'è la voce adesso e come sarebbe; se cambiano le misure, anche le righe, prima e dopo. */
+export function descriviModifica(l: Lavoro, revId: string | null, m: PropostaModifica): { voce: string; ora: string; dopo: string; righeOra?: string[]; righeDopo?: string[] } {
   const r = revId ? l.revisioni.find((x) => x.id === revId) : null
   const v = r?.voci.find((x) => x.id === m.voce)
   const a = v ? r!.articoli.find((x) => x.id === v.articolo) : null
@@ -240,10 +267,23 @@ export function descriviModifica(l: Lavoro, revId: string | null, m: PropostaMod
   const um = a?.um ? ` ${a.um}` : ''
   const ora = v ? `${n3(quantitaVoce(v))}${um}${v.categoria ? ` · ${v.categoria}` : ''}` : '—'
   if (m.togli) return { voce, ora, dopo: 'tolta dal computo' }
+  // l'articolo nuovo: codice, descrizione, prezzo, e l'unità se cambia
+  let nuovo: { codice: string; descrizione: string; um: string; prezzo: number | null } | undefined
+  if (r && v && (m.codice || m.analisi)) {
+    try { const x = revisione(cambiaArticolo(l, r.id, m), r.id); nuovo = x.articoli.find((y) => y.id === x.voci.find((w) => w.id === m.voce)!.articolo) } catch { /* lo dice l'errore */ }
+  }
+  const art = m.codice || m.analisi
+    ? nuovo
+      ? `articolo ${nuovo.codice} · ${nuovo.descrizione.slice(0, 90)} · ${nuovo.prezzo == null ? 'senza prezzo' : nuovo.prezzo.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })}${a && a.um !== nuovo.um ? ` · l'unità cambia da ${a.um || '—'} a ${nuovo.um || '—'}: controlla la quantità` : ''}`
+      : `articolo ${m.codice ?? m.analisi}`
+    : ''
+  const um2 = nuovo ? (nuovo.um ? ` ${nuovo.um}` : '') : um
   const mm = righe(m, l)
   const q = mm.length ? sommaMisurazioni(mm) : m.quantita
-  const dopo = [q != null ? `${n3(q)}${um}${mm.length ? ` (${mm.length} rig${mm.length === 1 ? 'a' : 'he'} di misura)` : ''}` : '', m.categoria ? `categoria ${m.categoria}` : ''].filter(Boolean).join(' · ')
-  return { voce, ora, dopo }
+  const dopo = [art, q != null ? `${n3(q)}${um2}${mm.length ? ` (${mm.length} rig${mm.length === 1 ? 'a' : 'he'} di misura)` : ''}` : '', m.categoria ? `categoria ${m.categoria}` : ''].filter(Boolean).join(' · ')
+  if (!mm.length && m.quantita == null) return { voce, ora, dopo }
+  const testi = (rr: MisurazioneRiga[]): string[] => righeLette(l, rr).map(testoRiga)
+  return { voce, ora, dopo, righeOra: v?.misure?.length ? testi(v.misure) : ['nessuna riga: quantità scritta'], righeDopo: mm.length ? testi(mm) : ['nessuna riga: quantità scritta'] }
 }
 
 export function descriviMisuraSal(l: Lavoro, s: PropostaMisuraSal): { voce: string; dopo: string } {

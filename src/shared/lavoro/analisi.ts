@@ -9,19 +9,25 @@
  * Le analisi sono del LAVORO, non di una revisione: si applicano alla
  * revisione aperta («→ Nell'elenco prezzi»), dove diventano un articolo con
  * origine «analisi», collegato. Se l'analisi cambia dopo, l'articolo tiene il
- * prezzo che aveva (una revisione consegnata non si tocca): la pagina dice
- * dove il prezzo applicato è diverso, e si riapplica dove si può scrivere.
+ * prezzo che aveva, e la pagina dice dove è diverso. Una revisione chiusa tiene
+ * anche la COPIA delle analisi com'erano (analisi-congelate.ts): qui si cambia
+ * solo quella del lavoro, che vale per le revisioni aperte.
  */
 import {
   calcolaAnalisi, incidenzaManodopera, DEFAULT_SPESE_GENERALI_PCT, DEFAULT_UTILE_IMPRESA_PCT,
   type AnalisiPrezzi, type AnalisiRiga,
 } from '../compositore/analisi-prezzi'
+import { composizioniPerse, congelaAnalisi } from './analisi-congelate'
 import { aggiungiArticolo, modificaArticolo, nuovoId, revisione, type Lavoro } from './modello'
 
 export type { AnalisiPrezzi, AnalisiRiga }
 
 export const analisiDi = (l: Lavoro): AnalisiPrezzi[] => (Array.isArray(l.analisi) ? (l.analisi as AnalisiPrezzi[]) : [])
-const conAnalisi = (l: Lavoro, f: (a: AnalisiPrezzi[]) => AnalisiPrezzi[]): Lavoro => ({ ...l, analisi: f(analisiDi(l)) })
+const conAnalisi = (l: Lavoro, f: (a: AnalisiPrezzi[]) => AnalisiPrezzi[]): Lavoro => {
+  // prima di cambiarle, le revisioni chiuse che non hanno ancora la loro copia la prendono
+  const x = congelaAnalisi(l)
+  return { ...x, analisi: f(analisiDi(x)) }
+}
 
 export function analisi(l: Lavoro, id: string): AnalisiPrezzi {
   const a = analisiDi(l).find((x) => x.id === id)
@@ -44,7 +50,7 @@ export function nuovaAnalisi(l: Lavoro, o: Partial<Pick<AnalisiPrezzi, 'codice' 
   return { lavoro: conAnalisi(l, (x) => [...x, a]), id }
 }
 
-export function modificaAnalisi(l: Lavoro, id: string, patch: Partial<Omit<AnalisiPrezzi, 'id' | 'righe'>>): Lavoro {
+export function modificaAnalisi(l: Lavoro, id: string, patch: Partial<Omit<AnalisiPrezzi, 'id'>>): Lavoro {
   analisi(l, id)
   for (const k of ['oneriAccessoriPct', 'speseGeneraliPct', 'utileImpresaPct'] as const) {
     const v = patch[k]; if (v != null && !(v >= 0 && v < 100)) throw new Error('Le percentuali vanno da 0 a meno di 100')
@@ -63,7 +69,7 @@ export function duplicaAnalisi(l: Lavoro, id: string): { lavoro: Lavoro; id: str
 export const togliAnalisi = (l: Lavoro, id: string): Lavoro => conAnalisi(l, (x) => x.filter((a) => a.id !== id))
 
 export function aggiungiRigaAnalisi(l: Lavoro, id: string, r: Partial<AnalisiRiga> = {}): Lavoro {
-  const riga: AnalisiRiga = { tipo: r.tipo || 'materiale', descrizione: r.descrizione || '', um: r.um || '', quantita: r.quantita ?? 1, prezzoUnitario: r.prezzoUnitario ?? 0, ...(r.fonte ? { fonte: r.fonte } : {}),
+  const riga: AnalisiRiga = { tipo: r.tipo || 'materiale', descrizione: r.descrizione || '', um: r.um || '', quantita: r.quantita ?? 1, prezzoUnitario: r.prezzoUnitario ?? 0, ...(r.incMdo ? { incMdo: r.incMdo } : {}), ...(r.fonte ? { fonte: r.fonte } : {}),
     ...(r.preventivi?.length ? { preventivi: r.preventivi } : {}), ...(r.daVerificare ? { daVerificare: r.daVerificare } : {}) }
   return conAnalisi(l, (x) => x.map((a) => (a.id === id ? { ...a, righe: [...a.righe, riga] } : a)))
 }
@@ -100,7 +106,7 @@ export function importaAnalisi(l: Lavoro, revId: string, dati: AnalisiImportata[
         id, codice: d.codice.trim(), descrizioneBreve: d.descrizione.trim() || d.codice, ...(d.estesa ? { descrizioneEstesa: d.estesa } : {}), um: d.um,
         righe: d.righe.map((rg) => ({
           tipo: rg.tipo ?? ((rg.incMdo ?? 0) >= 99 ? 'manodopera' as const : tipoDaVoce(rg)), descrizione: rg.descrizione || rg.codice || '', um: rg.um,
-          quantita: rg.quantita, prezzoUnitario: rg.prezzo,
+          quantita: rg.quantita, prezzoUnitario: rg.prezzo, ...(rg.incMdo ? { incMdo: rg.incMdo } : {}),
         })),
         ...(d.oneriAccessoriPct ? { oneriAccessoriPct: d.oneriAccessoriPct } : {}),
         speseGeneraliPct: d.speseGeneraliPct, utileImpresaPct: d.utileImpresaPct, quantitaRiferimento: d.quantitaRiferimento && d.quantitaRiferimento > 0 ? d.quantitaRiferimento : 1,
@@ -164,13 +170,21 @@ export function applicaAnalisi(l: Lavoro, id: string, revId: string): { lavoro: 
   return { lavoro: n.lavoro, articolo: n.id, nuovo: true }
 }
 
+export interface UsoAnalisi {
+  rev: string; numero: number; aperta: boolean; prezzo: number | null; aggiornato: boolean
+  /** Revisione chiusa: la sua copia dell'analisi compone il prezzo consegnato. */
+  congelata: boolean
+}
+
 /** Dove l'analisi è applicata, e a che prezzo: per dire se il prezzo in elenco è rimasto indietro. */
-export function usiAnalisi(l: Lavoro, id: string): { rev: string; numero: number; aperta: boolean; prezzo: number | null; aggiornato: boolean }[] {
+export function usiAnalisi(l: Lavoro, id: string): UsoAnalisi[] {
   const prezzo = calcolaAnalisi(analisi(l, id)).prezzoUnitario
-  const out: { rev: string; numero: number; aperta: boolean; prezzo: number | null; aggiornato: boolean }[] = []
+  const out: UsoAnalisi[] = []
   for (const r of [...l.revisioni].sort((x, y) => x.ordine - y.ordine)) {
     const a = r.articoli.find((x) => x.analisi === id)
-    if (a) out.push({ rev: r.id, numero: r.numero, aperta: r.stato === 'aperta', prezzo: a.prezzo, aggiornato: a.prezzo != null && Math.abs(a.prezzo - prezzo) < 0.005 })
+    if (!a) continue
+    const congelata = r.stato === 'chiusa' && !composizioniPerse(l, r).some((x) => x.id === a.id)
+    out.push({ rev: r.id, numero: r.numero, aperta: r.stato === 'aperta', prezzo: a.prezzo, aggiornato: a.prezzo != null && Math.abs(a.prezzo - prezzo) < 0.005, congelata })
   }
   return out
 }

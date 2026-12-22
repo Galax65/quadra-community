@@ -356,8 +356,9 @@ async function esegui(win) {
     const sicOk=/sopralluogo/i.test(sic) && /POS/.test(sic) && /sopralluogo/i.test(await testoW(so));
     const bT=await testoW(b), scT=await testoW(sc), carta=await suCarta(sc);
     DW.dcVaiALavoro(); await w(600);
-    const ok=!!voce && schede===3 && !!oggetto && rapp==='Anna Prova' && /verbal/i.test(elenco) && /consegna/i.test(bT) && /contratto/i.test(scT) && scT.length>3000 && capOk && sicOk && carta;
-    return { ok, dettaglio: 'oggetto «'+oggetto.slice(0,30)+'» · rappresentante «'+rapp+'» · consegna '+(b ? Math.round(b.size/1024)+' kB' : 'mancante')+' · schema di contratto '+(sc ? Math.round(sc.size/1024)+' kB' : 'mancante')+' · capitolato '+(ca ? Math.round(ca.size/1024)+' kB' : 'mancante')+' in Word · sopralluogo CSE '+(so ? Math.round(so.size/1024)+' kB' : 'mancante')+(carta?' · su carta intestata':' · NON su carta intestata')+(capOk?'':' · capitolato incompleto ('+caT.length+' caratteri; guidato '+/scelta multipla/i.test(comp)+', stradali nella pagina '+/opere stradali/i.test(comp)+', opere nella pagina '+/Le opere del capitolato/i.test(comp)+', stradali nel Word '+/conglomerati bituminosi|classificazione della strada/i.test(caT)+')') }`)
+    const ok=!!voce && schede===4 && !!oggetto && rapp==='Anna Prova' && /verbal/i.test(elenco) && /consegna/i.test(bT) && /contratto/i.test(scT) && scT.length>3000 && capOk && sicOk && carta;
+    const ko=Object.entries({ voce:!!voce, schede:schede===4, oggetto:!!oggetto, rappresentante:rapp==='Anna Prova', elenco:/verbal/i.test(elenco), consegna:/consegna/i.test(bT), contratto:/contratto/i.test(scT) && scT.length>3000, 'capitolato, pagina':/scelta multipla/i.test(comp) && /Le opere del capitolato/i.test(comp), 'capitolato, strade':/conglomerati bituminosi|classificazione della strada/i.test(caT), 'capitolato, lunghezza':caT.length>15000, sicurezza:sicOk, carta }).filter(x=>!x[1]).map(x=>x[0]);
+    return { ok, dettaglio: (ko.length?'NON torna: '+ko.join(', ')+' · ':'')+'oggetto «'+oggetto.slice(0,30)+'» · rappresentante «'+rapp+'» · consegna '+(b ? Math.round(b.size/1024)+' kB' : 'mancante')+' · schema di contratto '+(sc ? Math.round(sc.size/1024)+' kB' : 'mancante')+' · capitolato '+(ca ? Math.round(ca.size/1024)+' kB' : 'mancante')+' in Word · sopralluogo CSE '+(so ? Math.round(so.size/1024)+' kB' : 'mancante')+(carta?' · su carta intestata':' · NON su carta intestata')+(capOk?'':' · capitolato incompleto ('+caT.length+' caratteri; guidato '+/scelta multipla/i.test(comp)+', stradali nella pagina '+/opere stradali/i.test(comp)+', opere nella pagina '+/Le opere del capitolato/i.test(comp)+', stradali nel Word '+/conglomerati bituminosi|classificazione della strada/i.test(caT)+')') }`)
 
   // NESSUNA CASELLA FUORI POSTO: tutte le pagine di Lavoro e di Documenti, dalla sidebar,
   // alla larghezza normale e a quella minima della finestra. Una casella (input, select,
@@ -671,6 +672,98 @@ async function esegui(win) {
     }
     riporta({ passo: 'emissione: i file sul disco, coi nomi giusti, su carta intestata', ok: !!em && nomiOk && !mancano.length && pdf.length > 0 && docx.length > 0 && pieni && carta === 'su carta intestata',
       dettaglio: `${pdf.length} PDF, ${docx.length} Word ${carta}, in ${dir ? path.relative(cartella, dir) : 'nessuna cartella'}${mancano.length ? `, mancano ${mancano.join(', ')}` : ''}${nomiOk ? '' : `, nomi: ${su.slice(0, 3).join(' | ')}`}${pieni ? '' : ', file vuoti'}` })
+  }
+
+  // LA DOCUMENTAZIONE FOTOGRAFICA: sei foto trascinate nella pagina (una coricata con l'EXIF che la
+  // raddrizza e la posizione GPS, sul Mac anche un HEIC), ordinate, salvate, riaperte, emesse
+  if (CON_DOCUMENTI) {
+    let heic = ''
+    if (process.platform === 'darwin') {
+      const { execFileSync } = require('node:child_process')
+      const da = path.join(DATI, 'prova-heic.png'), a = path.join(DATI, 'prova-heic.heic')
+      try { fs.writeFileSync(da, (await win.capturePage()).toPNG()); execFileSync('/usr/bin/sips', ['-s', 'format', 'heic', da, '--out', a], { stdio: 'ignore' }); heic = fs.readFileSync(a).toString('base64') } catch { /* senza: la prova usa solo i JPEG */ }
+    }
+    const lavoro = path.join(cartella, fs.readdirSync(cartella).find((n) => /\.quadra$/.test(n)) || '?')
+    const base = lavoro.replace(/\.quadra$/, '') + ' - Documenti', dirFoto = path.join(base, 'Allegati/Foto')
+    await passo('Documenti: sei foto trascinate, ordinate, ruotate, con la didascalia', `
+      W.lvDocumenti('doc:esecutivo.foto'); let fd=null;
+      for(let i=0;i<40&&!fd;i++){ await w(250); fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcFotoAggiungi) }
+      if(!fd) return { ok:false, dettaglio:'Documenti non si apre' };
+      const DW=fd.contentWindow, DD=fd.contentDocument; await w(800);
+      const jpeg=async(l,a,t)=>{ const c=DD.createElement('canvas'); c.width=l; c.height=a; const g=c.getContext('2d'); g.fillStyle=t%2?'#7a94a8':'#a89a7a'; g.fillRect(0,0,l,a); g.fillStyle='#fff'; g.font='bold '+Math.round(a/4)+'px sans-serif'; g.fillText('↑ '+t,l/8,a/2); return new Uint8Array(await (await new Promise(ok=>c.toBlob(ok,'image/jpeg',.8))).arrayBuffer()) };
+      // EXIF: orientazione 6 (da girare di 90°), data dello scatto, un campo GPS
+      const exif=()=>{ const t=new Uint8Array(140), v=new DataView(t.buffer); v.setUint16(0,0x4d4d); v.setUint16(2,42); v.setUint32(4,8); const c=(p,g,k,n,x,corto)=>{ v.setUint16(p,g); v.setUint16(p+2,k); v.setUint32(p+4,n); corto?v.setUint16(p+8,x):v.setUint32(p+8,x) };
+        v.setUint16(8,3); c(10,0x0112,3,1,6,true); c(22,0x8769,4,1,60); c(34,0x8825,4,1,100); v.setUint16(60,1); c(62,0x9003,2,20,78); t.set(new TextEncoder().encode('2026:02:03 09:00:00'),78); v.setUint16(100,1); c(102,0x001d,2,11,120); t.set(new TextEncoder().encode('GPSSEGRETO'),120);
+        const b=new Uint8Array(10+t.length); b.set([0xff,0xe1,0,8+t.length,0x45,0x78,0x69,0x66,0,0]); b.set(t,10); return b };
+      const file=[]; const mis=[[3000,2000],[1500,2400],[2400,1500],[1200,1600],[1600,1200]];
+      for(const [i,[l,a]] of mis.entries()){ let j=await jpeg(l,a,i+1); if(!i){ const e=exif(), x=new Uint8Array(j.length+e.length); x.set(j.subarray(0,2)); x.set(e,2); x.set(j.subarray(2),2+e.length); j=x } file.push(new DW.File([j],'Prova '+(i+1)+'.jpg',{type:'image/jpeg'})) }
+      const h=${JSON.stringify(heic)}; file.push(h ? new DW.File([Uint8Array.from(atob(h),c=>c.charCodeAt(0))],'Prova 6.HEIC') : new DW.File([await jpeg(900,1200,6)],'Prova 6.jpg',{type:'image/jpeg'}));
+      const d=new DW.DataTransfer(); file.forEach(x=>d.items.add(x));
+      DD.querySelector('.dc-foto-zona').dispatchEvent(new DW.DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:d}));
+      const foto=()=>((DW.dcStato().stato.schede['esecutivo.foto']||{}).foto||{elenco:[]}).elenco;
+      for(let i=0;i<120&&foto().length<6;i++) await w(250);
+      const avviso=(DD.getElementById('dc-toast')||{}).textContent||'';
+      DW.dcFotoSposta('esecutivo.foto','Prova 2.jpg',-1); DW.dcFotoRuota('esecutivo.foto','Prova 5.jpg'); DW.dcFotoCampo('esecutivo.foto','Prova 2.jpg','didascalia','Prospetto di prova e2e');
+      for(let i=0;i<40&&DD.querySelectorAll('.dc-foto__mini img').length<6;i++) await w(250);
+      const mini=DD.querySelectorAll('.dc-foto__mini img').length, uno=foto().find(x=>x.nome==='Prova 1.jpg')||{};
+      const ordine=foto().map(x=>x.nome.replace(/\\D/g,'')).join('');
+      return { ok: foto().length===6 && mini===6 && ordine==='213456' && uno.data==='03/02/2026', dettaglio: foto().length+' foto, '+mini+' miniature, ordine '+ordine+', data dallo scatto '+(uno.data||'assente')+(h?', con un HEIC':'')+(foto().length===6?'':' — '+avviso) }`)
+    if (process.env.E2E_FOTO) { fs.mkdirSync(process.env.E2E_FOTO, { recursive: true }); fs.writeFileSync(path.join(process.env.E2E_FOTO, 'documentazione-fotografica.png'), (await win.capturePage()).toPNG()) }
+    {
+      const { nativeImage } = require('electron')
+      const su = fs.existsSync(dirFoto) ? fs.readdirSync(dirFoto) : []
+      const primo = su.includes('Prova 1.jpg') ? fs.readFileSync(path.join(dirFoto, 'Prova 1.jpg')) : Buffer.alloc(0)
+      const mis = nativeImage.createFromBuffer(primo).getSize(), senza = !primo.includes('GPSSEGRETO') && !primo.includes('Exif')
+      riporta({ passo: 'Documenti: le copie delle foto in «Allegati/Foto», ridotte, dritte, senza GPS', ok: su.length === 6 && senza && mis.height === 2000 && mis.width < 2000,
+        dettaglio: `${su.length} file, la prima ${mis.width}×${mis.height}${senza ? ', senza metadati' : ', COI METADATI'}` })
+    }
+    await passo('Documenti: salva e riapri, le foto tornano; quella tolta dalla cartella si segnala', `
+      await window.__quadraSalva(); await w(500);
+      const r=await window.ehubNative.recenti(); const p=r[0].percorso;
+      W.lvApriLavoro(p); await w(4000);
+      await window.ehubNative.documenti('elenca-foto',{progetto:p});
+      W.lvDocumenti('doc:esecutivo.foto'); await w(1500);
+      const DW=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcFotoAggiungi).contentWindow;
+      const e=((DW.dcStato().stato.schede['esecutivo.foto']||{}).foto||{elenco:[]}).elenco;
+      const ordine=e.map(x=>x.nome.replace(/\\D/g,'')).join('');
+      return { ok: ordine==='213456' && e[0].didascalia==='Prospetto di prova e2e' && e[4].rotazione===90, dettaglio: 'ordine '+ordine+', didascalia '+(e[0]||{}).didascalia+', rotazione '+(e[4]||{}).rotazione }`)
+    const testo = fs.existsSync(lavoro) ? fs.readFileSync(lavoro, 'utf8') : ''
+    riporta({ passo: 'Documenti: nel .quadra ci sono i nomi delle foto, non le foto', ok: testo.includes('Prova 1.jpg') && !/data:image\/jpeg/.test(testo), dettaglio: `${Math.round(testo.length / 1024)} kB` })
+    if (fs.existsSync(path.join(dirFoto, 'Prova 3.jpg'))) fs.renameSync(path.join(dirFoto, 'Prova 3.jpg'), path.join(DATI, 'Prova 3.jpg'))
+    await passo('Documenti: la foto che manca è nei controlli e nella pagina; rimessa, non più', `
+      const fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcFotoAggiungi); const DW=fd.contentWindow, DD=fd.contentDocument;
+      DW.dcApri('doc:esecutivo.foto'); let manca=false; for(let i=0;i<20&&!manca;i++){ await w(250); manca=!!DD.querySelector('.dc-foto.is-manca') }
+      DW.dcApri('fase:esecutivo'); await w(700);
+      const detto=/non c'è più in «Allegati\\/Foto» \\(Prova 3\\.jpg\\)/.test(DD.body.textContent);
+      return { ok: manca && detto, dettaglio: (manca?'segnata nella pagina':'NON segnata nella pagina')+(detto?', nei controlli':', NON nei controlli') }`)
+    if (fs.existsSync(path.join(DATI, 'Prova 3.jpg'))) fs.renameSync(path.join(DATI, 'Prova 3.jpg'), path.join(dirFoto, 'Prova 3.jpg'))
+    await passo('Documenti: la documentazione fotografica esce nella copia di lavoro dell\'esecutivo', `
+      const fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcFotoAggiungi); const DW=fd.contentWindow, DD=fd.contentDocument;
+      const p=DW.dcEmetti('esecutivo',true);
+      let m=null; for(let i=0;i<20&&!m;i++){ await w(200); m=DD.querySelector('.ehb-modal, [role=dialog]') }
+      if(!m) return { ok:false, dettaglio:'nessuna conferma' };
+      [...m.querySelectorAll('button')].find(b=>/copia di lavoro/i.test(b.textContent)).click();
+      await p; await w(500);
+      const e=(DW.dcStato().stato.emissioni||[]).find(x=>x.bozza&&x.fase==='esecutivo');
+      const avviso=(DD.getElementById('dc-toast')||{}).textContent||'';
+      window.__e2eFoto=e?{ cartella:e.cartella, file:e.elaborati.flatMap(x=>x.file).filter(n=>/fotografica/i.test(n)) }:null;
+      DW.dcVaiALavoro(); await w(400);
+      return { ok: !!e && window.__e2eFoto.file.length===2, dettaglio: e ? window.__e2eFoto.file.join(' + ') : avviso }`)
+    {
+      const x = await win.webContents.executeJavaScript('window.__e2eFoto || null')
+      let pagine = 0, foto = 0, rimandi = 0, immagini = 0
+      if (x) {
+        const { PDFDocument, PDFName, PDFRawStream } = require(path.join(ROOT, 'node_modules/pdf-lib'))
+        const di = (e) => fs.readFileSync(path.join(base, x.cartella, x.file.find((n) => n.endsWith(e))))
+        const pdf = await PDFDocument.load(di('.pdf'))
+        pagine = pdf.getPageCount()
+        immagini = pdf.context.enumerateIndirectObjects().filter(([, o]) => o instanceof PDFRawStream && String(o.dict.get(PDFName.of('Subtype'))) === '/Image' && Number(String(o.dict.get(PDFName.of('Height')))) >= 900).length
+        const z = await require(path.join(ROOT, 'node_modules/jszip')).loadAsync(di('.docx'))
+        foto = Object.keys(z.files).filter((n) => /media\/quadra-foto-/.test(n)).length
+        rimandi = ((await z.file('word/document.xml').async('string')).match(/r:embed="rIdQuadraFoto/g) || []).length
+      }
+      riporta({ passo: 'Documenti: PDF di quattro pagine con le sei foto, e le stesse nel Word', ok: pagine === 4 && immagini >= 5 && foto === 6 && rimandi === 6, dettaglio: `${pagine} pagine con ${immagini} immagini grandi, ${foto} foto nel Word` })
+    }
   }
 
   // IL LAVORO IN PIÙ PERSONE: il lavoro aperto è nostro (blocco accanto al file); un collega lo

@@ -9,11 +9,17 @@
       cartella dati: l'assistente legge quello che si vede, anche non salvato.
    3. le PROPOSTE: quando il server ne lascia un pacchetto per questa finestra, lo si
       consegna a Lavoro (hub:richiesta «proposte»), che lo mostra da rivedere.
+   4. i PREZZARI IMPORTATI: l'assistente non può leggerli dal browser, e finché è collegato
+      se ne tiene una copia nella cartella dati (shared/prezzari/per-assistente.ts).
    Senza assistente collegato non si scrive niente e Quadra resta com'è. */
+import { elencoPrezzariSalvati, righePrezzarioSalvato } from '../../shared/prezzari/archivio'
+import { impacchettaImportato, pianoCopia } from '../../shared/prezzari/per-assistente'
+import { CHIAVE_PROFILO, leggiProfilo, statoProfilo } from '../../shared/studio/profilo'
+import { NON_LEGGIBILE_DA_QUI, avvisoVersioni, proposteInAttesa, salvataggio } from '../../shared/lavoro/stato-assistente'
 import { hubState } from './bus.js'
 import { APP_REGISTRY } from '../data/registry'
 import { launchApp, loadedFrames } from './frames.js'
-import { pendingRestore, percorsoCorrente } from './progetto.js'
+import { pendingRestore, percorsoCorrente, projectDirty } from './progetto.js'
 import { escHtml, hubToast } from './shell.js'
 import { closeSettings } from './tema.js'
 
@@ -28,7 +34,9 @@ export async function initIa() {
   if (voce) voce.hidden = false;
   try { stato = await n.ia('stato'); attivo = !!stato.attivo; } catch { attivo = false; }
   if (typeof n.onIaProposte === 'function') n.onIaProposte(() => { consegnaProposte(); });
-  if (attivo) consegnaProposte();
+  // il profilo del tecnico si scrive in Lavoro: cambiato, l'assistente deve sapere quali campi ci sono
+  window.addEventListener('storage', (e) => { if (e.key === CHIAVE_PROFILO) scriviFoto(); });
+  if (attivo) { consegnaProposte(); copiaPrezzari(); }
 }
 
 /* ── 2. la fotografia del lavoro aperto ─────────────────────────────────── */
@@ -39,9 +47,11 @@ function scriviFoto() {
   if (!attivo || !nativo() || !ultimaFoto) return;
   clearTimeout(attesaFoto);
   attesaFoto = setTimeout(() => {
-    nativo().ia('aperto', { percorso: percorsoCorrente() || null, nome: hubState.name || '', lavoro: ultimaFoto, documenti: documentiDelProgetto(), guidati: ultimiGuidati }).catch(() => {});
+    nativo().ia('aperto', { percorso: percorsoCorrente() || null, nome: hubState.name || '', lavoro: ultimaFoto, documenti: documentiDelProgetto(), guidati: ultimiGuidati, profilo: statoProfilo(leggiProfilo(), ultimaFoto?.dati?.progettista), daSalvare: projectDirty }).catch(() => {});
   }, 1000);
 }
+/* Salvato, o con modifiche in sospeso: anche questo l'assistente lo sa. */
+export const fotografiaSalvataggio = () => scriviFoto();
 export function fotografiaLavoro(dati) { ultimaFoto = dati; scriviFoto(); }
 /* Lo stato di Documenti (elenchi, schede, PSC, fascicolo, manutenzione, CAM…) e i modelli Word
    dello studio in uso, perché l'assistente veda le stesse domande e sezioni: vanno con il lavoro. */
@@ -49,6 +59,29 @@ export function fotografiaDocumenti(dati) {
   ultimiDocumenti = (dati && dati.stato) || null;
   ultimiGuidati = (dati && dati.guidati) || null;
   scriviFoto();
+}
+
+/* ── 4. i prezzari importati ────────────────────────────────────────────── */
+let copiaInCorso = false, daRicopiare = false;
+/* Uno alla volta: un prezzario regionale pesa diversi MB. Chi cambia l'archivio durante la copia la fa rifare. */
+export async function copiaPrezzari() {
+  const n = nativo();
+  if (!n || !attivo) return;
+  if (copiaInCorso) { daRicopiare = true; return; }
+  copiaInCorso = true;
+  try {
+    const { copiati } = await n.ia('prezzari');
+    if (!Array.isArray(copiati)) return;
+    const archivio = await elencoPrezzariSalvati();
+    const piano = pianoCopia(archivio, copiati);
+    for (const id of piano.togli) await n.ia('togli-prezzario', { id });
+    for (const { id, filename, firma } of piano.scrivi) {
+      const rows = await righePrezzarioSalvato(filename);
+      const r = await n.ia('prezzario', { id, firma, pacchetto: JSON.stringify(impacchettaImportato(archivio.find((x) => x.filename === filename), rows)) });
+      if (r && r.error) throw new Error(r.error);
+    }
+  } catch (e) { console.warn('Prezzari per l\'assistente non aggiornati:', e); }
+  finally { copiaInCorso = false; if (daRicopiare) { daRicopiare = false; copiaPrezzari(); } }
 }
 
 /* ── 3. le proposte arrivate ────────────────────────────────────────────── */
@@ -64,16 +97,25 @@ export async function consegnaProposte() {
       // per questa finestra: lo stesso file, o (lavoro non salvato) lo stesso posto
       const perMe = destinazione.percorso ? destinazione.percorso === mio : destinazione.posto === r.posto;
       if (!perMe) continue;
+      // un ritiro: chi l'aveva mandato toglie un suo pacchetto ancora da rivedere
+      if (pacchetto.ritira) {
+        const dove = ['lavoro', ...(APP_REGISTRY.some(a => a.id === 'documenti') && pacchetto.documenti ? ['documenti'] : [])];
+        const manca = dove.find(id => !loadedFrames[id]);
+        if (manca) { launchApp(manca); return; }
+        for (const id of dove) loadedFrames[id].contentWindow.postMessage({ type: 'hub:richiesta', da: 'ia', richiesta: { cosa: 'ritira-proposte', id: pacchetto.ritira, da: pacchetto.da } }, '*');
+        await n.ia('prese', { id: pacchetto.id });
+        continue;
+      }
       // la parte per Documenti va a Documenti (solo nella completa); il resto a Lavoro
       const { documenti, ...resto } = pacchetto;
       const perDocumenti = Array.isArray(documenti) && documenti.length && APP_REGISTRY.some(a => a.id === 'documenti');
       const quante = (k) => (Array.isArray(resto[k]) ? resto[k].length : 0);
-      const nv = quante('voci'), perLavoro = nv + quante('analisi') + quante('testi') + quante('campi') + quante('qe') + quante('modifiche') + quante('misureSal') + quante('atti') + quante('giornale') + quante('economie') + quante('riserve') + quante('articoli') + quante('crono') + quante('completa') + quante('pratiche');
+      const nv = quante('voci'), perLavoro = nv + quante('analisi') + quante('testi') + quante('campi') + quante('qe') + quante('modifiche') + quante('misureSal') + quante('atti') + quante('giornale') + quante('economie') + quante('riserve') + quante('articoli') + quante('analisiModifiche') + quante('crono') + quante('completa') + quante('pratiche');
       const servono = [...(perLavoro || !perDocumenti ? ['lavoro'] : []), ...(perDocumenti ? ['documenti'] : [])];
       const manca = servono.find(id => !loadedFrames[id]);
       if (manca) { launchApp(manca); return; } // si riprende quando è pronto (app:ready)
       if (perLavoro || !perDocumenti) loadedFrames['lavoro'].contentWindow.postMessage({ type: 'hub:richiesta', da: 'ia', richiesta: { cosa: 'proposte', pacchetto: resto } }, '*');
-      if (perDocumenti) loadedFrames['documenti'].contentWindow.postMessage({ type: 'hub:richiesta', da: 'ia', richiesta: { cosa: 'proposte', pacchetto: { id: pacchetto.id, ts: pacchetto.ts, da: pacchetto.da, titolo: pacchetto.titolo, fonti: pacchetto.fonti, documenti } } }, '*');
+      if (perDocumenti) loadedFrames['documenti'].contentWindow.postMessage({ type: 'hub:richiesta', da: 'ia', richiesta: { cosa: 'proposte', pacchetto: { id: pacchetto.id, ts: pacchetto.ts, da: pacchetto.da, titolo: pacchetto.titolo, fonti: pacchetto.fonti, sostituisce: pacchetto.sostituisce, quante: pacchetto.quante, documenti } } }, '*');
       await n.ia('prese', { id: pacchetto.id });
       // voci, analisi, testi, dati del lavoro, righe del quadro economico, documenti: tutto conta
       const tutte = perLavoro + (perDocumenti ? documenti.length : 0);
@@ -103,6 +145,31 @@ function rigaCliente(c) {
     </div>`;
 }
 
+/* Le stesse righe che l'assistente legge con «stato_quadra». */
+function statoCollegamento() {
+  if (!attivo) return '';
+  const server = stato.server || [], p = stato.prezzari || {};
+  const attesa = proposteInAttesa([...((ultimaFoto && ultimaFoto.proposte) || []), ...((documentiDelProgetto() || {}).proposte || [])]);
+  const riga = (k, v) => `<li><b>${escHtml(k)}</b> ${v}</li>`;
+  const chi = server.map((s) => {
+    const a = avvisoVersioni(stato.versione, s.versione, s.cliente);
+    return a ? `<p class="bk-warn">${escHtml(a)}.</p>` : '';
+  }).join('');
+  return `
+    <details class="ia-altri" open>
+      <summary>Stato del collegamento</summary>
+      ${chi}
+      <ul>
+        ${riga('Quadra', escHtml(stato.versione || ''))}
+        ${riga('Assistenti aperti', server.length ? server.map((s) => `${escHtml(s.cliente)} (server ${escHtml(s.versione)})`).join(', ') : 'nessuno in questo momento')}
+        ${riga('Lavoro aperto', ultimaFoto ? `${escHtml(hubState.name || 'senza nome')} — ${escHtml(salvataggio(percorsoCorrente() || null, projectDirty))}` : 'nessuno')}
+        ${riga('Prezzari che vede', `${Number(p.programma) || 0} del programma, ${Number(p.importati) || 0} importati da te`)}
+        ${riga('Proposte da rivedere', attesa.length ? escHtml(attesa.join(', ')) : 'nessuna')}
+        ${riga('Non può leggere', escHtml(NON_LEGGIBILE_DA_QUI.join('; ')))}
+      </ul>
+    </details>`;
+}
+
 export function renderIa() {
   const box = document.getElementById('ia-body');
   if (!box || !stato) return;
@@ -113,6 +180,7 @@ export function renderIa() {
   box.innerHTML = `
     <p>Collega l'assistente IA che usi già: potrà leggere il <b>lavoro aperto</b>, cercare nei <b>prezzari</b> e <b>proporre voci</b> per il computo. Non modifica niente da sé: le proposte arrivano in Lavoro e sei tu ad accettarle, correggerle o scartarle, con descrizione e prezzo presi dal prezzario.</p>
     <div class="ia-list">${stato.clienti.map(rigaCliente).join('')}</div>
+    ${statoCollegamento()}
     <details class="ia-altri">
       <summary>Un altro assistente</summary>
       <p>Per un assistente che non è nell'elenco (Claude Code, Gemini, un altro programma compatibile MCP) copia questa configurazione nelle sue impostazioni MCP, poi spunta la casella.</p>
@@ -131,6 +199,7 @@ async function aggiornaStato(promessa) {
     stato = r; attivo = !!r.attivo;
     renderIa();
     if (attivo && ultimaFoto) fotografiaLavoro(ultimaFoto);
+    if (attivo) copiaPrezzari();
     return r;
   } catch (e) { hubToast(String(e && e.message || e), { variant: 'bad' }); return null; }
 }

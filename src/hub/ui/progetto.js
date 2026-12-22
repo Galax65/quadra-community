@@ -5,6 +5,7 @@ import { openModal } from '../../shared/ui/components/modal'
 import { APP_REGISTRY } from '../data/registry'
 import { ensureProjectId, setProjectIdentity } from '../engine/index'
 import { azzeraCondivisi, hubState, persistHubState, relayToFrames, setHubState } from './bus.js'
+import { fotografiaSalvataggio } from './ia.js'
 import { goHome, launchApp, loadedFrames } from './frames.js'
 import { hubToast } from './shell.js'
 import { azzeraAlbero } from './revisioni-nav.js'
@@ -31,7 +32,7 @@ export function updateSaveButtons() {
 }
 export function markProjectDirty() {
   if (Date.now() < _suppressDirtyUntil) return;
-  if (!projectDirty) { projectDirty = true; updateSaveButtons(); }
+  if (!projectDirty) { projectDirty = true; updateSaveButtons(); fotografiaSalvataggio(); }
 }
 /* ESCI SENZA SALVARE? Il lavoro vive in memoria finché non si salva il file
    del progetto: chiudere la finestra con modifiche in sospeso significa
@@ -55,7 +56,7 @@ if (!window.ehubNative) {
 }
 
 export function markProjectSaved() {
-  if (projectDirty) { projectDirty = false; updateSaveButtons(); }
+  if (projectDirty) { projectDirty = false; updateSaveButtons(); fotografiaSalvataggio(); }
   else updateSaveButtons();
   cancellaRecupero();
 }

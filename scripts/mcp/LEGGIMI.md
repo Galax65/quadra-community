@@ -61,14 +61,15 @@ non si collega.
 
 | Strumento | Che cosa fa |
 |---|---|
-| `leggi_lavoro` | il lavoro aperto in Quadra (o un `.quadra`): dati, prezzari, revisioni con importi e stato, SAL |
+| `stato_quadra` | lo stato del collegamento: versioni di Quadra e del server (se non coincidono: riaprire l'assistente), lavoro aperto e se è salvato, prezzari visibili e da dove, proposte in attesa per tipo, che cosa non si legge da qui |
+| `leggi_lavoro` | il lavoro aperto in Quadra (o un `.quadra`): dati, prezzari, revisioni con importi e stato, SAL; del lavoro aperto `haUnFile`, `modificheNonSalvate`, `ultimoSalvataggio` (quello che non si sa è detto, non `false`) |
 | `riepilogo_computo` | lavori e sicurezza, totali per categoria, nuovi prezzi, articoli senza prezzo |
-| `voci_computo` | le voci di una revisione, a pagine e per categoria |
+| `voci_computo` | le voci di una revisione, a pagine, per categoria o per testo; con «misure» (o una «voce») anche le righe di misura |
 | `cerca_elenco_prezzi` | cerca negli articoli del lavoro, con quante volte sono usati |
 | `elenco_prezzari` | i prezzari installati (slug, regione, anno, voci) |
 | `cerca_prezzario` | cerca come fa Quadra, per somiglianza; un codice intero vince |
 | `voce_prezzario` | una voce dal codice: descrizione estesa, capitolo, prezzo, manodopera |
-| `elenco_lavori` | i `.quadra` nelle cartelle dei lavori permesse (`QUADRA_LAVORI`) |
+| `elenco_lavori` | i lavori recenti di Quadra, o i `.quadra` nelle cartelle permesse (`QUADRA_LAVORI`) |
 | `campi_lavoro` | i campi compilabili del lavoro (dati generali, contratto, tempi, pagamenti) col valore, e quali sono vuoti |
 | `parte_lavoro` | una parte per intero: contabilità, quadro economico, SAL, elenco prezzi, analisi, atti, cronoprogramma, parcelle, specifiche, proposte |
 | `controlla_lavoro` | che cosa manca e che cosa non torna: gli stessi controlli della scheda «Controlli» dei dati del lavoro |
@@ -76,10 +77,25 @@ non si collega.
 | `proponi_voci` | manda a Quadra un pacchetto da rivedere: voci, analisi prezzi, testi per i documenti |
 | `leggi_atti` | gli atti che hanno un documento (sospensioni, proroghe, ordini, accertamenti, relazioni al RUP, perizie), con quel che manca a ognuno |
 | `leggi_crono` | il cronoprogramma calcolato: impostazioni, totali, fasi con durata, squadra, date e precedenze |
-| `proponi_progetto` | manda a Lavoro correzioni ad articoli dell'elenco prezzi (prezzo di un NP o da un'analisi, descrizioni, unità, sicurezza, ribasso) e al cronoprogramma (impostazioni, fasi), da accettare |
+| `proponi_progetto` | manda a Lavoro correzioni ad articoli dell'elenco prezzi (prezzo di un NP o da un'analisi, descrizioni, unità, sicurezza, ribasso; togliere un articolo che nessuna voce usa), alle analisi che ci sono e al cronoprogramma (impostazioni, fasi), da accettare |
+| `esito_proposte` | che fine hanno fatto i pacchetti mandati: in attesa, accettata, accettata in parte (quali righe sì e quali no), scartata, ritirata, con le date e il valore finale di quel che l'utente ha corretto |
+| `ritira_proposta` | toglie un pacchetto mandato dallo stesso assistente e non ancora rivisto: si corregge e si rimanda, senza doppioni |
 | `leggi_sal` | il libretto di un SAL: per ogni voce del contratto la quantità, l'eseguito al SAL precedente e a questo; consegna, sospensioni, proroghe |
 | `leggi_registri` | giornale dei lavori, liste in economia col loro valore, riserve con esplicitazione e controdeduzioni |
-| `proponi_cantiere` | manda a Lavoro modifiche a voci del computo, misure dell'eseguito per il SAL in bozza, atti di cantiere (ordini, accertamenti, relazioni del RUP, sospensioni, riprese, proroghe) e i completamenti di quelli che ci sono, giorni del giornale, liste in economia, riserve e controdeduzioni, da accettare |
+| `proponi_cantiere` | manda a Lavoro modifiche a voci del computo (anche il codice dell'articolo), misure dell'eseguito per il SAL in bozza, atti di cantiere (ordini, accertamenti, relazioni del RUP, sospensioni, riprese, proroghe) e i completamenti di quelli che ci sono, giorni del giornale, liste in economia, riserve e controdeduzioni, da accettare |
+
+**Quello che il server non può leggere si dichiara «non leggibile da qui»**, mai vuoto o mancante: vale per
+ogni strumento (`src/shared/lavoro/stato-assistente.ts`). Le stesse righe di `stato_quadra` sono in Impostazioni ›
+Assistente IA. L'app scrive la sua versione in `ia/app.json`, ogni server avviato si segnala in
+`ia/server-<pid>.json`; la versione del server entra nel bundle quando lo si costruisce.
+
+**Effetto e conflitti.** Ogni `proponi_*` risponde con l'effetto sugli importi, quando c'è, e con gli altri
+pacchetti in attesa che toccano le stesse cose (`src/shared/lavoro/effetto-proposte.ts`). Con «sostituisce» (l'id
+di un pacchetto dello stesso assistente, non ancora rivisto) il nuovo prende il posto del vecchio.
+
+**L'esito.** Chi accetta o scarta lascia scritto l'esito nel lavoro (`esitiProposte`, per le proposte dei documenti
+nello stato di Documenti): resta nel `.quadra`, segue «Annulla», e si tengono gli ultimi 100 pacchetti
+(`src/shared/lavoro/esito-proposte.ts`). Un pacchetto ritirato prima che Quadra lo prenda è in `ia/ritirate.json`.
 
 Gli importi li calcola il modello di Lavoro; prezzi e descrizioni vengono solo dal prezzario o dal
 lavoro, mai dall'assistente.

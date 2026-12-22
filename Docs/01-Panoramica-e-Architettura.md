@@ -205,6 +205,7 @@ qui sotto ne è generata, quindi non può divergere:
 | `hub:go-home` | — | Il tool chiede all'hub di tornare alla schermata iniziale. |
 | `app:apri-progetto` | `percorso?` | Il tool chiede all'hub di aprire un lavoro: quel file recente, o (senza percorso) la finestra «Apri». |
 | `app:condividi` | `appId`, `dati` | Il tool condivide la sua fotografia con gli altri (vedi `hub:condiviso`). |
+| `app:prezzari` | — | Il tool ha importato, corretto o tolto un prezzario dell'archivio: l'hub aggiorna la copia per l'assistente IA. |
 | `app:richiesta` | `a`, `richiesta` | Il tool chiede al tool `a` di cambiare i dati di quello (vedi `hub:richiesta`). |
 | `app:risposta` | `a`, `id`, `dati?`, `errore?` | La risposta a una `hub:richiesta` che aveva un `id`: va al tool `a` (vedi `hub:risposta`). |
 

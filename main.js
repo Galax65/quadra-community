@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, shell, ipcMain, dialog, screen } = require('electron')
+const { app, BrowserWindow, Menu, shell, ipcMain, dialog, screen, nativeImage } = require('electron')
 const path = require('path')
 const fs = require('fs')
 const os = require('os')
@@ -51,10 +51,16 @@ function ricordaRecente(p) {
   const cfg = readConfig()
   const prima = Array.isArray(cfg.recenti) ? cfg.recenti.filter((x) => x && x !== p) : []
   writeConfig({ ...cfg, recenti: [p, ...prima].slice(0, MAX_RECENTI) })
+  recentiPerIa()
 }
 function dimenticaRecente(p) {
   const cfg = readConfig()
   if (Array.isArray(cfg.recenti)) writeConfig({ ...cfg, recenti: cfg.recenti.filter((x) => x !== p) })
+  recentiPerIa()
+}
+/** Con un assistente collegato, i percorsi dei recenti stanno anche in ia/ (ia.js); se no, niente. */
+function recentiPerIa() {
+  try { ia.scriviRecenti(app.getPath('userData'), iaAttivo() ? readConfig().recenti || [] : null) } catch (e) { /* al prossimo cambio */ }
 }
 /** Legge un progetto e lo mette in cima ai recenti. Ritorna { path, content } | { error, mancante? }. */
 function leggiProgetto(p) {
@@ -216,8 +222,12 @@ const iaAttivo = () => !!(readConfig().ia && readConfig().ia.attivo)
 function impostaIa(attivo) {
   const cfg = readConfig()
   writeConfig({ ...cfg, ia: { ...(cfg.ia || {}), attivo: !!attivo } })
-  if (attivo) osservaProposte()
-  else for (const posto of postiFinestre.values()) ia.togliAperto(app.getPath('userData'), posto)
+  recentiPerIa()
+  if (attivo) { osservaProposte(); try { ia.scriviApp(app.getPath('userData'), app.getVersion()) } catch (e) { /* si riprova al prossimo avvio */ } }
+  else {
+    for (const posto of postiFinestre.values()) ia.togliAperto(app.getPath('userData'), posto)
+    try { ia.svuotaPrezzari(app.getPath('userData')) } catch (e) { /* si riprova al prossimo scollegamento */ }
+  }
 }
 let osservatoreProposte = null, attesaProposte = null
 function osservaProposte() {
@@ -233,6 +243,12 @@ function osservaProposte() {
     })
   } catch (e) { osservatoreProposte = null }
 }
+/** I prezzari che l'assistente vede: quelli del programma e le copie di quelli importati. */
+function prezzariPerIa() {
+  let programma = 0
+  try { programma = new Set(fs.readdirSync(path.join(__dirname, 'prezzari', '_bundle')).filter((n) => n.endsWith('.js') && n !== 'manifest.js')).size } catch { /* non ce ne sono */ }
+  return { programma, importati: ia.prezzariCopiati(app.getPath('userData')).length }
+}
 function statoIa() {
   const voce = voceIa()
   return {
@@ -241,6 +257,9 @@ function statoIa() {
     disponibile: fs.existsSync(voce.args[0]),
     clienti: ia.statoClienti(undefined, voce),
     configurazione: ia.configurazioneDaCopiare(voce),
+    versione: app.getVersion(),
+    server: ia.serverAttivi(app.getPath('userData')),
+    prezzari: prezzariPerIa(),
   }
 }
 ipcMain.handle('ehub:ia', async (e, a = {}) => {
@@ -248,7 +267,7 @@ ipcMain.handle('ehub:ia', async (e, a = {}) => {
   const posto = postiFinestre.get(e.sender.id) || 1
   try {
     switch (a.azione) {
-      case 'stato': return statoIa()
+      case 'stato': recentiPerIa(); if (iaAttivo()) ia.scriviApp(dati, app.getVersion()); return statoIa()
       case 'collega': {
         const voce = voceIa()
         if (!fs.existsSync(voce.args[0])) return { error: 'Il server per gli assistenti non è in questa copia di Quadra (manca mcp/quadra-mcp.cjs: npm run build:mcp)' }
@@ -271,11 +290,18 @@ ipcMain.handle('ehub:ia', async (e, a = {}) => {
       }
       case 'aperto':
         if (!iaAttivo()) return { ok: false }
-        ia.scriviAperto(dati, posto, { percorso: a.percorso || null, nome: a.nome || '', lavoro: a.lavoro, documenti: a.documenti || null, guidati: a.guidati || null })
+        ia.scriviAperto(dati, posto, { percorso: a.percorso || null, nome: a.nome || '', lavoro: a.lavoro, documenti: a.documenti || null, guidati: a.guidati || null, profilo: a.profilo || null, daSalvare: a.daSalvare })
+        ia.scriviApp(dati, app.getVersion())
         { const cm = readConfig().modelliDir; ia.scriviCartellaModelli(dati, cm && fs.existsSync(cm) ? cm : path.join(app.getPath('documents'), 'Modelli di Quadra')) }
         return { ok: true }
       case 'chiudi': ia.togliAperto(dati, posto); return { ok: true }
       case 'in-attesa': return { posto, proposte: iaAttivo() ? ia.proposteInAttesa(dati) : [] }
+      // i prezzari importati dall'utente, che il server da solo non vede (l'hub li tiene uguali all'archivio)
+      case 'prezzari': return { copiati: iaAttivo() ? ia.prezzariCopiati(dati).map(({ id, firma }) => ({ id, firma })) : null }
+      case 'prezzario':
+        if (!iaAttivo()) return { ok: false }
+        ia.scriviPrezzario(dati, { id: a.id, firma: a.firma, pacchetto: a.pacchetto }); return { ok: true }
+      case 'togli-prezzario': ia.togliPrezzario(dati, String(a.id)); return { ok: true }
       case 'prese': ia.togliProposte(dati, String(a.id)); return { ok: true }
       default: return { error: 'azione sconosciuta' }
     }
@@ -579,6 +605,20 @@ async function pdfDaHtml(html, o = {}) {
     try { fs.unlinkSync(f) } catch { /* già tolto */ }
   }
 }
+async function heicInJpeg(dati) {
+  const dir = fs.mkdtempSync(path.join(app.getPath('temp'), 'Quadra-foto-'))
+  try {
+    const da = path.join(dir, 'foto.heic'), a = path.join(dir, 'foto.jpg')
+    fs.writeFileSync(da, dati)
+    if (process.platform === 'darwin') {
+      await new Promise((ok, no) => { execFile('/usr/bin/sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '92', da, '--out', a], { timeout: 60000 }, (e) => (e ? no(e) : ok())) })
+      return fs.readFileSync(a)
+    }
+    const img = await nativeImage.createThumbnailFromPath(da, { width: 2400, height: 2400 })
+    if (img.isEmpty()) throw new Error('vuota')
+    return img.toJPEG(92)
+  } catch { throw new Error('questo computer non converte gli HEIC: esportala in JPEG e riprova') } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+}
 const IN_LAVORAZIONE = 'In lavorazione'
 /** Word → PDF con LibreOffice, se è installato (null altrimenti: il PDF lo si salva da Word). */
 function pdfConLibreOffice(docx) {
@@ -628,6 +668,13 @@ ipcMain.handle('ehub:documenti', async (_e, a = {}) => {
         .map((n) => ({ nome: n, modificato: fs.statSync(path.join(dir, n)).mtimeMs, aperto: inLavorazione.apertoInWord(dir, n) }))
       return { file }
     }
+    // LA DOCUMENTAZIONE FOTOGRAFICA: le foto in «Allegati/Foto» (le scrive e le legge Documenti con scrivi e leggi)
+    if (a.azione === 'elenca-foto') {
+      const dir = cartellaDocumenti(a.progetto, 'Allegati/Foto')
+      return { file: fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => !n.startsWith('.')) : [] }
+    }
+    // gli HEIC dell'iPhone, che Chromium non apre: li converte il sistema (sips sul Mac, il codec di Windows)
+    if (a.azione === 'heic-jpeg') return { dati: new Uint8Array(await heicInJpeg(Buffer.from(a.dati))) }
     // GLI ELABORATI FATTI ALTROVE: il file si sceglie e si copia in «Allegati» (la cartella del
     // lavoro resta completa anche se l'originale si sposta); da lì entra nelle emissioni
     if (a.azione === 'scegli-allegato') {
@@ -637,7 +684,7 @@ ipcMain.handle('ehub:documenti', async (_e, a = {}) => {
       const ultime = cfg0.cartelleAllegati && typeof cfg0.cartelleAllegati === 'object' ? cfg0.cartelleAllegati : {}
       const chiave = String(a.progetto || '')
       const prima = [ultime[chiave], chiave && path.dirname(chiave), cfg0.ultimaCartellaAllegati].find((d) => typeof d === 'string' && d && fs.existsSync(d))
-      const res = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), { title: String(a.titolo || 'Il file dell\'elaborato'), properties: ['openFile'], ...(prima ? { defaultPath: prima } : {}) })
+      const res = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), { title: String(a.titolo || 'Il file dell\'elaborato'), properties: ['openFile'], ...(prima ? { defaultPath: prima } : {}), ...(Array.isArray(a.estensioni) ? { filters: [{ name: 'File sorgente', extensions: a.estensioni.map(String) }] } : {}) })
       if (res.canceled || !res.filePaths || !res.filePaths.length) return { canceled: true }
       {
         const cfg = readConfig()
@@ -646,21 +693,24 @@ ipcMain.handle('ehub:documenti', async (_e, a = {}) => {
         cfg.ultimaCartellaAllegati = da
         writeConfig(cfg)
       }
-      const dir = cartellaDocumenti(a.progetto, 'Allegati')
-      fs.mkdirSync(dir, { recursive: true })
       const origine = res.filePaths[0]
       const ext = path.extname(origine)
-      const base = nomeFileSicuro(path.basename(origine, ext))
-      let nome = base + ext, n = 2
       // un file con lo stesso nome già in Allegati: se è lo stesso file si riusa, se no si numera
-      while (fs.existsSync(path.join(dir, nome)) && path.resolve(path.join(dir, nome)) !== path.resolve(origine)) {
-        const st1 = fs.statSync(path.join(dir, nome)), st2 = fs.statSync(origine)
-        if (st1.size === st2.size && Buffer.compare(fs.readFileSync(path.join(dir, nome)), fs.readFileSync(origine)) === 0) break
-        nome = `${base} (${n++})${ext}`
-      }
-      const dest = path.join(dir, nome)
-      if (path.resolve(dest) !== path.resolve(origine) && !fs.existsSync(dest)) fs.copyFileSync(origine, dest)
-      return { nome }
+      return { nome: ia.copiaSenzaSovrascrivere(origine, cartellaDocumenti(a.progetto, 'Allegati'), nomeFileSicuro(a.nome || path.basename(origine, ext)) + ext) }
+    }
+    // le date di alcuni file di «Allegati» (il PDF e il suo sorgente: chi è più vecchio); quelli che non ci sono mancano
+    if (a.azione === 'date-allegati') {
+      const dir = cartellaDocumenti(a.progetto, 'Allegati'), date = {}
+      for (const n of (Array.isArray(a.file) ? a.file : []).slice(0, 2000)) { try { date[n] = fs.statSync(path.join(dir, nomeFileSicuro(n))).mtimeMs } catch { /* non c'è */ } }
+      return { date }
+    }
+    // il file di una proposta dell'assistente (ia.js): si guarda, si prende in «Allegati», si toglie
+    if (a.azione === 'allegato-ia') return { dati: new Uint8Array(fs.readFileSync(ia.allegatoProposto(app.getPath('userData'), a.copia))) }
+    if (a.azione === 'apri-allegato-ia') { const err = await shell.openPath(ia.allegatoProposto(app.getPath('userData'), a.copia)); return err ? { error: err } : { ok: true } }
+    if (a.azione === 'prendi-allegato-ia') return { nome: ia.prendiAllegato(app.getPath('userData'), a.copia, cartellaDocumenti(a.progetto, 'Allegati')) }
+    if (a.azione === 'togli-allegato-ia') {
+      if (a.pacchetto) ia.togliAllegatiPacchetto(app.getPath('userData'), a.pacchetto); else ia.togliAllegato(app.getPath('userData'), a.copia)
+      return { ok: true }
     }
     if (a.azione === 'apri-allegato') {
       const f = path.join(cartellaDocumenti(a.progetto, 'Allegati'), nomeFileSicuro(a.file))

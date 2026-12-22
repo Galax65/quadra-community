@@ -32,7 +32,7 @@ export function fondiAtti(pagine: string[]): string {
   return '<!doctype html>' + primo.documentElement.outerHTML
 }
 
-interface ZipLike { file: (path: string, content: string | Blob, opts?: { compression?: string }) => void; generateAsync: (o: { type: string; mimeType?: string }) => Promise<Blob> }
+interface ZipLike { file: (path: string, content: string | Blob | Uint8Array, opts?: { compression?: string }) => void; generateAsync: (o: { type: string; mimeType?: string }) => Promise<Blob> }
 
 /** Il carattere delle stampe (Impostazioni di stampa), per il Word. */
 function carattereStampe(): CarattereWord {

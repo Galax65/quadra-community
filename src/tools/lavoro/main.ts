@@ -33,7 +33,7 @@
 import { frecceFraCaselle } from '../../shared/ui/frecce-caselle'
 import { type HubToTool, type LavoroRecente, applySuiteAesthetics, bindThemeShortcut, escDalHub, onHubMessage, sendToHub } from '../../shared'
 import { oggiISO } from '../../shared/date-it'
-import { type AnalisiPrezzi, type Lavoro, type Revisione, alberoLavoro, analisiDi, convertiCorrispettivi, notaTempi, applicaRichiesta, contratto, datiContabilita, leggiRichiesta, vigente } from '../../shared/lavoro'
+import { type AnalisiPrezzi, type Lavoro, type Revisione, alberoLavoro, analisiDi, congelaAnalisi, convertiCorrispettivi, notaTempi, applicaRichiesta, contratto, datiContabilita, leggiRichiesta, vigente } from '../../shared/lavoro'
 import { impostaStileStampaPdf, impostaStudioStampe, inBozza } from '../../shared/stampa/registro-pdf'
 import { codiceProgetto, fonteCodiceProgetto, fonteEmissioneProgetto } from '../../shared/codice-progetto'
 import { leggiPreferenzeStampa } from '../../shared/stampe/preferenze'
@@ -53,7 +53,7 @@ import { _el, lvElDoppioClic, lvAp, lvApAggiorna, lvApApplica, lvApDuplica, lvAp
 import { lvListaDaCompilare, lvOff, lvOffContratto, lvOffDaFile, lvOffNuova, lvOffPrezzi, lvOffTogli, lvQE, lvQEAggiornaParcella, lvQEDifferenza, lvQEFisso, lvQEParcella, lvQEScollega, lvQEIvaCat, lvQENuova, lvQESic, lvQESposta, lvQETipiche, lvQETogli, lvStampaRev } from './comandi-offerte'
 import { _pp, lvPzSostAnnulla, aggiornaPrezzari, destinazionePrezzario, fileAltro, filePrezzario, lvPpAltre, lvPpApri, lvPpCerca, lvPpCopia, lvPpFiltro, lvPpNuova, lvPpPrendi, lvPpScegli, lvPpSet, lvPpTogli, lvPpTogliPrezzario, lvPpVoce, lvPzAlterna, lvPzApri, lvPzApriAltro, lvPzCerca, lvPzChiudi, lvPzDaAltro, lvPzDaPrezzario, lvPzEstesa, lvPzFiltro, lvPzImportaXpwe, lvPzModificaArticolo, lvPzRevAltro, lvPzQuestoLavoro, lvPzAltroVedi, lvPzVoceDaAltro, lvPzVociDaAltro, lvPzScegli, lvPzScheda, lvPzSoloNp, lvPzVoceDaArticolo } from './comandi-pannello'
 import { lvConfrontaCodice, lvLibInserisci, lvLibSalvaAnalisi, lvLibSalvaVoce, lvPrezziDaPrezzario, lvRendiNP, lvVariaPrezzi } from './comandi-prezzi'
-import { lvPrAccetta, lvPrAccettaAnalisi, lvPrAccettaCampi, lvPrAccettaCampo, lvPrAccettaQE, lvPrAccettaTesto, lvPrAccettaTutte, lvPrQta, lvPrScarta, lvPrScartaAnalisi, lvPrScartaCampo, lvPrScartaQE, lvPrScartaTesto, proposteCampiHtml, proposteHtml, riceviProposte, lvPrAccettaModifica, lvPrAccettaMisuraSal, lvPrAccettaAtto, lvPrAccettaCantiere, lvPrScartaCantiere, proposteSalHtml, proposteAttiHtml, proposteRegistriHtml, lvPrAccettaRegistro, lvPrAccettaRegistri, proposteCronoHtml, lvPrAccettaArticolo, lvPrAccettaCompleta, lvPrAccettaPratica, lvPrAccettaCrono, lvPrAccettaTuttoCrono } from './comandi-proposte'
+import { lvPrAccetta, lvPrAccettaAnalisi, lvPrAccettaCampi, lvPrAccettaCampo, lvPrAccettaQE, lvPrAccettaTesto, lvPrAccettaTutte, lvPrQta, lvPrScarta, lvPrScartaAnalisi, lvPrScartaCampo, lvPrScartaQE, lvPrScartaTesto, proposteCampiHtml, proposteHtml, riceviProposte, lvPrAccettaModifica, lvPrAccettaMisuraSal, lvPrAccettaAtto, lvPrAccettaCantiere, lvPrScartaCantiere, proposteSalHtml, proposteAttiHtml, proposteRegistriHtml, lvPrAccettaRegistro, lvPrAccettaRegistri, proposteCronoHtml, lvPrAccettaArticolo, lvPrAccettaCompleta, lvPrAccettaPratica, lvPrAccettaCrono, lvPrAccettaTuttoCrono, lvPrAccettaModificaAnalisi, lvPrCodice, ritiraProposte } from './comandi-proposte'
 import { barraSelezioneHtml, lvIncolla, lvSelCopia, lvSelGiu, lvSelNessuna, lvSelSicurezza, lvSelSposta, lvSelStruttura, lvSelSu, lvSelTogli, lvSelTutte, lvSeleziona } from './comandi-selezione'
 import { lvAvviaPrivato, lvAvviaPubblico } from './comandi-avvio'
 import { lvConsegna, lvDescrivi, lvNuovaDaQuesta, lvIniziaPrivato, lvIniziaSicurezza, lvNuovoComputo, lvRiapri, lvEliminaRevisione } from './comandi-revisioni'
@@ -309,7 +309,7 @@ onHubMessage((hm) => {
   if (m.type === 'hub:collect-state') sendToHub({ type: 'app:full-state', appId: 'lavoro', state: L } as never)
   if (m.type === 'hub:restore-state' && m.state) {
     const s = m.state as Lavoro
-    if (s && s.versione === 1) { impostaL(convertiCorrispettivi(s), true); impostaCorrente(null); apri(L.revisioni.at(-1)?.id ?? null) }
+    if (s && s.versione === 1) { impostaL(congelaAnalisi(convertiCorrispettivi(s)), true); impostaCorrente(null); apri(L.revisioni.at(-1)?.id ?? null) }
   }
   if (m.type === 'hub:recenti') { recenti = (m.elenco as LavoroRecente[]) || []; if (!rev() && !av() && !corrente) render() }
   // una voce scelta nella sidebar: si va lì, senza l'anteprima di prima rimasta sopra
@@ -325,6 +325,7 @@ onHubMessage((hm) => {
     else if (r.cosa === 'file') void rispondiFile(r, String(m.da))
     // le proposte dell'assistente IA: prima si cercano i codici nei prezzari, poi entrano da rivedere
     else if (r.cosa === 'proposte') void riceviProposte(r.pacchetto)
+    else if (r.cosa === 'ritira-proposte') { if (m.da === 'ia') ritiraProposte(r.id, r.da) }
     else aggiorna((l) => applicaRichiesta(l, r))
   }
   if (m.type === 'hub:esc') escDalHub()
@@ -377,7 +378,7 @@ document.addEventListener('keydown', (ev) => {
 
 Object.assign(window, {
   lvPrAccetta, lvPrAccettaCampi, lvPrAccettaCampo, lvPrAccettaQE, lvPrScartaCampo, lvPrScartaQE, lvPrAccettaAnalisi, lvPrAccettaTesto, lvPrAccettaTutte, lvPrQta, lvPrScarta, lvPrScartaAnalisi, lvPrScartaTesto,
-  lvPrAccettaModifica, lvPrAccettaMisuraSal, lvPrAccettaAtto, lvPrAccettaCantiere, lvPrScartaCantiere, lvPrAccettaRegistro, lvPrAccettaRegistri, lvPrAccettaArticolo, lvPrAccettaCompleta, lvPrAccettaPratica, lvPrAccettaCrono, lvPrAccettaTuttoCrono,
+  lvPrAccettaModifica, lvPrAccettaMisuraSal, lvPrAccettaAtto, lvPrAccettaCantiere, lvPrScartaCantiere, lvPrAccettaRegistro, lvPrAccettaRegistri, lvPrAccettaArticolo, lvPrAccettaCompleta, lvPrAccettaPratica, lvPrAccettaCrono, lvPrAccettaTuttoCrono, lvPrAccettaModificaAnalisi, lvPrCodice,
   lvTavApri, lvTavApriDxf, lvTavUnitaDxf, lvTavAssegna, lvTavAssegnaFine, lvTavDetrai, lvTavMostra, lvTavNessuna, lvTavPagina, lvTavRinomina, lvTavScala, lvTavScegliTavola, lvTavSpunta, lvTavSpuntaTutte, lvTavStrumento, lvTavTogli, lvTavTogliDopo, lvTavTogliTavola, lvTavTutte, lvTavVoce, lvTavZoom,
   lvAvviaPrivato, lvAvviaPubblico, lvNuovoComputo, lvIniziaPrivato, lvIniziaSicurezza, lvUnDocumento, lvNuovaDaQuesta, lvDescrivi, lvConsegna, lvRiapri, lvVoceLibera, lvModificaVoce, lvSetQta, lvSetPrezzo,
   lvDuplica, lvElimina, lvMisSet, lvMisAggiungi, lvMisDuplica, lvMisElimina, lvMisTasti, lvToggleMisure, lvEspandiTutte,
@@ -430,7 +431,7 @@ async function rispondiStampa(r: { id: string; revisione?: string; avanzamento?:
   copertinaPer(r.titolo)
   try {
     if (r.tipo === 'analisi-prezzi') {
-      const html = analisiPrezziHtml()
+      const html = analisiPrezziHtml(L.revisioni.find((x) => x.id === r.revisione))
       rispondi(html ? { dati: { html } } : { errore: 'Il lavoro non ha analisi dei prezzi: l\'elaborato si spegne in Documenti' })
       return
     }

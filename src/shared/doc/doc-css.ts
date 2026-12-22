@@ -186,6 +186,7 @@ export const DOC_CSS = `
   .bt-parte__riga { font:400 2.8mm/1.3 var(--sans); color:var(--ink-soft); }
   .bt-firme { display:flex; gap:8mm; margin:10mm 0 2mm; flex-wrap:wrap; break-inside:avoid; page-break-inside:avoid; }
   .bt-firma { flex:1 1 40mm; min-width:40mm; }
+  .fr-pagina .bt-firma { flex:0 0 60mm; }  /* sul frontespizio la firma è una sola: la riga non corre per tutta la pagina */
   .bt-firma__line { height:0; border-top:.3mm solid var(--ink); margin-bottom:1.4mm; }
   .bt-firma__ruolo { font:600 2.6mm/1.2 var(--sans); }
   .bt-firma__nome { font:400 2.7mm/1.2 var(--sans); color:var(--ink-soft); }
@@ -251,5 +252,7 @@ export const DOC_CSS = `
     .docbody { display:block; }
     .docfoot { margin-top:0; break-inside:avoid; margin-left:-16mm; margin-right:-16mm; }
     .doc-bar { display:none !important; }
+    /* il frontespizio sta in un foglio anche quando la carta intestata ne lascia meno */
+    .fr-pagina[style*="230mm"] { min-height:min(230mm, calc(100vh - 6mm)) !important; }
   }
 `

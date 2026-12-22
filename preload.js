@@ -102,8 +102,10 @@ contextBridge.exposeInMainWorld('ehubNative', {
    * del PDF); 'scrivi' ({ progetto, cartella, nome, dati }) → { percorso };
    * 'esiste' ({ progetto, cartella }) → { esiste }; 'apri' ({ progetto, cartella? });
    * 'leggi' ({ progetto, cartella, nome }) → { dati }; 'scegli-allegato' ({ progetto }) → { nome }
-   * (copiato in «Allegati»); 'apri-allegato' ({ progetto, file }); 'copia-allegato'
-   * ({ progetto, file, cartella, nome }): il file di un elaborato fatto altrove in un'emissione.
+   * (copiato in «Allegati»; con estensioni e nome, per i sorgenti); 'date-allegati' ({ progetto, file[] }) → { date }; 'apri-allegato' ({ progetto, file }); 'copia-allegato'
+   * ({ progetto, file, cartella, nome }): il file di un elaborato fatto altrove in un'emissione;
+   * 'allegato-ia' ({ copia }) → { dati }, 'apri-allegato-ia', 'prendi-allegato-ia' ({ progetto, copia }) → { nome },
+   * 'togli-allegato-ia' ({ copia } | { pacchetto }): il file di una proposta dell'assistente.
    */
   documenti(azione, argomenti) {
     return ipcRenderer.invoke('ehub:documenti', { azione, ...(argomenti || {}) })
@@ -119,7 +121,8 @@ contextBridge.exposeInMainWorld('ehubNative', {
    * L'assistente IA collegato (main.js, ia.js). azione: 'stato' → { attivo, disponibile,
    * clienti, configurazione }; 'collega' / 'scollega' ({ cliente }); 'manuale' ({ si });
    * 'aperto' ({ percorso, nome, lavoro }): la fotografia del lavoro di questa finestra;
-   * 'chiudi'; 'in-attesa' → { posto, proposte }; 'prese' ({ id }).
+   * 'chiudi'; 'in-attesa' → { posto, proposte }; 'prese' ({ id }); 'prezzari' → { copiati },
+   * 'prezzario' ({ id, firma, pacchetto }), 'togli-prezzario' ({ id }): la copia di quelli importati.
    */
   ia(azione, argomenti) {
     return ipcRenderer.invoke('ehub:ia', { azione, ...(argomenti || {}) })

@@ -1,5 +1,25 @@
 # Novità di Quadra
 
+## 2.2.0 — 22 dicembre 2026
+
+**L'assistente IA legge e propone di più** (dalla 3.2 e dalla 3.3 di Quadra)
+
+- Vede anche i prezzari importati da te, i lavori recenti e le righe di misura delle voci. Un codice
+  che non trova non diventa più da solo un nuovo prezzo.
+- Può proporre di cambiare l'articolo di una voce, di togliere un articolo che nessuna voce usa, di
+  modificare un'analisi che c'è già; e può ritirare una proposta sbagliata.
+- Ogni proposta dice l'effetto sugli importi e se tocca le stesse cose di un'altra; una corretta può
+  prendere il posto di quella di prima.
+- L'assistente sa che cosa hai accettato, corretto o scartato: l'esito resta nel lavoro.
+- **Stato del collegamento**, in Impostazioni › Assistente IA: versioni, lavoro aperto e se è salvato,
+  prezzari, proposte da rivedere. Se dopo un aggiornamento l'assistente usa il server di prima, lo
+  dice: basta chiuderlo e riaprirlo.
+
+**Analisi dei prezzi**
+
+- Una revisione consegnata tiene le sue analisi com'erano: cambiarle dopo non la tocca più.
+- L'incidenza della manodopera non va più a zero quando l'analisi contiene opere compiute.
+
 ## 2.1.1 — 21 dicembre 2026
 
 **Le classificazioni da Archicad** (dalla 3.1.1 di Quadra)

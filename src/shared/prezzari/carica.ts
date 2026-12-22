@@ -32,6 +32,8 @@ async function decodeGz(b64: string): Promise<PackedPrezzario> {
 }
 
 const _cache = new Map<string, PriceRow[]>()
+/** Reimportato lo stesso file: le righe di prima, in memoria, non valgono più. */
+export const dimenticaPrezzario = (id: string): void => { _cache.delete(id) }
 
 /**
  * Le righe di un prezzario, qualunque sia la sua provenienza: dall'archivio

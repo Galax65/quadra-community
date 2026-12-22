@@ -183,6 +183,8 @@ export type ToolToHub =
   | { type: 'app:apri-progetto'; percorso?: string }
   /** Il tool condivide la sua fotografia con gli altri (vedi `hub:condiviso`). */
   | { type: 'app:condividi'; appId: string; dati: unknown }
+  /** Il tool ha importato, corretto o tolto un prezzario dell'archivio: l'hub aggiorna la copia per l'assistente IA. */
+  | { type: 'app:prezzari' }
   /** Il tool chiede al tool `a` di cambiare i dati di quello (vedi `hub:richiesta`). */
   | { type: 'app:richiesta'; a: string; richiesta: unknown }
   /** La risposta a una `hub:richiesta` che aveva un `id`: va al tool `a` (vedi `hub:risposta`). */

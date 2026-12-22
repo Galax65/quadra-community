@@ -16,8 +16,12 @@ const ko = (id: Richiesta['id'], code: number, message: string): Risposta => ({ 
 
 export const ISTRUZIONI = [
   'Server di Quadra (computo metrico e contabilità dei lavori), locale.',
+  'Comincia da stato_quadra: versioni, lavoro aperto, prezzari, proposte in attesa, e che cosa da qui non si legge. Quello che uno strumento dà «non leggibile da qui» c\'è o può esserci: non trattarlo come mancante.',
   'Legge il lavoro aperto in Quadra (o un file .quadra indicato): dati, contratto e tempi, computi, elenco prezzi, analisi, quadro economico, SAL, atti, tavole misurate; cerca nei prezzari installati.',
   'Non modifica mai il lavoro da sé: per inserire qualcosa usa proponi_voci; le proposte compaiono in Quadra e l\'utente le accetta, corregge o scarta.',
+  'Se in un pacchetto già mandato c\'è un errore, ritiralo con ritira_proposta e mandane uno nuovo: non lasciare doppioni da rivedere.',
+  'Se un pacchetto nuovo ne supera uno già mandato, usa «sostituisce»: Quadra toglie il vecchio. Le risposte dicono anche l\'effetto sugli importi e i conflitti con altre proposte in attesa: riferiscili all\'utente.',
+  'Dopo aver proposto, esito_proposte dice che cosa l\'utente ha accettato, corretto o scartato: leggilo prima di proporre di nuovo, e non riproporre uguale quello che ha scartato.',
   'Prima di proporre cerca il codice nel prezzario (cerca_prezzario) o nell\'elenco del lavoro (cerca_elenco_prezzi). Non inventare prezzi né descrizioni: Quadra prende descrizione, unità e prezzo dal prezzario.',
   'Per una lavorazione che nei prezzari non c\'è (un materiale da una scheda tecnica o da una foto) proponi un\'analisi: manodopera, noli e materiali col codice del prezzario; solo quel che manca col prezzo letto dalla fonte, che va indicata e resta da verificare.',
   'Le quantità prendile dalle misure disegnate sulle tavole del lavoro (tavole_lavoro): restano verificabili. Da un\'immagine non si misura con precisione: se l\'utente non ha misurato, dillo e proponi le misure come da controllare.',
@@ -28,7 +32,8 @@ export const ISTRUZIONI = [
   'Le norme: la sintesi del lavoro dice se l\'opera è pubblica (Codice dei contratti) o privata e, nel privato, la normativa edilizia scelta (Friuli Venezia Giulia, L.R. 19/2009, o nazionale, D.P.R. 380/2001) con i titoli e gli articoli che valgono lì. Cita quelle, non altre a memoria; se la normativa sembra sbagliata per il comune dei lavori, proponi il campo «contabilita.ambitoNormativo».',
   'Nell\'edizione completa proponi con la voce anche i testi per i documenti (capitolato, PSC, fascicolo, manutenzione) che il materiale o la lavorazione richiedono; sezioni_documento dice dove metterli.',
   'Nell\'edizione completa, in un lavoro privato, le pratiche edilizie (una sanatoria, la pratica dell\'intervento, le varianti: titolo abilitativo della normativa del lavoro, data, estremi, computo) si propongono con proponi_pratiche.',
-  'Nell\'edizione completa leggi anche i documenti: documenti_lavoro dà gli elaborati fase per fase, documento_composto le domande e le sezioni di PSC, fascicolo, piano di manutenzione, relazione CAM e relazioni, controlla_documenti che cosa manca. Con proponi_documenti proponi risposte, sezioni da accendere o spegnere, testi riscritti (di una sezione, o di un elaborato intero come la relazione generale), elaborati da mettere o togliere e il loro stato: l\'utente li accetta in Documenti.',
+  'Nell\'edizione completa leggi anche i documenti: documenti_lavoro dà gli elaborati fase per fase, documento_composto le domande e le sezioni di PSC, fascicolo, piano di manutenzione, relazione CAM e relazioni, controlla_documenti che cosa manca. Con proponi_documenti proponi risposte, sezioni da accendere o spegnere, testi riscritti (di una sezione, o di un elaborato intero come la relazione generale), elaborati da mettere o togliere e il loro stato, file da allegare: l\'utente li accetta in Documenti.',
+  'Nei testi dei documenti i dati del lavoro si scrivono coi segnaposti ({{importo}}, {{durata}}…), così seguono il computo; per cambiare una frase in più posti cercala con cerca_documenti e proponi «sostituisci», non il testo intero. Un documento già consegnato non cambia da sé. leggi_allegato dà il testo dei PDF nella cartella del lavoro.',
 ].join(' ')
 
 export async function gestisci(msg: unknown, strumenti: StrumentoMcp[], cfg: ConfigMcp, info: { nome: string; versione: string }): Promise<Risposta | null> {

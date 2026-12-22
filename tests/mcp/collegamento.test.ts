@@ -66,7 +66,7 @@ describe('il server sul lavoro aperto', () => {
     const { l } = lavoroDiProva()
     ia.scriviAperto(dir, 1, { percorso: null, nome: 'Asilo', lavoro: l })
     const r = await chiama({ prezzari: dir, lavori: [], dati: dir }, 'leggi_lavoro')
-    expect(r.dati.apertoInQuadra).toEqual({ nome: 'Asilo', file: null, salvato: false })
+    expect(r.dati.apertoInQuadra).toEqual({ nome: 'Asilo', file: null, haUnFile: false, modificheNonSalvate: true, ultimoSalvataggio: 'mai salvato' })
     expect(r.dati.dati.oggetto).toBe('Asilo di Fantasia')
     expect((await chiama({ prezzari: dir, lavori: [], dati: join(dir, 'vuota') }, 'riepilogo_computo')).testo).toMatch(/non c'è un lavoro aperto/)
     expect((await chiama({ prezzari: dir, lavori: [] }, 'voci_computo')).testo).toMatch(/QUADRA_DATI/)

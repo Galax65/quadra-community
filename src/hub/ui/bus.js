@@ -4,7 +4,7 @@ import { APP_REGISTRY } from '../data/registry'
 import { emptyHubProjectState, ensureProjectId, projectStateMessages, setToolProject, sourceForApp } from '../engine/index'
 import { loadUsers, refreshToolVisibility } from './auth.js'
 import { goHome, hideOverlay, launchApp, loadedFrames } from './frames.js'
-import { consegnaProposte, fotografiaDocumenti, fotografiaLavoro } from './ia.js'
+import { consegnaProposte, copiaPrezzari, fotografiaDocumenti, fotografiaLavoro } from './ia.js'
 import { _collector, apriRecente, inviaRecenti, markProjectDirty, openProgettoQuadra } from './progetto.js'
 import { apriPaginaDi, setAlberoLavoro, setRevisioni, setSezioniLavoro, setTestaLavoro } from './revisioni-nav.js'
 import { setTheme, suiteTheme } from './tema.js'
@@ -133,6 +133,9 @@ window.addEventListener('message', event => {
       else if (msg.appId === 'documenti') fotografiaDocumenti(msg.dati);
       relayToFrames({ type: 'hub:condiviso', da: msg.appId, dati: msg.dati }, event.source);
       break;
+
+    /* È cambiato l'archivio dei prezzari importati: la copia per l'assistente IA si aggiorna. */
+    case 'app:prezzari': copiaPrezzari(); break;
 
     /* Un tool chiede a un altro di cambiare i dati di quello: la si consegna al
        destinatario, che decide (e ripubblica). Il mittente si riconosce dal frame. */

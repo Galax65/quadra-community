@@ -7,16 +7,16 @@
  * Lavoro: revisione aperta, in perizia il prezzo di contratto non cambia, e così via.
  */
 
-import { calcolaAnalisi, incidenzaManodopera } from '../compositore/analisi-prezzi'
-import { analisiDi } from './analisi'
+import { calcolaAnalisi, incidenzaManodopera, type AnalisiPrezzi, type AnalisiRiga } from '../compositore/analisi-prezzi'
+import { modificaAnalisi, usiAnalisi } from './analisi'
 import { type Cronoprogramma, type FaseCrono, aggiungiFaseLibera, cronoDi, cronoLavoro, fasiCompletate, gruppiCrono, impostaCrono, modificaFase, revisioneCrono } from './cronoprogramma'
-import { type Articolo, type Lavoro, type Revisione, modificaArticolo, revisione } from './modello'
-import { type PacchettoProposte, type PropostaArticolo, type PropostaCrono, type PropostaPratica, togliDalPacchetto } from './proposte'
+import { type Articolo, type Lavoro, type Revisione, modificaArticolo, revisione, togliArticolo } from './modello'
+import { type PacchettoProposte, type PropostaArticolo, type PropostaCrono, type PropostaModificaAnalisi, type PropostaPratica, analisiDaProposta, togliDalPacchetto } from './proposte'
 import { datiContabilita, titoloValido } from './contabilita'
 import { ambitoDi, descrittoreAmbito, titoloNellAmbito, titoloNellAmbitoEsiste } from './normativa'
 import { aggiungiPratica, modificaPratica, nomePratica, praticheDi, type Pratica } from './pratiche'
 import { sigla } from './modello'
-import { revisioneDelleModifiche } from './proposte-cantiere'
+import { revisioneDelleModifiche, trovaAnalisi } from './proposte-cantiere'
 
 /* ── Gli articoli ───────────────────────────────────────────────────────── */
 
@@ -30,6 +30,7 @@ export function applicaArticolo(l: Lavoro, revId: string, p: PropostaArticolo): 
   if (r.stato !== 'aperta') throw new Error('La revisione è chiusa: per cambiarne l\'elenco prezzi va riaperta')
   const a = trovaArticolo(r, p.articolo)
   if (!a) throw new Error(`L'articolo «${p.articolo}» non è nell'elenco prezzi della revisione`)
+  if (p.togli) return togliArticolo(l, revId, a.id)
   const patch: Partial<Omit<Articolo, 'id'>> = {}
   if (p.descrizione) patch.descrizione = p.descrizione
   if (p.estesa) patch.estesa = p.estesa
@@ -42,12 +43,102 @@ export function applicaArticolo(l: Lavoro, revId: string, p: PropostaArticolo): 
     patch.prezzo = p.prezzo
   }
   if (p.analisi) {
-    const an = analisiDi(l).find((x) => x.codice.trim().toLowerCase() === p.analisi!.trim().toLowerCase() || x.id === p.analisi)
+    const an = trovaAnalisi(l, p.analisi)
     if (!an) throw new Error(`L'analisi «${p.analisi}» non c'è nel lavoro`)
     const t = calcolaAnalisi(an)
     Object.assign(patch, { analisi: an.id, prezzo: t.prezzoUnitario, incMdo: incidenzaManodopera(t), origine: a.origine === 'np' ? 'np' : 'analisi' })
   }
   return modificaArticolo(l, revId, a.id, patch, p.nota)
+}
+
+/* ── Le analisi che ci sono già ─────────────────────────────────────────── */
+
+/** Come sono le righe: se cambiano dopo la proposta, i rimandi «riga 2» non valgono più. */
+export function improntaRighe(a: AnalisiPrezzi): string {
+  let h = 5381
+  for (const c of JSON.stringify(a.righe.map((r) => [r.tipo, r.descrizione, r.um, r.quantita, r.prezzoUnitario]))) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0
+  return h.toString(36)
+}
+
+/** L'analisi come sarebbe (le righe dal prezzario col loro prezzo ufficiale, le altre da verificare). */
+export function analisiModificata(l: Lavoro, revId: string | null, m: PropostaModificaAnalisi): { prima: AnalisiPrezzi; dopo: AnalisiPrezzi } {
+  const prima = trovaAnalisi(l, m.analisi)
+  if (!prima) throw new Error(`L'analisi «${m.analisi}» non c'è nel lavoro`)
+  let righe = prima.righe
+  if (m.righe) {
+    if (m.impronta && m.righe.some((r) => r.riga != null) && m.impronta !== improntaRighe(prima)) throw new Error(`Le righe di ${prima.codice} sono cambiate dopo la proposta: va rifatta`)
+    righe = m.righe.map((r, i): AnalisiRiga => {
+      const { riga, ...x } = r
+      const ora = riga != null ? prima.righe[riga - 1] : undefined
+      if (riga != null && !ora) throw new Error(`${prima.codice} non ha la riga ${riga}`)
+      // la riga che c'è, col prezzo e la fonte che ha: cambia solo quel che è detto
+      if (ora && !x.codice && x.prezzo == null && !x.preventivi) {
+        return { ...ora, ...(x.tipo ? { tipo: x.tipo } : {}), ...(x.descrizione ? { descrizione: x.descrizione } : {}), ...(x.um ? { um: x.um } : {}), ...(x.quantita != null ? { quantita: x.quantita } : {}), ...(x.incMdo != null ? { incMdo: x.incMdo } : {}) }
+      }
+      const nuova = analisiDaProposta(l, revId, { id: '', descrizione: '', um: '', righe: [{ ...(ora ? { tipo: ora.tipo, descrizione: ora.descrizione, um: ora.um } : {}), ...x, quantita: x.quantita ?? ora?.quantita ?? 0 }] }).righe[0]!
+      if (x.codice && !nuova.fonte && x.prezzo == null && !x.preventivi) throw new Error(`Riga ${i + 1}: codice «${x.codice}» non trovato nell'elenco prezzi né nei prezzari`)
+      return nuova
+    })
+  }
+  const dopo: AnalisiPrezzi = {
+    ...prima, righe, ...(m.descrizione ? { descrizioneBreve: m.descrizione } : {}), ...(m.estesa ? { descrizioneEstesa: m.estesa } : {}), ...(m.um ? { um: m.um } : {}),
+    ...(m.quantitaRiferimento != null ? { quantitaRiferimento: m.quantitaRiferimento } : {}), ...(m.oneriAccessoriPct != null ? { oneriAccessoriPct: m.oneriAccessoriPct } : {}),
+    ...(m.speseGeneraliPct != null ? { speseGeneraliPct: m.speseGeneraliPct } : {}), ...(m.utileImpresaPct != null ? { utileImpresaPct: m.utileImpresaPct } : {}),
+  }
+  return { prima, dopo }
+}
+
+export function applicaModificaAnalisi(l: Lavoro, revId: string | null, m: PropostaModificaAnalisi): Lavoro {
+  const { prima, dopo } = analisiModificata(l, revId, m)
+  const { id: _id, ...patch } = dopo
+  return modificaAnalisi(l, prima.id, patch)
+}
+
+export interface ConfrontoAnalisi {
+  analisi: string
+  prezzoPrima: number; prezzoDopo: number; um: string
+  /** Riga per riga: quelle che restano uguali, cambiate, nuove, tolte. */
+  righe: { cosa: 'uguale' | 'cambia' | 'nuova' | 'tolta'; prima?: AnalisiRiga; dopo?: AnalisiRiga }[]
+  /** Descrizione e percentuali che cambiano. */
+  altro: { campo: string; prima: string; dopo: string }[]
+  /** Dove è applicata: le revisioni chiuse tengono la loro copia, in quelle aperte il prezzo si riporta a parte. */
+  avvisi: string[]
+}
+
+/** Il confronto prima e dopo, per la pagina e per il server. */
+export function confrontaAnalisi(l: Lavoro, revId: string | null, m: PropostaModificaAnalisi): ConfrontoAnalisi {
+  const { prima, dopo } = analisiModificata(l, revId, m)
+  const righe: ConfrontoAnalisi['righe'] = []
+  const usate = new Set<number>()
+  dopo.righe.forEach((r, i) => {
+    // la riga di prima: quella indicata, o una con la stessa descrizione non ancora usata
+    const n = m.righe?.[i]?.riga
+    const j = !m.righe ? i : n != null ? n - 1 : prima.righe.findIndex((x, k) => !usate.has(k) && x.descrizione === r.descrizione && !m.righe!.some((y) => y.riga === k + 1))
+    const p = j >= 0 && !usate.has(j) ? prima.righe[j] : undefined
+    if (!p) { righe.push({ cosa: 'nuova', dopo: r }); return }
+    usate.add(j)
+    const uguale = (['tipo', 'descrizione', 'um', 'quantita', 'prezzoUnitario', 'incMdo'] as const).every((k) => (p[k] ?? null) === (r[k] ?? null))
+    righe.push({ cosa: uguale ? 'uguale' : 'cambia', prima: p, dopo: r })
+  })
+  prima.righe.forEach((p, k) => { if (!usate.has(k)) righe.push({ cosa: 'tolta', prima: p }) })
+  const altro = ([['descrizione', 'descrizioneBreve'], ['descrizione estesa', 'descrizioneEstesa'], ['unità', 'um'], ['quantità di riferimento', 'quantitaRiferimento'], ['oneri accessori %', 'oneriAccessoriPct'], ['spese generali %', 'speseGeneraliPct'], ['utile %', 'utileImpresaPct']] as const)
+    .filter(([, k]) => (prima[k] ?? '') !== (dopo[k] ?? '')).map(([campo, k]) => ({ campo, prima: String(prima[k] ?? '—'), dopo: String(dopo[k] ?? '—') }))
+  const usi = usiAnalisi(l, prima.id)
+  const nomi = (x: typeof usi): string => x.map((u) => sigla(u.numero)).join(', ')
+  const chiuse = usi.filter((u) => !u.aperta), aperte = usi.filter((u) => u.aperta)
+  const avvisi = [
+    chiuse.length ? `È applicata anche in ${nomi(chiuse)}, già chius${chiuse.length === 1 ? 'a' : 'e'}: lì prezzo e composizione restano quelli di allora` : '',
+    aperte.length ? `In ${nomi(aperte)} il prezzo in elenco cambia solo quando si riapplica l'analisi` : '',
+  ].filter(Boolean)
+  return { analisi: `${prima.codice} · ${prima.descrizioneBreve}`, prezzoPrima: calcolaAnalisi(prima).prezzoUnitario, prezzoDopo: calcolaAnalisi(dopo).prezzoUnitario, um: dopo.um, righe, altro, avvisi }
+}
+
+export const erroreModificaAnalisi = (l: Lavoro, revId: string | null, m: PropostaModificaAnalisi): string | null => prova(() => applicaModificaAnalisi(l, revId, m))
+
+export function accettaModificaAnalisi(l: Lavoro, pk: string, id: string): Lavoro {
+  const p = pacchetto(l, pk), m = p.analisiModifiche?.find((x) => x.id === id)
+  if (!m) throw new Error('Proposta non trovata')
+  return togliDalPacchetto(applicaModificaAnalisi(l, revisioneDelleModifiche(l, p)?.id ?? null, m), pk, { analisiModifica: id })
 }
 
 /* ── Il cronoprogramma ──────────────────────────────────────────────────── */
@@ -174,8 +265,12 @@ export const erroreCrono = (l: Lavoro, p: PropostaCrono): string | null => prova
 /** Le proposte di progetto che non si possono applicare, col perché (le fasi in ordine: una può seguire la nuova di prima). */
 export function erroriProgetto(l: Lavoro, p: PacchettoProposte): string[] {
   const rev = revisioneDelleModifiche(l, p)?.id ?? null
-  const out = (p.articoli ?? []).map((a) => [`articolo ${a.articolo}`, erroreArticolo(l, rev, a)] as const).filter(([, e]) => e).map(([c, e]) => `${c}: ${e}`)
+  // prima le analisi cambiate: un articolo dello stesso pacchetto può prenderne il prezzo
   let x = l
+  const out: string[] = []
+  for (const m of p.analisiModifiche ?? []) { const e = erroreModificaAnalisi(x, rev, m); if (e) out.push(`analisi ${m.analisi}: ${e}`); else x = applicaModificaAnalisi(x, rev, m) }
+  for (const a of p.articoli ?? []) { const e = erroreArticolo(x, rev, a); if (e) out.push(`articolo ${a.articolo}: ${e}`) }
+  x = l
   for (const [i, q] of (p.pratiche ?? []).entries()) { const e = errorePratica(l, q); if (e) out.push(`pratica ${i + 1}: ${e}`) }
   for (const [i, c] of (p.crono ?? []).entries()) {
     const e = erroreCrono(x, c)
@@ -190,10 +285,10 @@ const eur = (n: number | null | undefined): string => (n == null ? 'senza prezzo
 export function descriviArticolo(l: Lavoro, revId: string | null, p: PropostaArticolo): { articolo: string; cambia: string[] } {
   const r = revId ? l.revisioni.find((x) => x.id === revId) : null
   const a = r ? trovaArticolo(r, p.articolo) : undefined
-  const cambia: string[] = []
+  const cambia: string[] = p.togli ? ['tolto dall\'elenco prezzi (nessuna voce lo usa)'] : []
   if (p.prezzo != null) cambia.push(`prezzo ${eur(a?.prezzo)} → ${eur(p.prezzo)}`)
   if (p.analisi) {
-    const an = analisiDi(l).find((x) => x.codice.trim().toLowerCase() === p.analisi!.trim().toLowerCase() || x.id === p.analisi)
+    const an = trovaAnalisi(l, p.analisi)
     cambia.push(`prezzo dall'analisi ${p.analisi}${an ? ` (${eur(calcolaAnalisi(an).prezzoUnitario)})` : ''}`)
   }
   if (p.descrizione) cambia.push(`descrizione «${p.descrizione.slice(0, 80)}»`)
@@ -238,4 +333,4 @@ export function accettaTuttoCrono(l: Lavoro, pk: string): { lavoro: Lavoro; acce
   return { lavoro: x, accettate, restano }
 }
 
-export const contaProgetto = (p: PacchettoProposte): number => (p.articoli?.length ?? 0) + (p.crono?.length ?? 0) + (p.pratiche?.length ?? 0)
+export const contaProgetto = (p: PacchettoProposte): number => (p.articoli?.length ?? 0) + (p.analisiModifiche?.length ?? 0) + (p.crono?.length ?? 0) + (p.pratiche?.length ?? 0)

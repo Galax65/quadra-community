@@ -56,7 +56,11 @@ Per chi sviluppa, il funzionamento interno è in [scripts/mcp/LEGGIMI.md](../scr
    aperto e dimmi che cosa manca». Alla prima richiesta concedi all'assistente l'uso degli
    strumenti di Quadra.
 6. Dopo un aggiornamento di Quadra, se il pannello dice «Collegato a un'altra copia di Quadra»,
-   premi **«Aggiorna»**.
+   premi **«Aggiorna»**. Poi chiudi e riapri l'assistente: finché resta aperto usa il server di prima.
+
+Nello stesso pannello, **«Stato del collegamento»** dice la versione di Quadra, gli assistenti aperti con la
+versione del loro server (e avvisa se non coincidono), il lavoro aperto e se è salvato, i prezzari che
+l'assistente vede, le proposte da rivedere e che cosa da lì non si può leggere.
 
 **«Scollega»** toglie solo la voce di Quadra; il resto della configurazione dell'assistente resta.
 
@@ -93,6 +97,8 @@ aperto.
 - **Rivedere.** Ogni riga dice che cosa c'è adesso e che cosa diventa, con le fonti e gli avvisi
   («da verificare»). «✓ Accetta», «✕», «✓ Accetta tutto». Una proposta che dipende da un'altra
   dello stesso pacchetto dice «Si accetta dopo…».
+- **L'effetto e i doppioni.** Dove cambia un importo, la proposta dice di quanto; se due pacchetti toccano la
+  stessa cosa lo segnala. Un pacchetto corretto può prendere il posto di quello di prima.
 - Le proposte **restano nel lavoro** (nel file `.quadra`) finché non le accetti o le scarti.
 - **Quadra chiuso**: l'assistente legge un file `.quadra` che gli indichi, ma le proposte arrivano
   solo con il lavoro aperto.
@@ -109,23 +115,28 @@ aperto.
 | Atti di cantiere e completamenti degli atti | In testa a Contratto, tempi e pagamenti |
 | Giornale, liste in economia, riserve | In testa alla pagina del registro |
 
+
 ## 5. Gli strumenti
 
-Quelli che **leggono** non cambiano niente; quelli che cominciano con `proponi_` mandano proposte.
+Quelli che **leggono** non cambiano niente; quelli che cominciano con `proponi_` mandano proposte,
+e `ritira_proposta` ne toglie una mandata per errore.
 
 | Strumento | A che cosa serve |
 |---|---|
+| `stato_quadra` | lo stato del collegamento: versioni, lavoro aperto, prezzari, proposte in attesa, che cosa non si legge |
 | `leggi_lavoro` | il lavoro: dati, normativa, prezzari, revisioni, SAL |
 | `campi_lavoro`, `controlla_lavoro` | i campi e quelli vuoti; che cosa manca e che cosa non torna |
 | `parte_lavoro` | una parte per intero: contabilità, QE, SAL, elenco prezzi, analisi, atti, cronoprogramma… |
-| `riepilogo_computo`, `voci_computo`, `cerca_elenco_prezzi` | il computo per categoria, le voci, gli articoli del lavoro |
+| `riepilogo_computo`, `voci_computo`, `cerca_elenco_prezzi` | il computo per categoria, le voci (anche con le righe di misura), gli articoli del lavoro |
 | `elenco_prezzari`, `cerca_prezzario`, `voce_prezzario` | i prezzari, la ricerca, una voce intera |
 | `tavole_lavoro` | le tavole misurate con i valori reali |
 | `leggi_crono`, `leggi_sal`, `leggi_registri`, `leggi_atti` | cronoprogramma; libretto del SAL; giornale, liste, riserve; atti con quel che manca |
-| `elenco_lavori` | i `.quadra` nelle cartelle permesse |
+| `elenco_lavori` | i lavori recenti, o i `.quadra` nelle cartelle permesse |
 | `proponi_voci` | voci, analisi (anche da preventivi), misure, testi, dati, righe del QE |
-| `proponi_progetto` | elenco prezzi e cronoprogramma |
-| `proponi_cantiere` | modifiche alle voci, eseguito del SAL, atti, completamenti, giornale, economie, riserve |
+| `proponi_progetto` | elenco prezzi, correzioni alle analisi che ci sono, cronoprogramma |
+| `esito_proposte` | che cosa hai accettato, corretto o scartato, e che cosa aspetta ancora |
+| `ritira_proposta` | ritira un pacchetto mandato dall'assistente e non ancora rivisto |
+| `proponi_cantiere` | modifiche alle voci (anche l'articolo), eseguito del SAL, atti, completamenti, giornale, economie, riserve |
 
 ## 6. Il metodo
 
@@ -169,6 +180,7 @@ Quelli che **leggono** non cambiano niente; quelli che cominciano con `proponi_`
 |---|---|
 | L'assistente non vede Quadra | Riaprilo dopo «Collega»; se il pannello dice «Collegato a un'altra copia», «Aggiorna». |
 | «In Quadra non c'è un lavoro aperto» | Apri il lavoro e aspetta un secondo; con «Un altro assistente», spunta la casella. |
+| Mancano strumenti, o il pannello dice che le versioni non coincidono | Chiudi e riapri l'assistente. |
 | Le proposte non arrivano | Quadra aperto sul lavoro, stessa cartella dati della configurazione. |
 | «Non si possono applicare…» | Il server dice perché (revisione chiusa, SAL emesso…): sistema il lavoro o fai correggere la proposta. |
 | «Accetta» spento | La riga dice il motivo; con «Si accetta dopo…» accetta prima quella indicata. |

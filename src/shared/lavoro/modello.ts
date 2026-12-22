@@ -24,6 +24,7 @@
 import type { Cronoprogramma } from './cronoprogramma'
 import type { Parcella } from './parcelle'
 import type { PacchettoProposte } from './proposte'
+import type { EsitoPacchetto } from './esito-proposte'
 import type { Specifica } from './specifiche'
 import { type ControlloModifica, controlliArt120 } from './limiti-modifiche'
 import type { MisurazioneRiga } from '../compositore/misurazioni'
@@ -38,6 +39,7 @@ import type { DatiGenerali } from '../dati-generali'
 import type { DatiContabilita } from './contabilita'
 import { economiaATuttoSal, type Atti } from './atti'
 import type { AnalisiPrezzi } from '../compositore/analisi-prezzi'
+import { copiaAnalisi } from './analisi-congelate'
 import { type QuadroEconomico, normalizzaQE } from '../quadro-economico'
 import type { Offerta } from '../offerte'
 
@@ -160,6 +162,8 @@ export interface Revisione {
   qe?: QuadroEconomico
   /** Le offerte ricevute su questa revisione (gara): offerte.ts. */
   offerte?: Offerta[]
+  /** Chiusa: la copia delle analisi dei suoi articoli, com'erano alla chiusura (analisi-congelate.ts). */
+  analisi?: AnalisiPrezzi[]
 }
 
 export type TipoAvanzamento = 'sal' | 'salFinale' | 'cre'
@@ -257,6 +261,8 @@ export interface Lavoro {
    * suggerite che entrano nel computo solo quando le si accetta. Assente = nessuna.
    */
   proposte?: PacchettoProposte[]
+  /** Che fine hanno fatto le proposte già decise (esito-proposte.ts): lo legge l'assistente. */
+  esitiProposte?: EsitoPacchetto[]
   /**
    * Le SPECIFICHE di materiali e lavorazioni per i documenti (specifiche.ts): l'articolo
    * del capitolato, la scheda del PSC, il paragrafo del fascicolo. Assente = nessuna.
@@ -403,7 +409,10 @@ export function chiudi(l: Lavoro, id: string, data: string): Lavoro {
     const prima = l.revisioni.find((x) => x.tipo !== 'computo' && x.ordine < r.ordine && x.stato === 'aperta')
     if (prima) throw new Error('Prima va chiusa la revisione che viene prima')
   }
-  const revisioni = l.revisioni.map((x) => (x.id === id ? { ...x, stato: 'chiusa' as const, chiusaIl: data } : x))
+  // la composizione dei prezzi si congela con la revisione: le analisi del lavoro poi possono cambiare
+  const { analisi: _prima, ...senza } = r
+  const sue = copiaAnalisi(l, r)
+  const revisioni = l.revisioni.map((x) => (x.id === id ? { ...senza, ...(sue.length ? { analisi: sue } : {}), stato: 'chiusa' as const, chiusaIl: data } : x))
   // approvata la perizia, il SAL ancora in bozza passa ai suoi prezzi e al suo numero:
   // non è emesso, e misura lavori che da oggi si pagano ai prezzi della perizia
   const avanzamenti = r.tipo === 'perizia'
@@ -476,7 +485,7 @@ export function promuoviAContratto(l: Lavoro, daId: string, o: { data: string; n
     // e da subito si può aprire il SAL. Ribasso e prezzi offerti si correggono
     // finché nessun SAL è emesso (impostaRibasso, impostaPrezzoOfferto).
     id, tipo: 'contratto', numero, data: o.data, stato: 'chiusa', chiusaIl: o.data, ordine: l.prossimoOrdine, da: src.id,
-    articoli: copia(src.articoli), voci: copia(src.voci),
+    articoli: copia(src.articoli), voci: copia(src.voci), ...(src.analisi ? { analisi: copia(src.analisi) } : {}),
     contratto: {
       ...(o.ribassoPct != null ? { ribassoPct: o.ribassoPct } : {}),
       ...(o.prezziOfferti ? { prezziOfferti: { ...o.prezziOfferti } } : {}),

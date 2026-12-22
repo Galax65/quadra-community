@@ -14,19 +14,26 @@ import type { PackedPrezzario, PriceRow, PrezzarioMeta } from '../../src/tools/c
 import { cercaSimili } from '../../src/shared/prezzari/cerca-simile'
 import { unpackPrezzario } from '../../src/shared/prezzari/pack'
 import { parseProgettoQuadra } from '../../src/shared/progetto-quadra'
-import { sigla, type Lavoro } from '../../src/shared/lavoro/modello'
+import { sigla, type Lavoro, type Revisione } from '../../src/shared/lavoro/modello'
 import { valoreCampo } from '../../src/shared/lavoro/campi-lavoro'
-import { contaProgetto, descriviArticolo, descriviCrono, erroriProgetto } from '../../src/shared/lavoro/proposte-progetto'
-import { applicaAtto, applicaRiserva, descriviCompleta, erroreCompleta, descriviGiorno, descriviLista, descriviRiserva, erroreRiserva, contaCantiere, descriviAtto, descriviMisuraSal, descriviModifica, erroreAtto, erroriCantiere, revisioneDelleModifiche } from '../../src/shared/lavoro/proposte-cantiere'
-import { analisiDaProposta, leggiPacchetto, misureTavolaMancanti, quantitaProposta, type PacchettoProposte, type RigaPerProposta } from '../../src/shared/lavoro/proposte'
-import { lavoriAperti, scriviProposte, type LavoroAperto } from './scambio'
+import { confrontaAnalisi, contaProgetto, improntaRighe, descriviArticolo, descriviCrono, erroriProgetto } from '../../src/shared/lavoro/proposte-progetto'
+import { applicaAtto, applicaRiserva, descriviCompleta, erroreCompleta, descriviGiorno, descriviLista, descriviRiserva, erroreRiserva, contaCantiere, descriviAtto, descriviMisuraSal, descriviModifica, erroreAtto, erroriCantiere, revisioneDelleModifiche, trovaAnalisi } from '../../src/shared/lavoro/proposte-cantiere'
+import { improntaMisure } from '../../src/shared/lavoro/misure-lette'
+import { type Scarto, effettoProposte, importiProposte, pacchettiInConflitto } from '../../src/shared/lavoro/effetto-proposte'
+import { aggiungiPacchetto, togliProposta, analisiDaProposta, leggiPacchetto, misureTavolaMancanti, quantitaProposta, type PacchettoProposte, type RigaPerProposta } from '../../src/shared/lavoro/proposte'
+import { P_SOSTITUISCE, daSostituire, invia, pacchettiDocumenti, pacchettiInArrivo } from './invio'
+import { cartellaPrezzariImportati, lavoriAperti, lavoriRecenti, prezzariImportati, ritirate, ritiraProposte, versioneApp, type LavoroAperto } from './scambio'
 import { SEZIONI_LAVORO, campiDelLavoro, cercaInElenco, controlliDelLavoro, cronoDelLavoro, attiDelLavoro, lavoroDelProgetto, librettoSal, paginaVoci, registriLavoro, parteLavoro, riepilogoRevisione, scegliRevisione, sintesiLavoro, tavoleLavoro, voceDiPrezzario } from './lettura'
-import { DOCUMENTI_DISPONIBILI, STRUMENTI_DOCUMENTI } from './strumenti-documenti'
+import { type EsitoRiga, coseDelPacchetto, normalizzaEsiti, statoPacchetto } from '../../src/shared/lavoro/esito-proposte'
+import { NON_LEGGIBILE_DA_QUI, avvisoVersioni, oraColFuso, proposteInAttesa, salvataggio } from '../../src/shared/lavoro/stato-assistente'
+import { cartellaAllegati, togliAllegatiDi } from './allegati'
+import { DOCUMENTI_DISPONIBILI, STRUMENTI_DOCUMENTI, tavoleDegliElaborati } from './strumenti-documenti'
 import type { ConfigMcp, StrumentoMcp } from './tipi'
 
 // ── prezzari ─────────────────────────────────────────────────────────────────
 // Due forme dello stesso pacchetto: `<slug>.json.gz` (dalla pipeline dei dati) e
 // `_bundle/<slug>.js` (come li installa l'app: il gzip in base64). Si leggono tutte e due.
+// Quelli importati dall'utente l'app li copia in ia/prezzari/ (ia.js), come `.json.gz`.
 const fileGz = (slug: string, cfg: ConfigMcp): string => join(cfg.prezzari, `${slug}.json.gz`)
 const fileBundle = (slug: string, cfg: ConfigMcp): string => join(cfg.prezzari, '_bundle', `${slug}.js`)
 
@@ -38,12 +45,22 @@ export function slugPrezzari(cfg: ConfigMcp): string[] {
     for (const f of readdirSync(dir)) if (f.endsWith(suffisso) && f !== 'manifest.js') slugs.add(f.slice(0, -suffisso.length))
   }
   leggi(cfg.prezzari, '.json.gz'); leggi(join(cfg.prezzari, '_bundle'), '.js')
-  return [...slugs].sort()
+  // prima quelli dell'utente, come nello scaffale di Quadra
+  const suoi = prezzariImportati(cfg.dati).map((x) => x.slug).filter((x) => existsSync(fileImportato(x, cfg)))
+  return [...suoi.sort(), ...[...slugs].filter((x) => !suoi.includes(x)).sort()]
 }
+
+const fileImportato = (slug: string, cfg: ConfigMcp): string => join(cartellaPrezzariImportati(cfg.dati!), `${slug}.json.gz`)
+/** L'id che il prezzario ha in Quadra: `arc:<file>` se l'ha importato l'utente, `pkg:<slug>` se è del programma. */
+export const idPrezzario = (slug: string, cfg: ConfigMcp): string => prezzariImportati(cfg.dati).find((x) => x.slug === slug)?.id ?? `pkg:${slug}`
+/** E al contrario: dall'id di Quadra (o dallo slug, o dal nome del file) allo slug. */
+export const slugPrezzario = (id: string, cfg: ConfigMcp): string =>
+  prezzariImportati(cfg.dati).find((x) => x.id === id || x.id === `arc:${id}` || x.slug === id)?.slug ?? id.replace(/^(pkg|arc):/, '')
 
 function leggiPacked(slug: string, cfg: ConfigMcp): { file: string; packed: () => PackedPrezzario } {
   if (!/^[\w.-]+$/.test(slug)) throw new Error(`Nome di prezzario non valido: «${slug}»`)
-  const gz = fileGz(slug, cfg)
+  const importato = prezzariImportati(cfg.dati).some((x) => x.slug === slug) && existsSync(fileImportato(slug, cfg))
+  const gz = importato ? fileImportato(slug, cfg) : fileGz(slug, cfg)
   if (existsSync(gz)) return { file: gz, packed: () => JSON.parse(gunzipSync(readFileSync(gz)).toString('utf-8')) as PackedPrezzario }
   const js = fileBundle(slug, cfg)
   if (existsSync(js)) {
@@ -59,8 +76,8 @@ function leggiPacked(slug: string, cfg: ConfigMcp): { file: string; packed: () =
 
 // spacchettati una volta sola per sessione (finché il file non cambia)
 const cachePrezzari = new Map<string, { mtime: number; meta: PrezzarioMeta; rows: PriceRow[] }>()
-function prezzario(slug: string, cfg: ConfigMcp): { meta: PrezzarioMeta; rows: PriceRow[] } {
-  const { file, packed } = leggiPacked(slug, cfg)
+function prezzario(nome: string, cfg: ConfigMcp): { meta: PrezzarioMeta; rows: PriceRow[] } {
+  const { file, packed } = leggiPacked(slugPrezzario(nome, cfg), cfg)
   const mtime = statSync(file).mtimeMs
   const c = cachePrezzari.get(file)
   if (c && c.mtime === mtime) return c
@@ -94,11 +111,21 @@ export function leggiLavoro(file: unknown, cfg: ConfigMcp): Lavoro {
   return lavoroDelProgetto(parseProgettoQuadra(readFileSync(percorsoLavoro(file, cfg), 'utf-8')))
 }
 
+/** I lavori recenti di Quadra che si possono leggere: con QUADRA_LAVORI, solo quelli in quelle cartelle. */
+function recentiLeggibili(cfg: ConfigMcp): { file: string; modificato: string }[] {
+  return lavoriRecenti(cfg.dati).filter((f) => { try { percorsoLavoro(f, cfg); return true } catch { return false } })
+    .map((f) => ({ file: f, modificato: statSync(f).mtime.toISOString().slice(0, 16).replace('T', ' ') }))
+}
+function elencoRecenti(cfg: ConfigMcp): string {
+  const rr = recentiLeggibili(cfg)
+  return rr.length ? `Si possono leggere, indicando «file», i lavori recenti:\n${rr.map((r) => `- ${r.file}`).join('\n')}\n` : 'Si può leggere un file .quadra indicando «file». '
+}
+
 /** Il lavoro aperto in Quadra (la finestra usata per ultima), o un errore che dice che cosa fare. */
 export function lavoroAperto(cfg: ConfigMcp): LavoroAperto {
   const a = cfg.dati ? lavoriAperti(cfg.dati)[0] : undefined
   if (!a) throw new Error(cfg.dati
-    ? 'In Quadra non c\'è un lavoro aperto: chiedi all\'utente di aprirlo (o indica il file .quadra)'
+    ? `In Quadra non c'è un lavoro aperto. ${elencoRecenti(cfg)}Per proporre qualcosa il lavoro deve essere aperto in Quadra: chiedi all'utente di aprirlo`
     : 'Quadra non è collegato (manca QUADRA_DATI): indica il percorso del file .quadra')
   return { ...a, lavoro: lavoroDelProgetto({ kind: 'quadra-project', v: 1, ts: a.ts, tools: { lavoro: a.lavoro } }) }
 }
@@ -140,15 +167,140 @@ const P_FILE = { type: 'string', description: 'Percorso di un file .quadra. Se m
 const P_REV = { type: 'string', description: 'Revisione: sigla (rev.02), numero o id. Se manca, quella vigente (contratto o perizia approvata) o l\'ultima' }
 const P_PREZZARIO = { type: 'string', description: 'Slug del prezzario (vedi elenco_prezzari), es. veneto-2026' }
 
+/* ── dove si trova un codice proposto ─────────────────────────────────── */
+interface ConCodice { codice?: string; prezzario?: string; trovata?: RigaPerProposta | null }
+interface EsitoCodice { esito: string; descrizione?: string; um?: string; prezzo?: number | null; nonTrovato?: true }
+
+/**
+ * Cerca il codice come farà Quadra all'arrivo: nell'elenco prezzi della revisione, poi nel
+ * prezzario indicato, in quelli del lavoro, in tutti gli altri. Scrive in `x` la riga trovata
+ * e l'id del prezzario (che la proposta porta con sé).
+ */
+function cercaCodice(l: Lavoro, r: Revisione | null, x: ConCodice, cfg: ConfigMcp): EsitoCodice {
+  const c = x.codice!.trim()
+  const art = r?.articoli.find((y) => y.codice.trim().toLowerCase() === c.toLowerCase())
+  if (art) return { esito: 'nell\'elenco prezzi del lavoro', descrizione: art.descrizione, um: art.um, prezzo: art.prezzo }
+  const chiesto = x.prezzario ? [slugPrezzario(x.prezzario, cfg)] : []
+  for (const slug of new Set([...chiesto, ...l.prezzari.map((p) => slugPrezzario(p.id, cfg)), ...slugPrezzari(cfg)])) {
+    let p: ReturnType<typeof prezzario>
+    try { p = prezzario(slug, cfg) } catch { continue }
+    const riga = p.rows.find((y) => y.codice === c) ?? p.rows.find((y) => y.codice.trim().toLowerCase() === c.toLowerCase())
+    if (riga) {
+      x.prezzario = idPrezzario(slug, cfg); x.codice = riga.codice
+      x.trovata = { codice: riga.codice, desc_short: riga.desc_short, um: riga.um, prezzo: riga.prezzo, ...(riga.ru ? { ru: riga.ru } : {}) }
+      return { esito: `nel prezzario ${slug}`, descrizione: riga.desc_short, um: riga.um, prezzo: riga.prezzo }
+    }
+  }
+  return { esito: 'codice non trovato in nessun prezzario né nell\'elenco del lavoro: in Quadra non si può accettare finché non lo si corregge. Cercalo con cerca_prezzario e riproponi', nonTrovato: true }
+}
+
+/** Il pacchetto come va nel file: senza le righe trovate qui, Quadra le cerca da sé nei suoi prezzari. */
+function senzaTrovate(p: PacchettoProposte): PacchettoProposte {
+  for (const x of [...p.voci, ...(p.modifiche ?? []), ...(p.analisi ?? []).flatMap((a) => a.righe), ...(p.analisiModifiche ?? []).flatMap((a) => a.righe ?? [])]) delete x.trovata
+  return p
+}
+
+/**
+ * Gli importi del pacchetto: ogni cosa prima e dopo, e il totale previsto della revisione
+ * contando gli altri pacchetti in attesa — anche quelli appena mandati, che Quadra deve ancora
+ * prendere — ma non quello che questo sostituisce. Va chiesto prima di togliere le righe trovate.
+ */
+function effetto(ap: LavoroAperto, p: PacchettoProposte, cfg: ConfigMcp, a: Record<string, unknown>): { per: Map<string, Scarto>; totali: Record<string, unknown> } {
+  let l = togliProposta(ap.lavoro, daSostituire(a, cfg, ap) ?? '')
+  for (const x of pacchettiInArrivo(cfg.dati, ap)) {
+    if (x.id === a['sostituisce']) continue
+    const r = revisioneDelleModifiche(l, x)
+    for (const k of [...x.voci, ...(x.modifiche ?? []), ...(x.analisi ?? []).flatMap((y) => y.righe), ...(x.analisiModifiche ?? []).flatMap((y) => y.righe ?? [])]) if (k.codice) cercaCodice(l, r, k, cfg)
+    l = aggiungiPacchetto(l, x)
+  }
+  const e = effettoProposte(l, p), conflitti = pacchettiInConflitto(l, p)
+  const dettoAltri = e?.altri ? `Il totale previsto conta anche ${e.altri === 1 ? 'un altro pacchetto' : `altri ${e.altri} pacchetti`} in attesa` : 'Non ci sono altri pacchetti in attesa che cambiano gli importi'
+  return {
+    per: importiProposte(l, p),
+    totali: {
+      ...(e ? { importi: { ...e, nota: `${dettoAltri}${e.nonContate ? `; ${e.nonContate} cose non si possono applicare adesso e non sono nel conto` : ''}.` } } : {}),
+      ...(conflitti.length ? { conflitti: conflitti.map((x) => ({ pacchetto: x.id, da: x.da, ...(x.titolo ? { titolo: x.titolo } : {}), toccaAnche: x.cose })), avviso: 'Altri pacchetti in attesa toccano le stesse cose: se uno è tuo e questo lo supera, usa «sostituisce»' } : {}),
+    },
+  }
+}
+const conImporti = <T extends object>(righe: T[], cose: { id: string }[], x: { per: Map<string, Scarto> }): T[] => righe.map((r, i) => { const s = x.per.get(cose[i]!.id); return s ? { ...r, importo: s } : r })
+
+/** Gli esiti dei pacchetti di un lavoro, dal più recente: da Lavoro, da Documenti, e quelli che Quadra non ha ancora preso. */
+function esitiProposte(ap: LavoroAperto, cfg: ConfigMcp) {
+  const docs = ap.documenti as { esitiProposte?: unknown } | undefined
+  const tutti = new Map<string, { id: string; da: string; ts: number; titolo?: string; righe: EsitoRiga[]; attesa: { tipo: string; cosa: string }[]; sostituitaDa?: string; nonPresa?: boolean }>()
+  const di = (p: { id?: string; da?: string; ts?: number; titolo?: string }) => {
+    const x = tutti.get(p.id!) ?? { id: p.id!, da: p.da ?? '', ts: p.ts ?? 0, ...(p.titolo ? { titolo: p.titolo } : {}), righe: [], attesa: [] }
+    tutti.set(x.id, x); return x
+  }
+  for (const e of [...normalizzaEsiti(ap.lavoro.esitiProposte), ...normalizzaEsiti(docs?.esitiProposte)]) { const x = di(e); x.righe.push(...e.righe); if (e.sostituitaDa) x.sostituitaDa = e.sostituitaDa }
+  const attesa = (p: PacchettoProposte): { tipo: string; cosa: string }[] => Object.entries(coseDelPacchetto(ap.lavoro, p)).flatMap(([tipo, xx]) => xx.map((y) => ({ tipo, cosa: y.cosa })))
+  const documenti = (xx: unknown): { tipo: string; cosa: string }[] => (Array.isArray(xx) ? xx as { elaborato?: string; tipo?: string }[] : []).map((d) => ({ tipo: 'documenti', cosa: `${d.elaborato}: ${d.tipo}` }))
+  for (const p of ap.lavoro.proposte ?? []) di(p).attesa.push(...attesa(p))
+  for (const p of pacchettiDocumenti(ap)) if (p.id) di(p).attesa.push(...documenti(p.documenti))
+  for (const p of pacchettiInArrivo(cfg.dati, ap)) { if (tutti.has(p.id)) continue; const x = di(p); x.nonPresa = true; x.attesa.push(...attesa(p), ...documenti(p.documenti)) }
+  for (const r of cfg.dati ? ritirate(cfg.dati, ap) : []) if (!tutti.has(r.id)) di(r).righe.push({ tipo: '', id: '', cosa: '', stato: 'ritirata', quando: r.quando })
+  return [...tutti.values()].sort((x, y) => y.ts - x.ts).map((x) => {
+    const stato = statoPacchetto(x.righe, x.attesa.length), righe = x.righe.filter((r) => r.id)
+    const riga = (r: EsitoRiga) => ({ tipo: r.tipo, cosa: r.cosa, ...(r.finale ? { valoreFinale: r.finale } : {}) })
+    const di = (s: EsitoRiga['stato']) => righe.filter((r) => r.stato === s).map(riga)
+    const corrette = di('accettata').filter((r) => 'valoreFinale' in r)
+    return {
+      id: x.id, ...(x.titolo ? { titolo: x.titolo } : {}), da: x.da, inviata: x.ts ? oraColFuso(new Date(x.ts)) : 'non leggibile da qui', stato,
+      ...(x.righe.length ? { decisa: oraColFuso(new Date(Math.max(...x.righe.map((r) => r.quando)))) } : {}),
+      ...(x.sostituitaDa ? { sostituitaDa: x.sostituitaDa } : {}), ...(x.nonPresa ? { nota: 'Quadra non l\'ha ancora presa' } : {}),
+      ...(stato === 'accettata in parte' ? { accettate: di('accettata'), nonAccettate: [...di('scartata'), ...di('ritirata')] } : corrette.length ? { corrette } : {}),
+      ...(x.attesa.length ? { inAttesa: x.attesa.slice(0, 30) } : {}),
+      ...(stato === 'in attesa' && righe.length ? { scartateFinora: di('scartata') } : {}),
+    }
+  })
+}
+
+/** Il lavoro aperto rispetto al suo file. Quello che non si sa si dice: mai «false» per ignoranza. */
+function suDisco(ap: LavoroAperto): { haUnFile: boolean; modificheNonSalvate: boolean | string; ultimoSalvataggio: string } {
+  const ignoto = 'non leggibile da qui'
+  if (!ap.percorso) return { haUnFile: false, modificheNonSalvate: true, ultimoSalvataggio: 'mai salvato' }
+  let ultimo = ignoto
+  try { ultimo = oraColFuso(statSync(ap.percorso).mtime) } catch { /* spostato, o su un disco staccato */ }
+  return { haUnFile: true, modificheNonSalvate: ap.daSalvare ?? ignoto, ultimoSalvataggio: ultimo }
+}
+
 export const STRUMENTI_BASE: StrumentoMcp[] = [
   {
+    nome: 'stato_quadra',
+    descrizione: 'Lo STATO DEL COLLEGAMENTO: la versione di Quadra e quella di questo server (se non coincidono, di\' all\'utente di riaprire l\'assistente), il lavoro aperto e se è salvato, i prezzari che si vedono e da dove, le proposte in attesa per tipo, dove lasciare un file da allegare, e che cosa da qui NON si può leggere (non è mancante: non chiederlo come se mancasse). Leggilo all\'inizio, e se uno strumento o un dato che ti aspetti non c\'è.',
+    schema: { type: 'object', properties: {} },
+    run(_a, cfg) {
+      const app = versioneApp(cfg.dati), server = cfg.versione ?? '0', avviso = avvisoVersioni(app, server)
+      const aperti = cfg.dati ? lavoriAperti(cfg.dati) : []
+      const slug = slugPrezzari(cfg), importati = new Set(prezzariImportati(cfg.dati).map((x) => x.slug)), propri = slug.filter((x) => importati.has(x))
+      const visti = new Set(slug.map((x) => idPrezzario(x, cfg)))
+      return {
+        versioni: { quadra: app ?? (cfg.dati ? 'non leggibile da qui: questa copia di Quadra non la dichiara' : 'non leggibile da qui: Quadra non è collegato'), server, ...(avviso ? { avviso } : {}) },
+        lavori: aperti.length ? aperti.map((x, i) => {
+          const suoi = Array.isArray(x.lavoro.prezzari) ? x.lavoro.prezzari.filter((p) => !visti.has(p.id)).map((p) => p.nome || p.id) : []
+          const attesa = proposteInAttesa([...(x.lavoro.proposte ?? []), ...pacchettiDocumenti(x)]), arrivo = proposteInAttesa(pacchettiInArrivo(cfg.dati, x))
+          return {
+            nome: x.nome || 'senza nome', ...(i === 0 ? { inUso: true } : {}), file: x.percorso ?? 'nessuno', salvataggio: salvataggio(x.percorso, x.daSalvare),
+            proposteInAttesa: attesa.length ? attesa : 'nessuna', ...(arrivo.length ? { mandateNonAncoraPrese: arrivo } : {}),
+            ...(suoi.length ? { prezzariDelLavoroNonLeggibiliDaQui: suoi } : {}),
+          }
+        }) : cfg.dati ? 'nessun lavoro aperto in Quadra' : 'non leggibile da qui: Quadra non è collegato',
+        prezzari: { delProgramma: slug.length - propri.length, importatiDallUtente: propri.length, cartella: cfg.prezzari, ...(slug.length ? {} : { avviso: 'nessun prezzario leggibile da qui' }) },
+        ...(cfg.dati && DOCUMENTI_DISPONIBILI ? { fileDaAllegare: cartellaAllegati(cfg.dati) } : {}),
+        nonLeggibileDaQui: NON_LEGGIBILE_DA_QUI,
+      }
+    },
+  },
+  {
     nome: 'elenco_prezzari',
-    descrizione: 'Elenca i prezzari installati in Quadra (slug, regione, anno, numero di voci).',
+    descrizione: 'Elenca i prezzari di Quadra: quelli importati dall\'utente e quelli installati col programma (slug, regione, anno, numero di voci).',
     schema: { type: 'object', properties: {} },
     run(_a, cfg) {
       return slugPrezzari(cfg).map((slug) => {
-        const m = leggiPacked(slug, cfg).packed().meta
-        return { slug, regione: m.regione, anno: m.anno, voci: m.count, categoria: m.categoria ?? 'pubblico' }
+        let m: PrezzarioMeta
+        try { m = leggiPacked(slug, cfg).packed().meta } catch { return { slug, nonLeggibile: 'il file del prezzario c\'è ma non si legge da qui' } }
+        return { slug, regione: m.regione, anno: m.anno, voci: m.count, categoria: m.categoria ?? 'pubblico', origine: idPrezzario(slug, cfg).startsWith('arc:') ? `importato (${m.source})` : 'installato' }
       })
     },
   },
@@ -176,21 +328,30 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
   },
   {
     nome: 'elenco_lavori',
-    descrizione: 'Elenca i file dei lavori (.quadra) nelle cartelle dei lavori configurate (QUADRA_LAVORI), dal più recente.',
+    descrizione: 'I lavori (.quadra) che si possono leggere indicando «file» negli altri strumenti: quelli aperti o salvati di recente in Quadra, o, se sono configurate, quelli nelle cartelle dei lavori (QUADRA_LAVORI). Dice quale è aperto adesso: solo a quello si può proporre qualcosa.',
     schema: { type: 'object', properties: {} },
     run(_a, cfg) {
-      if (!cfg.lavori.length) throw new Error('Nessuna cartella dei lavori configurata: impostare QUADRA_LAVORI, oppure indicare direttamente il percorso del file .quadra negli altri strumenti')
-      return trovaLavori(cfg.lavori)
+      const aperti = cfg.dati ? lavoriAperti(cfg.dati).map((x) => x.percorso).filter((x): x is string => !!x) : []
+      const segna = (x: { file: string; modificato: string }) => ({ ...x, ...(aperti.includes(x.file) ? { apertoInQuadra: true } : {}) })
+      if (cfg.lavori.length) return trovaLavori(cfg.lavori).map(segna)
+      const recenti = recentiLeggibili(cfg)
+      if (!recenti.length) throw new Error('Nessun lavoro da elencare: Quadra non ha lavori recenti (o non è collegato). Indica il percorso del file .quadra negli altri strumenti')
+      return recenti.map(segna)
     },
   },
   {
     nome: 'leggi_lavoro',
-    descrizione: 'Legge il lavoro aperto in Quadra (o un file .quadra): dati generali, prezzari di riferimento, revisioni (computi, contratto, perizie) con i loro importi e lo stato (aperta = modificabile), avanzamenti (SAL).',
+    descrizione: 'Legge il lavoro aperto in Quadra (o un file .quadra): dati generali, prezzari di riferimento, revisioni (computi, contratto, perizie) con i loro importi e lo stato (aperta = modificabile), avanzamenti (SAL). Del lavoro aperto dice anche «haUnFile», «modificheNonSalvate» e «ultimoSalvataggio» (data, ora e fuso): con modifiche non salvate il file su disco è più vecchio di quello che leggi qui.',
     schema: { type: 'object', properties: { file: P_FILE } },
     run(a, cfg) {
-      if (typeof a['file'] === 'string' && a['file'].trim()) return sintesiLavoro(leggiLavoro(a['file'], cfg))
+      if (typeof a['file'] === 'string' && a['file'].trim()) {
+        const l = sintesiLavoro(leggiLavoro(a['file'], cfg))
+        // il file di un lavoro aperto può essere più vecchio di quello che l'utente ha davanti
+        const suo = cfg.dati ? lavoriAperti(cfg.dati).find((x) => x.percorso && resolve(x.percorso) === resolve(String(a['file']))) : undefined
+        return suo && suo.daSalvare !== false ? { avviso: `Questo lavoro è aperto in Quadra${suo.daSalvare ? ' con modifiche non ancora salvate' : ', e se ha modifiche non salvate non è leggibile da qui'}: il file può essere più vecchio. Per leggerlo com'è adesso non indicare «file»`, ...l } : l
+      }
       const ap = lavoroAperto(cfg)
-      return { apertoInQuadra: { nome: ap.nome || null, file: ap.percorso, salvato: !!ap.percorso }, ...sintesiLavoro(ap.lavoro) }
+      return { apertoInQuadra: { nome: ap.nome || null, file: ap.percorso, ...suDisco(ap) }, ...sintesiLavoro(ap.lavoro) }
     },
   },
   {
@@ -201,16 +362,20 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
   },
   {
     nome: 'voci_computo',
-    descrizione: 'Le voci di una revisione del lavoro, nell\'ordine del computo: codice, descrizione, unità di misura, quantità, prezzo, importo, categoria. A pagine (da, limite) e filtrabili per categoria.',
+    descrizione: 'Le voci di una revisione del lavoro, nell\'ordine del computo: codice, descrizione, unità di misura, quantità, prezzo, importo, categoria. A pagine (da, limite) e filtrabili per categoria o per testo. Con «misure» (o chiedendo una «voce») anche le RIGHE DI MISURA: descrizione, n (parti uguali), l1 (lunghezza), l2 (larghezza), h (altezza o peso), quantità, e la misura della tavola a cui la riga è legata. Leggile prima di proporre misure nuove a una voce che ne ha: le righe proposte sostituiscono tutte quelle di adesso.',
     schema: { type: 'object', properties: {
       file: P_FILE, revisione: P_REV,
       categoria: { type: 'string', description: 'Solo le voci la cui categoria inizia così (percorso «Super · Categoria · Sub»)' },
+      voce: { type: 'string', description: 'Una voce sola, dal suo id: sempre con le misure e la descrizione estesa' },
+      testo: { type: 'string', description: 'Solo le voci che hanno queste parole nel codice, nella descrizione o nelle righe di misura' },
+      misure: { type: 'boolean', description: 'Anche le righe di misura di ogni voce' },
       da: { type: 'number', description: 'Indice della prima voce (predefinito 0)' },
       limite: { type: 'number', description: 'Quante voci (predefinito 100, al massimo 500)' },
     } },
     run(a, cfg) {
-      const r = scegliRevisione(lavoroDa(a, cfg), a['revisione'] as string | undefined)
-      return paginaVoci(r, { categoria: typeof a['categoria'] === 'string' ? a['categoria'] : undefined, da: numero(a['da'], 0), limite: numero(a['limite'], 100) })
+      const l = lavoroDa(a, cfg), r = scegliRevisione(l, a['revisione'] as string | undefined)
+      const s = (k: string): string | undefined => (typeof a[k] === 'string' && a[k].trim() ? a[k].trim() : undefined)
+      return paginaVoci(r, { lavoro: l, categoria: s('categoria'), voce: s('voce'), testo: s('testo'), misure: a['misure'] === true, da: numero(a['da'], 0), limite: numero(a['limite'], 100) })
     },
   },
   {
@@ -224,11 +389,12 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
   },
   {
     nome: 'tavole_lavoro',
-    descrizione: 'Le tavole del lavoro aperto in Quadra (Misure da PDF e DXF) con le misure già disegnate sopra: nome, tipo (lunghezza, area, conteggio), valore reale con la scala della pagina, perimetro delle aree, e le voci che le usano. Una voce proposta può prendere le misure da qui (in proponi_voci, «tavole»): la quantità resta legata al disegno e si verifica sulla tavola. Le misure le disegna l\'utente in Quadra; da un\'immagine di una pianta un assistente non misura con precisione.',
+    descrizione: 'Le tavole del lavoro aperto in Quadra (Misure da PDF e DXF) con le misure già disegnate sopra: nome, tipo (lunghezza, area, conteggio), valore reale con la scala della pagina, perimetro delle aree, e le voci che le usano. Una voce proposta può prendere le misure da qui (in proponi_voci, «tavole»): la quantità resta legata al disegno e si verifica sulla tavola. Le misure le disegna l\'utente in Quadra; da un\'immagine di una pianta un assistente non misura con precisione.' + (DOCUMENTI_DISPONIBILI ? ' In «allegateAgliElaborati» ci sono anche le tavole allegate agli elaborati grafici (codice, titolo, file): non hanno misure disegnate, ma il testo che portano (cartiglio, note, quote scritte) si legge con leggi_allegato.' : ''),
     schema: { type: 'object', properties: { file: P_FILE } },
-    run(a, cfg) {
-      const t = tavoleLavoro(lavoroDa(a, cfg))
-      return t.length ? { tavole: t } : { tavole: [], messaggio: 'Il lavoro non ha tavole misurate: in Quadra si aprono da «Misure da PDF e DXF», si dà la scala e si disegnano le misure.' }
+    async run(a, cfg) {
+      const t = tavoleLavoro(lavoroDa(a, cfg)), allegate = await tavoleDegliElaborati(a, cfg)
+      const altre = allegate.length ? { allegateAgliElaborati: allegate } : {}
+      return t.length ? { tavole: t, ...altre } : { tavole: [], ...altre, messaggio: 'Il lavoro non ha tavole misurate: in Quadra si aprono da «Misure da PDF e DXF», si dà la scala e si disegnano le misure.' }
     },
   },
   {
@@ -239,7 +405,7 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
   },
   {
     nome: 'parte_lavoro',
-    descrizione: `Una parte del lavoro, per intero: ${SEZIONI_LAVORO.join(', ')}. Il quadro economico e l'elenco prezzi sono di una revisione (predefinita quella vigente o l'ultima); le analisi con righe, fonti dei prezzi (prezzario, preventivi) e dove sono applicate.`,
+    descrizione: `Una parte del lavoro, per intero: ${SEZIONI_LAVORO.join(', ')}. Il quadro economico e l'elenco prezzi sono di una revisione (predefinita quella vigente o l'ultima); le analisi con righe, fonti dei prezzi (prezzario, preventivi) e dove sono applicate (con «revisione» di una chiusa: com'erano alla chiusura, anche se poi sono cambiate).`,
     schema: { type: 'object', properties: { file: P_FILE, sezione: { type: 'string', enum: [...SEZIONI_LAVORO] }, revisione: P_REV }, required: ['sezione'] },
     run(a, cfg) { return parteLavoro(lavoroDa(a, cfg), testo(a['sezione'], 'sezione'), typeof a['revisione'] === 'string' ? a['revisione'] : null) },
   },
@@ -256,11 +422,12 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
       'Propone a Quadra un PACCHETTO da rivedere: voci del computo, le analisi prezzi che servono e i testi per i documenti, legati fra loro. Non scrive nel lavoro: tutto compare in Quadra sopra il computo e l\'utente lo accetta, corregge o scarta (una voce si porta dietro la sua analisi e i suoi testi).',
       'Voci: il codice trovato con cerca_prezzario o cerca_elenco_prezzi (descrizione, unità e prezzo li prende Quadra), la quantità, le misure o meglio le misure delle tavole (tavole_lavoro), la categoria e il perché.',
       'Lavorazione che nei prezzari non c\'è (un materiale nuovo da una scheda tecnica): proponi un\'ANALISI con righe dal prezzario (manodopera, noli, materiali: codice e quantità; il prezzo lo prende Quadra) e, solo per quel che il prezzario non ha, righe con i «preventivi» che l\'utente ti ha dato (ditta, numero, data, prezzo) o con prezzo e «fonte»: restano da verificare. La voce la usa con «analisi»: l\'id dell\'analisi.',
-      'Senza codice e senza analisi una voce diventa un nuovo prezzo senza prezzo, da completare.',
+      'Un codice che non si trova da nessuna parte non si può accettare finché non è corretto: controllalo prima. Senza codice e senza analisi una voce diventa un nuovo prezzo senza prezzo, da completare.',
       'Il pacchetto può portare anche DATI DEL LAVORO («campi», da campi_lavoro: es. CUP, impresa, data di consegna, letti da un contratto o da una determina) e SOMME A DISPOSIZIONE del quadro economico («qe»): l\'utente vede il valore di adesso e quello proposto.',
     ].join(' '),
     schema: { type: 'object', properties: {
       titolo: { type: 'string', description: 'Di che si tratta, in una riga (es. «Pavimento in gres del soggiorno»)' },
+      sostituisce: P_SOSTITUISCE,
       fonti: { type: 'string', description: 'Da che cosa nasce la proposta: la scheda tecnica, la foto, la pianta che l\'utente ti ha dato (nomi dei file)' },
       revisione: { ...P_REV, description: 'Revisione aperta a cui vanno le voci (sigla o id). Se manca, l\'ultima revisione aperta' },
       voci: { type: 'array', description: 'Le voci proposte', items: { type: 'object', properties: {
@@ -341,24 +508,7 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
       const pacchetto: PacchettoProposte = leggiPacchetto(grezzo)
 
       // dove si trova ogni codice: lo si dice all'assistente, e il prezzario trovato va nella proposta
-      const slugsLavoro = l.prezzari.map((p) => (p.id.startsWith('pkg:') ? p.id.slice(4) : null)).filter((x): x is string => !!x)
-      const cerca = (x: { codice?: string; prezzario?: string; trovata?: RigaPerProposta | null }): { esito: string; descrizione?: string; um?: string; prezzo?: number | null } => {
-        const c = x.codice!.trim()
-        const art = r?.articoli.find((y) => y.codice.trim().toLowerCase() === c.toLowerCase())
-        if (art) return { esito: 'nell\'elenco prezzi del lavoro', descrizione: art.descrizione, um: art.um, prezzo: art.prezzo }
-        const slugChiesto = x.prezzario?.replace(/^pkg:/, '')
-        for (const slug of [...new Set([...(slugChiesto ? [slugChiesto] : []), ...slugsLavoro, ...slugPrezzari(cfg)])]) {
-          let righe: PriceRow[]
-          try { righe = prezzario(slug, cfg).rows } catch { continue }
-          const riga = righe.find((y) => y.codice === c) ?? righe.find((y) => y.codice.toLowerCase() === c.toLowerCase())
-          if (riga) {
-            x.prezzario = `pkg:${slug}`; x.codice = riga.codice
-            x.trovata = { codice: riga.codice, desc_short: riga.desc_short, um: riga.um, prezzo: riga.prezzo }
-            return { esito: `nel prezzario ${slug}`, descrizione: riga.desc_short, um: riga.um, prezzo: riga.prezzo }
-          }
-        }
-        return { esito: 'non trovato nei prezzari installati: Quadra lo cercherà nei prezzari del lavoro' }
-      }
+      const cerca = (x: ConCodice): EsitoCodice => cercaCodice(l, r ?? null, x, cfg)
       const analisi = (pacchetto.analisi ?? []).map((an) => {
         const righe = an.righe.map((rg) => (rg.codice
           ? { codice: rg.codice, ...cerca(rg) }
@@ -377,18 +527,43 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
           ...(mancanti.length ? { avviso: `misure non trovate sulle tavole (o pagina senza scala): ${mancanti.map((m) => `${m.tavola} · ${m.misura}`).join(', ')}` } : {}),
         }
       })
-      // la riga trovata dal server non va nel file: Quadra la cerca da sé, anche nei prezzari importati
-      for (const v of pacchetto.voci) delete v.trovata
-      for (const an of pacchetto.analisi ?? []) for (const rg of an.righe) delete rg.trovata
-      if (!cfg.dati) throw new Error('Quadra non è collegato (manca QUADRA_DATI)')
-      scriviProposte(cfg.dati, { posto: ap.posto, percorso: ap.percorso }, pacchetto)
+      const importi = effetto(ap, pacchetto, cfg, a)
+      const sost = invia(cfg, ap, senzaTrovate(pacchetto), daSostituire(a, cfg, ap))
       return {
-        inviate: { voci: pacchetto.voci.length, analisi: (pacchetto.analisi ?? []).length, testi: (pacchetto.testi ?? []).length, campi: (pacchetto.campi ?? []).length, qe: (pacchetto.qe ?? []).length },
+        id: pacchetto.id, ...sost, inviate: { voci: pacchetto.voci.length, analisi: (pacchetto.analisi ?? []).length, testi: (pacchetto.testi ?? []).length, campi: (pacchetto.campi ?? []).length, qe: (pacchetto.qe ?? []).length },
         ...(pacchetto.campi?.length ? { campi: pacchetto.campi.map((c) => ({ campo: c.campo, valore: c.valore, adesso: valoreCampo(l, c.campo) })) } : {}),
         revisione: r ? sigla(r.numero) : null, lavoro: ap.nome || ap.percorso,
         messaggio: 'Le proposte sono in Quadra, da rivedere: l\'utente le accetta, le corregge o le scarta.',
-        voci, ...(analisi.length ? { analisi } : {}),
+        voci: conImporti(voci, pacchetto.voci, importi), ...(analisi.length ? { analisi } : {}), ...importi.totali,
       }
+    },
+  },
+  {
+    nome: 'esito_proposte',
+    descrizione: 'CHE FINE HANNO FATTO i pacchetti di proposte mandati per il lavoro aperto: «in attesa», «accettata», «accettata in parte» (quali righe sì, quali no, quali aspettano), «scartata», «ritirata», con la data di invio e della decisione. Se l\'utente ha corretto un valore prima di accettare, «valoreFinale» è quello entrato nel lavoro. Leggilo prima di proporre di nuovo: quello che è stato scartato non si ripropone uguale. Gli id sono quelli di proponi_* e ritira_proposta.',
+    schema: { type: 'object', properties: { id: { type: 'string', description: 'Solo questo pacchetto («ia-…»); se manca, gli ultimi 50' } } },
+    run(a, cfg) {
+      const ap = lavoroAperto(cfg), id = typeof a['id'] === 'string' ? a['id'].trim() : ''
+      const esiti = esitiProposte(ap, cfg).filter((x) => !id || x.id === id)
+      if (id && !esiti.length) throw new Error(`Del pacchetto «${id}» in questo lavoro non c'è traccia: l'id è di un altro lavoro, o è stato deciso prima che Quadra tenesse gli esiti`)
+      return esiti.slice(0, 50)
+    },
+  },
+  {
+    nome: 'ritira_proposta',
+    propone: true,
+    descrizione: 'Ritira un pacchetto di proposte che hai mandato TU e che l\'utente non ha ancora rivisto: per correggerlo non serve ritirarlo, basta mandarne uno nuovo con «sostituisce». L\'id lo dà la risposta degli strumenti proponi_*, o parte_lavoro «proposte». Quello che l\'utente ha già accettato resta nel lavoro.',
+    schema: { type: 'object', properties: { id: { type: 'string', description: 'L\'id del pacchetto («ia-…»)' } }, required: ['id'] },
+    run(a, cfg) {
+      const id = testo(a['id'], 'id')
+      if (!/^[\w.-]{1,100}$/.test(id)) throw new Error('Id non valido')
+      const ap = lavoroAperto(cfg), da = cfg.cliente || 'Assistente IA'
+      const inDocumenti = (ap.documenti as { proposte?: { id?: string; da?: string }[] } | undefined)?.proposte
+      const pl = (ap.lavoro.proposte ?? []).find((p) => p.id === id), pd = Array.isArray(inDocumenti) ? inDocumenti.find((p) => p.id === id) : undefined
+      if ((pl && pl.da !== da) || (pd && pd.da !== da)) throw new Error('La proposta è di un altro assistente: non la puoi ritirare')
+      if (!pl && !pd) togliAllegatiDi(cfg.dati!, id)
+      const esito = ritiraProposte(cfg.dati!, { posto: ap.posto, percorso: ap.percorso }, id, da, { lavoro: !!pl, documenti: !!pd })
+      return { id, messaggio: esito === 'chiesto' ? 'Quadra toglie le proposte del pacchetto ancora da rivedere; quello che l\'utente ha già accettato resta.' : 'Ritirata prima che Quadra la prendesse: l\'utente non l\'ha vista.' }
     },
   },
   {
@@ -413,20 +588,35 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
     nome: 'proponi_progetto',
     propone: true,
     descrizione: [
-      'Propone a Quadra correzioni all\'ELENCO PREZZI e al CRONOPROGRAMMA, da accettare.',
-      '«articoli»: articoli che l\'elenco della revisione aperta ha già (il codice da voci_computo o parte_lavoro «elenco_prezzi»): il prezzo di un nuovo prezzo rimasto senza, o il prezzo da un\'analisi del lavoro («analisi»: il suo codice), descrizione breve o estesa, unità, oneri della sicurezza, soggetto o no al ribasso, incidenza della manodopera. Un articolo del prezzario non cambia prezzo: si fa un nuovo prezzo; in perizia il prezzo di contratto non cambia. Il cambio vale per tutte le voci che usano l\'articolo e resta nello storico.',
+      'Propone a Quadra correzioni all\'ELENCO PREZZI, alle ANALISI che ci sono e al CRONOPROGRAMMA, da accettare.',
+      '«articoli»: articoli che l\'elenco della revisione aperta ha già (il codice da voci_computo o parte_lavoro «elenco_prezzi»): il prezzo di un nuovo prezzo rimasto senza, o il prezzo da un\'analisi del lavoro («analisi»: il suo codice), descrizione breve o estesa, unità, oneri della sicurezza, soggetto o no al ribasso, incidenza della manodopera. Un articolo del prezzario non cambia prezzo: si fa un nuovo prezzo; in perizia il prezzo di contratto non cambia. Il cambio vale per tutte le voci che usano l\'articolo e resta nello storico. Con «togli» un articolo che nessuna voce usa (controlla_lavoro li segnala) esce dall\'elenco.',
+      '«analisi»: modifiche ad analisi che il lavoro ha già: righe, descrizione, percentuali. L\'utente vede il confronto prima e dopo. Le revisioni chiuse tengono la composizione che avevano; in quella aperta il prezzo dell\'articolo cambia quando l\'analisi si riapplica: per farlo nello stesso pacchetto proponi anche «articoli» con «analisi».',
       '«crono»: «impostazioni» (inizio dei lavori, sabato, ore al giorno, squadra tipo, giorni sfavorevoli, chiusure del cantiere) o «fase» (una di leggi_crono con «fase»: durata in giorni lavorativi, squadra, incidenza della manodopera, impresa, «dopo» quale fase, sfasamento; o una nuova senza «fase», con titolo e durata: allestimento, collaudi). Le durate che Quadra calcola dalla manodopera restano, se non ne proponi una.',
     ].join(' '),
     schema: { type: 'object', properties: {
       titolo: { type: 'string' }, fonti: { type: 'string' },
       revisione: { ...P_REV, description: 'Per gli articoli: la revisione aperta (sigla o id). Se manca, l\'ultima aperta' },
+      sostituisce: P_SOSTITUISCE,
       articoli: { type: 'array', items: { type: 'object', properties: {
         articolo: { type: 'string', description: 'Il codice dell\'articolo nella revisione' },
         prezzo: { type: 'number' }, analisi: { type: 'string', description: 'Il codice di un\'analisi del lavoro che fa il prezzo' },
         descrizione: { type: 'string' }, estesa: { type: 'string' }, um: { type: 'string' },
         sicurezza: { type: 'boolean' }, soggettoRibasso: { type: 'boolean' }, incMdo: { type: 'number', description: 'Incidenza della manodopera, %' },
+        togli: { type: 'boolean', description: 'Togli l\'articolo dall\'elenco (da solo, e solo se nessuna voce lo usa)' },
         nota: { type: 'string', description: 'Perché (resta nello storico del prezzo)' },
       }, required: ['articolo'] } },
+      analisi: { type: 'array', description: 'Modifiche ad analisi prezzi che il lavoro ha già', items: { type: 'object', properties: {
+        analisi: { type: 'string', description: 'Il codice dell\'analisi (parte_lavoro «analisi»)' },
+        descrizione: { type: 'string' }, estesa: { type: 'string' }, um: { type: 'string' }, quantitaRiferimento: { type: 'number' },
+        oneriAccessoriPct: { type: 'number' }, speseGeneraliPct: { type: 'number' }, utileImpresaPct: { type: 'number' },
+        righe: { type: 'array', description: 'L\'elenco COMPLETO delle righe come devono diventare: una riga che resta si indica con «riga» (il suo numero di adesso, da 1), più quel che cambia; una nuova con codice o descrizione; una che non metti viene tolta. Senza «righe» restano quelle di adesso', items: { type: 'object', properties: {
+          riga: { type: 'number', description: 'Il numero della riga di adesso (da 1)' },
+          tipo: { type: 'string', enum: ['manodopera', 'materiale', 'nolo', 'varie'] }, codice: { type: 'string', description: 'Codice del prezzario o dell\'elenco: il prezzo lo prende Quadra' }, prezzario: { type: 'string' },
+          descrizione: { type: 'string' }, um: { type: 'string' }, quantita: { type: 'number' },
+          prezzo: { type: 'number', description: 'Solo senza codice: il prezzo letto dalla fonte, da verificare' }, fonte: { type: 'string' }, incMdo: { type: 'number', description: 'Manodopera compresa nel prezzo della riga, %' },
+        } } },
+        nota: { type: 'string', description: 'Perché' },
+      }, required: ['analisi'] } },
       crono: { type: 'array', items: { type: 'object', properties: {
         id: { type: 'string', description: 'Un id tuo: un\'altra fase del pacchetto lo usa in «dopo»' },
         tipo: { type: 'string', enum: ['impostazioni', 'fase'] },
@@ -444,18 +634,26 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
       const l = ap.lavoro
       const quale = typeof a['revisione'] === 'string' && a['revisione'].trim() ? scegliRevisione(l, a['revisione']) : null
       const id = `ia-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
-      const pacchetto: PacchettoProposte = leggiPacchetto({ id, ts: Date.now(), da: cfg.cliente || 'Assistente IA', ...(quale ? { revisione: quale.id } : {}), titolo: a['titolo'], fonti: a['fonti'], voci: [], articoli: a['articoli'], crono: a['crono'] })
-      if (!contaProgetto(pacchetto)) throw new Error('Non proponi niente: articoli o crono')
+      const pacchetto: PacchettoProposte = leggiPacchetto({ id, ts: Date.now(), da: cfg.cliente || 'Assistente IA', ...(quale ? { revisione: quale.id } : {}), titolo: a['titolo'], fonti: a['fonti'], voci: [], articoli: a['articoli'], analisiModifiche: a['analisi'], crono: a['crono'] })
+      if (!contaProgetto(pacchetto)) throw new Error('Non proponi niente: articoli, analisi o crono')
+      const rm = revisioneDelleModifiche(l, pacchetto)
+      for (const m of pacchetto.analisiModifiche ?? []) {
+        for (const x of m.righe ?? []) if (x.codice) cercaCodice(l, rm, x, cfg)
+        const an = trovaAnalisi(l, m.analisi); if (an) m.impronta = improntaRighe(an)
+      }
       const errori = erroriProgetto(l, pacchetto)
       if (errori.length) throw new Error(`Non si possono applicare, nel lavoro com'è adesso:\n- ${errori.join('\n- ')}`)
-      if (!cfg.dati) throw new Error('Quadra non è collegato (manca QUADRA_DATI)')
-      scriviProposte(cfg.dati, { posto: ap.posto, percorso: ap.percorso }, pacchetto)
-      const rev = revisioneDelleModifiche(l, pacchetto)?.id ?? null
+      const rev = rm?.id ?? null
+      const confronti = (pacchetto.analisiModifiche ?? []).map((m) => confrontaAnalisi(l, rev, m))
+      const importi = effetto(ap, pacchetto, cfg, a)
+      const sost = invia(cfg, ap, senzaTrovate(pacchetto), daSostituire(a, cfg, ap))
       return {
-        inviate: { articoli: pacchetto.articoli?.length ?? 0, crono: pacchetto.crono?.length ?? 0 }, lavoro: ap.nome || ap.percorso,
-        ...(pacchetto.articoli?.length ? { articoli: pacchetto.articoli.map((x) => descriviArticolo(l, rev, x)) } : {}),
+        id: pacchetto.id, ...sost, inviate: { articoli: pacchetto.articoli?.length ?? 0, crono: pacchetto.crono?.length ?? 0, ...(confronti.length ? { analisi: confronti.length } : {}) }, lavoro: ap.nome || ap.percorso,
+        ...(pacchetto.articoli?.length ? { articoli: conImporti(pacchetto.articoli.map((x) => descriviArticolo(l, rev, x)), pacchetto.articoli, importi) } : {}),
+        ...(confronti.length ? { analisi: confronti.map((c) => ({ analisi: c.analisi, prezzoPrima: c.prezzoPrima, prezzoDopo: c.prezzoDopo, righeCambiate: c.righe.filter((x) => x.cosa !== 'uguale').length, avvisi: c.avvisi })) } : {}),
         ...(pacchetto.crono?.length ? { crono: pacchetto.crono.map((x) => descriviCrono(l, x, pacchetto.crono)) } : {}),
-        messaggio: 'Le proposte sono in Quadra, da rivedere: gli articoli sopra il computo, il cronoprogramma nella sua pagina.',
+        ...importi.totali,
+        messaggio: 'Le proposte sono in Quadra, da rivedere: articoli e analisi sopra il computo, il cronoprogramma nella sua pagina.',
       }
     },
   },
@@ -473,7 +671,7 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
     propone: true,
     descrizione: [
       'Propone a Quadra cose di CANTIERE e di contabilità, da accettare: niente si scrive da solo.',
-      '«modifiche»: voci che il computo ha già (l\'id da voci_computo), con la quantità o le misure nuove (scritte o dalle tavole), la categoria, o da togliere; vanno alla revisione aperta (in una perizia una voce già contabilizzata non si toglie: se ne cambia la quantità).',
+      '«modifiche»: voci che il computo ha già (l\'id da voci_computo), con la quantità o le misure nuove (scritte o dalle tavole), la categoria, un altro ARTICOLO («codice» di un prezzario o dell\'elenco, o «analisi» del lavoro: la voce resta al suo posto, con misure e categoria; solo in un computo), o da togliere; vanno alla revisione aperta (in una perizia una voce già contabilizzata non si toglie: se ne cambia la quantità).',
       '«misureSal»: l\'eseguito di una voce nel SAL in bozza (leggi_sal), A TUTTO IL SAL, cioè compreso quello dei SAL precedenti: quantità, misure (dal giornale, dalle misure prese in cantiere, dalle tavole) o, per le voci a corpo, la quota in %.',
       '«atti»: ordini di servizio, verbali di accertamento, relazioni del RUP, sospensioni (motivo, stato dei lavori, cautele; parziale con le lavorazioni sospese), riprese (chiudono la sospensione in corso), proroghe (giorni, motivo, atto che la concede). Nei lavori privati solo ordini e accertamenti.',
       '«giornale»: giorni del giornale dei lavori (meteo, lavorazioni, manodopera, mezzi, note) dagli appunti, dalle foto, dai rapportini; un giorno che c\'è già si completa.',
@@ -484,6 +682,7 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
     ].join(' '),
     schema: { type: 'object', properties: {
       titolo: { type: 'string', description: 'Di che si tratta, in una riga (es. «Misure del SAL 2 dal giornale dei lavori»)' },
+      sostituisce: P_SOSTITUISCE,
       fonti: { type: 'string', description: 'Da che cosa nasce: il giornale, le foto, il verbale, la nota del RUP (nomi dei file)' },
       revisione: { ...P_REV, description: 'Per le modifiche: la revisione aperta (sigla o id). Se manca, l\'ultima aperta' },
       modifiche: { type: 'array', items: { type: 'object', properties: {
@@ -492,6 +691,8 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
         misure: { type: 'array', description: 'Le righe di misura nuove: sostituiscono quelle di adesso', items: { type: 'object', properties: { descrizione: { type: 'string' }, n: { type: 'number' }, l1: { type: 'number' }, l2: { type: 'number' }, h: { type: 'number' } } } },
         tavole: { type: 'array', description: 'Misure dalle tavole (tavole_lavoro)', items: { type: 'object', properties: { tavola: { type: 'string' }, misura: { type: 'string' }, k: { type: 'number' }, nota: { type: 'string' } }, required: ['tavola', 'misura'] } },
         categoria: { type: 'string', description: 'La categoria nuova («Super · Categoria · Sub»)' },
+        codice: { type: 'string', description: 'L\'articolo nuovo della voce: il codice, dell\'elenco prezzi o di un prezzario' }, prezzario: { type: 'string', description: 'Lo slug del prezzario del codice' },
+        analisi: { type: 'string', description: 'Al posto del codice: un\'analisi del lavoro (il suo codice)' },
         togli: { type: 'boolean', description: 'Togli la voce dal computo' },
         nota: { type: 'string', description: 'Perché' },
       }, required: ['voce'] } },
@@ -553,6 +754,12 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
       const id = `ia-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
       const pacchetto: PacchettoProposte = leggiPacchetto({ id, ts: Date.now(), da: cfg.cliente || 'Assistente IA', ...(quale ? { revisione: quale.id } : {}), titolo: a['titolo'], fonti: a['fonti'], voci: [], modifiche: a['modifiche'], misureSal: a['misureSal'], atti: a['atti'], completa: a['completa'], giornale: a['giornale'], economie: a['economie'], riserve: a['riserve'] })
       if (!contaCantiere(pacchetto)) throw new Error('Non proponi niente: modifiche, misureSal, atti, completa, giornale, economie o riserve')
+      const revM = revisioneDelleModifiche(l, pacchetto)
+      for (const m of pacchetto.modifiche ?? []) {
+        delete m.impronta
+        const v = revM?.voci.find((x) => x.id === m.voce); if (v) m.impronta = improntaMisure(v)
+        if (m.codice) cercaCodice(l, revM, m, cfg)
+      }
       // gli atti si controllano in ordine di data, uno dopo l'altro: la ripresa dopo la sua sospensione;
       // le aggiunte a una riserva dopo le riserve nuove dello stesso pacchetto
       const nuove = (pacchetto.riserve ?? []).filter((r) => r.numero == null)
@@ -568,19 +775,21 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
       // i completamenti dopo gli atti nuovi: si può completare una sospensione proposta qui
       for (const [i, k] of (pacchetto.completa ?? []).entries()) { const e = erroreCompleta(x, k); if (e) errori.push(`completamento ${i + 1} (${k.atto}): ${e}`) }
       if (errori.length) throw new Error(`Non si possono applicare, nel lavoro com'è adesso:\n- ${errori.join('\n- ')}`)
-      if (!cfg.dati) throw new Error('Quadra non è collegato (manca QUADRA_DATI)')
-      scriviProposte(cfg.dati, { posto: ap.posto, percorso: ap.percorso }, pacchetto)
       const rev = revisioneDelleModifiche(l, pacchetto)?.id ?? null
+      const modifiche = (pacchetto.modifiche ?? []).map((m) => descriviModifica(l, rev, m))
+      const importi = effetto(ap, pacchetto, cfg, a)
+      const sost = invia(cfg, ap, senzaTrovate(pacchetto), daSostituire(a, cfg, ap))
       return {
-        inviate: { modifiche: pacchetto.modifiche?.length ?? 0, misureSal: pacchetto.misureSal?.length ?? 0, atti: pacchetto.atti?.length ?? 0, completa: pacchetto.completa?.length ?? 0, giornale: pacchetto.giornale?.length ?? 0, economie: pacchetto.economie?.length ?? 0, riserve: pacchetto.riserve?.length ?? 0 },
+        id: pacchetto.id, ...sost, inviate: { modifiche: pacchetto.modifiche?.length ?? 0, misureSal: pacchetto.misureSal?.length ?? 0, atti: pacchetto.atti?.length ?? 0, completa: pacchetto.completa?.length ?? 0, giornale: pacchetto.giornale?.length ?? 0, economie: pacchetto.economie?.length ?? 0, riserve: pacchetto.riserve?.length ?? 0 },
         ...(pacchetto.giornale?.length ? { giornale: pacchetto.giornale.map((g) => descriviGiorno(l, g)) } : {}),
         ...(pacchetto.economie?.length ? { economie: pacchetto.economie.map(descriviLista) } : {}),
         ...(pacchetto.riserve?.length ? { riserve: pacchetto.riserve.map(descriviRiserva) } : {}),
         lavoro: ap.nome || ap.percorso,
-        ...(pacchetto.modifiche?.length ? { modifiche: pacchetto.modifiche.map((m) => descriviModifica(l, rev, m)) } : {}),
+        ...(modifiche.length ? { modifiche: conImporti(modifiche, pacchetto.modifiche!, importi) } : {}),
         ...(pacchetto.misureSal?.length ? { misureSal: pacchetto.misureSal.map((m) => descriviMisuraSal(l, m)) } : {}),
         ...(pacchetto.atti?.length ? { atti: pacchetto.atti.map(descriviAtto) } : {}),
         ...(pacchetto.completa?.length ? { completa: pacchetto.completa.map((k) => descriviCompleta(x, k)) } : {}),
+        ...importi.totali,
         messaggio: 'Le proposte sono in Quadra, da rivedere: le modifiche sopra il computo, le misure sopra il SAL, gli atti e i completamenti in Contabilità, giorni, liste e riserve nelle loro pagine di cantiere.',
       }
     },

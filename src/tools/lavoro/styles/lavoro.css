@@ -590,6 +590,7 @@ tr.lv-voce:hover .lv-voce-az, tr.lv-voce:focus-within .lv-voce-az { visibility: 
 .lv-pr__q, .lv-pr__imp { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .lv-pr__in { width: 84px; text-align: right; font: inherit; padding: 3px 6px; border: 1px solid var(--line2, var(--line)); border-radius: 6px;
   background: var(--panel); color: var(--text); }
+.lv-pr__in--cod { width: 130px; text-align: left; font-family: var(--mono, monospace); }
 .lv-pr__az { white-space: nowrap; text-align: right; }
 .lv-pr__az .ehb-btn + .ehb-btn { margin-left: 4px; }
 .lv-pr__fonti { padding: 5px 12px; color: var(--muted); font-size: var(--fs-xs); border-bottom: 1px solid color-mix(in srgb, var(--accent) 18%, transparent); }
@@ -602,6 +603,7 @@ tr.lv-voce:hover .lv-voce-az, tr.lv-voce:focus-within .lv-voce-az { visibility: 
 .lv-pr__det[open] > summary { margin-bottom: 4px; }
 .lv-pr__an { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
 .lv-pr__an td { padding: 3px 6px; vertical-align: top; border-top: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
+.lv-pr__an th { padding: 3px 6px; text-align: left; font-weight: 600; color: var(--muted); }
 .lv-pr__an td:first-child { color: var(--muted); white-space: nowrap; }
 .lv-pr__an small { display: block; color: var(--muted); }
 .lv-pr__corpo { font-size: var(--fs-xs); max-height: 220px; overflow: auto; }

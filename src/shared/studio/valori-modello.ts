@@ -6,7 +6,7 @@
  * PURO: niente DOM, niente file.
  */
 import { eur } from '../format'
-import { type Lavoro, contratto, datiContabilita, importiContratto, importiRevisione, riepilogoPsc, stimaDi } from '../lavoro'
+import { type Lavoro, contratto, datiContabilita, importiContratto, importiRevisione, qeRevisione, riepilogoPsc, stimaDi } from '../lavoro'
 import { type ProfiloTecnico, firmaDi } from './profilo'
 import { codiceConEmissione, emissioneProgetto } from '../codice-progetto'
 import { type DatiGenerali, elencoNomi, intestatari } from '../dati-generali'
@@ -34,6 +34,7 @@ export function valoriModello(c: FonteValori): Record<string, string> {
     codice: codiceConEmissione(dg.codice, emissioneProgetto()), oggetto: dg.oggetto, comune: dg.comune, provincia: dg.provincia, cup: dg.cup, cig: dg.cig,
     importo: importo ? eur(importo) : '',
     'computo.lavori': psc ? eur(psc.importoLavori) : st?.lavori ? eur(st.lavori) : '', 'computo.sicurezza': psc ? eur(psc.costi.totale) : st?.sicurezza ? eur(st.sicurezza) : '',
+    'qe.totale': c.l && (ctr ?? ultimo)?.qe ? eur(qeRevisione(c.l, (ctr ?? ultimo)!).totale) : '', 'data.stipula': ct?.dataStipula ?? '', 'data.consegna': ct?.dataConsegna ?? '',
     durata: durata ? `${durata} giorni naturali e consecutivi` : '',
     'psc.uominiGiorno': psc ? String(psc.ug.adottata) : '', 'psc.notifica': psc ? `${psc.ug.notifica.serve ? 'serve' : 'non serve'}: ${psc.ug.notifica.perche}` : '',
     committente: dg.committente, intestatari: elencoNomi(intestatari(dg)), indirizzoCommittente: dg.indirizzoCommittente, pecCommittente: ct?.pecCommittente ?? '',

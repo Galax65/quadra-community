@@ -6,7 +6,8 @@ import { leggiNumeroTesto } from '../../shared/campo-numero'
 import { leggiCampo } from '../../shared/compositore/misure-edit'
 import { type AppuntiVoci, type Articolo, type Lavoro, cambiaArticoloVoci, copiaVoci, aggiungiRigaAnalisi, aggiungiVoce, contratto, modificaArticolo, modificaRigaAvanzamento, modificaVoce, registraPrezzario, rigaDi, sigla, spostaVoce, tipoDaVoce, voceDaArticolo } from '../../shared/lavoro'
 import { aggiornaRighePrezzario, fileArchivio, ricordaUltimo, salvaPrezzario, togliPrezzario, ultimoPrezzario } from '../../shared/prezzari/archivio'
-import { caricaPrezzario, cercaNelPrezzario, prezzariDisponibili } from '../../shared/prezzari/carica'
+import { sendToHub } from '../../shared/bus'
+import { caricaPrezzario, cercaNelPrezzario, dimenticaPrezzario, prezzariDisponibili } from '../../shared/prezzari/carica'
 import { articoloDaRiga } from '../../shared/prezzari/cerca-codici'
 import { ordinaTrovate } from '../../shared/prezzari/cerca-simile'
 import { type LibXlsx, leggiPrezzarioFile } from '../../shared/prezzari/leggi-file'
@@ -135,7 +136,7 @@ export function prendi(a: Omit<Articolo, 'id'>, prezzario?: { id: string; nome: 
   if (ap) {
     const tipo = tipoDaVoce({ um: a.um, descrizione: a.descrizione })
     aggiorna((l) => aggiungiRigaAnalisi(l, ap.id, {
-      tipo, descrizione: a.descrizione, um: a.um, quantita: 1, prezzoUnitario: a.prezzo ?? 0,
+      tipo, descrizione: a.descrizione, um: a.um, quantita: 1, prezzoUnitario: a.prezzo ?? 0, ...(a.incMdo ? { incMdo: a.incMdo } : {}),
       ...(a.codice ? { fonte: { codice: a.codice, regione: prezzario?.regione || prezzario?.nome || '', anno: prezzario?.anno || '' } } : {}),
     }), `${a.codice || 'Voce'} nell'analisi (${tipo}): scrivi la quantità`)
     return
@@ -302,6 +303,8 @@ export async function filePrezzario(input: HTMLInputElement): Promise<void> {
     // XML (prezzari regionali), XPWE, Excel (FVG, listini, prezzari editoriali), CSV (Cratere): gli stessi lettori della pipeline
     const p = await leggiPrezzarioFile(f, async () => { await loadXLSX(); return (window as unknown as { XLSX: LibXlsx }).XLSX })
     await salvaPrezzario({ filename: f.name, format: p.formato, regione: p.regione, anno: p.anno, tipo: p.tipo, rows: p.rows, salvato: Date.now() })
+    sendToHub({ type: 'app:prezzari' })
+    dimenticaPrezzario(`arc:${f.name}`)
     ricordaUltimo(f.name)
     await aggiornaPrezzari()
     if (corrente?.startsWith('§prezzario')) await lvPpScegli(`arc:${f.name}`)
@@ -371,7 +374,7 @@ export function ppSalva(): void {
   const righe = _pp.righe
   clearTimeout(_ppSalva)
   _ppSalva = window.setTimeout(() => {
-    aggiornaRighePrezzario(f, righe).catch((e) => toast('Prezzario non salvato: ' + ((e as Error).message || e)))
+    aggiornaRighePrezzario(f, righe).then(() => sendToHub({ type: 'app:prezzari' })).catch((e) => toast('Prezzario non salvato: ' + ((e as Error).message || e)))
   }, 500)
 }
 export const numeroPp = (t: string): number | null => {
@@ -468,6 +471,7 @@ export async function lvPpCopia(): Promise<void> {
   while (esistenti.has(nome)) nome = `${base} ${k++}`
   try {
     await salvaPrezzario({ filename: nome, format: 'copia', regione: p.regione ?? x.nome, anno: p.anno, tipo: p.categoria, rows: _pp.righe.map((r) => ({ ...r })), salvato: Date.now() })
+    sendToHub({ type: 'app:prezzari' })
     await aggiornaPrezzari()
     await lvPpScegli(`arc:${nome}`)
     toast(`«${nome}»: copia nell'archivio, ora si modifica`)
@@ -478,6 +482,7 @@ export async function lvPpTogliPrezzario(): Promise<void> {
   const ok = await openModal({ title: 'Eliminare il prezzario dall\'archivio?', message: `«${f}» non sarà più tra i prezzari del programma su questo computer. Le voci già portate nei lavori restano, con il loro prezzo.`, actions: [{ label: 'Annulla', variant: 'ghost', value: false }, { label: 'Elimina', variant: 'accent', value: true }] })
   if (ok !== true) return
   await togliPrezzario(f)
+  sendToHub({ type: 'app:prezzari' })
   if (pz.prezzario === _pp.id) { pz.prezzario = null; pz.righe = []; pz.trovate = [] }
   _pp = nuovoStatoPrezzario()
   await aggiornaPrezzari()

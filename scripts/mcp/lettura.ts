@@ -15,7 +15,10 @@ import type { PriceRow } from '../../src/tools/computo/engine/types'
 import { diSicurezza, importiRevisione, prezzoVoce, quantitaVoce, sigla, vigente, type Lavoro, type Revisione } from '../../src/shared/lavoro/modello'
 import { importoQta } from '../../src/shared/importo'
 import type { ProgettoQuadra } from '../../src/shared/progetto-quadra'
-import { calcolaAnalisi } from '../../src/shared/compositore/analisi-prezzi'
+import { calcolaAnalisi, incidenzaManodopera } from '../../src/shared/compositore/analisi-prezzi'
+import type { PacchettoProposte } from '../../src/shared/lavoro/proposte'
+import { coseDelPacchetto } from '../../src/shared/lavoro/esito-proposte'
+import { righeLette, type RigaLetta } from '../../src/shared/lavoro/misure-lette'
 import { DIM, perimetroMisura, rapportoDi, valoreMisura } from '../../src/shared/tavole/tavole'
 import { DOCUMENTI_SPECIFICA, specificheDi } from '../../src/shared/lavoro/specifiche'
 import { importiAvanzamento, quantitaEseguita, type Avanzamento } from '../../src/shared/lavoro/modello'
@@ -23,6 +26,7 @@ import { datiContabilita } from '../../src/shared/lavoro/contabilita'
 import { attiDi, valoreLista } from '../../src/shared/lavoro/atti'
 import { costoOrarioCrono, cronoDi, cronoLavoro } from '../../src/shared/lavoro/cronoprogramma'
 import { analisiDi, usiAnalisi } from '../../src/shared/lavoro/analisi'
+import { analisiDaStampare, analisiDellArticolo } from '../../src/shared/lavoro/analisi-congelate'
 import { campiLavoro, ePrivato } from '../../src/shared/lavoro/campi-lavoro'
 import { controllaLavoro, riassuntoControlli } from '../../src/shared/lavoro/controlli'
 import { contestoQE } from '../../src/shared/lavoro/qe-lavoro'
@@ -156,9 +160,10 @@ export interface VoceLetta {
   categoria?: string
   sicurezza?: true
   origine: string
+  misure?: RigaLetta[]
 }
 
-export function vociRevisione(r: Revisione): VoceLetta[] {
+export function vociRevisione(r: Revisione, conMisure?: Lavoro): VoceLetta[] {
   const art = new Map(r.articoli.map((a) => [a.id, a]))
   const out: VoceLetta[] = []
   for (const v of r.voci) {
@@ -168,6 +173,7 @@ export function vociRevisione(r: Revisione): VoceLetta[] {
       id: v.id, codice: a.codice, descrizione: a.descrizione, um: a.um, quantita: Math.round(q * 1000) / 1000,
       prezzo: p, importo: importoQta(q, p, a.um), ...(v.categoria ? { categoria: v.categoria } : {}),
       ...(diSicurezza(v, a) ? { sicurezza: true as const } : {}), origine: a.origine,
+      ...(conMisure ? { misure: righeLette(conMisure, v.misure ?? []) } : {}),
     })
   }
   return out
@@ -192,9 +198,30 @@ export function riepilogoRevisione(r: Revisione) {
   }
 }
 
-/** Le voci di una revisione, filtrate per categoria (inizio del percorso) e a pagine. */
-export function paginaVoci(r: Revisione, o: { categoria?: string; da?: number; limite?: number } = {}) {
-  let voci = vociRevisione(r)
+const piano = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+/**
+ * Le voci di una revisione, filtrate per categoria (inizio del percorso) o per testo (codice,
+ * descrizione, righe di misura) e a pagine; una sola con `voce`. Le righe di misura si danno
+ * con `misure` e, sempre, per la voce sola (serve il lavoro, per i nomi delle tavole).
+ */
+export function paginaVoci(r: Revisione, o: { lavoro?: Lavoro; categoria?: string; voce?: string; testo?: string; misure?: boolean; da?: number; limite?: number } = {}) {
+  if (o.voce) {
+    const v = vociRevisione(r, o.lavoro).find((x) => x.id === o.voce)
+    if (!v) throw new Error(`Nella revisione ${sigla(r.numero)} non c'è la voce «${o.voce}» (voci_computo le elenca, col loro id)`)
+    const a = r.articoli.find((x) => x.id === r.voci.find((y) => y.id === o.voce)!.articolo)
+    return { revisione: sigla(r.numero), totale: 1, da: 0, voci: [{ ...v, ...(a?.estesa && a.estesa !== a.descrizione ? { estesa: a.estesa } : {}) }] }
+  }
+  let voci = vociRevisione(r, o.misure ? o.lavoro : undefined)
+  if (o.testo) {
+    const parole = piano(o.testo).split(/\s+/).filter(Boolean)
+    const grezze = new Map(r.voci.map((v) => [v.id, v])), art = new Map(r.articoli.map((a) => [a.id, a]))
+    voci = voci.filter((v) => {
+      const g = grezze.get(v.id)!
+      const dove = piano([v.codice, v.descrizione, art.get(g.articolo)?.estesa ?? '', ...(g.misure ?? []).map((m) => m.descrizione ?? '')].join(' '))
+      return parole.every((p) => dove.includes(p))
+    })
+  }
   if (o.categoria) {
     const c = o.categoria.trim().toLowerCase()
     voci = voci.filter((v) => (v.categoria || '').toLowerCase().startsWith(c))
@@ -340,15 +367,17 @@ export function parteLavoro(l: Lavoro, sezione: string, revisione?: string | nul
     case 'elenco_prezzi': {
       const r = scegliRevisione(l, revisione)
       const usi = new Map<string, number>(); for (const v of r.voci) usi.set(v.articolo, (usi.get(v.articolo) ?? 0) + 1)
-      return { revisione: sigla(r.numero), articoli: r.articoli.map((a) => ({ codice: a.codice, descrizione: a.descrizione, um: a.um, prezzo: a.prezzo, origine: a.origine, ...(a.analisi ? { analisi: analisiDi(l).find((x) => x.id === a.analisi)?.codice } : {}), ...(a.sicurezza ? { sicurezza: true } : {}), voci: usi.get(a.id) ?? 0 })) }
+      return { revisione: sigla(r.numero), articoli: r.articoli.map((a) => ({ codice: a.codice, descrizione: a.descrizione, um: a.um, prezzo: a.prezzo, origine: a.origine, ...(a.analisi ? { analisi: analisiDellArticolo(l, r, a)?.codice } : {}), ...(a.sicurezza ? { sicurezza: true } : {}), voci: usi.get(a.id) ?? 0 })) }
     }
-    case 'analisi': return analisiDi(l).map((a) => {
+    // con la revisione: di una chiusa, le analisi com'erano alla chiusura; senza, quelle del lavoro
+    case 'analisi': return (revisione ? analisiDaStampare(l, scegliRevisione(l, revisione)) : analisiDi(l)).map((a) => {
       const t = calcolaAnalisi(a)
       return {
         codice: a.codice, descrizione: a.descrizioneBreve, ...(a.descrizioneEstesa ? { estesa: a.descrizioneEstesa } : {}), um: a.um,
-        speseGeneraliPct: a.speseGeneraliPct, utileImpresaPct: a.utileImpresaPct, prezzoUnitario: t.prezzoUnitario,
-        righe: a.righe.map((r) => ({ tipo: r.tipo, descrizione: r.descrizione, um: r.um, quantita: r.quantita, prezzo: r.prezzoUnitario, ...(fonteDellaRiga(r) ? { fonte: fonteDellaRiga(r) } : {}), ...(r.daVerificare ? { daVerificare: r.daVerificare } : {}) })),
-        applicata: usiAnalisi(l, a.id).map((u) => ({ revisione: sigla(u.numero), prezzo: u.prezzo, aggiornato: u.aggiornato })),
+        ...(a.oneriAccessoriPct ? { oneriAccessoriPct: a.oneriAccessoriPct } : {}), ...((a.quantitaRiferimento ?? 1) !== 1 ? { quantitaRiferimento: a.quantitaRiferimento } : {}),
+        speseGeneraliPct: a.speseGeneraliPct, utileImpresaPct: a.utileImpresaPct, prezzoUnitario: t.prezzoUnitario, incidenzaManodoperaPct: incidenzaManodopera(t),
+        righe: a.righe.map((r, i) => ({ riga: i + 1, tipo: r.tipo, descrizione: r.descrizione, um: r.um, quantita: r.quantita, prezzo: r.prezzoUnitario, ...(r.incMdo ? { incMdo: r.incMdo } : {}), ...(fonteDellaRiga(r) ? { fonte: fonteDellaRiga(r) } : {}), ...(r.daVerificare ? { daVerificare: r.daVerificare } : {}) })),
+        applicata: analisiDi(l).some((x) => x.id === a.id) ? usiAnalisi(l, a.id).map((u) => ({ revisione: sigla(u.numero), prezzo: u.prezzo, aggiornato: u.aggiornato, ...(u.aperta ? {} : { chiusa: true, copiaCongelata: u.congelata }) })) : [],
         ...(a.note ? { note: a.note } : {}),
       }
     })
@@ -356,8 +385,19 @@ export function parteLavoro(l: Lavoro, sezione: string, revisione?: string | nul
     case 'cronoprogramma': return l.cronoprogramma ?? { messaggio: 'Nessun cronoprogramma' }
     case 'parcelle': return l.parcelle ?? []
     case 'specifiche': return specificheDi(l).map((s) => ({ documento: DOCUMENTI_SPECIFICA[s.documento], titolo: s.titolo, testo: s.testo, ...(s.articolo ? { articolo: s.articolo } : {}), ...(s.dopo ? { dopo: s.dopo } : {}) }))
-    case 'proposte': return (l.proposte ?? []).map((p) => ({ id: p.id, da: p.da, titolo: p.titolo, voci: p.voci.length, analisi: p.analisi?.length ?? 0, testi: p.testi?.length ?? 0, campi: p.campi?.length ?? 0, qe: p.qe?.length ?? 0 }))
+    case 'proposte': return (l.proposte ?? []).map((p) => propostaInBreve(l, p))
     default: throw new Error(`Sezione sconosciuta: «${sezione}». Sono: ${SEZIONI_LAVORO.join(', ')}`)
+  }
+}
+
+/** Un pacchetto ancora da rivedere: quante cose per tipo (solo quelle che ha) e che cosa dice, una riga l'una. */
+function propostaInBreve(l: Lavoro, p: PacchettoProposte) {
+  const parti = Object.fromEntries(Object.entries(coseDelPacchetto(l, p)).map(([k, xx]) => [k, xx.map((x) => x.cosa)]))
+  const piene = Object.entries(parti).filter(([, v]) => v.length)
+  return {
+    id: p.id, da: p.da, titolo: p.titolo, inAttesa: piene.reduce((n, [, v]) => n + v.length, 0),
+    ...Object.fromEntries(piene.map(([k, v]) => [k, v.length])),
+    contenuto: Object.fromEntries(piene.map(([k, v]) => [k, [...v.slice(0, 20).map((t) => (t.length > 200 ? `${t.slice(0, 200)}…` : t)), ...(v.length > 20 ? [`… e altre ${v.length - 20}`] : [])]])),
   }
 }
 

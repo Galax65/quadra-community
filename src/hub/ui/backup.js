@@ -4,6 +4,7 @@
 import { readAuth } from '../../shared/session-profile'
 import { PARTI, anteprima, esporta, importa as importaMemoria, inventario, valida } from '../../shared/memoria-studio'
 import { elencoPrezzariSalvati, ripristinaPrezzario, tuttiIPrezzari } from '../../shared/prezzari/archivio'
+import { copiaPrezzari } from './ia.js'
 import { dlHub } from './progetto.js'
 import { escHtml } from './shell.js'
 import { closeSettings } from './tema.js'
@@ -100,6 +101,7 @@ export async function backupImporta(input) {
   let przNuovi = 0;
   for (const p of prezzari) { try { if (await ripristinaPrezzario(p)) przNuovi++; } catch { /* uno rotto non ferma gli altri */ } }
   nuovi += przNuovi;
+  if (przNuovi) copiaPrezzari();
   await renderBackup();
   alert(nuovi
     ? `Importato: ${nuovi} elementi nuovi${przNuovi ? ` (di cui ${przNuovi} prezzar${przNuovi === 1 ? 'io' : 'i'})` : ''}.\nRiapri i tool per vederli.`

@@ -9,7 +9,7 @@ import { marcaBozza, renderDocPage } from '../../shared/doc/doc'
 import { esportaEditabile, fondiAtti } from '../../shared/doc/fascicolo'
 import { applicaStileStampa } from '../../shared/doc/stile-stampa'
 import { fascicoloAnalisiHTML } from '../computo/engine/analisi-prezzi-report'
-import { type Avanzamento, type Revisione, analisiDi, datiContabilita, diSicurezza, quantitaVoce, registraConsegna, sigla, strutturaDi, contabilitaXpwe, qeRevisione } from '../../shared/lavoro'
+import { type Avanzamento, type Revisione, analisiDaStampare, datiContabilita, diSicurezza, quantitaVoce, registraConsegna, sigla, strutturaDi, contabilitaXpwe, qeRevisione } from '../../shared/lavoro'
 import { ordinaVoci } from '../../shared/ordine-computo'
 import { type OpzioniComputoPdf, computoPdf } from '../../shared/stampa/computo-pdf'
 import { elencoPrezziPdf, incidenzaManodoperaPdf, incidenzaSicurezzaPdf, listaLavorazioniPdf, quadroComparativoOffertePdf, quadroEconomicoPdf, stimaLavoriPdf, verbaleNuoviPrezziPdf } from '../../shared/stampa/progetto-pdf'
@@ -167,9 +167,9 @@ export function opzAtto(): { descrizione: 'estesa' | 'ridotta' | 'parziale'; dat
   const p = leggiPreferenzeStampa()
   return { descrizione: p.descrizione === 'compatta' ? 'parziale' : p.descrizione, date: p.date, righeIniziali: p.righeMax, righeFinali: p.righeFinali }
 }
-/** Il fascicolo delle analisi dei prezzi del lavoro (HTML), o null se non ce ne sono. */
-export function analisiPrezziHtml(): string | null {
-  const tutte = analisiDi(L)
+/** Il fascicolo delle analisi dei prezzi (HTML), o null se non ce ne sono: di una revisione chiusa, le analisi com'erano alla chiusura. */
+export function analisiPrezziHtml(r?: Revisione | null): string | null {
+  const tutte = analisiDaStampare(L, r)
   return tutte.length ? fascicoloAnalisiHTML(tutte) : null
 }
 /** I file che escono dalla revisione: si salvano, non si stampano. */
@@ -414,7 +414,7 @@ export async function salvaEditabile(html: string, nome: string, formato: 'docx'
 }
 
 export async function stampaDocumento(tipo: string): Promise<void> {
-  if (tipo === 'analisi-prezzi') { const h = analisiPrezziHtml(); if (h) stampaHtml('Analisi dei prezzi', conCopertinaHtml(h, 'Analisi dei prezzi')); else toast('Il lavoro non ha analisi dei prezzi'); return }
+  if (tipo === 'analisi-prezzi') { const h = analisiPrezziHtml(rev()); if (h) stampaHtml('Analisi dei prezzi', conCopertinaHtml(h, 'Analisi dei prezzi')); else toast('Il lavoro non ha analisi dei prezzi'); return }
   if (FILE_REVISIONE[tipo] && rev()) { await salvaFileRevisione(tipo); return }
   if (tipo === 'registro-bianco') { await stampaRegistroBianco(); return }
   if (tipo === 'dati-contratto') { const m = motoreOAvviso(); if (m) stampaHtml('Dati del contratto', datiContrattoHTML(m.appalto, m.partite)); return }
@@ -482,7 +482,7 @@ export async function fileRevisione(r: Revisione, tipo: string): Promise<FilePro
     return { nome: `Computo ${sigla(r.numero)}.xlsx`, dati: xlsxDi(X, wb) }
   }
   if (tipo === 'analisi-excel') {
-    const tutte = analisiDi(L)
+    const tutte = analisiDaStampare(L, r)
     if (!tutte.length) return null
     const X = await libXLSX()
     const wb = X.utils.book_new()
@@ -524,7 +524,7 @@ export async function lvStampa(): Promise<void> {
     : r?.tipo === 'contratto' ? perCommittente([...Object.entries(DOC_STAMPA), ['registro-bianco', 'Registro di contabilità in bianco, da vidimare'] as [string, string], ['copertina', 'Copertina della contabilità'] as [string, string], ['dati-contratto', 'Dati del contratto'] as [string, string]])
     : [...Object.entries(DOC_STAMPA), ...Object.entries(FILE_REVISIONE).map(([k, v]): [string, string] => [k, `${v} (file)`])]
   // le analisi dei prezzi, un elaborato a sé, accanto all'elenco prezzi
-  if (!a && analisiDi(L).length) { const i = elenco.findIndex(([k]) => k === 'elenco-prezzi'); elenco.splice(i + 1, 0, ['analisi-prezzi', 'Analisi dei prezzi']) }
+  if (!a && analisiDaStampare(L, r).length) { const i = elenco.findIndex(([k]) => k === 'elenco-prezzi'); elenco.splice(i + 1, 0, ['analisi-prezzi', 'Analisi dei prezzi']) }
   if (!a && !r) return
   const titolo = a ? titoloAvanzamento(a) : sigla(r!.numero)
   const v = await finestra(`Stampa — ${titolo}`, `

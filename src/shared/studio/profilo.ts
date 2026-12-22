@@ -68,3 +68,34 @@ export function scriviProfilo(campo: CampoProfilo, valore: string, m: Memoria | 
 
 /** «arch. Mario Rossi», o vuoto. */
 export const firmaDi = (p: ProfiloTecnico): string => [p.titolo, p.nome].filter(Boolean).join(' ')
+
+/**
+ * IL PROFILO, PER L'ASSISTENTE IA: mai i valori, che sono dati personali. L'app gli dice solo
+ * QUALI campi sono compilati e se il tecnico del profilo è il progettista del lavoro; nei testi
+ * che legge, al posto del dato c'è un segnaposto.
+ */
+export interface StatoProfilo { campi: CampoProfilo[]; progettista: boolean }
+export const NEL_PROFILO = '[nel profilo del tecnico]'
+export const PROFILO_IGNOTO = '[profilo del tecnico: non verificabile da qui]'
+
+/** Il tecnico del profilo è il progettista nominato nei dati del lavoro? Sì anche se ne manca uno dei due. */
+export function eIlProgettista(p: ProfiloTecnico, progettista: string | undefined): boolean {
+  const piano = (x: string | undefined): string => (x ?? '').toLowerCase().replace(/\s+/g, ' ').trim()
+  const pr = piano(progettista), nome = piano(p.nome)
+  return !pr || !nome || pr.includes(nome)
+}
+export const statoProfilo = (p: ProfiloTecnico, progettista?: string): StatoProfilo =>
+  ({ campi: CAMPI_PROFILO.map((c) => c.chiave).filter((k) => !!p[k]), progettista: eIlProgettista(p, progettista) })
+
+/** Il profilo coi segnaposti: compilati i campi che l'app dice compilati; senza notizie, tutti «non verificabile». */
+export function profiloCoperto(s: StatoProfilo | null | undefined): ProfiloTecnico {
+  const out: ProfiloTecnico = {}
+  for (const { chiave } of CAMPI_PROFILO) {
+    // titolo e nome vanno in fila nella firma: un segnaposto solo
+    if (chiave === 'titolo') continue
+    if (!s) out[chiave] = PROFILO_IGNOTO
+    else if (s.campi.includes(chiave)) out[chiave] = NEL_PROFILO
+  }
+  return out
+}
+export const haSegnapostoProfilo = (t: string): boolean => t.includes(NEL_PROFILO) || t.includes(PROFILO_IGNOTO)

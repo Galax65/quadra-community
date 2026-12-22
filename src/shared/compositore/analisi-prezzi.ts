@@ -17,6 +17,11 @@ export interface AnalisiRiga {
   um: string
   quantita: number
   prezzoUnitario: number
+  /**
+   * L'incidenza della manodopera compresa nel prezzo della riga, % (di un'opera compiuta:
+   * la dà il prezzario). Una riga di manodopera è manodopera per intero, e non ne ha bisogno.
+   */
+  incMdo?: number
   /** presente solo se la riga è stata pescata da un prezzario reale (tracciabilità). */
   fonte?: { codice: string; regione: string; anno: string }
   /**
@@ -100,6 +105,8 @@ export interface AnalisiPrezzi {
 
 export interface AnalisiTotali {
   totManodopera: number
+  /** La manodopera compresa nel prezzo delle altre righe (opere compiute, noli con operatore). */
+  manodoperaCompresa: number
   totMateriali: number
   totNoli: number
   totVarie: number
@@ -136,6 +143,7 @@ const sommaTipo = (righe: AnalisiRiga[], tipo: AnalisiRigaTipo): number =>
 export function calcolaAnalisi(a: AnalisiPrezzi): AnalisiTotali {
   const righe = a.righe || []
   const totManodopera = sommaTipo(righe, 'manodopera')
+  const manodoperaCompresa = righe.filter((r) => r.tipo !== 'manodopera').reduce((s, r) => s + importoRiga(r) * (r.incMdo || 0) / 100, 0)
   const totMateriali = sommaTipo(righe, 'materiale')
   const totNoli = sommaTipo(righe, 'nolo')
   const totVarie = sommaTipo(righe, 'varie')
@@ -150,6 +158,7 @@ export function calcolaAnalisi(a: AnalisiPrezzi): AnalisiTotali {
   const prezzoUnitario = round2(Math.round((subtotale + utileImpresa) / qRif / passo + 1e-9) * passo)
   return {
     totManodopera: round2(totManodopera),
+    manodoperaCompresa: round2(manodoperaCompresa),
     totMateriali: round2(totMateriali),
     totNoli: round2(totNoli),
     totVarie: round2(totVarie),
@@ -164,22 +173,22 @@ export function calcolaAnalisi(a: AnalisiPrezzi): AnalisiTotali {
   }
 }
 
-/** Incidenza % della manodopera sul prezzo unitario finale — dato richiesto nei nuovi prezzi. */
+/** Incidenza % della manodopera sul prezzo unitario finale (le righe di manodopera e la quota compresa nelle altre) — dato richiesto nei nuovi prezzi. */
 export const incidenzaManodopera = (t: AnalisiTotali): number => {
   const tot = t.totaleAnalisi ?? t.prezzoUnitario
-  return tot > 0 ? round2((t.totManodopera / tot) * 100) : 0
+  return tot > 0 ? round2(((t.totManodopera + (t.manodoperaCompresa || 0)) / tot) * 100) : 0
 }
 
 /**
  * Aggiorna i prezzi elementari delle righe con fonte (codice di prezzario) dalle righe dei
  * prezzari caricati, preferendo l'anno più recente. Ritorna le righe cambiate.
  */
-export function aggiornaRigheDaListino(a: AnalisiPrezzi, righe: { codice?: string; prezzo?: number; regione?: string; anno?: string | number }[]): { indice: number; da: number; a: number }[] {
-  const perCodice = new Map<string, { prezzo: number; regione?: string; anno?: string | number }>()
+export function aggiornaRigheDaListino(a: AnalisiPrezzi, righe: { codice?: string; prezzo?: number; ru?: number; regione?: string; anno?: string | number }[]): { indice: number; da: number; a: number }[] {
+  const perCodice = new Map<string, { prezzo: number; ru?: number; regione?: string; anno?: string | number }>()
   for (const r of righe) {
     const c = String(r.codice ?? '').trim(); if (!c || !(r.prezzo! > 0)) continue
     const p = perCodice.get(c)
-    if (!p || Number(r.anno ?? 0) > Number(p.anno ?? 0)) perCodice.set(c, { prezzo: r.prezzo!, regione: r.regione, anno: r.anno })
+    if (!p || Number(r.anno ?? 0) > Number(p.anno ?? 0)) perCodice.set(c, { prezzo: r.prezzo!, ru: r.ru, regione: r.regione, anno: r.anno })
   }
   const out: { indice: number; da: number; a: number }[] = []
   ;(a.righe || []).forEach((r, i) => {
@@ -187,6 +196,7 @@ export function aggiornaRigheDaListino(a: AnalisiPrezzi, righe: { codice?: strin
     if (!n || Math.abs(n.prezzo - (r.prezzoUnitario || 0)) < 0.0005) return
     out.push({ indice: i, da: r.prezzoUnitario || 0, a: n.prezzo })
     r.prezzoUnitario = n.prezzo
+    if (n.ru) r.incMdo = n.ru
     r.fonte = { codice: r.fonte!.codice, regione: n.regione ?? r.fonte!.regione, anno: String(n.anno ?? r.fonte!.anno) }
   })
   return out
