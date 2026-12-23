@@ -11,7 +11,7 @@ file di progetto **`.quadra`**. Vale per le opere pubbliche e per quelle private
 Mac, Windows e Linux, senza account e senza internet.
 
 > La guida completa, capitolo per capitolo, è **dentro il programma**: **Guida** nella barra
-> laterale, il pulsante **?** nella barra di Lavoro, o **F1** (in Lavoro apre la
+> laterale, il pulsante **?** in alto a destra, o **F1** (in Lavoro apre la
 > loro sezione). Questa pagina è il riassunto.
 
 ## 1. Avviare l'app
@@ -73,7 +73,7 @@ toglie. Si scrivono anche formule: `2x3,5`, `12+250+65`.
 
 <!-- AUTO:tools:list:START -->
 <!-- ⚙️ generato da `npm run sync:docs` (fonte: src/hub/data/registry.ts) — NON editare a mano -->
-Strumenti: **2** (Quadra v2.4.0).
+Strumenti: **2** (Quadra v2.5.0).
 
 - **Lavoro** — Dal progetto alla contabilità, in una schermata sola _(beta)_
 - **Amministrazione** — Centro di controllo dell'hub _(stabile)_

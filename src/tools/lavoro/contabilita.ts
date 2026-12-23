@@ -6,6 +6,7 @@
  * Modulo PURO: riceve il lavoro e la data di lettura, restituisce HTML. Ogni
  * campo salva da solo (lvCt, lvSosp, lvProroga in main.ts).
  */
+import { titoloRiquadro } from '../../shared/griglia'
 import { testataDati } from './dati-pagina'
 import {
   contratto, datiContabilita, importiContratto, offertaModificabile, sigla, tempiLavoro,
@@ -116,12 +117,10 @@ export function paginaContabilita(l: Lavoro, oggi: string, revisioni: RigaRevisi
           ${campo('giorniCompletamento', 'Giorni per piccole lavorazioni dopo l\'ultimazione (facoltativo, max 60)', num(d.giorniCompletamento), 'inputmode="numeric" style="width:120px"')}
         </div>
         <label class="lv-f lv-f--spunta"><input type="checkbox"${d.giornoConsegnaIncluso ? ' checked' : ''} onchange="lvCt('giornoConsegnaIncluso',this.checked?'1':'')"><span>Il giorno della consegna è il primo dei giorni utili (termine = consegna + giorni − 1). Senza: il giorno iniziale non si conta (art. 2963 c.c.).</span></label>
-        <h3>Sospensioni</h3>
+        ${titoloRiquadro('Sospensioni', `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvSospNuova()"${t.sospensioneAperta ? ' disabled title="Prima la ripresa della sospensione in corso"' : ''}>＋ Sospensione</button>`, 3)}
         ${sosp ? `<table class="lv-ct-tab"><thead><tr><th>Sospesi il</th><th>Ripresi il</th><th>Motivo</th><th></th><th></th></tr></thead><tbody>${sosp}</tbody></table>` : '<p class="lv-nota">Nessuna sospensione.</p>'}
-        <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvSospNuova()"${t.sospensioneAperta ? ' disabled title="Prima la ripresa della sospensione in corso"' : ''}>＋ Sospensione</button>
-        <h3>Proroghe</h3>
+        ${titoloRiquadro('Proroghe', '<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvProrogaNuova()">＋ Proroga</button>', 3)}
         ${prg ? `<table class="lv-ct-tab"><thead><tr><th>Concessa il</th><th>Giorni</th><th>Motivo</th><th></th><th></th></tr></thead><tbody>${prg}</tbody></table>` : '<p class="lv-nota">Nessuna proroga.</p>'}
-        <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvProrogaNuova()">＋ Proroga</button>
         <h3>Il quadro</h3>
         ${quadro}
       </section>
@@ -188,13 +187,13 @@ export function paginaContabilita(l: Lavoro, oggi: string, revisioni: RigaRevisi
           const impegnato = aq.applicativi.reduce((t, x) => t + (x.importo || 0), 0)
           const max = aq.importoMassimo || 0
           return `<div class="lv-righe"><label class="lv-f"><span>Importo massimo €</span><input value="${num(aq.importoMassimo)}" inputmode="decimal" style="width:160px" onchange="lvAqMax(this.value)"></label></div>
+            ${titoloRiquadro('Contratti applicativi', '<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvAqNuovo()">＋ Contratto applicativo</button>', 3)}
             ${aq.applicativi.length ? `<table class="lv-ct-tab"><thead><tr><th>N.</th><th>Data</th><th>Oggetto</th><th>Importo €</th><th></th></tr></thead><tbody>
               ${aq.applicativi.map((x, i) => `<tr><td>${x.numero}</td><td><input value="${esc(x.data || '')}" placeholder="gg/mm/aaaa" class="lv-ct-data" onchange="lvAqApp(${i},'data',this.value)"></td><td><input value="${esc(x.oggetto || '')}" onchange="lvAqApp(${i},'oggetto',this.value)"></td><td><input value="${num(x.importo)}" inputmode="decimal" style="width:120px" onchange="lvAqApp(${i},'importo',this.value)"></td><td><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina" onclick="lvAqTogli(${i})">✕</button></td></tr>`).join('')}
             </tbody></table>` : '<p class="lv-nota">Nessun contratto applicativo.</p>'}
-            <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvAqNuovo()">＋ Contratto applicativo</button>
             <p class="lv-nota${max && impegnato > max ? ' lv-eccede' : ''}">Impegnato ${eur(impegnato)}${max ? ` su ${eur(max)} (${fmt(impegnato / max * 100)}%) · residuo ${eur(max - impegnato)}${impegnato > max ? ' — <b>oltre l\'importo massimo</b>' : ''}` : ''}</p>`
         })() : ''}
-        <h3>Contabilità semplificata</h3>
+        ${titoloRiquadro('Contabilità semplificata', d.semplificata ? '<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvFattNuova()">＋ Fattura</button>' : '', 3)}
         <label class="lv-f lv-f--spunta"><input type="checkbox"${d.semplificata ? ' checked' : ''} onchange="lvCt('semplificata',this.checked?'1':'')"><span>Lavori sotto 40.000 €: la contabilità si tiene in forma semplificata, con il visto del DL sulle fatture (art. 12 c. 11-bis All. II.14)</span></label>
         ${d.semplificata ? `
           ${(d.fatture || []).length ? `<table class="lv-ct-tab"><thead><tr><th>N.</th><th>Data</th><th>Oggetto</th><th>Importo €</th><th>Visto il</th><th>Rilievi</th><th></th></tr></thead><tbody>
@@ -207,7 +206,7 @@ export function paginaContabilita(l: Lavoro, oggi: string, revisioni: RigaRevisi
               <td><input value="${esc(f.rilievi || '')}" onchange="lvFatt(${q(f.id)},'rilievi',this.value)"></td>
               <td><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" title="Il visto sulla fattura" onclick="lvFattStampa(${q(f.id)})">⎙</button><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina" onclick="lvFattTogli(${q(f.id)})">✕</button></td>
             </tr>`).join('')}</tbody></table>` : '<p class="lv-nota">Nessuna fattura.</p>'}
-          <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvFattNuova()">＋ Fattura</button>` : ''}`}
+          ` : ''}`}
       </section>
     </div>
   </section>`

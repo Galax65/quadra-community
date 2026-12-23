@@ -4,7 +4,7 @@
  * riusare fra progetti. Le funzioni sono quelle condivise
  * (struttura-computo.ts); qui la pagina. Modulo PURO.
  */
-import { testataHtml } from '../../shared/griglia'
+import { testataHtml, titoloRiquadro } from '../../shared/griglia'
 import { alberoCategorie, alberoWbs, appiattisci, type ModelloStruttura } from '../../shared/struttura-computo'
 import { strutturaDi, quantitaVoce, prezzoIn, sigla, type Revisione } from '../../shared/lavoro'
 import { importoQta } from '../../shared/importo'
@@ -65,27 +65,22 @@ export function paginaStruttura(r: Revisione, modelli: ModelloStruttura[]): stri
       <td class="lv-str-az">${scrive ? `<button class="ehb-icon-btn" title="Un nodo figlio" onclick="lvWbsNuovo(${q(n.codice)})">＋</button><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina il nodo e i figli: le voci restano senza WBS" onclick="lvWbsElimina(${q(n.codice)})">✕</button>` : ''}</td>
     </tr>`).join('')
   return `<section class="lv-page lv-dati">
-    ${testataHtml({ titolo: 'Categorie e WBS', revisione: sigla(r.numero), sottotitolo: `${nodi.length} rami · ${w.length} nodi WBS${scrive ? '' : ' · in sola lettura'}`, pastiglie: [{ testo: 'struttura', tono: 'fase' }] })}
+    ${testataHtml({ titolo: 'Categorie e WBS', revisione: sigla(r.numero), sottotitolo: `${nodi.length} rami · ${w.length} nodi WBS${scrive ? '' : ' · in sola lettura'}`, pastiglie: [{ testo: 'struttura', tono: 'fase' }],
+      aiuto: '<p><b>Categorie</b>: supercategoria › categoria › subcategoria, con voci e importi. L\'ordine che si dà qui con ↑↓ è quello della vista «Categorie» del computo e delle stampe per categoria. Rinominare, spostare o togliere un ramo vale per tutte le sue voci; la categoria della singola voce si sceglie da un elenco, entrando nella voce con ✎.</p><p><b>WBS</b>: i codici a punti (01, 01.02…) e la descrizione di ogni nodo: le stampe raggruppate per WBS li usano.</p><p><b>Modelli</b>: una struttura da riusare in un altro lavoro. Si salva da qui e si applica a una revisione aperta (aggiunge i rami e i nodi che mancano); si gestiscono anche in Amministrazione.</p>' })}
     <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">
      <div class="lv-colonne">
       <section class="lv-ct">
-        <h2>Categorie</h2>
-        <p class="lv-nota">Supercategoria › Categoria › Subcategoria, con voci e importi. L'ordine che si dà qui con ↑↓ è quello della vista «Categorie» del computo e delle stampe per categoria. Rinominare, spostare o togliere un ramo vale per tutte le sue voci; la categoria della singola voce si sceglie da un elenco, entrando nella voce con ✎.</p>
+        ${titoloRiquadro('Categorie', scrive ? '<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvStrNuova(\'[]\')">＋ Supercategoria</button>' : '')}
         ${righeCat ? `<table class="lv-ct-tab lv-str"><thead><tr><th>Ramo</th><th>Voci</th><th>Importo</th><th></th></tr></thead><tbody>${righeCat}</tbody></table>` : '<p class="lv-nota">Nessuna categoria.</p>'}
-        ${scrive ? `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvStrNuova('[]')">＋ Supercategoria</button>` : ''}
       </section>
       <section class="lv-ct">
-        <h2>WBS</h2>
-        <p class="lv-nota">I codici a punti (01, 01.02…) e la descrizione di ogni nodo: le stampe raggruppate per WBS li usano.</p>
+        ${titoloRiquadro('WBS', scrive ? '<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvWbsNuovo(\'\')">＋ Nodo</button>' : '')}
         ${righeWbs ? `<table class="lv-ct-tab lv-str"><thead><tr><th>Codice</th><th>Descrizione</th><th>Voci</th><th>Importo</th><th></th></tr></thead><tbody>${righeWbs}</tbody></table>` : '<p class="lv-nota">Nessun nodo WBS.</p>'}
-        ${scrive ? `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvWbsNuovo('')">＋ Nodo</button>` : ''}
       </section>
      </div>
       <section class="lv-ct">
-        <h2>Modelli di struttura</h2>
-        <p class="lv-nota">Una struttura da riusare in un altro lavoro: si salva da qui e si applica a una revisione aperta (aggiunge i rami e i nodi che mancano). I modelli si gestiscono anche in Amministrazione.</p>
+        ${titoloRiquadro('Modelli di struttura', '<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvModSalva()">⭳ Salva questa struttura come modello…</button>')}
         ${modelli.length ? `<table class="lv-ct-tab"><tbody>${modelli.map((m) => `<tr><td><b>${esc(m.nome)}</b><div class="lv-nota">${m.categorie.length} rami · ${Object.keys(m.wbs).length} nodi WBS</div></td><td class="lv-str-az">${scrive ? `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvModApplica(${q(m.id)})">Applica</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="lv-nota">Nessun modello salvato.</p>'}
-        <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvModSalva()">⭳ Salva questa struttura come modello…</button>
       </section>
     </div>
   </section>`

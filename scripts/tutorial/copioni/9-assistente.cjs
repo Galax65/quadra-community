@@ -59,7 +59,7 @@ module.exports = {
         })
       },
       azione: `closeIa(); L.lvPzChiudi?.(); for(let k=0;k<40&&!LD.querySelector('.lv-pr');k++) await w(250); await w(800); LD.querySelector('.lv-pr').scrollIntoView({block:'start'}); await w(400);`,
-      zona: [`LD.querySelector('.lv-pr')`],
+      zona: [`LD.querySelector('.lv-pr-area')`],
       segna: [`B(/^✓ Accetta tutto$/)`, `[...LD.querySelectorAll('.lv-pr button')].find(b=>/^✓ Accetta$/.test(b.textContent.trim()))`, `[...LD.querySelectorAll('.lv-pr button')].find(b=>/^✕$/.test(b.textContent.trim()))`],
       testo: [
         'Le proposte arrivano a **pacchetti**, sopra la griglia del computo: il titolo, le fonti, e per ogni voce il codice, da dove viene il prezzo, la nota dell\'assistente e le righe di misura, segnate «da controllare».',

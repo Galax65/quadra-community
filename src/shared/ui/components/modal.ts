@@ -84,7 +84,9 @@ export function openModal(opts: ModalOptions = {}): Promise<unknown> {
     if (actions.length) {
       const bar = document.createElement('div')
       bar.style.cssText = 'display:flex;gap:var(--sp-3);justify-content:flex-end'
-      for (const a of actions) {
+      // sempre nello stesso posto: «Annulla» per primo, l'azione principale ultima, in fondo a destra
+      const posto = (a: ModalAction): number => (a.variant === 'accent' ? 2 : /^(Annulla|Chiudi|No)\b/.test(a.label) ? 0 : 1)
+      for (const a of [...actions].sort((x, y) => posto(x) - posto(y))) {
         const btn = document.createElement('button')
         btn.className = 'ehb-btn' + (a.variant ? ' ehb-btn--' + a.variant : '')
         btn.textContent = a.label

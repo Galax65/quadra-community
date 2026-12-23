@@ -7,7 +7,7 @@
  *
  * Modulo PURO: riceve lo stato, restituisce HTML (comandi lvTav… in comandi-tavole.ts).
  */
-import { testataHtml } from '../../shared/griglia'
+import { type ComandiTestata, testataHtml } from '../../shared/griglia'
 import type { Lavoro } from '../../shared/lavoro'
 import { DIM, RAPPORTI, fmtNum, perimetroMisura, rapportoDi, scalaDi, testoValore, type MisuraPdf, type Tavola } from '../../shared/tavole/tavole'
 import type { Strumento } from './visore-pdf'
@@ -47,9 +47,24 @@ const q = (s: string): string => `'${String(s).replace(/\\/g, '\\\\').replace(/'
 const bottone = (etichetta: string, onclick: string, titolo = '', stile = 'ghost', extra = ''): string =>
   `<button class="ehb-btn ehb-btn--sm ehb-btn--${stile}" onclick="${esc(onclick)}"${titolo ? ` title="${esc(titolo)}"` : ''}${extra}>${esc(etichetta)}</button>`
 
-function pagina(sottotitolo: string, corpo: string): string {
+/** In testata: la tavola che si guarda, e come se ne apre un'altra. */
+function comandiTavole(tavole: Tavola[], t?: Tavola): ComandiTestata {
+  return {
+    scelta: t ? `<select class="lv-el-rev" onchange="lvTavScegliTavola(this.value)" aria-label="Tavola" title="La tavola mostrata">${tavole.map((x) => `<option value="${esc(x.id)}"${x.id === t.id ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}</select>` : '',
+    azioni: [
+      { etichetta: '⇩ DXF…', onclick: 'lvTavApriDxf()', titolo: 'Un disegno CAD esportato in DXF (ASCII): aree, lunghezze e blocchi per layer. Lo stesso file si riapre per misurare altri layer' },
+      { etichetta: '⇩ PDF…', onclick: 'lvTavApri()', titolo: 'Una tavola di progetto in PDF (meglio vettoriale, esportata dal CAD)' },
+    ],
+    altro: [t && { etichetta: 'Togli questa tavola…', onclick: `lvTavTogliTavola(${q(t.id)})`, titolo: 'Togli questa tavola dal lavoro, con le sue misure', pericolo: true }],
+    aiuto: `<p>Si apre una tavola di progetto in PDF, si dà la scala a ogni pagina — il rapporto (1:100) se il PDF è stampato in scala, o la <b>taratura</b> su una quota nota — e ci si disegnano sopra lunghezze, aree e conteggi. Le misure scelte diventano le righe di misura di una voce, ciascuna legata alla sua misura: se la misura si ritocca o la scala cambia, la riga si aggiorna da sola.</p>
+      <p>Il PDF resta su questo computer: il lavoro conserva le misure, il nome e l'impronta del file. Su un altro computer si riapre lo stesso file.</p>
+      <p>Da un <b>DXF</b> le misure si leggono dal disegno: si scelgono i layer, e le polilinee chiuse diventano aree, le linee lunghezze, i blocchi conteggi — con le unità del file, senza scala da dare.</p>`,
+  }
+}
+
+function pagina(sottotitolo: string, corpo: string, comandi: ComandiTestata): string {
   return `<section class="lv-page lv-dati">
-    ${testataHtml({ titolo: 'Misure da PDF e DXF', sottotitolo, pastiglie: [{ testo: 'computo', tono: 'fase' }] })}
+    ${testataHtml({ titolo: 'Misure da PDF e DXF', sottotitolo, pastiglie: [{ testo: 'computo', tono: 'fase' }], ...comandi })}
     <div class="lv-body lv-dati__corpo lv-dati__corpo--largo lv-tav">${corpo}</div>
   </section>`
 }
@@ -74,11 +89,8 @@ export function paginaTavole(l: Lavoro, d: DatiPaginaTavole): string {
   const t = tavole.find((x) => x.id === v.tavola) ?? tavole[0]
   if (!t) {
     return pagina(sottotitoloDi(l), `<section class="lv-ct">
-      <p class="lv-nota">Si apre una tavola di progetto in PDF, si dà la scala a ogni pagina — il rapporto (1:100) se il PDF è stampato in scala, o la <b>taratura</b> su una quota nota — e ci si disegnano sopra lunghezze, aree e conteggi. Le misure scelte diventano le righe di misura di una voce, ciascuna legata alla sua misura: se la misura si ritocca o la scala cambia, la riga si aggiorna da sola.</p>
-      <p class="lv-nota">Il PDF resta su questo computer: il lavoro conserva le misure, il nome e l'impronta del file. Su un altro computer si riapre lo stesso file.</p>
-      <p class="lv-nota">Da un <b>DXF</b> le misure si leggono dal disegno: si scelgono i layer, e le polilinee chiuse diventano aree, le linee lunghezze, i blocchi conteggi — con le unità del file, senza scala da dare.</p>
-      <div class="lv-bim-fonti">${bottone('⇩ Apri una tavola PDF…', 'lvTavApri()', 'Una tavola di progetto in PDF (meglio vettoriale, esportata dal CAD)', 'accent')}${bottone('⇩ Apri un DXF…', 'lvTavApriDxf()', 'Un disegno CAD esportato in DXF (ASCII): aree, lunghezze e blocchi per layer')}</div>
-    </section>`)
+      <p class="lv-nota">Nessuna tavola: in alto, «⇩ PDF…» apre una tavola su cui disegnare lunghezze, aree e conteggi; «⇩ DXF…» legge le misure dai layer del disegno. Il «?» spiega come.</p>
+    </section>`, comandiTavole(tavole))
   }
   if (t.formato === 'dxf') return paginaDxf(l, t, tavole, d)
   const s = scalaDi(t, v.pagina)
@@ -86,12 +98,6 @@ export function paginaTavole(l: Lavoro, d: DatiPaginaTavole): string {
   const scelte = [...v.sel].filter((id) => t.misure.some((m) => m.id === id))
   const rapportoScelto = s && RAPPORTI.some((n) => `1:${n}` === s.come) ? s.come : s ? 'tarata' : ''
   const barra = `<div class="lv-tav-barra">
-    <select class="lv-bim-filtro" onchange="lvTavScegliTavola(this.value)" aria-label="Tavola" title="La tavola mostrata">
-      ${tavole.map((x) => `<option value="${esc(x.id)}"${x.id === t.id ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}
-    </select>
-    ${bottone('⇩ PDF…', 'lvTavApri()', 'Apri un\'altra tavola PDF')}${bottone('⇩ DXF…', 'lvTavApriDxf()', 'Apri un disegno DXF: le misure si leggono dai layer')}
-    ${bottone('✕', `lvTavTogliTavola(${q(t.id)})`, 'Togli questa tavola dal lavoro, con le sue misure')}
-    <span class="lv-tav-sep"></span>
     ${bottone('‹', `lvTavPagina(${v.pagina - 1})`, 'Pagina precedente', 'ghost', v.pagina <= 1 ? ' disabled' : '')}
     <span class="lv-tav-pag">pag. ${v.pagina} / ${pagine}</span>
     ${bottone('›', `lvTavPagina(${v.pagina + 1})`, 'Pagina successiva', 'ghost', v.pagina >= pagine ? ' disabled' : '')}
@@ -121,7 +127,7 @@ export function paginaTavole(l: Lavoro, d: DatiPaginaTavole): string {
       ${vista}
       ${elencoMisure(t, d, scelte)}
     </div>
-    <p class="lv-nota lv-tav-aiuto">Clic per i punti · doppio clic, Invio o tasto destro per finire · Maiusc: in orizzontale o in verticale · i punti si agganciano ai vertici vicini (Alt: senza) · Esc annulla · ⌫ toglie l'ultimo punto · rotella o due dita: sposta · pizzico o ⌘ + rotella: ingrandisce · spazio + trascina: sposta.</p>`)
+    <p class="lv-nota lv-tav-aiuto">Clic per i punti · doppio clic, Invio o tasto destro per finire · Maiusc: in orizzontale o in verticale · i punti si agganciano ai vertici vicini (Alt: senza) · Esc annulla · ⌫ toglie l'ultimo punto · rotella o due dita: sposta · pizzico o ⌘ + rotella: ingrandisce · spazio + trascina: sposta.</p>`, comandiTavole(tavole, t))
 }
 
 /* ── La tavola DXF: le misure lette dal disegno, disegnate in SVG ────────── */
@@ -131,12 +137,6 @@ function paginaDxf(l: Lavoro, t: Tavola, tavole: Tavola[], d: DatiPaginaTavole):
   const upm = Math.round(1 / (t.scale['1']?.mPerPt || 1))
   const scelte = [...v.sel].filter((id) => t.misure.some((m) => m.id === id))
   const barra = `<div class="lv-tav-barra">
-    <select class="lv-bim-filtro" onchange="lvTavScegliTavola(this.value)" aria-label="Tavola" title="La tavola mostrata">
-      ${tavole.map((x) => `<option value="${esc(x.id)}"${x.id === t.id ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}
-    </select>
-    ${bottone('⇩ PDF…', 'lvTavApri()', 'Apri una tavola PDF')}${bottone('⇩ DXF…', 'lvTavApriDxf()', 'Apri un altro DXF, o lo stesso per misurare altri layer')}
-    ${bottone('✕', `lvTavTogliTavola(${q(t.id)})`, 'Togli questa tavola dal lavoro, con le sue misure')}
-    <span class="lv-tav-sep"></span>
     <select class="lv-bim-filtro" onchange="lvTavUnitaDxf(this.value)" aria-label="Unità del disegno" title="Le unità del DXF: cambiandole, le misure e le righe legate si ricalcolano">
       ${UNITA_DXF.map((u) => `<option value="${u.perMetro}"${u.perMetro === upm ? ' selected' : ''}>Disegno in ${esc(u.etichetta)}</option>`).join('')}
     </select>
@@ -147,7 +147,7 @@ function paginaDxf(l: Lavoro, t: Tavola, tavole: Tavola[], d: DatiPaginaTavole):
       <div class="lv-tav-posto lv-tav-dxf">${svgDxf(t, v.sel)}</div>
       ${elencoMisure(t, d, scelte)}
     </div>
-    <p class="lv-nota lv-tav-aiuto">Le misure vengono dai layer del DXF: si scelgono nell'elenco e «Assegna una voce» le porta nel computo. Per misurare altri layer si riapre lo stesso DXF. In grigio le misure non scelte, in colore quelle scelte.</p>`)
+    <p class="lv-nota lv-tav-aiuto">Le misure vengono dai layer del DXF: si scelgono nell'elenco e «Assegna una voce» le porta nel computo. Per misurare altri layer si riapre lo stesso DXF. In grigio le misure non scelte, in colore quelle scelte.</p>`, comandiTavole(tavole, t))
 }
 
 /** Le misure della tavola DXF, in un SVG che si adatta al riquadro. */

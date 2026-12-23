@@ -8,6 +8,7 @@
  * chiusa, SAL emesso, voce già contabilizzata, sospensione già aperta…).
  */
 
+import { nomeConSigla } from './nome-revisione'
 import { calcolaRigaMisurazione, sommaMisurazioni, type MisurazioneRiga } from '../compositore/misurazioni'
 import { modificaAtto, aggiungiAtto, aggiungiGiorno, aggiungiLista, aggiungiRiserva, attiDi, modificaGiorno, modificaLista, modificaRiserva, valoreLista } from './atti'
 import { aggiungiProroga, aggiungiSospensione, datiContabilita, modificaProroga, modificaSospensione } from './contabilita'
@@ -207,7 +208,7 @@ function attoDi(l: Lavoro, k: PropostaCompleta): { nome: string; ora: Record<str
   }
   const r = l.revisioni.find((x) => x.tipo === 'perizia' && (x.id === k.revisione || sigla(x.numero) === k.revisione?.trim().toLowerCase()))
   if (!r) throw new Error(`Non c'è una perizia «${k.revisione}»`)
-  return { nome: `Perizia ${sigla(r.numero)}${r.nome ? ` ${r.nome}` : ''}`, ora: { motivazione: r.motivazione, attoApprovazione: r.attoApprovazione } }
+  return { nome: `Perizia ${nomeConSigla(r, { prima: true, ripiego: '' })}`, ora: { motivazione: r.motivazione, attoApprovazione: r.attoApprovazione } }
 }
 
 export function applicaCompleta(l: Lavoro, k: PropostaCompleta): Lavoro {

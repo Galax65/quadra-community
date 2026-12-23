@@ -15,13 +15,15 @@ import { cercaSimili } from '../../src/shared/prezzari/cerca-simile'
 import { unpackPrezzario } from '../../src/shared/prezzari/pack'
 import { parseProgettoQuadra } from '../../src/shared/progetto-quadra'
 import { sigla, type Lavoro, type Revisione } from '../../src/shared/lavoro/modello'
+import { numeriVoci } from '../../src/shared/lavoro/numero-voci'
+import { postoProposta } from '../../src/shared/lavoro/posto-proposta'
 import { valoreCampo } from '../../src/shared/lavoro/campi-lavoro'
 import { confrontaAnalisi, contaProgetto, improntaRighe, descriviArticolo, descriviCrono, erroriProgetto } from '../../src/shared/lavoro/proposte-progetto'
 import { applicaAtto, applicaRiserva, descriviCompleta, erroreCompleta, descriviGiorno, descriviLista, descriviRiserva, erroreRiserva, contaCantiere, descriviAtto, descriviMisuraSal, descriviModifica, erroreAtto, erroriCantiere, revisioneDelleModifiche, trovaAnalisi } from '../../src/shared/lavoro/proposte-cantiere'
 import type { ScaffaleControlli } from '../../src/shared/lavoro/controllo-prezzario'
 import { improntaMisure } from '../../src/shared/lavoro/misure-lette'
 import { type Scarto, effettoProposte, importiProposte, pacchettiInConflitto } from '../../src/shared/lavoro/effetto-proposte'
-import { controllaRichiami, aggiungiPacchetto, contaPacchetto, togliProposta, analisiDaProposta, leggiPacchetto, misureTavolaMancanti, quantitaProposta, type PacchettoProposte, type RigaPerProposta } from '../../src/shared/lavoro/proposte'
+import { controllaRichiami, fonteProposta, aggiungiPacchetto, contaPacchetto, togliProposta, analisiDaProposta, leggiPacchetto, misureTavolaMancanti, quantitaProposta, type PacchettoProposte, type RigaPerProposta } from '../../src/shared/lavoro/proposte'
 import { P_SOSTITUISCE, daSostituire, invia, pacchettiDocumenti, pacchettiInArrivo } from './invio'
 import { cartellaPrezzariImportati, lavoriAperti, lavoriRecenti, prezzariImportati, ritirate, ritiraProposte, versioneApp, type LavoroAperto } from './scambio'
 import { PREZZO_NON_PUBBLICATO, SEZIONI_LAVORO, campiDelLavoro, cercaInElenco, controlliDelLavoro, cronoDelLavoro, attiDelLavoro, lavoroDelProgetto, librettoSal, pacchettoInBreve, paginaVoci, propostaInBreve, registriLavoro, parteLavoro, riepilogoRevisione, scegliRevisione, sintesiLavoro, tavoleLavoro, voceDiPrezzario } from './lettura'
@@ -392,13 +394,13 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
   },
   {
     nome: 'riepilogo_computo',
-    descrizione: 'Riepilogo economico di una revisione del lavoro aperto (o di un file): importo dei lavori e degli oneri della sicurezza, totali per categoria, nuovi prezzi e articoli senza prezzo.',
+    descrizione: 'Riepilogo economico di una revisione del lavoro aperto (o di un file): importo dei lavori e degli oneri della sicurezza, totali per categoria, nodi WBS (codice e nome, se ci sono), nuovi prezzi e articoli senza prezzo.',
     schema: { type: 'object', properties: { file: P_FILE, revisione: P_REV }, },
     run(a, cfg) { return riepilogoRevisione(scegliRevisione(lavoroDa(a, cfg), a['revisione'] as string | undefined)) },
   },
   {
     nome: 'voci_computo',
-    descrizione: 'Le voci di una revisione del lavoro, nell\'ordine del computo: codice, descrizione, unità di misura, quantità, prezzo, importo, categoria. A pagine (da, limite) e filtrabili per categoria o per testo. Con «misure» (o chiedendo una «voce») anche le RIGHE DI MISURA: descrizione, n (parti uguali), l1 (lunghezza), l2 (larghezza), h (altezza o peso), quantità, e la misura della tavola a cui la riga è legata. Di un fattore scritto come formula dà anche la formula («formule»), di un richiamo «vedi voce» l\'id e il codice dell\'altra voce («vediVoce», «voceRichiamata»). Leggile prima di proporre misure nuove a una voce che ne ha: le righe proposte in «misure» sostituiscono tutte quelle di adesso; per correggerne una basta «righe» in proponi_cantiere.',
+    descrizione: 'Le voci di una revisione del lavoro, nell\'ordine del computo: numero d\'ordine («numero»: vista per categorie e stampe; «numeroManuale» se nell\'ordine manuale è un altro), codice, descrizione, unità di misura, quantità, prezzo, importo, categoria. Quando parli di una voce all\'utente di\' sempre il numero insieme alla tariffa: la stessa tariffa può tornare in più voci. A pagine (da, limite) e filtrabili per categoria o per testo. Con «misure» (o chiedendo una «voce») anche le RIGHE DI MISURA: descrizione, n (parti uguali), l1 (lunghezza), l2 (larghezza), h (altezza o peso), quantità, e la misura della tavola a cui la riga è legata. Di un fattore scritto come formula dà anche la formula («formule»), di un richiamo «vedi voce» l\'id e il codice dell\'altra voce («vediVoce», «voceRichiamata»). Leggile prima di proporre misure nuove a una voce che ne ha: le righe proposte in «misure» sostituiscono tutte quelle di adesso; per correggerne una basta «righe» in proponi_cantiere.',
     schema: { type: 'object', properties: {
       file: P_FILE, revisione: P_REV,
       categoria: { type: 'string', description: 'Solo le voci la cui categoria inizia così (percorso «Super · Categoria · Sub»)' },
@@ -459,7 +461,8 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
     propone: true,
     descrizione: [
       'Propone a Quadra un PACCHETTO da rivedere: voci del computo, le analisi prezzi che servono e i testi per i documenti, legati fra loro. Non scrive nel lavoro: tutto compare in Quadra sopra il computo e l\'utente lo accetta, corregge o scarta (una voce si porta dietro la sua analisi e i suoi testi).',
-      'Voci: il codice trovato con cerca_prezzario o cerca_elenco_prezzi (descrizione, unità e prezzo li prende Quadra), la quantità, le misure o meglio le misure delle tavole (tavole_lavoro), la categoria e il perché.',
+      'Voci: il codice trovato con cerca_prezzario o cerca_elenco_prezzi (descrizione, unità e prezzo li prende Quadra), la quantità, le misure o meglio le misure delle tavole (tavole_lavoro), il posto e il perché.',
+      'IL POSTO di ogni voce va sempre indicato: «categoria» fra quelle del computo (riepilogo_computo), «wbs» se il computo la usa, «sicurezza» vero per gli oneri della sicurezza (dal prezzario non arrivano segnati). L\'utente lo legge prima di accettare. Se nessuna categoria va bene proponine una nuova e dillo nella nota; quando riassumi la proposta in chat, di\' dove va ogni voce.',
       'Lavorazione che nei prezzari non c\'è (un materiale nuovo da una scheda tecnica): proponi un\'ANALISI con righe dal prezzario (manodopera, noli, materiali: codice e quantità; il prezzo lo prende Quadra) e, solo per quel che il prezzario non ha, righe con i «preventivi» che l\'utente ti ha dato (ditta, numero, data, prezzo) o con prezzo e «fonte»: restano da verificare. La voce la usa con «analisi»: l\'id dell\'analisi.',
       'Un codice che non si trova da nessuna parte non si può accettare finché non è corretto: controllalo prima. Senza codice e senza analisi una voce diventa un nuovo prezzo senza prezzo, da completare.',
       'Il pacchetto può portare anche DATI DEL LAVORO («campi», da campi_lavoro: es. CUP, impresa, data di consegna, letti da un contratto o da una determina) e SOMME A DISPOSIZIONE del quadro economico («qe»): l\'utente vede il valore di adesso e quello proposto.',
@@ -483,7 +486,9 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
           nota: { type: 'string', description: 'Che cos\'è il correttivo («altezza 2,70»)' },
         }, required: ['tavola', 'misura'] } },
         misure: { type: 'array', description: 'Righe di misura scritte da te: i fattori presenti si moltiplicano. Restano da controllare', items: P_RIGA_MISURA },
-        categoria: { type: 'string', description: 'Categoria, come quelle del computo («Super · Categoria · Sub»)' },
+        categoria: { type: 'string', description: 'Categoria, scritta come quelle del computo («Super · Categoria · Sub»): indicala sempre se il computo le usa' },
+        wbs: { type: 'string', description: 'Codice WBS, se il computo usa la WBS (i nodi in riepilogo_computo)' },
+        sicurezza: { type: 'boolean', description: 'Oneri della sicurezza, non soggetti a ribasso. Se manca, vale quello che dice l\'articolo dell\'elenco' },
         nota: { type: 'string', description: 'Perché la proponi (da dove viene la quantità, che cosa hai supposto)' },
       } } },
       analisi: { type: 'array', description: 'Analisi prezzi per le lavorazioni che nei prezzari non ci sono', items: { type: 'object', properties: {
@@ -560,7 +565,7 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
         if (r) controllaRichiami(r, v.misure ?? [])
         const mancanti = misureTavolaMancanti(l, v)
         return {
-          ...base, quantita: quantitaProposta(v, l),
+          ...base, quantita: quantitaProposta(v, l), ...(r ? { posto: postoProposta(r, v, fonteProposta(l, r.id, v)) } : {}),
           ...(v.tavole?.length ? { misureDaTavole: v.tavole.length - mancanti.length } : {}),
           ...(mancanti.length ? { avviso: `misure non trovate sulle tavole (o pagina senza scala): ${mancanti.map((m) => `${m.tavola} · ${m.misura}`).join(', ')}` } : {}),
         }
@@ -819,7 +824,8 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
       for (const [i, k] of (pacchetto.completa ?? []).entries()) { const e = erroreCompleta(x, k); if (e) errori.push(`completamento ${i + 1} (${k.atto}): ${e}`) }
       if (errori.length) throw new Error(`Non si possono applicare, nel lavoro com'è adesso:\n- ${errori.join('\n- ')}`)
       const rev = revisioneDelleModifiche(l, pacchetto)?.id ?? null
-      const modifiche = (pacchetto.modifiche ?? []).map((m) => descriviModifica(l, rev, m))
+      const rr = l.revisioni.find((y) => y.id === rev), numeri = rr && numeriVoci(rr, 'categorie')
+      const modifiche = (pacchetto.modifiche ?? []).map((m) => ({ ...(numeri?.has(m.voce) ? { numero: numeri.get(m.voce)! } : {}), ...descriviModifica(l, rev, m) }))
       const importi = effetto(ap, pacchetto, cfg, a)
       const sost = invia(cfg, ap, senzaTrovate(pacchetto), daSostituire(a, cfg, ap))
       return {

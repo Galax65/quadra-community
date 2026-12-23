@@ -150,6 +150,41 @@ export function revisioneCosti(l: Lavoro, c: Cronoprogramma = cronoDi(l)): Revis
   return [...fuori].reverse().find((r) => contenutoRevisione(r).sicurezza > 0) ?? lav
 }
 
+/**
+ * IL LAVORO COME LO VEDE UNA FASE di progetto, per il cronoprogramma e il PSC: solo i
+ * computi del livello di `riferimento` (il computo della fase). I due computi del
+ * coordinatore (lavorazioni e soli costi) si scelgono fra quelli.
+ *
+ * Il cronoprogramma nel lavoro è uno solo: se legge le lavorazioni di un'altra fase le sue
+ * date non sono di questa, e non si stampano come se lo fossero (`altraFase`): le fasi
+ * restano con l'importo, senza durata.
+ */
+export function cronoDellaFase(l: Lavoro, riferimento: Revisione): { l: Lavoro; altraFase: boolean } {
+  const c = cronoDi(l)
+  const revisioni = l.revisioni.filter((r) => r.tipo === riferimento.tipo && r.fase === riferimento.fase)
+  const sua = (id?: string): string | undefined => (id && revisioni.some((r) => r.id === id) ? id : undefined)
+  const legge = revisioneCrono(l, c)
+  const altraFase = !!legge && !revisioni.some((r) => r.id === legge.id)
+  const { revisione: _r, revisioneCosti: _c, ...resto } = c
+  const lavori = contenutoRevisione(riferimento).lavorazioni > 0 ? riferimento.id : sua(c.revisione)
+  const costi = sua(c.revisioneCosti)
+  const suo: Cronoprogramma = { ...resto, ...(lavori ? { revisione: lavori } : {}), ...(costi ? { revisioneCosti: costi } : {}) }
+  if (altraFase) {
+    suo.fasi = []
+    for (const k of ['inizio', 'costoOrario', 'costoOrarioPrezzario', 'imprese', 'tipologie'] as const) delete suo[k]
+  }
+  return { l: { ...l, revisioni, cronoprogramma: suo }, altraFase }
+}
+
+/** Lo stesso cronoprogramma senza i tempi: le fasi e gli importi restano, durate, date e addetti no. */
+export const senzaTempi = (e: EsitoCrono): EsitoCrono => ({
+  righe: e.righe.map(({ inizio: _i, fine: _f, avviso: _a, ...r }) => ({ ...r, durata: null, durataCalcolata: null, da: null, a: null, uominiGiorno: 0 })),
+  gruppi: e.gruppi, importoTotale: e.importoTotale, mdoTotale: e.mdoTotale,
+  giorniLavorativi: 0, inizio: undefined, fine: undefined, giorniNaturali: null,
+  uominiGiorno: 0, uominiGiornoComputo: null, maxAddetti: 0, imprese: [], notifica: { serve: false, perche: '' }, coefficiente: 1,
+})
+export const CRONO_DI_ALTRA_FASE = 'il cronoprogramma del lavoro è collegato al computo di un\'altra fase: date, durate e uomini-giorno non sono di questa'
+
 /* ── I gruppi del computo ─────────────────────────────────────────────── */
 
 export interface GruppoComputo {

@@ -4,7 +4,7 @@
  */
 import { leggiNumeroTesto } from '../../shared/campo-numero'
 import { leggiCampo } from '../../shared/compositore/misure-edit'
-import { nomeFase, contoFinale, datiAvanzamento, datiContabilita, emetti, eseguitoSotto, firmaAvanzamento, impostaPrezziUnitari, impostaPrezzoOfferto, impostaRibasso, impostaRibassoNp, impostaSottoComputo, modificaRigaAvanzamento, numeroProposto, nuovaPerizia, nuovoCre, nuovoSal, nuovoSalFinale, promuoviAContratto, revisione, sigla, vigente, vociEccedenti } from '../../shared/lavoro'
+import { nomeConSigla, contoFinale, datiAvanzamento, datiContabilita, emetti, eseguitoSotto, firmaAvanzamento, impostaPrezziUnitari, impostaPrezzoOfferto, impostaRibasso, impostaRibassoNp, impostaSottoComputo, modificaRigaAvanzamento, numeroProposto, nuovaPerizia, nuovoCre, nuovoSal, nuovoSalFinale, promuoviAContratto, revisione, sigla, vigente, vociEccedenti } from '../../shared/lavoro'
 
 import { openModal } from '../../shared/ui/components/modal'
 import { improntaSal } from '../contabilita/engine'
@@ -26,7 +26,7 @@ export async function lvPromuovi(): Promise<void> {
   const src = cur && cur.tipo === 'computo' && cur.stato === 'chiusa' ? cur : consegnati[consegnati.length - 1]
   const v = await finestra('Il computo diventa contratto', `
     <p class="lv-nota">Voci e prezzi del computo scelto diventano quelli del <b>contratto</b>, che prende una revisione nuova ed è subito in vigore: si passa al SAL. Ribasso o prezzi offerti si correggono finché nessun SAL è emesso.</p>
-    ${scelta('da', 'Computo', consegnati.slice().reverse().map((r): [string, string] => [r.id, `${sigla(r.numero)} ${r.nome || nomeFase(r.fase, !!datiContabilita(L).privato)} (${r.voci.length} voci)`]), src.id)}
+    ${scelta('da', 'Computo', consegnati.slice().reverse().map((r): [string, string] => [r.id, `${nomeConSigla(r, { prima: true, privato: !!datiContabilita(L).privato })} (${r.voci.length} voci)`]), src.id)}
     ${scelta('offerta', 'Offerta', [['ribasso', "A ribasso: un ribasso % sul totale dei lavori (mai sulla sicurezza)"], ['unitari', 'A prezzi unitari: il prezzo offerto di ogni articolo']], 'ribasso')}
     <div class="lv-righe">
       ${campo('ribasso', "Ribasso d'asta %", '', 'inputmode="decimal" placeholder="es. 12,35" style="width:120px"')}

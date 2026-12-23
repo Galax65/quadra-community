@@ -14,13 +14,12 @@ import {
   FASE_PROGETTO, FASE_CONTRATTO, FASE_SAL, FASE_PERIZIA, OPZ_ORDINE, grigliaHtml, rigaDettaglioHtml, righeFoglioHtml, piedeFaseHtml, piedeHtml, testataHtml, barraVoci,
   type RigaGriglia, type RigaVoce, type Cella, type AzioniMisure,
 } from '../../shared/griglia'
-import {
-  nomeFase, nomeTappa, percorsoDi, datiContabilita, importiRevisione, importiContratto, importiAvanzamento, diSicurezza, prezzoVoce, quantitaVoce, quantitaEseguita, rigaDi, misurata, contratto,
-  numeroDi, revisione, sigla, strutturaDi, vociEccedenti, totaleSotto, quotaDaSotto, importiPerizia, primoSuperato, contoFinale, vigente, offertaModificabile, ribassoArticolo, type ImportiPerizia, type Lavoro, type Revisione, type Voce, type Articolo, type Avanzamento, importoEseguito } from '../../shared/lavoro'
+import { nomeSolo,
+  nomeTappa, percorsoDi, datiContabilita, importiRevisione, importiContratto, importiAvanzamento, diSicurezza, prezzoVoce, quantitaVoce, quantitaEseguita, rigaDi, misurata, contratto,
+  numeriVoci, numeroDi, revisione, sigla, strutturaDi, vociEccedenti, totaleSotto, quotaDaSotto, importiPerizia, primoSuperato, contoFinale, vigente, offertaModificabile, ribassoArticolo, type ImportiPerizia, type Lavoro, type Revisione, type Voce, type Articolo, type Avanzamento, importoEseguito } from '../../shared/lavoro'
 import type { LavoroRecente } from '../../shared/bus'
 import { importoQta } from '../../shared/importo'
 import { CAT_SEP } from '../../shared/xpwe/xpwe'
-import { ordinaVoci } from '../../shared/ordine-computo'
 import { CON_DOCUMENTI } from './ponte-documenti'
 
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
@@ -98,8 +97,8 @@ function azioniMisure(id: string, extra: Partial<AzioniMisure> = {}): AzioniMisu
 /** Che cosa dice la testata di una revisione: nome, fase, stato. */
 export function titoloRevisione(r: Revisione, privato = false): string {
   if (r.tipo === 'contratto') return 'Contratto'
-  if (r.tipo === 'perizia') return r.nome || 'Perizia di variante'
-  return r.nome ? `Computo · ${r.nome}` : `Computo · ${nomeFase(r.fase, privato)}`
+  if (r.tipo === 'perizia') return nomeSolo(r, { ripiego: 'Perizia di variante' })
+  return `Computo · ${nomeSolo(r, { privato })}`
 }
 export function statoRevisione(r: Revisione): string {
   if (r.stato === 'aperta') return r.tipo === 'contratto' ? 'in definizione' : r.tipo === 'perizia' ? 'in bozza' : 'in lavorazione'
@@ -225,17 +224,8 @@ export function vociVisibili(r: Revisione, vista: Vista): { voce: Voce; articolo
   // Si ordinano TUTTE le voci (non solo le cercate) e si numerano in quell'ordine:
   // il numero a schermo è quello della stampa raggruppata allo stesso modo, e una
   // voce spostata in fondo dalla struttura non resta «n. 1» in fondo all'elenco.
-  const st = strutturaDi(r)
-  const ordinati = ordinaVoci(tutte.map((x) => x.voce.id), vista.ordine, {
-    ordine: r.voci.map((v) => v.id),
-    categoria: Object.fromEntries(tutte.map((x) => [x.voce.id, x.voce.categoria || ''])),
-    wbs: Object.fromEntries(tutte.map((x) => [x.voce.id, x.voce.wbs || ''])),
-    ordineLivelli: st.ordineLivelli,
-  })
-  const numero = new Map(ordinati.map((k, i) => [k, i + 1]))
-  const visibili = new Set(cercate.map((x) => x.voce.id))
-  const per = new Map(cercate.map((x) => [x.voce.id, x]))
-  return ordinati.filter((k) => visibili.has(k)).map((k) => ({ ...per.get(k)!, n: numero.get(k)! }))
+  const numero = numeriVoci(r, vista.ordine)
+  return cercate.map((x) => ({ ...x, n: numero.get(x.voce.id)! })).sort((a, b) => a.n - b.n)
 }
 
 export function grigliaRevisione(r: Revisione, vista: Vista, cfr?: ImportiPerizia, offerta?: boolean, c: Revisione | null = null): string {
@@ -291,17 +281,6 @@ export function paginaRevisione(l: Lavoro, r: Revisione, vista: Vista, selbar = 
   // l'offerta del contratto (ribasso o prezzi offerti) si corregge finché nessun SAL è emesso
   const offerta = r.tipo === 'contratto' && offertaModificabile(l)
   const imp = importiRevisione(r)
-  const testata = testataHtml({
-    titolo: titoloRevisione(r, !!datiContabilita(l).privato),
-    revisione: sigla(r.numero),
-    sottotitolo: `${r.voci.length} voc${r.voci.length === 1 ? 'e' : 'i'} · ${r.data}`,
-    pastiglie: [
-      { testo: r.tipo === 'computo' ? 'progetto' : r.tipo, tono: 'fase' },
-      { testo: statoRevisione(r), ...(scrive ? { tono: 'bozza' as const } : {}) },
-      ...(scrive ? [] : [{ testo: offerta ? '🔒 voci · offerta correggibile' : '🔒 sola lettura' }]),
-    ],
-    stampa: { onclick: 'lvStampa()', titolo: 'Le stampe di questa revisione: computo metrico, elenco prezzi, stima dei lavori' },
-  })
   const perizia = r.tipo === 'perizia'
   const cfr = perizia ? importiPerizia(l, r.id) : undefined
   // il limite dell'art. 120 più grave superato (nel privato non ce ne sono)
@@ -330,6 +309,19 @@ export function paginaRevisione(l: Lavoro, r: Revisione, vista: Vista, selbar = 
           ...(r.tipo === 'computo' && !contratto(l) ? [{ etichetta: '＋ Nuova revisione…', titolo: 'Una revisione nuova, copiata da questa: ci si lavora sopra, questa resta com\'è', onclick: 'lvNuovaDaQuesta()', stile: 'ghost' as const }] : []),
           { etichetta: '↺ Riapri', titolo: 'Torna in lavorazione (se niente ci poggia sopra)', onclick: 'lvRiapri()', stile: 'ghost' as const },
         ]
+  const testata = testataHtml({
+    titolo: titoloRevisione(r, !!datiContabilita(l).privato),
+    revisione: sigla(r.numero),
+    sottotitolo: `${r.voci.length} voc${r.voci.length === 1 ? 'e' : 'i'} · ${r.data}`,
+    pastiglie: [
+      { testo: r.tipo === 'computo' ? 'progetto' : r.tipo, tono: 'fase' },
+      { testo: statoRevisione(r), ...(scrive ? { tono: 'bozza' as const } : {}) },
+      ...(scrive ? [] : [{ testo: offerta ? '🔒 voci · offerta correggibile' : '🔒 sola lettura' }]),
+    ],
+    stampa: { onclick: 'lvStampa()', titolo: 'Le stampe di questa revisione: computo metrico, elenco prezzi, stima dei lavori' },
+    avanti: extra.find((x) => x.stile === 'accent'),
+    altro: { onclick: 'lvMenuAltro(event)', titolo: 'Tutte le azioni della revisione: elenco prezzi, struttura, quadro economico, varia i prezzi… (anche col tasto destro)' },
+  })
   const barra = barraVoci({
     cerca: { valore: vista.q, onInput: 'lvCerca(this.value)', placeholder: perizia ? '⌕ cerca nella perizia' : r.tipo === 'contratto' ? '⌕ cerca nel contratto' : '⌕ cerca nel computo' },
     // in perizia la barra mostra variate/tutte al posto dell'ordine: la prima riga resta una
@@ -352,9 +344,7 @@ export function paginaRevisione(l: Lavoro, r: Revisione, vista: Vista, selbar = 
       ...(r.contratto?.libero ? [{ etichetta: '€ Importo pattuito…', titolo: 'L\'importo pattuito col committente, se c\'è: il riferimento del lavoro', onclick: 'lvImportoPattuito()', stile: 'ghost' as const }] : []),
       ...(r.contratto?.prezziOfferti || r.contratto?.libero ? [] : [{ etichetta: '€ Prezzi unitari…', titolo: "Offerta a prezzi unitari: si scrive il prezzo offerto di ogni articolo, e il ribasso non si applica più", onclick: 'lvPrezziUnitari()', stile: 'ghost' as const }]),
     ] : [],
-    extra,
-    altro: { onclick: 'lvMenuAltro(event)', titolo: 'Tutte le azioni della revisione: elenco prezzi, struttura, quadro economico, varia i prezzi… (anche col tasto destro)' },
-    aiuto: { onclick: 'lvAiuto()', titolo: 'La guida di Lavoro (F1)' },
+    extra: extra.filter((x) => x.stile !== 'accent'),
   })
   const ic = r.tipo === 'contratto' ? importiContratto(r) : null
   // la perizia si consegna a prezzi di progetto e NP, LORDI; il ribasso si scrive a parte
@@ -600,16 +590,6 @@ export function paginaAvanzamento(l: Lavoro, a: Avanzamento, vista: Vista, propo
   const ultimo = !l.avanzamenti.some((x) => x.ordine > a.ordine)
   const titolo = titoloAvanzamento(a)
   const bozza = a.stato === 'bozza'
-  const testata = testataHtml({
-    titolo, revisione: sigla(numeroDi(l, a.id)),
-    sottotitolo: `${a.data} · prezzi di ${r.tipo === 'contratto' ? 'contratto' : 'perizia'} ${sigla(r.numero)}`,
-    pastiglie: [
-      { testo: 'contabilità', tono: 'fase' },
-      { testo: bozza ? 'in bozza' : cre ? 'approvato' : 'emesso', ...(bozza ? { tono: 'bozza' as const } : {}) },
-      ...(scrive ? [] : [{ testo: '🔒 sola lettura' }]),
-    ],
-    stampa: { onclick: 'lvStampa()', titolo: cre ? 'Le stampe del CRE: certificato, relazione sul conto finale' : a.tipo === 'salFinale' ? 'Le stampe dello stato finale: libretto, registro, stato finale, conto finale' : 'Le stampe di questo SAL: libretto, registro, SAL, certificato' },
-  })
   const extra = bozza
     ? [cre
         ? { etichetta: '✓ Approva…', titolo: 'Il certificato di regolare esecuzione si approva: il lavoro è chiuso', onclick: 'lvEmetti()', stile: 'accent' as const }
@@ -622,6 +602,18 @@ export function paginaAvanzamento(l: Lavoro, a: Avanzamento, vista: Vista, propo
         ...(ultimo && a.tipo === 'salFinale' ? [{ etichetta: '＋ CRE…', titolo: 'Il certificato di regolare esecuzione, sullo stato finale', onclick: 'lvCre()', stile: 'accent' as const }] : []),
         ...(ultimo ? [{ etichetta: '↺ Riapri', titolo: 'Torna in bozza (è l\'ultimo: niente dopo parte dalle sue quantità)', onclick: 'lvRiapri()', stile: 'ghost' as const }] : []),
       ]
+  const testata = testataHtml({
+    titolo, revisione: sigla(numeroDi(l, a.id)),
+    sottotitolo: `${a.data} · prezzi di ${r.tipo === 'contratto' ? 'contratto' : 'perizia'} ${sigla(r.numero)}`,
+    pastiglie: [
+      { testo: 'contabilità', tono: 'fase' },
+      { testo: bozza ? 'in bozza' : cre ? 'approvato' : 'emesso', ...(bozza ? { tono: 'bozza' as const } : {}) },
+      ...(scrive ? [] : [{ testo: '🔒 sola lettura' }]),
+    ],
+    stampa: { onclick: 'lvStampa()', titolo: cre ? 'Le stampe del CRE: certificato, relazione sul conto finale' : a.tipo === 'salFinale' ? 'Le stampe dello stato finale: libretto, registro, stato finale, conto finale' : 'Le stampe di questo SAL: libretto, registro, SAL, certificato' },
+    avanti: extra.find((x) => x.stile === 'accent'),
+    altro: { onclick: 'lvMenuAltro(event)', titolo: 'Tutte le azioni di questo avanzamento: stampe, dati, confronto XPWE, riapri… (anche col tasto destro)' },
+  })
   const barra = barraVoci({
     cerca: { valore: vista.q, onInput: 'lvCerca(this.value)', placeholder: cre ? '⌕ cerca nello stato finale' : '⌕ cerca nel SAL' },
     strumenti: scrive && a.tipo !== 'cre' ? [{ etichetta: '✎ Dati del SAL…', titolo: 'Detrazioni (lavorazioni non conformi o in contestazione) e note', onclick: 'lvDatiSal()', stile: 'ghost' }]
@@ -637,9 +629,7 @@ export function paginaAvanzamento(l: Lavoro, a: Avanzamento, vista: Vista, propo
       { etichetta: '≡ Prezzi', attiva: !!vista.prezziAperti, titolo: cre ? "L'elenco prezzi vigente, a destra" : libero ? 'I prezzi a destra: contratto, prezzario, altro progetto — «＋» misura la voce nel SAL' : "L'elenco prezzi di contratto, a destra: «＋» porta la voce nel libretto", onclick: 'lvPzAlterna()' },
       ...(libero && scrive ? [{ etichetta: '＋ Voce libera', titolo: 'Un articolo nuovo: entra nel contratto e si misura in questo SAL', onclick: 'lvVoceLibera()' }] : []),
     ],
-    extra,
-    altro: { onclick: 'lvMenuAltro(event)', titolo: 'Tutte le azioni di questo avanzamento: stampe, dati, confronto XPWE, riapri… (anche col tasto destro)' },
-    aiuto: { onclick: 'lvAiuto()', titolo: 'La guida di Lavoro (F1)' },
+    extra: extra.filter((x) => x.stile !== 'accent'),
   })
   const righe: RigaGriglia[] = vis.map((x) => rigaSal(a, r, x.v, x.ar, vista, x.n, contratto(l)))
   const griglia = grigliaHtml({

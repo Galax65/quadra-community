@@ -28,7 +28,7 @@ module.exports = {
   ],
   prepara: `L.lvDato('oggetto','Riqualificazione del parco «Esempio»'); L.lvDato('comune','Borgo di Prova'); L.lvDato('committente','Comune di Borgo di Prova'); L.lvDato('impresa','Costruzioni Fantasia S.r.l.'); await w(300);
     L.lvNuovoComputo(undefined,{perXpwe:true,fase:'esecutivo'}); await w(900); L.__file=new L.File([${JSON.stringify(xpwe)}],'Computo-dimostrativo.xpwe'); await premi(/^Crea$/); await w(2500);
-    L.lvConsegna(); await w(700); await premi(/^Consegna$/); await w(600); L.lvPromuovi(); await w(800); campo('ribasso','10'); campo('data','01/04/2026'); await premi(/Crea il contratto/); await w(1500);
+    L.lvConsegna(); await w(700); await premi(/^Consegna$/); await w(600); if (modale()) await premi(/^Più tardi$/); await w(300); L.lvPromuovi(); await w(800); campo('ribasso','10'); campo('data','01/04/2026'); await premi(/Crea il contratto/); await w(1500);
     ${nMis} { const ids=${voci};
     ${misura(0, [['Area giochi', null, '40', '5', '0,4']])}
     ${misura(1, [['Viale principale', null, '42', '3,5', '0,3']])} }

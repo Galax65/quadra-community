@@ -15,7 +15,7 @@
  * Il calcolo è in src/shared/corrispettivi/calcolo.ts; qui solo HTML. Ogni campo
  * salva da solo (comandi lvCo… in comandi-corrispettivi.ts). Modulo PURO.
  */
-import { testataHtml } from '../../shared/griglia'
+import { testataHtml, titoloRiquadro } from '../../shared/griglia'
 import { renderDocPage } from '../../shared/doc/doc'
 import { type Corrispettivi, type EsitoCorr, NOME_FASE_CORR, operaZ1, ripartizione } from '../../shared/corrispettivi/calcolo'
 import { NOME_CATEGORIA, TAVOLA_Z1, TAVOLA_Z2 } from '../../shared/corrispettivi/tavole'
@@ -186,10 +186,9 @@ function elencoParcelle(l: Lavoro, aperta: string | null): string {
   }).join('')
   const nuova = `<select class="ehb-input lv-co__nuova" onchange="${esc('lvCoNuova(this.value);this.selectedIndex=0')}"><option value="">＋ Parcella nuova…</option>${MOTIVI_PARCELLA.map((m) => `<option value="${esc(m.id)}" title="${esc(m.nota)}">${esc(m.etichetta)}</option>`).join('')}</select>`
   return `<section class="dg-sez">
-    <h2>Parcelle del lavoro</h2>
+    ${titoloRiquadro('Parcelle del lavoro', nuova)}
     <p class="dg-nota">I corrispettivi si calcolano più volte lungo l'iter: a base di gara (dal calcolo sommario del RUP), aggiudicati, ricalcolati sul progetto, per una perizia di variante. Ogni quadro economico prende le sue.</p>
     ${pp.length ? `<table class="lv-ct-tab lv-co__elenco"><thead><tr><th>Parcella</th><th>Motivo</th><th>Data</th><th class="lv-ct-n">Opere</th><th class="lv-ct-n">Corrispettivo</th><th>Stato</th><th>Nel QE di</th><th></th></tr></thead><tbody>${righe}</tbody></table>` : '<p class="lv-nota">Nessuna parcella: comincia da quella dell\'incarico.</p>'}
-    <div class="lv-qe__comandi">${nuova}</div>
   </section>`
 }
 
@@ -256,18 +255,8 @@ export function paginaCorrispettivi(l: Lavoro, p: Parcella | null, vista: VistaP
         </div>
       </section>
       <section class="dg-sez">
-        <h2>Prestazioni</h2>
+        ${titoloRiquadro('Prestazioni', '<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoTipiche(\'pfte\')">＋ PFTE</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoTipiche(\'esecutivo\')">＋ Esecutivo</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoTipiche(\'dl\')">＋ Direzione lavori</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoTipiche(\'cse\')">＋ Coordinamento sicurezza</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoTipiche(\'variante\')" title="QcI.07 e QcI.08, per la parcella della perizia">＋ Variante</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoVista(\'tutte\')">Apri tutto</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoVista(\'nessuna\')">Chiudi tutto</button>')}
         <p class="dg-nota">Una colonna per opera: la spunta nella casella accende la prestazione per quell'opera, quella in testa alla riga per tutte. Il Q è quello della Tavola Z-2 per la categoria dell'opera; le prestazioni a scaglioni lo chiedono a mano.</p>
-        <div class="lv-qe__comandi">
-          <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoTipiche('pfte')">＋ PFTE</button>
-          <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoTipiche('esecutivo')">＋ Esecutivo</button>
-          <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoTipiche('dl')">＋ Direzione lavori</button>
-          <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoTipiche('cse')">＋ Coordinamento sicurezza</button>
-          <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoTipiche('variante')" title="QcI.07 e QcI.08, per la parcella della perizia">＋ Variante</button>
-          <span class="lv-co__spazio"></span>
-          <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoVista('tutte')">Apri tutto</button>
-          <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoVista('nessuna')">Chiudi tutto</button>
-        </div>
         ${prestazioni(p, e, vista)}
       </section>`
   return `<section class="lv-page lv-dati">

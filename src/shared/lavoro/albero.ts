@@ -14,8 +14,9 @@
  * nella schermata unica, una pagina dei dati, un documento): chi disegna la
  * sidebar non decide niente.
  */
+import { nomeSolo } from './nome-revisione'
 import { haRuolo, ruoliAttivi } from './incarico'
-import { nomeFase, catena, sigla, type Lavoro, type Revisione, type Avanzamento } from './modello'
+import { catena, sigla, type Lavoro, type Revisione, type Avanzamento } from './modello'
 import { tempiLavoro, datiContabilita } from './contabilita'
 import { attiDi } from './atti'
 import { analisiDi } from './analisi'
@@ -103,9 +104,9 @@ const statoRev = (r: Revisione): string =>
     : (r.tipo === 'contratto' ? (r.contratto?.prezziOfferti ? 'prezzi offerti' : `ribasso ${String(r.contratto?.ribassoPct ?? 0).replace('.', ',')}%`) : r.tipo === 'perizia' ? 'approvata' : 'consegnata')
 
 function nodoRevisione(r: Revisione, privato = false): NodoAlbero {
-  const etichetta = r.tipo === 'computo' ? (r.nome || nomeFase(r.fase, privato))
+  const etichetta = r.tipo === 'computo' ? nomeSolo(r, { privato })
     : r.tipo === 'contratto' ? 'Contratto'
-    : (r.nome || 'Perizia di variante')
+    : nomeSolo(r, { ripiego: 'Perizia di variante' })
   return {
     apre: { cosa: 'tappa', id: r.id }, etichetta, sigla: sigla(r.numero),
     nota: [r.data, statoRev(r)].filter(Boolean).join(' · '),

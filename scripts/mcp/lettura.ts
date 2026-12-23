@@ -12,7 +12,8 @@
  */
 import { cercaSimili } from '../../src/shared/prezzari/cerca-simile'
 import type { PriceRow } from '../../src/tools/computo/engine/types'
-import { diSicurezza, importiRevisione, prezzoVoce, quantitaVoce, sigla, vigente, type Lavoro, type Revisione } from '../../src/shared/lavoro/modello'
+import { diSicurezza, importiRevisione, prezzoVoce, quantitaVoce, sigla, strutturaDi, vigente, type Lavoro, type Revisione } from '../../src/shared/lavoro/modello'
+import { numeriVoci } from '../../src/shared/lavoro/numero-voci'
 import { importoQta } from '../../src/shared/importo'
 import type { ProgettoQuadra } from '../../src/shared/progetto-quadra'
 import { calcolaAnalisi, incidenzaManodopera } from '../../src/shared/compositore/analisi-prezzi'
@@ -152,6 +153,10 @@ export function tavoleLavoro(l: Lavoro) {
 /** Una voce di computo letta: articolo, quantità, prezzo e importo della revisione. */
 export interface VoceLetta {
   id: string
+  /** Il numero d'ordine per categorie: quello della vista «Categorie» e delle stampe. */
+  numero: number
+  /** Nell'ordine manuale, se è un altro. */
+  numeroManuale?: number
   codice: string
   descrizione: string
   um: string
@@ -159,6 +164,8 @@ export interface VoceLetta {
   prezzo: number
   importo: number
   categoria?: string
+  /** Il codice WBS (i nodi col nome: riepilogo_computo). */
+  wbs?: string
   sicurezza?: true
   origine: string
   misure?: RigaLetta[]
@@ -167,12 +174,14 @@ export interface VoceLetta {
 export function vociRevisione(r: Revisione, conMisure?: Lavoro): VoceLetta[] {
   const art = new Map(r.articoli.map((a) => [a.id, a]))
   const out: VoceLetta[] = []
+  const perCategorie = numeriVoci(r, 'categorie'), aMano = numeriVoci(r, 'manuale')
   for (const v of r.voci) {
     const a = art.get(v.articolo); if (!a) continue
     const q = quantitaVoce(v), p = prezzoVoce(r, v, a)
     out.push({
-      id: v.id, codice: a.codice, descrizione: a.descrizione, um: a.um, quantita: Math.round(q * 1000) / 1000,
-      prezzo: p, importo: importoQta(q, p, a.um), ...(v.categoria ? { categoria: v.categoria } : {}),
+      id: v.id, numero: perCategorie.get(v.id)!, ...(aMano.get(v.id) !== perCategorie.get(v.id) ? { numeroManuale: aMano.get(v.id)! } : {}),
+      codice: a.codice, descrizione: a.descrizione, um: a.um, quantita: Math.round(q * 1000) / 1000,
+      prezzo: p, importo: importoQta(q, p, a.um), ...(v.categoria ? { categoria: v.categoria } : {}), ...(v.wbs ? { wbs: v.wbs } : {}),
       ...(diSicurezza(v, a) ? { sicurezza: true as const } : {}), origine: a.origine,
       ...(conMisure ? { misure: righeLette(conMisure, v.misure ?? [], r) } : {}),
     })
@@ -191,7 +200,9 @@ export function riepilogoRevisione(r: Revisione) {
     perCat.set(k, c)
   }
   const np = r.articoli.filter((a) => a.origine === 'np')
+  const nodi = strutturaDi(r).wbsNodi
   return {
+    ...(Object.keys(nodi).length ? { wbs: nodi } : {}),
     revisione: rigaRevisione(r),
     categorie: [...perCat].map(([categoria, c]) => ({ categoria, ...c })),
     nuoviPrezzi: np.length,

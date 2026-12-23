@@ -20,7 +20,7 @@
  * PURO: riceve il lavoro, restituisce numeri e righe.
  */
 import { importoQta } from '../importo'
-import { costoOrarioCrono, cronoDi, cronoLavoro, revisioneCosti, revisioneCrono, type EsitoCrono } from './cronoprogramma'
+import { costoOrarioCrono, cronoDellaFase, cronoDi, cronoLavoro, revisioneCosti, revisioneCrono, senzaTempi, type EsitoCrono } from './cronoprogramma'
 import { diSicurezza, prezzoVoce, quantitaVoce, type Lavoro, type Revisione } from './modello'
 
 /* ── Le voci dell'Allegato XV, punto 4.1.1 ────────────────────────────── */
@@ -199,9 +199,16 @@ export interface RiepilogoPsc {
   costi: CostiSicurezza
   /** Importo dei lavori, esclusi i costi della sicurezza. */
   importoLavori: number
+  /** Il cronoprogramma è di un'altra fase: durate, date, addetti e uomini-giorno qui non ci sono (vedi cronoDellaFase). */
+  altraFase?: boolean
 }
 
-export function riepilogoPsc(l: Lavoro): RiepilogoPsc | null {
+/** Il riepilogo del lavoro com'è (la pagina di Lavoro) o, con `riferimento`, quello di una fase: solo i suoi computi. */
+export function riepilogoPsc(l: Lavoro, riferimento?: Revisione | null): RiepilogoPsc | null {
+  if (riferimento) {
+    const f = cronoDellaFase(l, riferimento), p = riepilogoPsc(f.l)
+    return p && f.altraFase ? { ...p, altraFase: true, crono: senzaTempi(p.crono), ug: { ...p.ug, a: null, b: null, c: 0, adottata: 0 } } : p
+  }
   const c = cronoDi(l)
   const r = revisioneCrono(l, c)
   const crono = cronoLavoro(l)

@@ -77,6 +77,10 @@ export interface PropostaVoce {
   tavole?: MisuraTavola[]
   /** Il percorso di categoria («Super · Categoria · Sub»). */
   categoria?: string
+  /** Il codice WBS. */
+  wbs?: string
+  /** Oneri della sicurezza (non soggetti a ribasso); assente, vale quello che dice l'articolo. */
+  sicurezza?: boolean
   /** Perché la propone: si legge accanto alla proposta, prima di accettarla. */
   nota?: string
   /**
@@ -857,6 +861,8 @@ export function leggiPacchetto(x: unknown): PacchettoProposte {
     if (misure) out.misure = misure
     else if (quantita != null && !tavole) out.quantita = quantita
     const categoria = str(p['categoria'], 300, 'categoria'); if (categoria) out.categoria = categoria
+    const wbs = str(p['wbs'], 100, 'wbs'); if (wbs) out.wbs = wbs
+    if (typeof p['sicurezza'] === 'boolean') out.sicurezza = p['sicurezza']
     const nota = str(p['nota'], 1000, 'nota'); if (nota) out.nota = nota
     return out
   })
@@ -1269,8 +1275,11 @@ export function accettaProposta(l: Lavoro, revId: string, pacchetto: string, v: 
   const misure = misureDaProposta(v, l, r)
   controllaRichiami(r, v.misure ?? [])
   const q = o.quantita ?? v.quantita
-  const patch = misure.length && o.quantita == null ? { misure } : q != null ? { quantita: q } : null
-  if (patch) lavoro = modificaVoce(lavoro, revId, voce, patch)
+  const patch = {
+    ...(misure.length && o.quantita == null ? { misure } : q != null ? { quantita: q } : {}),
+    ...(v.wbs ? { wbs: v.wbs } : {}), ...(v.sicurezza != null ? { sicurezza: v.sicurezza } : {}),
+  }
+  if (Object.keys(patch).length) lavoro = modificaVoce(lavoro, revId, voce, patch)
   if (pk) for (const t of testiDi(pk, v.id)) lavoro = creaSpecifica(lavoro, t, da, codice)
   return { lavoro: togliProposta(lavoro, pacchetto, v.id), voce }
 }

@@ -167,4 +167,30 @@ describe('i prezzi al prezzario nuovo', () => {
     expect(a.storico![0]).toMatchObject({ da: 20, a: 21, nota: 'prezzario 2027' })
     expect(x.prezzari.map((p) => p.id)).toContain('pkg:r-2027')
   })
+
+  it('cambia solo la descrizione estesa: si riconosce, e con «descrizioni» si aggiorna; gli spazi non contano', () => {
+    const { l, rev } = computo()
+    const righe = [{ codice: 'A.01', prezzo: 20, um: 'm', desc_short: 'desc  A.01', declaratoria: 'testo del 2027' }]
+    const cfr = confrontaListino(revisione(l, rev), righe)
+    expect(cfr.cambiati[0]).toMatchObject({ estesaNuova: 'testo del 2027', soloTesto: true })
+    expect(cfr.cambiati[0]!.descrizioneNuova).toBeUndefined()
+    const prezzario = { id: 'pkg:r-2027', nome: 'Regione 2027' }
+    const senza = revisione(aggiornaAlListino(l, rev, cfr.cambiati, { nota: 'n', prezzario }), rev).articoli[0]!
+    expect(senza.estesa).toBeUndefined()
+    const x = aggiornaAlListino(l, rev, cfr.cambiati, { nota: 'n', prezzario, descrizioni: true })
+    expect(revisione(x, rev).articoli[0]).toMatchObject({ descrizione: 'desc A.01', estesa: 'testo del 2027' })
+    // rifatto il confronto, è allineato
+    expect(confrontaListino(revisione(x, rev), righe)).toMatchObject({ cambiati: [], uguali: 1 })
+  })
+
+  it('i già allineati si collegano al prezzario nuovo, senza storico; in perizia no', () => {
+    const { l, rev } = computo()
+    const righe = [{ codice: 'A.01', prezzo: 20, um: 'm', desc_short: 'desc A.01', ru: 25 }]
+    const cfr = confrontaListino(revisione(l, rev), righe)
+    expect(cfr.allineati).toHaveLength(1)
+    const a = revisione(aggiornaAlListino(l, rev, [], { nota: 'n', prezzario: { id: 'pkg:r-2027', nome: 'Regione 2027' }, allineati: cfr.allineati }), rev).articoli[0]!
+    expect(a).toMatchObject({ prezzo: 20, prezzario: 'pkg:r-2027', origine: 'prezzario', incMdo: 25 })
+    expect(a.storico ?? []).toEqual([])
+    expect(confrontaListino({ ...revisione(l, rev), tipo: 'perizia' }, righe).allineati).toEqual([])
+  })
 })

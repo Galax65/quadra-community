@@ -4,7 +4,7 @@
  */
 import { leggiNumeroTesto } from '../../shared/campo-numero'
 import { leggiCampo } from '../../shared/compositore/misure-edit'
-import { segnaVerificato, type AppuntiVoci, type Articolo, type Lavoro, cambiaArticoloVoci, copiaVoci, aggiungiRigaAnalisi, aggiungiVoce, contratto, modificaArticolo, modificaRigaAvanzamento, modificaVoce, registraPrezzario, rigaDi, sigla, spostaVoce, tipoDaVoce, voceDaArticolo } from '../../shared/lavoro'
+import { nomeConSigla, segnaVerificato, type AppuntiVoci, type Articolo, type Lavoro, cambiaArticoloVoci, copiaVoci, aggiungiRigaAnalisi, aggiungiVoce, contratto, modificaArticolo, modificaRigaAvanzamento, modificaVoce, registraPrezzario, rigaDi, sigla, spostaVoce, tipoDaVoce, voceDaArticolo } from '../../shared/lavoro'
 import { aggiornaRighePrezzario, fileArchivio, ricordaUltimo, salvaPrezzario, togliPrezzario, ultimoPrezzario } from '../../shared/prezzari/archivio'
 import { sendToHub } from '../../shared/bus'
 import { caricaPrezzario, cercaNelPrezzario, dimenticaPrezzario, prezzariDisponibili } from '../../shared/prezzari/carica'
@@ -263,7 +263,7 @@ async function riempiDaAltro(revId: string, altro: Lavoro, nome: string, prezzi:
   let src = conVoci[conVoci.length - 1]
   if (conVoci.length > 1) {
     const v = await finestra(`Da «${nome}»`, `<p class="lv-nota">Quale revisione copiare? Vengono tutte le voci, con misure, categorie e WBS.</p>
-      ${scelta('rev', 'Revisione', conVoci.map((x): [string, string] => [x.id, `${sigla(x.numero)} ${x.nome || x.fase || x.tipo} (${x.voci.length} voci)`]), src.id)}`, 'Copia')
+      ${scelta('rev', 'Revisione', conVoci.map((x): [string, string] => [x.id, `${nomeConSigla(x, { prima: true, ripiego: x.fase || x.tipo })} (${x.voci.length} voci)`]), src.id)}`, 'Copia')
     if (!v) return
     src = conVoci.find((x) => x.id === v.rev) ?? src
   }

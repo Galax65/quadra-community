@@ -5,7 +5,7 @@
 import { leggiNumeroTesto } from '../../shared/campo-numero'
 import { type MisurazioneRiga } from '../../shared/compositore/misurazioni'
 import { type Fattore, copiaRighe, impostaCampo, leggiCampo, misureATesto, spostaRiga, testoAMisure } from '../../shared/compositore/misure-edit'
-import { eVerificato, misurePerStampa, scrittaInRichiamo, type Articolo, type Lavoro, type Revisione, type RigaAvanzamento, type Voce, aggiungiArticolo, aggiungiVoce, avanzamento, contratto, duplicaVoce, eliminaVoce, modificaArticolo, modificaRigaAvanzamento, modificaVoce, modificabile, quantitaVoce, revisione, ribassoRisultante, rigaDi, sigla, spostaVoce, voceNelContrattoLibero } from '../../shared/lavoro'
+import { nomeConSigla, eVerificato, misurePerStampa, scrittaInRichiamo, type Articolo, type Lavoro, type Revisione, type RigaAvanzamento, type Voce, aggiungiArticolo, aggiungiVoce, avanzamento, contratto, duplicaVoce, eliminaVoce, modificaArticolo, modificaRigaAvanzamento, modificaVoce, modificabile, quantitaVoce, revisione, ribassoRisultante, rigaDi, sigla, spostaVoce, voceNelContrattoLibero } from '../../shared/lavoro'
 import { type VoceMenu, apriMenuContestuale } from '../../shared/ui/components/menu'
 import { azioniTappa } from './azioni'
 
@@ -365,7 +365,7 @@ export const menuNativo = (ev: MouseEvent): boolean => !!(ev.target as HTMLEleme
 
 export function titoloCorrente(): string {
   const a = av(); if (a) return titoloAvanzamento(a)
-  const r = rev(); return r ? `${r.tipo === 'perizia' ? (r.nome || 'Perizia') : r.tipo === 'contratto' ? 'Contratto' : 'Computo'} ${sigla(r.numero)}` : ''
+  const r = rev(); return r ? r.tipo === 'perizia' ? nomeConSigla(r) : `${r.tipo === 'contratto' ? 'Contratto' : 'Computo'} ${sigla(r.numero)}` : ''
 }
 
 /** Tasto destro su un punto qualunque della pagina: le azioni della tappa aperta. */
@@ -377,13 +377,13 @@ export function lvMenuPagina(ev: MouseEvent): void {
   menuDaAzioni(ev.clientX, ev.clientY, azioni.filter((v) => v === 'sep' || !v.comando.startsWith('t:apri:')), titoloCorrente())
 }
 
-/** «⋯ Altro» nella barra: lo stesso menu del tasto destro, sotto il pulsante. */
+/** «⋯ Altro» nella testata: lo stesso menu del tasto destro, sotto il pulsante. */
 export function lvMenuAltro(ev: MouseEvent): void {
   if (!corrente) return
   const azioni = azioniTappa(L, corrente).filter((v) => v === 'sep' || !v.comando.startsWith('t:apri:'))
   if (!azioni.length) return
   const b = (ev.currentTarget as HTMLElement | null)?.getBoundingClientRect()
-  menuDaAzioni(b ? b.left : ev.clientX, b ? b.bottom + 4 : ev.clientY, azioni, titoloCorrente())
+  menuDaAzioni(b ? b.right : ev.clientX, b ? b.bottom + 4 : ev.clientY, azioni, titoloCorrente())
 }
 
 /** In fondo a ogni menu di riga: le azioni della tappa, a un clic. */

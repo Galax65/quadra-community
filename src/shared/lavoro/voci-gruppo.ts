@@ -246,9 +246,12 @@ export interface PrezzoAggiornato {
   diffPct: number | null
   /** L'unità di misura nel prezzario nuovo, quando è diversa: le quantità vanno ricontrollate. */
   umNuova?: string
-  /** La descrizione del prezzario nuovo, quando è cambiata. */
+  /** La descrizione breve del prezzario nuovo, quando è cambiata. */
   descrizioneNuova?: string
+  /** Quella estesa, quando è cambiata (anche da sola: la regione ritocca spesso solo lei). */
   estesaNuova?: string
+  /** Prezzo e unità sono quelli di adesso: cambia solo il testo. */
+  soloTesto?: true
   /** Incidenza della manodopera nel prezzario nuovo, %. */
   incMdo?: number
   /** Quante voci della revisione lo usano. */
@@ -262,9 +265,14 @@ export interface ConfrontoListino {
   mancanti: { articolo: string; codice: string; descrizione: string; usi: number }[]
   /** Quanti hanno già il prezzo del prezzario nuovo. */
   uguali: number
+  /** Quali sono, per collegarli al prezzario nuovo; vuoto in perizia, dove restano quelli del contratto. */
+  allineati: { articolo: string; incMdo?: number }[]
   /** Quanti non si confrontano: senza codice, NP, analisi, sicurezza scritta a mano. */
   esclusi: number
 }
+
+/** Il testo senza le differenze di soli spazi e a capo: non sono una descrizione cambiata. */
+const piatto = (t?: string): string => (t || '').replace(/\s+/g, ' ').trim()
 
 /**
  * Confronta l'elenco prezzi di una revisione con un prezzario, per codice. Si
@@ -281,7 +289,7 @@ export function confrontaListino(r: Revisione, righe: RigaListino[]): ConfrontoL
   }
   const usi = new Map<string, number>()
   for (const v of r.voci) usi.set(v.articolo, (usi.get(v.articolo) || 0) + 1)
-  const out: ConfrontoListino = { cambiati: [], mancanti: [], uguali: 0, esclusi: 0 }
+  const out: ConfrontoListino = { cambiati: [], mancanti: [], uguali: 0, allineati: [], esclusi: 0 }
   for (const a of r.articoli) {
     const conta = usi.get(a.id) || 0
     const confrontabile = !!chiaveCodice(a.codice) && a.origine !== 'np' && a.origine !== 'analisi' && r.tipo !== 'contratto'
@@ -293,13 +301,22 @@ export function confrontaListino(r: Revisione, righe: RigaListino[]): ConfrontoL
     const umN = (n.um || '').trim()
     const cambiaPrezzo = a.prezzo == null || Math.abs(a.prezzo - n.prezzo) >= 0.005
     const cambiaUm = !!umN && umN.toLowerCase() !== (a.um || '').trim().toLowerCase()
-    const cambiaDescr = !!breve && breve !== (a.descrizione || '').trim()
-    if (!cambiaPrezzo && !cambiaUm && !cambiaDescr) { out.uguali++; continue }
+    const cambiaDescr = !!breve && piatto(breve) !== piatto(a.descrizione)
+    // se il prezzario non dà l'estesa, quella di adesso resta, salvo che cambi la breve: sarebbe il testo di prima
+    const estesaN = estesa || breve
+    const cambiaEstesa = (!!estesa || cambiaDescr) && piatto(estesaN) !== piatto(a.estesa || a.descrizione)
+    if (!cambiaPrezzo && !cambiaUm && !cambiaDescr && !cambiaEstesa) {
+      out.uguali++
+      if (r.tipo !== 'perizia') out.allineati.push({ articolo: a.id, ...(n.ru ? { incMdo: n.ru } : {}) })
+      continue
+    }
     out.cambiati.push({
       articolo: a.id, codice: a.codice, descrizione: a.descrizione, um: a.um, attuale: a.prezzo, nuovo: n.prezzo,
       diffPct: a.prezzo ? Math.round((n.prezzo / a.prezzo - 1) * 10000) / 100 : null, usi: conta,
       ...(cambiaUm ? { umNuova: umN } : {}),
-      ...(cambiaDescr ? { descrizioneNuova: breve, ...(estesa && estesa !== breve ? { estesaNuova: estesa } : {}) } : {}),
+      ...(cambiaDescr ? { descrizioneNuova: breve } : {}),
+      ...(cambiaEstesa ? { estesaNuova: estesaN } : {}),
+      ...(!cambiaPrezzo && !cambiaUm ? { soloTesto: true as const } : {}),
       ...(n.ru ? { incMdo: n.ru } : {}),
     })
   }
@@ -308,10 +325,12 @@ export function confrontaListino(r: Revisione, righe: RigaListino[]): ConfrontoL
 
 /**
  * Porta gli articoli scelti al prezzario nuovo: il prezzo (nello storico, con la
- * nota), l'incidenza della manodopera, il prezzario di provenienza; con
- * `descrizioni` anche il testo, e l'unità di misura dove è cambiata.
+ * nota), l'incidenza della manodopera, il prezzario di provenienza, l'unità di
+ * misura dove è cambiata; con `descrizioni` anche il testo, breve ed esteso.
+ * Gli `allineati` (confrontaListino) hanno già quel prezzo: si collegano solo al
+ * prezzario nuovo, così il lavoro non resta metà a un anno e metà all'altro.
  */
-export function aggiornaAlListino(l: Lavoro, revId: string, scelte: PrezzoAggiornato[], o: { nota: string; prezzario?: Prezzario; descrizioni?: boolean }): Lavoro {
+export function aggiornaAlListino(l: Lavoro, revId: string, scelte: PrezzoAggiornato[], o: { nota: string; prezzario?: Prezzario; descrizioni?: boolean; allineati?: ConfrontoListino['allineati'] }): Lavoro {
   let x = o.prezzario ? registraPrezzario(l, o.prezzario) : l
   for (const c of scelte) {
     x = modificaArticolo(x, revId, c.articolo, {
@@ -319,8 +338,12 @@ export function aggiornaAlListino(l: Lavoro, revId: string, scelte: PrezzoAggior
       ...(c.incMdo ? { incMdo: c.incMdo } : {}),
       ...(o.prezzario ? { prezzario: o.prezzario.id, origine: 'prezzario' as const } : {}),
       ...(c.umNuova ? { um: c.umNuova } : {}),
-      ...(o.descrizioni && c.descrizioneNuova ? { descrizione: c.descrizioneNuova, ...(c.estesaNuova ? { estesa: c.estesaNuova } : {}) } : {}),
+      ...(o.descrizioni && c.descrizioneNuova ? { descrizione: c.descrizioneNuova } : {}),
+      ...(o.descrizioni && c.estesaNuova ? { estesa: c.estesaNuova } : {}),
     }, o.nota)
+  }
+  if (o.prezzario) for (const c of o.allineati ?? []) {
+    x = modificaArticolo(x, revId, c.articolo, { prezzario: o.prezzario.id, origine: 'prezzario', ...(c.incMdo ? { incMdo: c.incMdo } : {}) })
   }
   return x
 }

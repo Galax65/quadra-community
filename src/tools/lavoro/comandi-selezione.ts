@@ -5,8 +5,8 @@
  * si copia in un computo, si apre un altro file, si incolla lì.
  * (Diviso da main.ts: vedi l'intestazione di main.ts.)
  */
-import {
-  type AppuntiVoci, type Revisione, assegnaStruttura, copiaVoci, eliminaVoci, incollaVoci, diSicurezza, modificaVoce, sigla, sonoAppuntiVoci, spostaVoci, spostaVociDi,
+import { nomeConSigla,
+  type AppuntiVoci, type Revisione, assegnaStruttura, copiaVoci, eliminaVoci, incollaVoci, diSicurezza, modificaVoce, sonoAppuntiVoci, spostaVoci, spostaVociDi,
 } from '../../shared/lavoro'
 import { openModal } from '../../shared/ui/components/modal'
 import { articoloDi, opzioniStruttura } from './comandi-voci'
@@ -141,7 +141,7 @@ export function lvSelCopia(voceId?: string): void {
   copiaAppunti(L, r, ids)
 }
 export function copiaAppunti(l: typeof L, r: Revisione, ids: string[], nome?: string): void {
-  const da = `${nome ? nome + ' · ' : ''}${sigla(r.numero)}${r.nome ? ' ' + r.nome : ''}`
+  const da = `${nome ? nome + ' · ' : ''}${nomeConSigla(r, { prima: true, ripiego: '' })}`
   const a = copiaVoci(l, r.id, ids, da)
   toast(scriviAppunti(a)
     ? `${a.voci.length} voc${a.voci.length === 1 ? 'e copiata' : 'i copiate'} con le misure: «⎘ Incolla» (⌘/Ctrl+V) in un computo o in una perizia aperti, anche di un altro lavoro`

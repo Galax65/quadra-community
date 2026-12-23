@@ -13,7 +13,7 @@
  * Modulo PURO: riceve lo stato e restituisce HTML; i comandi `lvPz…` li espone main.ts.
  */
 import { manigliaHtml } from '../../shared/ui/ridimensiona'
-import { elencoArticoli, quantitaVoce, sigla, type Lavoro, type Revisione } from '../../shared/lavoro'
+import { nomeSolo, elencoArticoli, quantitaVoce, sigla, type Lavoro, type Revisione } from '../../shared/lavoro'
 import type { PrezzarioDisponibile } from '../../shared/prezzari/archivio'
 import type { PriceRow } from '../computo/engine/types'
 import { intervalliEvidenza } from '../../shared/prezzari/cerca-simile'
@@ -212,7 +212,7 @@ function selettore(p: Pannello): string {
   if (p.scheda === 'altro' && p.altro) {
     const revs = p.altro.lavoro.revisioni
     const src = revs.find((x) => x.id === p.altro!.rev) ?? revs[revs.length - 1]
-    return `<select class="lv-pz-sel" onchange="lvPzRevAltro(this.value)" aria-label="Revisione dell'altro lavoro">${revs.map((x) => `<option value="${esc(x.id)}"${x.id === src?.id ? ' selected' : ''}>${esc(sigla(x.numero))} · ${esc(x.nome || x.fase || x.tipo)} (${x.voci.length} voci, ${x.articoli.length} articoli)</option>`).join('')}</select>`
+    return `<select class="lv-pz-sel" onchange="lvPzRevAltro(this.value)" aria-label="Revisione dell'altro lavoro">${revs.map((x) => `<option value="${esc(x.id)}"${x.id === src?.id ? ' selected' : ''}>${esc(sigla(x.numero))} · ${esc(nomeSolo(x, { ripiego: x.fase || x.tipo }))} (${x.voci.length} voci, ${x.articoli.length} articoli)</option>`).join('')}</select>`
   }
   return ''
 }

@@ -4,7 +4,7 @@
  */
 import { leggiNumeroTesto } from '../../shared/campo-numero'
 import { aggiungiALibreria, leggiLibreria, scriviLibreria, testoLibreria } from '../../shared/compositore/libreria-personale'
-import { type RigaRiferimento, type ScaffaleControlli, prezzariDiRiferimento, segnaVerificato, aggiornaAlListino, aggiungiArticolo, aggiungiVoce, analisiDi, confrontaListino, contratto, modificaVoce, nuovaAnalisi, rendiNuovoPrezzo, sigla, variaPrezzi } from '../../shared/lavoro'
+import { type PrezzoAggiornato, type RigaRiferimento, type ScaffaleControlli, prezzariDiRiferimento, segnaVerificato, aggiornaAlListino, aggiungiArticolo, aggiungiVoce, analisiDi, confrontaListino, contratto, modificaVoce, nuovaAnalisi, rendiNuovoPrezzo, sigla, variaPrezzi } from '../../shared/lavoro'
 import { caricaPrezzario } from '../../shared/prezzari/carica'
 import { openModal } from '../../shared/ui/components/modal'
 import { aggiornaPrezzari, lvPzApri } from './comandi-pannello'
@@ -60,35 +60,48 @@ export async function lvPrezziDaPrezzario(prezzarioId?: string, revId?: string):
   const v = await finestra(`Aggiorna i prezzi di ${sigla(r.numero)}`, `
     <p class="lv-nota">Gli articoli si abbinano per <b>codice</b> al prezzario scelto. Restano fuori i nuovi prezzi e le analisi. Prima di cambiare qualcosa si vede l'elenco, voce per voce.</p>
     ${scelta('prezzario', 'Prezzario', candidati.map((p): [string, string] => [p.id, `${p.nome}${p.anno && !p.nome.includes(p.anno) ? ` ${p.anno}` : ''}${usati.has(p.id) ? ' (già usato in questo lavoro)' : ''}`]), proposto)}
-    ${spunta('descrizioni', 'Aggiorna anche le descrizioni, dove il prezzario nuovo le ha cambiate', false)}`, 'Confronta')
+    ${spunta('descrizioni', 'Aggiorna anche le descrizioni, brevi ed estese, dove il prezzario nuovo le ha cambiate', false)}`, 'Confronta')
   if (!v) return
   const p = pz.prezzari.find((y) => y.id === v.prezzario); if (!p) return
   toast(`Carico ${p.nome}…`)
   let righe
   try { righe = await caricaPrezzario(p.id) } catch (e) { toast('Prezzario non caricabile: ' + ((e as Error).message || e)); return }
   const cfr = confrontaListino(r, righe)
-  if (!cfr.cambiati.length) {
+  const conDescr = !!v.descrizioni
+  // senza la spunta delle descrizioni, dove cambia solo il testo non c'è niente da scrivere: si dice quante sono
+  const cambiati = conDescr ? cfr.cambiati : cfr.cambiati.filter((c) => !c.soloTesto)
+  const soloTesto = cfr.cambiati.length - cambiati.length
+  // i già allineati ancora legati a un altro prezzario: si collegano a questo
+  const legati = new Map(r.articoli.map((a) => [a.id, a.prezzario]))
+  const daCollegare = cfr.allineati.filter((a) => legati.get(a.articolo) !== p.id)
+  if (!cambiati.length && !daCollegare.length && !soloTesto) {
     toast(`Niente da aggiornare: ${cfr.uguali} articol${cfr.uguali === 1 ? 'o ha' : 'i hanno'} già il prezzo di ${p.nome}${cfr.mancanti.length ? ` · ${cfr.mancanti.length} codic${cfr.mancanti.length === 1 ? 'e non c\'è' : 'i non ci sono'}` : ''}`, 6000)
     if (!cfr.mancanti.length) return
   }
-  const conDescr = !!v.descrizioni
   const body = document.createElement('div'); body.className = 'lv-form'
   const prezzo = (n: number | null): string => (n != null ? '€ ' + fmt(n) : '—')
-  body.innerHTML = `<p class="lv-nota"><b>${cfr.cambiati.length}</b> articol${cfr.cambiati.length === 1 ? 'o cambia' : 'i cambiano'} con <b>${esc(p.nome)}</b> · ${cfr.uguali} già allineat${cfr.uguali === 1 ? 'o' : 'i'}${cfr.mancanti.length ? ` · <b>${cfr.mancanti.length}</b> non trovat${cfr.mancanti.length === 1 ? 'o' : 'i'}` : ''}${cfr.esclusi ? ` · ${cfr.esclusi} fuori confronto (NP, analisi, senza codice)` : ''}.
-    ${cfr.cambiati.some((c) => c.umNuova) ? ' Dove cambia l\'<b>unità di misura</b> la riga non è spuntata: le quantità vanno ricontrollate prima.' : ''}</p>
-    ${cfr.cambiati.length ? `<div class="lv-cfr-scorre"><table class="lv-cfr"><thead><tr><th><input type="checkbox" checked onchange="this.closest('table').querySelectorAll('input[data-i]').forEach(x=>x.checked=this.checked)" title="Tutti"></th><th>Codice</th><th>Descrizione</th><th>U.M.</th><th>Attuale</th><th>Nuovo</th><th>Voci</th></tr></thead><tbody>
-    ${cfr.cambiati.map((d, i) => `<tr><td><input type="checkbox" data-i="${i}"${d.umNuova ? '' : ' checked'}></td><td class="lv-cfr-cod">${esc(d.codice)}</td><td>${esc(d.descrizione)}${conDescr && d.descrizioneNuova ? `<br><small>→ ${esc(d.descrizioneNuova)}</small>` : ''}</td><td>${d.umNuova ? `<b>${esc(d.um)} → ${esc(d.umNuova)}</b>` : esc(d.um)}</td><td>${prezzo(d.attuale)}</td><td>${prezzo(d.nuovo)}${d.diffPct != null && d.diffPct !== 0 ? ` <small>(${d.diffPct > 0 ? '+' : ''}${fmt(d.diffPct)}%)</small>` : ''}</td><td>${d.usi}</td></tr>`).join('')}
+  // il testo cambiato si vede sempre: un codice riusato dalla regione per un'altra lavorazione si riconosce solo da lì
+  const testoNuovo = (d: PrezzoAggiornato): string => [
+    d.descrizioneNuova ? `<br><small>${conDescr ? '→' : 'nel prezzario nuovo:'} ${esc(d.descrizioneNuova)}</small>` : '',
+    d.estesaNuova ? `<details><summary><small>${conDescr ? 'cambia la descrizione estesa' : 'la descrizione estesa è diversa'}</small></summary><small>${esc(d.estesaNuova)}</small></details>` : '',
+  ].join('')
+  body.innerHTML = `<p class="lv-nota"><b>${cambiati.length}</b> articol${cambiati.length === 1 ? 'o cambia' : 'i cambiano'} con <b>${esc(p.nome)}</b> · ${cfr.uguali} già allineat${cfr.uguali === 1 ? 'o' : 'i'}${cfr.mancanti.length ? ` · <b>${cfr.mancanti.length}</b> non trovat${cfr.mancanti.length === 1 ? 'o' : 'i'}` : ''}${cfr.esclusi ? ` · ${cfr.esclusi} fuori confronto (NP, analisi, senza codice)` : ''}.
+    ${daCollegare.length ? ` ${daCollegare.length === 1 ? 'Un articolo già allineato si collega' : `${daCollegare.length} articoli già allineati si collegano`} al prezzario nuovo, senza altri cambi.` : ''}
+    ${soloTesto ? ` In <b>${soloTesto}</b> articol${soloTesto === 1 ? 'o' : 'i'} cambia solo la descrizione: ${soloTesto === 1 ? 'resta com\'è' : 'restano come sono'}; per aggiornarl${soloTesto === 1 ? 'o' : 'i'} rifai il confronto con la spunta delle descrizioni.` : ''}
+    ${cambiati.some((c) => c.umNuova) ? ' Dove cambia l\'<b>unità di misura</b> la riga non è spuntata: le quantità vanno ricontrollate prima.' : ''}</p>
+    ${cambiati.length ? `<div class="lv-cfr-scorre"><table class="lv-cfr"><thead><tr><th><input type="checkbox" checked onchange="this.closest('table').querySelectorAll('input[data-i]').forEach(x=>x.checked=this.checked)" title="Tutti"></th><th>Codice</th><th>Descrizione</th><th>U.M.</th><th>Attuale</th><th>Nuovo</th><th>Voci</th></tr></thead><tbody>
+    ${cambiati.map((d, i) => `<tr><td><input type="checkbox" data-i="${i}"${d.umNuova ? '' : ' checked'}></td><td class="lv-cfr-cod">${esc(d.codice)}</td><td>${esc(d.descrizione)}${testoNuovo(d)}</td><td>${d.umNuova ? `<b>${esc(d.um)} → ${esc(d.umNuova)}</b>` : esc(d.um)}</td><td>${prezzo(d.attuale)}</td><td>${prezzo(d.nuovo)}${d.diffPct != null && d.diffPct !== 0 ? ` <small>(${d.diffPct > 0 ? '+' : ''}${fmt(d.diffPct)}%)</small>` : ''}</td><td>${d.usi}</td></tr>`).join('')}
     </tbody></table></div>` : ''}
-    ${cfr.mancanti.length ? `<details${cfr.cambiati.length ? '' : ' open'}><summary class="lv-nota">Non trovati in ${esc(p.nome)} (${cfr.mancanti.length}): restano col prezzo di adesso, si guardano a mano</summary><table class="lv-cfr"><tbody>${cfr.mancanti.map((m) => `<tr><td class="lv-cfr-cod">${esc(m.codice)}</td><td>${esc(m.descrizione)}</td><td>${m.usi} voc${m.usi === 1 ? 'e' : 'i'}</td></tr>`).join('')}</tbody></table></details>` : ''}`
-  const ok = await openModal({ title: `Prezzi di ${sigla(r.numero)} → ${p.nome}`, body, actions: cfr.cambiati.length ? [{ label: 'Annulla', variant: 'ghost', value: false }, { label: 'Aggiorna', variant: 'accent', value: true }] : [{ label: 'Chiudi', variant: 'accent', value: false }] })
+    ${cfr.mancanti.length ? `<details${cambiati.length ? '' : ' open'}><summary class="lv-nota">Non trovati in ${esc(p.nome)} (${cfr.mancanti.length}): restano col prezzo di adesso, si guardano a mano</summary><table class="lv-cfr"><tbody>${cfr.mancanti.map((m) => `<tr><td class="lv-cfr-cod">${esc(m.codice)}</td><td>${esc(m.descrizione)}</td><td>${m.usi} voc${m.usi === 1 ? 'e' : 'i'}</td></tr>`).join('')}</tbody></table></details>` : ''}`
+  const ok = await openModal({ title: `Prezzi di ${sigla(r.numero)} → ${p.nome}`, body, actions: cambiati.length || daCollegare.length ? [{ label: 'Annulla', variant: 'ghost', value: false }, { label: 'Aggiorna', variant: 'accent', value: true }] : [{ label: 'Chiudi', variant: 'accent', value: false }] })
   if (ok !== true) return
-  const scelte = [...body.querySelectorAll<HTMLInputElement>('input[data-i]')].filter((x) => x.checked).map((x) => cfr.cambiati[Number(x.dataset.i)])
-  if (!scelte.length) return
+  const scelte = [...body.querySelectorAll<HTMLInputElement>('input[data-i]')].filter((x) => x.checked).map((x) => cambiati[Number(x.dataset.i)])
+  if (!scelte.length && !daCollegare.length) return
   const revId2 = r.id
   aggiorna((l) => aggiornaAlListino(l, revId2, scelte, {
-    nota: `prezzario ${p.nome}`, descrizioni: conDescr,
+    nota: `prezzario ${p.nome}`, descrizioni: conDescr, allineati: daCollegare,
     prezzario: { id: p.id, nome: p.nome, ...(p.regione ? { regione: p.regione } : {}), ...(p.anno ? { anno: p.anno } : {}) },
-  }), `${scelte.length} prezzi portati a ${p.nome}: il prezzo di prima resta nello storico di ogni articolo`)
+  }), scelte.length ? `${scelte.length} articol${scelte.length === 1 ? 'o portato' : 'i portati'} a ${p.nome}: il prezzo di prima resta nello storico di ogni articolo` : `${daCollegare.length} articol${daCollegare.length === 1 ? 'o collegato' : 'i collegati'} a ${p.nome}`)
 }
 export function lvRendiNP(voceId: string): void {
   const r = rev(); if (!r) return

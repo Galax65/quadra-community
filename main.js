@@ -576,6 +576,10 @@ ipcMain.handle('ehub:modelli', async (_e, { azione, nome, testo } = {}) => {
    Il PDF di un documento HTML si fa qui, con il motore di stampa di Chromium,
    in una finestra nascosta: lo stesso foglio dell'anteprima, senza finestre di dialogo. */
 const cartellaDocumenti = (progetto, rel) => cartelleDocumenti.cartella(readConfig(), progetto, rel)
+/** «Allegati», o la cartella di una fase lì dentro; e un allegato com'è scritto nel lavoro («PFTE/Tavola 1.pdf»). */
+const cartellaAllegati = (a) => cartelleDocumenti.cartellaAllegati(readConfig(), a.progetto, a.fase)
+const conFase = (a, nome) => (a.fase ? `${a.fase}/${nome}` : nome)
+const allegatoDi = (progetto, valore) => cartelleDocumenti.allegato(readConfig(), progetto, valore)
 const trovaDocumenti = (progetto, rel) => cartelleDocumenti.trova(readConfig(), progetto, rel)
 /** La cartella scelta, in attesa della conferma. */
 let _uscitaInAttesa = null
@@ -640,6 +644,23 @@ function pdfConLibreOffice(docx) {
     })
   })
 }
+/** Sceglie dei file per un lavoro, ripartendo dall'ultima cartella da cui se n'è scelto uno (la prima volta, da quella del lavoro). null: annullato. */
+async function scegliFile(a, opzioni) {
+  const cfg0 = readConfig()
+  const ultime = cfg0.cartelleAllegati && typeof cfg0.cartelleAllegati === 'object' ? cfg0.cartelleAllegati : {}
+  const chiave = String(a.progetto || '')
+  const prima = [ultime[chiave], chiave && path.dirname(chiave), cfg0.ultimaCartellaAllegati].find((d) => typeof d === 'string' && d && fs.existsSync(d))
+  const res = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), { title: String(a.titolo || 'Il file dell\'elaborato'), ...opzioni, ...(prima ? { defaultPath: prima } : {}) })
+  if (res.canceled || !res.filePaths || !res.filePaths.length) return null
+  const cfg = readConfig()
+  const da = path.dirname(res.filePaths[0])
+  cfg.cartelleAllegati = { ...(cfg.cartelleAllegati && typeof cfg.cartelleAllegati === 'object' ? cfg.cartelleAllegati : {}), ...(chiave ? { [chiave]: da } : {}) }
+  cfg.ultimaCartellaAllegati = da
+  writeConfig(cfg)
+  return res.filePaths
+}
+/** I PDF scelti per una consegna: alla pagina va solo il nome; si copiano in «Allegati» quando conferma. */
+const _pdfScelti = new Map()
 ipcMain.handle('ehub:documenti', async (_e, a = {}) => {
   try {
     if (a.azione === 'pdf') return { dati: new Uint8Array(await pdfDaHtml(a.html, a)) }
@@ -668,6 +689,23 @@ ipcMain.handle('ehub:documenti', async (_e, a = {}) => {
       fs.renameSync(da, a2)
       return { percorso: a2 }
     }
+    // LE CARTELLE DELLE FASI col numero davanti (shared/documenti/cartelle-fasi.ts)
+    if (a.azione === 'numera-cartelle') {
+      const occupato = bloccatoDaAltri(a.progetto); if (occupato) return { error: occupato }
+      return { fatte: cartelleDocumenti.rinomina(a.cambi.map((x) => {
+        const da = trovaDocumenti(a.progetto, x.dentro ? `${x.dentro}/${nomeFileSicuro(x.da)}` : nomeFileSicuro(x.da))
+        return { da, a: path.join(path.dirname(da), nomeFileSicuro(x.a)) }
+      })) }
+    }
+    // LA DATA CORRETTA di un'emissione fatta di PDF: i nomi nuovi, e la cartella com'era in «Annullate»
+    if (a.azione === 'correggi-emissione') {
+      const occupato = bloccatoDaAltri(a.progetto); if (occupato) return { error: occupato }
+      const dir = trovaDocumenti(a.progetto, a.cartella)
+      const radice = dir.slice(0, dir.length - path.normalize(String(a.cartella)).length), parte = path.resolve(radice, String(a.parte))
+      if (!parte.startsWith(path.resolve(radice) + path.sep)) throw new Error('Cartella non valida: ' + a.parte)
+      const file = a.file.map((f) => ({ da: nomeFileSicuro(f.da), a: nomeFileSicuro(f.a), ...(f.con ? { con: path.join(trovaDocumenti(a.progetto, f.con.cartella), nomeFileSicuro(f.con.nome)) } : {}) }))
+      return { percorso: cartelleDocumenti.correggiEmissione(dir, parte, file, (a.via || []).map(nomeFileSicuro)) }
+    }
     // i Word di una cartella dei documenti (le copie compilate dei modelli): nome, data, se Word li tiene aperti
     if (a.azione === 'elenca') {
       const dir = cartellaDocumenti(a.progetto, a.cartella)
@@ -686,49 +724,59 @@ ipcMain.handle('ehub:documenti', async (_e, a = {}) => {
     // GLI ELABORATI FATTI ALTROVE: il file si sceglie e si copia in «Allegati» (la cartella del
     // lavoro resta completa anche se l'originale si sposta); da lì entra nelle emissioni
     if (a.azione === 'scegli-allegato') {
-      // si riparte dall'ultima cartella da cui si è scelto un file per questo lavoro;
-      // la prima volta, dalla cartella del lavoro
-      const cfg0 = readConfig()
-      const ultime = cfg0.cartelleAllegati && typeof cfg0.cartelleAllegati === 'object' ? cfg0.cartelleAllegati : {}
-      const chiave = String(a.progetto || '')
-      const prima = [ultime[chiave], chiave && path.dirname(chiave), cfg0.ultimaCartellaAllegati].find((d) => typeof d === 'string' && d && fs.existsSync(d))
-      const res = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), { title: String(a.titolo || 'Il file dell\'elaborato'), properties: ['openFile'], ...(prima ? { defaultPath: prima } : {}), ...(Array.isArray(a.estensioni) ? { filters: [{ name: 'File sorgente', extensions: a.estensioni.map(String) }] } : {}) })
-      if (res.canceled || !res.filePaths || !res.filePaths.length) return { canceled: true }
-      {
-        const cfg = readConfig()
-        const da = path.dirname(res.filePaths[0])
-        cfg.cartelleAllegati = { ...(cfg.cartelleAllegati && typeof cfg.cartelleAllegati === 'object' ? cfg.cartelleAllegati : {}), ...(chiave ? { [chiave]: da } : {}) }
-        cfg.ultimaCartellaAllegati = da
-        writeConfig(cfg)
-      }
-      const origine = res.filePaths[0]
+      const scelti = await scegliFile(a, { properties: ['openFile'], ...(Array.isArray(a.estensioni) ? { filters: [{ name: 'File sorgente', extensions: a.estensioni.map(String) }] } : {}) })
+      if (!scelti) return { canceled: true }
+      const origine = scelti[0]
       const ext = path.extname(origine)
       // un file con lo stesso nome già in Allegati: se è lo stesso file si riusa, se no si numera
-      return { nome: ia.copiaSenzaSovrascrivere(origine, cartellaDocumenti(a.progetto, 'Allegati'), nomeFileSicuro(a.nome || path.basename(origine, ext)) + ext) }
+      return { nome: conFase(a, ia.copiaSenzaSovrascrivere(origine, cartellaAllegati(a), nomeFileSicuro(a.nome || path.basename(origine, ext)) + ext)) }
+    }
+    // I PDF DI UNA CONSEGNA (anche tanti insieme): si scelgono, si guardano, e solo alla conferma si copiano in «Allegati»
+    if (a.azione === 'scegli-pdf') {
+      const scelti = await scegliFile(a, { properties: a.uno ? ['openFile'] : ['openFile', 'multiSelections'], filters: [{ name: 'PDF', extensions: ['pdf'] }] })
+      if (!scelti) return { canceled: true }
+      return { file: scelti.filter((p) => /\.pdf$/i.test(p)).map((p) => { const id = crypto.randomUUID(); _pdfScelti.set(id, p); return { id, nome: path.basename(p) } }) }
+    }
+    if (a.azione === 'prendi-scelto') {
+      const p = _pdfScelti.get(String(a.id))
+      if (!p) return { error: 'Il file non è più fra quelli scelti: sceglilo di nuovo' }
+      const ext = path.extname(p)
+      return { nome: conFase(a, ia.copiaSenzaSovrascrivere(p, cartellaAllegati(a), nomeFileSicuro(path.basename(p, ext)) + ext)) }
+    }
+    // quali di questi file non ci sono («cartella/nome»), e il motivo se non se ne trova nessuno
+    if (a.azione === 'mancano') {
+      return cartelleDocumenti.mancanti(readConfig(), a.progetto, (Array.isArray(a.file) ? a.file : []).slice(0, 5000))
     }
     // le date di alcuni file di «Allegati» (il PDF e il suo sorgente: chi è più vecchio); quelli che non ci sono mancano
     if (a.azione === 'date-allegati') {
-      const dir = cartellaDocumenti(a.progetto, 'Allegati'), date = {}
-      for (const n of (Array.isArray(a.file) ? a.file : []).slice(0, 2000)) { try { date[n] = fs.statSync(path.join(dir, nomeFileSicuro(n))).mtimeMs } catch { /* non c'è */ } }
+      const date = {}
+      for (const n of (Array.isArray(a.file) ? a.file : []).slice(0, 2000)) { try { date[n] = fs.statSync(allegatoDi(a.progetto, n)).mtimeMs } catch { /* non c'è */ } }
       return { date }
     }
+    // DIVIDERE GLI ALLEGATI PER FASE: si copiano; i doppioni rimasti in «Allegati» si tolgono a lavoro salvato
+    if (a.azione === 'dividi-allegati' || a.azione === 'togli-doppioni') {
+      const occupato = bloccatoDaAltri(a.progetto); if (occupato) return { error: occupato }
+      return a.azione === 'dividi-allegati' ? cartelleDocumenti.riordina(readConfig(), a.progetto, Array.isArray(a.file) ? a.file.slice(0, 5000) : [], ia.copiaSenzaSovrascrivere)
+        : { file: cartelleDocumenti.doppioni(readConfig(), a.progetto, a.usati, true) }
+    }
+    if (a.azione === 'doppioni') return { file: cartelleDocumenti.doppioni(readConfig(), a.progetto, a.usati) }
     // il file di una proposta dell'assistente (ia.js): si guarda, si prende in «Allegati», si toglie
     if (a.azione === 'allegato-ia') return { dati: new Uint8Array(fs.readFileSync(ia.allegatoProposto(app.getPath('userData'), a.copia))) }
     if (a.azione === 'apri-allegato-ia') { const err = await shell.openPath(ia.allegatoProposto(app.getPath('userData'), a.copia)); return err ? { error: err } : { ok: true } }
-    if (a.azione === 'prendi-allegato-ia') return { nome: ia.prendiAllegato(app.getPath('userData'), a.copia, cartellaDocumenti(a.progetto, 'Allegati')) }
+    if (a.azione === 'prendi-allegato-ia') return { nome: conFase(a, ia.prendiAllegato(app.getPath('userData'), a.copia, cartellaAllegati(a))) }
     if (a.azione === 'togli-allegato-ia') {
       if (a.pacchetto) ia.togliAllegatiPacchetto(app.getPath('userData'), a.pacchetto); else ia.togliAllegato(app.getPath('userData'), a.copia)
       return { ok: true }
     }
     if (a.azione === 'apri-allegato') {
-      const f = path.join(cartellaDocumenti(a.progetto, 'Allegati'), nomeFileSicuro(a.file))
+      const f = allegatoDi(a.progetto, a.file)
       if (!fs.existsSync(f)) return { error: 'Il file non c\'è più in «Allegati»: ' + path.basename(f) }
       const err = await shell.openPath(f)
       return err ? { error: err } : { ok: true }
     }
     if (a.azione === 'copia-allegato') {
       const da = a.da === IN_LAVORAZIONE ? IN_LAVORAZIONE : 'Allegati'
-      const f = path.join(cartellaDocumenti(a.progetto, da), nomeFileSicuro(a.file))
+      const f = da === IN_LAVORAZIONE ? path.join(cartellaDocumenti(a.progetto, da), nomeFileSicuro(a.file)) : allegatoDi(a.progetto, a.file)
       if (!fs.existsSync(f)) throw new Error(`Il file dell'elaborato non c'è più in «${da}»: ` + path.basename(f))
       const dir = cartellaDocumenti(a.progetto, a.cartella)
       fs.mkdirSync(dir, { recursive: true })
@@ -780,14 +828,14 @@ ipcMain.handle('ehub:documenti', async (_e, a = {}) => {
       let dir = null
       if (a.azione === 'rinomina-uscita') dir = cartelleDocumenti.conNome(cfg, a.progetto, a.nome)
       if (a.azione === 'scegli-uscita') {
-        const adesso = cartelleDocumenti.uscita(cfg, a.progetto).percorso
-        const res = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), { title: 'La cartella dei documenti di questo lavoro', message: 'Allegati, In lavorazione, Esportazioni ed emissioni staranno dentro questa cartella', buttonLabel: 'Usa questa cartella', defaultPath: fs.existsSync(adesso) ? adesso : path.dirname(String(a.progetto)), properties: ['openDirectory', 'createDirectory'] })
+        const u = cartelleDocumenti.uscita(cfg, a.progetto), adesso = u.esterna ? '' : u.percorso
+        const res = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), { title: 'La cartella dei documenti di questo lavoro', message: 'La cartella del lavoro, o una sua sottocartella: ci staranno Allegati, In lavorazione, Esportazioni ed emissioni', buttonLabel: 'Usa questa cartella', defaultPath: fs.existsSync(adesso) ? adesso : path.dirname(String(a.progetto)), properties: ['openDirectory', 'createDirectory'] })
         if (res.canceled || !res.filePaths || !res.filePaths.length) return { canceled: true }
         dir = res.filePaths[0]
       }
       const x = cartelleDocumenti.prepara(cfg, a.progetto, dir)
       _uscitaInAttesa = { progetto: a.progetto, dir }
-      return { percorso: x.dir, file: x.mosse.length }
+      return { percorso: x.dir, file: x.mosse.length, ...(x.copia ? { copia: true, daDove: x.daDove, manca: !!x.manca } : {}) }
     }
     if (a.azione === 'applica-uscita') {
       const x = _uscitaInAttesa; _uscitaInAttesa = null

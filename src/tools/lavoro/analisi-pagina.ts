@@ -4,7 +4,7 @@
  * varie: a mano o dal prezzario a destra), quadro dei totali fino al prezzo
  * unitario, e dove il prezzo è applicato. Modulo PURO.
  */
-import { testataHtml } from '../../shared/griglia'
+import { testataHtml, titoloRiquadro } from '../../shared/griglia'
 import { calcolaAnalisi, fonteDellaRiga, incidenzaManodopera, preventivoUsato, testoPreventivo, type AnalisiPrezzi, type AnalisiRiga, type AnalisiRigaTipo } from '../../shared/compositore/analisi-prezzi'
 import { usiAnalisi, sigla, type Lavoro, type Revisione } from '../../shared/lavoro'
 import { eur, fmt } from './schermata'
@@ -60,10 +60,20 @@ export function paginaAnalisi(l: Lavoro, a: AnalisiPrezzi, aperta: Revisione | n
       <tr><th>Incidenza della manodopera</th><td>${fmt(incidenzaManodopera(t))}%</td></tr>
     </tbody></table>`
   const doveUsata = usi.length
-    ? `<ul class="lv-nota">${usi.map((u) => `<li>${esc(sigla(u.numero))}: ${u.prezzo != null ? eur(u.prezzo) : '—'}${u.aggiornato ? ' ✓' : ` — <b>diverso dall'analisi</b>${u.aperta ? ' (si riapplica qui sotto)' : (u.congelata ? ' (revisione chiusa: tiene la sua copia dell\'analisi, con questo prezzo)' : ' (revisione chiusa: resta com\'è, ma l\'analisi che dava questo prezzo non è più nel lavoro)')}`}</li>`).join('')}</ul>`
+    ? `<ul class="lv-nota">${usi.map((u) => `<li>${esc(sigla(u.numero))}: ${u.prezzo != null ? eur(u.prezzo) : '—'}${u.aggiornato ? ' ✓' : ` — <b>diverso dall'analisi</b>${u.aperta ? ' (si riapplica con «Porta il prezzo», in alto)' : (u.congelata ? ' (revisione chiusa: tiene la sua copia dell\'analisi, con questo prezzo)' : ' (revisione chiusa: resta com\'è, ma l\'analisi che dava questo prezzo non è più nel lavoro)')}`}</li>`).join('')}</ul>`
     : '<p class="lv-nota">Non ancora applicata a una revisione.</p>'
   return `<section class="lv-page lv-dati" oncontextmenu="lvMenuAnalisi(event,${q(id)})">
-    ${testataHtml({ titolo: `${a.codice} — ${a.descrizioneBreve}`, sottotitolo: `analisi prezzi · ${eur(t.prezzoUnitario)}${a.um ? ` al ${a.um}` : ''}`, pastiglie: [{ testo: 'analisi', tono: 'fase' }], stampa: { onclick: `lvApStampa(${q(id)})`, titolo: "La stampa dell'analisi" } })}
+    ${testataHtml({ titolo: `${a.codice} — ${a.descrizioneBreve}`, sottotitolo: `analisi prezzi · ${eur(t.prezzoUnitario)}${a.um ? ` al ${a.um}` : ''}`, pastiglie: [{ testo: 'analisi', tono: 'fase' }], stampa: { onclick: `lvApStampa(${q(id)})`, titolo: "La stampa dell'analisi" },
+      azioni: [
+        a.righe.some((r) => r.fonte) && { etichetta: '⟳ Prezzi dal prezzario', onclick: `lvApAggiorna(${q(id)})`, titolo: 'Riprende i prezzi elementari dal prezzario scelto a destra (stesso codice)' },
+        { etichetta: '≡ Prezzi', onclick: 'lvPzAlterna()', attiva: prezziAperti, titolo: prezziAperti ? 'Chiudi la colonna dei prezzi a destra' : 'Apri a destra i prezzi: «＋» aggiunge la voce come riga dell\'analisi' },
+      ],
+      avanti: aperta ? { etichetta: `→ Porta il prezzo in ${sigla(aperta.numero)}`, onclick: `lvApApplica(${q(id)})`, titolo: 'Porta il prezzo dell\'analisi nell\'articolo collegato dell\'elenco della revisione aperta (o lo crea, se non c\'è)' } : null,
+      altro: [
+        { etichetta: '⧉ Duplica', onclick: `lvApDuplica(${q(id)})` },
+        { etichetta: '★ Nella libreria', onclick: `lvLibSalvaAnalisi(${q(id)})`, titolo: 'Da riusare in altri lavori' },
+        'sep', { etichetta: '✕ Elimina', onclick: `lvApTogli(${q(id)})`, pericolo: true },
+      ] })}
     <div class="lv-body lv-dati__corpo">
       <section class="lv-ct">
         <div class="lv-righe">
@@ -81,25 +91,15 @@ export function paginaAnalisi(l: Lavoro, a: AnalisiPrezzi, aperta: Revisione | n
         </div>
       </section>
       <section class="lv-ct">
-        <h2>Le righe</h2>
+        ${titoloRiquadro('Le righe', TIPI_RIGA.map(([v, e]) => `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvApRigaNuova(${q(id)},'${v}')">＋ ${esc(e)}</button>`).join(''))}
         ${a.righe.length ? `<table class="lv-ct-tab"><thead><tr><th>Tipo</th><th>Descrizione</th><th>U.M.</th><th>Quantità</th><th>€ unit.</th><th title="Manodopera compresa nel prezzo">Mdo %</th><th>Importo</th><th></th></tr></thead><tbody>${righe}</tbody></table>` : '<p class="lv-nota">Nessuna riga: aggiungile qui, o pescale dal prezzario a destra con «＋».</p>'}
-        <div class="lv-righe">
-          ${TIPI_RIGA.map(([v, e]) => `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvApRigaNuova(${q(id)},'${v}')">＋ ${esc(e)}</button>`).join('')}
-          <button class="ehb-btn ehb-btn--sm" onclick="lvPzAlterna()" aria-pressed="${prezziAperti}" title="${prezziAperti ? 'Chiudi la colonna dei prezzi a destra' : 'Apri a destra i prezzi: «＋» aggiunge la voce come riga dell\'analisi'}">≡ Prezzi</button>
-          ${a.righe.some((r) => r.fonte) ? `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvApAggiorna(${q(id)})" title="Riprende i prezzi elementari dal prezzario scelto a destra (stesso codice)">⟳ Prezzi dal prezzario</button>` : ''}
-        </div>
       </section>
       <section class="lv-ct">
         <h2>Il prezzo</h2>
         ${quadro}
         <h3>Dove è applicata</h3>
         ${doveUsata}
-        <div class="lv-righe">
-          ${aperta ? `<button class="ehb-btn ehb-btn--sm ehb-btn--accent-soft" onclick="lvApApplica(${q(id)})" title="Porta il prezzo dell'analisi nell'articolo collegato dell'elenco della revisione aperta (o lo crea, se non c'è)">→ Porta il prezzo nell'elenco di ${esc(sigla(aperta.numero))}</button>` : '<span class="lv-nota">Per applicarla serve una revisione aperta (un computo in lavorazione o una perizia in bozza).</span>'}
-          <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvApDuplica(${q(id)})">⧉ Duplica</button>
-          <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvLibSalvaAnalisi(${q(id)})" title="Da riusare in altri lavori">★ Nella libreria</button>
-          <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvApTogli(${q(id)})">✕ Elimina</button>
-        </div>
+        ${aperta ? '' : '<p class="lv-nota">Per applicarla serve una revisione aperta (un computo in lavorazione o una perizia in bozza).</p>'}
       </section>
     </div>
   </section>`

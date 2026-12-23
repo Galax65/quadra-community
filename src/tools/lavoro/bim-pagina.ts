@@ -9,8 +9,8 @@
  *
  * Modulo PURO: riceve lo stato, restituisce HTML (comandi lvBim… in comandi-bim.ts).
  */
-import { testataHtml } from '../../shared/griglia'
-import { sigla, type Lavoro, type Revisione } from '../../shared/lavoro'
+import { type ComandiTestata, testataHtml } from '../../shared/griglia'
+import { nomeConSigla, type Lavoro, type Revisione } from '../../shared/lavoro'
 import {
   NOME_CATEGORIA, PROPRIETA_QUADRA, SENZA_PIANO, computato, statoElemento, categorieDiModello, type CategoriaBim, type DaRiprendere, gruppiElementi, gruppiMateriali, passaFiltro, pianiDi,
   valoriFiltro, type ElementoBim, type FiltroBim, type QuantitaElemento, type StratoBim,
@@ -161,22 +161,26 @@ export function paginaModello(l: Lavoro, d: DatiPaginaBim): string {
   const conVociMod = m ? m.elementi.filter((e) => e.assegnazioni?.length).length : 0
   const mancantiProp = m?.fonte === 'archicad' ? m.proprietaMancanti ?? [] : []
   const memoriaAperta = v.memoria || mancantiProp.length > 0
-  const fonti = `<div class="lv-bim-fonti${m ? ' lv-bim-fonti--barra' : ''}">
-    ${bottone(m ? '⇩ IFC…' : '⇩ Apri un file IFC…', 'lvBimIfc()', 'Apri un file IFC: un modello esportato (2x3 o 4) da qualunque programma BIM, con le quantità', m ? 'ghost' : 'accent')}
-    ${d.archicad ? bottone(m ? '⟳ Archicad' : '⟳ Leggi da Archicad', 'lvBimArchicad()', 'Leggi da Archicad: dal progetto aperto, senza esportare: elementi, strati, quantità e piano («Quadra / Piano Ospite»)', m ? 'ghost' : 'accent') : ''}
+  const comandi: ComandiTestata = {
+    azioni: [
+      m && { etichetta: '⟳ Aggiorna computo', onclick: 'lvBimAggiorna()', titolo: 'Aggiorna il computo dal modello: le righe di misura nate dal modello rileggono le quantità (quelle scritte a mano non si toccano)' },
+      d.archicad && { etichetta: '⟳ Archicad', onclick: 'lvBimArchicad()', titolo: 'Leggi da Archicad: dal progetto aperto, senza esportare: elementi, strati, quantità e piano («Quadra / Piano Ospite»)' },
+      { etichetta: '⇩ IFC…', onclick: 'lvBimIfc()', titolo: 'Apri un file IFC: un modello esportato (2x3 o 4) da qualunque programma BIM, con le quantità' },
+    ],
+    avanti: nRip ? { etichetta: `⟳ Riprendi (${nRip})`, onclick: 'lvBimRiprendi()', titolo: 'Riprendi le voci dal modello: le voci memorizzate nel modello che il computo non ha diventano righe di misura (gli articoli mancanti si cercano nei prezzari)' } : null,
+    aiuto: `<p>Dal modello si scelgono elementi o materiali e si assegnano le voci di elenco prezzi: le quantità si leggono dal modello e diventano le righe di misura del computo, ciascuna legata al suo elemento. Quando il modello cambia, «Aggiorna computo» rilegge le quantità.</p>
+      <p><b>⇩ IFC…</b>: da qualunque programma BIM, esportato con le quantità (in Archicad: traduttore con «Quantità IFC» e le parti degli elementi composti esplose). ${d.archicad ? '<b>⟳ Archicad</b>: legge dal progetto aperto; il piano viene dalla proprietà espressione «Quadra / Piano Ospite», con il numero e il nome del piano.' : 'Il collegamento diretto con Archicad c\'è nell\'app desktop.'}</p>`,
+  }
+  const fonti = `<div class="lv-bim-fonti lv-bim-fonti--barra">
     ${m && d.archicad ? bottone('⊙ Selezione', 'lvBimSelezioneArchicad()', 'Selezione di Archicad: spunta qui gli elementi selezionati adesso in Archicad') : ''}
-    ${m ? bottone('⟳ Aggiorna computo', 'lvBimAggiorna()', 'Aggiorna il computo dal modello: le righe di misura nate dal modello rileggono le quantità (quelle scritte a mano non si toccano)') : ''}
     ${m ? interruttore(v.d3.aperta, '◫ 3D', 'lvBim3d()', 'Vista 3D: il modello colorato secondo il computo; un clic su un elemento lo spunta') : ''}
     ${m ? `<span class="lv-bim-spazio"></span>${interruttore(memoriaAperta, `◧ Voci nel modello${conVociMod ? ` · ${conVociMod}` : ''}`, 'lvBimMemoria()', `Le voci memorizzate nel modello: ${conVociMod ? `${conVociMod} elementi le portano` : 'nessun elemento le porta'}. Le proprietà di Archicad, scrivere le voci, salvare un IFC con le voci`)}` : ''}
     ${m ? interruttore(v.regole, `⚙ Regole${regoleInUso(l.regoleBim).regole.length ? ` · ${regoleInUso(l.regoleBim).regole.length}` : ''}`, 'lvBimRegole()', 'Le regole del modello: parole chiave, classificazione e stato → voce e misura. Si importa la matrice delle regole di Dedalo (Excel) e si applica al modello, con l\'anteprima') : ''}
-    ${nRip ? bottone(`⟳ Riprendi (${nRip})`, 'lvBimRiprendi()', 'Riprendi le voci dal modello: le voci memorizzate nel modello che il computo non ha diventano righe di misura (gli articoli mancanti si cercano nei prezzari)', 'accent') : ''}
     ${mancantiProp.length ? `<span class="lv-bim-avvisi" title="${esc(mancantiProp.join(', '))}">⚠ mancano ${mancantiProp.length} proprietà in Archicad</span>` : ''}
   </div>`
   if (!m) {
     return pagina('Modello BIM', 'nessun modello letto', `<section class="lv-ct">
-      <p class="lv-nota">Dal modello si scelgono elementi o materiali e si assegnano le voci di elenco prezzi: le quantità si leggono dal modello e diventano le righe di misura del computo, ciascuna legata al suo elemento. Quando il modello cambia, «Aggiorna il computo dal modello» rilegge le quantità.</p>
-      <p class="lv-nota"><b>File IFC</b>: da qualunque programma BIM, esportato con le quantità (in Archicad: traduttore con «Quantità IFC» e le parti degli elementi composti esplose). ${d.archicad ? '<b>Archicad</b>: con il progetto aperto, «Leggi da Archicad»; il piano viene dalla proprietà espressione «Quadra / Piano Ospite», con il numero e il nome del piano.' : 'Il collegamento diretto con Archicad c\'è nell\'app desktop.'}</p>
-      ${fonti}</section>`)
+      <p class="lv-nota">Nessun modello: in alto, ${d.archicad ? '«⟳ Archicad» legge il progetto aperto, ' : ''}«⇩ IFC…» apre un file esportato da qualunque programma BIM. Gli elementi e le loro quantità arrivano qui, e si assegnano le voci. Il «?» spiega come.</p></section>`, comandi)
   }
   const piani = pianiDi(m)
   // i tipi del piano scelto (per materiali, solo quelli con strati); quello scelto resta in elenco anche se qui non c'è
@@ -233,7 +237,7 @@ export function paginaModello(l: Lavoro, d: DatiPaginaBim): string {
   const avvisi = (m.avvisi?.length ? `<p class="lv-nota lv-bim-avvisi">⚠ ${m.avvisi.map(esc).join(' · ')}</p>` : '') + rigaNovita(l)
   const letto = new Date(m.letto)
   return pagina('Modello BIM', `${m.fonte === 'archicad' ? 'Archicad' : 'IFC'} · ${esc(m.nome)} · ${m.elementi.length} elementi · letto il ${letto.toLocaleDateString('it-IT')} alle ${letto.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`, `
-    <section class="lv-ct lv-bim-pagina">${dispostaPagina(v, { testa: fonti + avvisi + memoria + strumenti, tre, azioni, corpo })}</section>`)
+    <section class="lv-ct lv-bim-pagina">${dispostaPagina(v, { testa: fonti + avvisi + memoria + strumenti, tre, azioni, corpo })}</section>`, comandi)
 }
 
 /**
@@ -307,11 +311,11 @@ function vista3d(fonte: 'ifc' | 'archicad', d: DatiPaginaBim): string {
   </div>`
 }
 
-const destinazione_ = (r: Revisione): string => `${r.tipo === 'perizia' ? r.nome || 'Perizia' : r.nome || 'Computo'} ${sigla(r.numero)}`
+const destinazione_ = (r: Revisione): string => nomeConSigla(r, { ripiego: r.tipo === 'perizia' ? 'Perizia' : 'Computo' })
 
-function pagina(titolo: string, sottotitolo: string, corpo: string): string {
+function pagina(titolo: string, sottotitolo: string, corpo: string, comandi: ComandiTestata = {}): string {
   return `<section class="lv-page lv-dati">
-    ${testataHtml({ titolo, sottotitolo, pastiglie: [{ testo: 'computo', tono: 'fase' }] })}
+    ${testataHtml({ titolo, sottotitolo, pastiglie: [{ testo: 'computo', tono: 'fase' }], ...comandi })}
     <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">${corpo}</div>
   </section>`
 }

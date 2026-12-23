@@ -6,9 +6,9 @@
  * src/shared/lavoro/cronoprogramma.ts; qui solo HTML. Ogni campo salva da solo
  * (comandi lvCr… in comandi-crono.ts). Modulo PURO.
  */
-import { testataHtml } from '../../shared/griglia'
+import { testataHtml, titoloRiquadro } from '../../shared/griglia'
 import { renderDocPage } from '../../shared/doc/doc'
-import { costoOrarioCrono, datiContabilita, sigla, uominiGiorno, NOME_FASE, type Cronoprogramma, type EsitoCrono, type Lavoro, type Revisione, type RigaCrono } from '../../shared/lavoro'
+import { nomeConSigla, CRONO_DI_ALTRA_FASE, costoOrarioCrono, datiContabilita, sigla, uominiGiorno, type Cronoprogramma, type EsitoCrono, type Lavoro, type Revisione, type RigaCrono } from '../../shared/lavoro'
 
 type CostoOrario = ReturnType<typeof costoOrarioCrono>
 import { eur, fmt } from './schermata'
@@ -23,7 +23,7 @@ const q = (s: string): string => `'${String(s).replace(/\\/g, '\\\\').replace(/'
 const num = (n: number | null | undefined): string => (n == null ? '' : String(n).replace('.', ','))
 
 const nomeRev = (r: Revisione): string =>
-  `${r.tipo === 'computo' ? (r.nome || NOME_FASE[r.fase || 'PFTE']) : r.tipo === 'contratto' ? 'Contratto' : (r.nome || 'Perizia')} ${sigla(r.numero)}`
+  (r.tipo === 'contratto' ? `Contratto ${sigla(r.numero)}` : nomeConSigla(r))
 
 const campo = (etichetta: string, controllo: string, stretto?: string): string =>
   `<label class="dg-f"${stretto ? ` style="flex:0 0 ${stretto}"` : ''}><span>${esc(etichetta)}</span>${controllo}</label>`
@@ -168,6 +168,7 @@ export function paginaCrono(l: Lavoro, c: Cronoprogramma, r: Revisione | null, e
     titolo: 'Cronoprogramma',
     sottotitolo: r ? `dal computo ${nomeRev(r)} · si salva da solo` : 'serve un computo',
     pastiglie: [{ testo: 'computo', tono: 'fase' }],
+    azioni: [r && e && { etichetta: 'Riepilogo per il PSC →', onclick: "lvApri('pagina:psc')", titolo: 'Sezioni 12 e 13 del PSC: entità del cantiere, uomini-giorno, costi della sicurezza per voce dell\'All. XV' }],
     ...(e ? { stampa: { onclick: 'lvCrStampa()', titolo: 'Il cronoprogramma con il diagramma di Gantt e il riepilogo per il PSC' } } : {}),
   })
   if (!r || !e) {
@@ -181,19 +182,17 @@ export function paginaCrono(l: Lavoro, c: Cronoprogramma, r: Revisione | null, e
     <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">${proposte}
       ${parametri(l, c, r, costo)}
       <section class="dg-sez">
-        <h2>Fasi</h2>
+        ${titoloRiquadro('Fasi', '<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCrNuova()" title="Una fase che non viene dal computo: allestimento del cantiere, pulizie, collaudi">＋ Fase a mano</button>')}
         ${costo.valore == null ? '<p class="dg-nota"><b>Scrivi il costo orario della manodopera</b> (in «Squadre e manodopera»): nelle analisi, nell\'elenco prezzi e nei prezzari del lavoro non c\'è un operaio a ora da cui ricavarlo, e senza le durate delle fasi del computo non si calcolano (si possono sempre imporre a mano).</p>' : ''}
         ${tabella(e, c)}
-        <div><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCrNuova()" title="Una fase che non viene dal computo: allestimento del cantiere, pulizie, collaudi">＋ Fase a mano</button></div>
       </section>
       <section class="dg-sez">
         <h2>Diagramma di Gantt</h2>
         ${ganttHtml(e) || '<p class="dg-nota">Le barre compaiono quando le fasi hanno una durata.</p>'}
       </section>
       <section class="dg-sez">
-        <h2>Riepilogo per il PSC e il contratto</h2>
+        ${titoloRiquadro('Riepilogo per il PSC e il contratto', riporta)}
         <table class="lv-ct-tab lv-crono__riep"><tbody>${riepilogoCrono(l, e).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>
-        <div class="dg-righe">${riporta}<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvApri('pagina:psc')" title="Sezioni 12 e 13 del PSC: entità del cantiere, uomini-giorno, costi della sicurezza per voce dell'All. XV">→ Riepilogo per il PSC</button></div>
       </section>
     </div>
   </section>`
@@ -262,7 +261,7 @@ function riepilogoADueColonne(righe: [string, string][]): string {
 }
 
 /** Il cronoprogramma da stampare: in prima pagina le fasi con gli importi; in seconda il Gantt e il riepilogo. */
-export function cronoHTML(l: Lavoro, e: EsitoCrono, r: Revisione | null, oggi: string): string {
+export function cronoHTML(l: Lavoro, e: EsitoCrono, r: Revisione | null, oggi: string, altraFase = false): string {
   const dg = l.dati
   const m = misureStampaCrono(e.righe.length)
   const righe = e.righe.map((x) => `<tr>
@@ -275,19 +274,19 @@ export function cronoHTML(l: Lavoro, e: EsitoCrono, r: Revisione | null, oggi: s
     </tr>`).join('')
   const c = l.cronoprogramma
   const costo = costoOrarioCrono(l).valore
-  const body = `<style>${CSS_STAMPA}</style>
+  const body = `<style>${CSS_STAMPA}</style>${altraFase ? `<p class="prose"><span class="bt-todo">da completare</span>: ${CRONO_DI_ALTRA_FASE}.</p>` : ''}
     <div class="cr-p1" style="--f1:${mm(m.f1)};--p1:${mm(m.p1)}">
       <table class="dtable">
         <thead><tr><th class="num">N.</th><th>Fase di lavoro</th><th class="num">Importo €</th><th class="num">Manod. %</th><th class="num">Addetti</th><th class="num">Giorni lav.</th><th class="num">Dopo</th><th>Inizio</th><th>Fine</th><th class="num">U-g</th></tr></thead>
         <tbody>${righe}</tbody>
       </table>
-    </div>
+    </div>${altraFase ? '' : `
     <div class="cr-p2" style="--rg:${mm(m.rg)};--fg:${mm(m.fg)}">
       <h2>Diagramma di Gantt</h2>
       ${ganttHtml(e, 'cr-gantt')}
       ${riepilogoADueColonne(riepilogoCrono(l, e))}
       <p class="note">Durate in giorni lavorativi: importo della fase × incidenza della manodopera ÷ (costo orario${costo ? ` di ${num(costo)} €` : ''} × ${c?.oreGiorno ?? 8} ore × addetti), arrotondate per eccesso, salvo quelle imposte. Sono esclusi le domeniche${c?.sabato ? '' : ', i sabati'}, le feste nazionali${c?.chiusure.length ? ' e i giorni di chiusura del cantiere' : ''}.</p>
-    </div>`
+    </div>`}`
   return renderDocPage({
     tool: 'computo', brand: 'none',
     kicker: [dg.committente, dg.comune].filter(Boolean).join(' · ') || 'Cronoprogramma',

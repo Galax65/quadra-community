@@ -94,6 +94,9 @@ aperto.
   scrive niente. Con più finestre, vale quella usata per ultima.
 - **Le proposte** arrivano a pacchetti, ognuno con un titolo e le fonti. Quadra avvisa («…propone
   4 cose: le trovi in Lavoro…») e apre il primo posto in cui rivederle.
+- Ogni voce nuova dice **dove va**: categoria, WBS e oneri della sicurezza («→ Pavimentazioni · WBS
+  01.02»). Se il computo le usa e l'assistente non le ha indicate, è scritto; se la categoria non c'è
+  ancora, è segnata «(nuova)». Le modifiche dicono il numero d'ordine della voce, quello della griglia.
 - **Rivedere.** Ogni riga dice che cosa c'è adesso e che cosa diventa, con le fonti e gli avvisi
   («da verificare»). «✓ Accetta», «✕», «✓ Accetta tutto». Una proposta che dipende da un'altra
   dello stesso pacchetto dice «Si accetta dopo…».

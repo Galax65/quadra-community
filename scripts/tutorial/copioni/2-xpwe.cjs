@@ -59,7 +59,7 @@ module.exports = {
     },
     {
       titolo: 'Un lavoro già avviato: la contabilità nei SAL',
-      azione: `L.lvConsegna(); await w(700); await premi(/^Consegna$/); await w(600); L.lvPromuovi(); await w(800); campo('ribasso','10'); campo('data','01/04/2026'); modale().querySelector('[name="sal"]').checked=false; await premi(/Crea il contratto/); await w(1500);
+      azione: `L.lvConsegna(); await w(700); await premi(/^Consegna$/); await w(600); if (modale()) await premi(/^Più tardi$/); await w(300); L.lvPromuovi(); await w(800); campo('ribasso','10'); campo('data','01/04/2026'); modale().querySelector('[name="sal"]').checked=false; await premi(/Crea il contratto/); await w(1500);
         L.lvNuovoSal(); await w(700); campo('data','30/04/2026'); await premi(/Apri il SAL/); await w(1200);
         L.__file=new L.File([${JSON.stringify(cont)}],'Contabilita-impresa.xpwe'); L.lvImportaXpweSal(); await w(1500); ${sel('modo', '/dividere nei SAL/')} await w(300);`,
       zona: 'modale',

@@ -10,7 +10,7 @@
  * elenco vale col suo prezzo; in perizia un articolo nuovo è un NP).
  * Gli eventi si ascoltano sul documento: le righe portano solo draggable e i dati.
  */
-import { type AppuntiVoci, type Revisione, type RigaDiArrivo, type VociTrascinate, appuntiDaArticolo, copiaVoci, posizioneDiArrivo, sigla, sonoAppuntiVoci, spostaVoci } from '../../shared/lavoro'
+import { nomeConSigla, type AppuntiVoci, type Revisione, type RigaDiArrivo, type VociTrascinate, appuntiDaArticolo, copiaVoci, posizioneDiArrivo, sigla, sonoAppuntiVoci, spostaVoci } from '../../shared/lavoro'
 import { appuntiDaAltro, articoloDaAltro, articoloPrezzario, lvPzDaAltro, lvPzDaPrezzario, lvPzVoceDaAltro, lvPzVoceDaArticolo } from './comandi-pannello'
 import { incollaAppunti, selezionate } from './comandi-selezione'
 import { L, aggiorna, apriMisure, impostaFuocoDopo, render, rev, toast, vista } from './stato'
@@ -89,7 +89,7 @@ function inizia(ev: DragEvent): void {
   if (!tr || !r || !griglia(tr)) return
   const id = tr.dataset.voce!
   const ids = vista.sel?.has(id) ? selezionate(r) : [id]
-  const a = copiaVoci(L, r.id, ids, `${L.dati?.oggetto ? L.dati.oggetto + ' · ' : ''}${sigla(r.numero)}${r.nome ? ' ' + r.nome : ''}`)
+  const a = copiaVoci(L, r.id, ids, `${L.dati?.oggetto ? L.dati.oggetto + ' · ' : ''}${nomeConSigla(r, { prima: true, ripiego: '' })}`)
   dt.setData(TIPO_VOCI, JSON.stringify(a)); dt.setData('text/plain', testoDi(a)); dt.effectAllowed = 'copyMove'
   daQui = { tipo: 'voci', ids }
   for (const k of ids) document.querySelector(`tr.lv-voce[data-voce="${CSS.escape(k)}"]`)?.classList.add('is-trascinata')

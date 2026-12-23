@@ -579,6 +579,11 @@ tr.lv-voce:hover .lv-voce-az, tr.lv-voce:focus-within .lv-voce-az { visibility: 
 .lv-dati__carta p { margin: 0; max-width: 72ch; }
 
 /* Le proposte dell'assistente IA (comandi-proposte.ts): sopra la griglia, da rivedere */
+/* Sopra la griglia scorrono per conto loro e non prendono più di metà finestra: il computo sotto
+   resta leggibile. Il bordo in basso si trascina (allora l'altezza sta nello style). */
+.lv-pr-area { flex: none; box-sizing: border-box; max-height: 42vh; min-height: 48px; overflow: auto; resize: vertical; border-bottom: 1px solid var(--line2); }
+.lv-pr-area[style*="height"] { max-height: 70vh; }
+.lv-pr-area .lv-pr__testa { position: sticky; top: 0; z-index: 1; background: color-mix(in srgb, var(--accent) 10%, var(--bg)); }
 .lv-pr { margin: 0 0 8px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: var(--r-md, 8px);
   background: color-mix(in srgb, var(--accent) 6%, transparent); font-size: var(--fs-sm); }
 .lv-pr__testa { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 7px 12px;
@@ -591,6 +596,8 @@ tr.lv-voce:hover .lv-voce-az, tr.lv-voce:focus-within .lv-voce-az { visibility: 
 .lv-pr__descr span { display: block; }
 .lv-pr__descr small { display: block; color: var(--muted); font-size: var(--fs-xs); }
 .lv-pr__nota { font-style: italic; }
+.lv-pr__descr small span { display: inline; }
+.lv-pr__posto b { color: var(--text); font-weight: 600; }
 .lv-pr__riga.is-np .lv-pr__cod { color: var(--muted); }
 .lv-pr__um { white-space: nowrap; color: var(--muted); }
 .lv-pr__q, .lv-pr__imp { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }

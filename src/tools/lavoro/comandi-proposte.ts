@@ -25,7 +25,7 @@ import {
   accettaModificaAnalisi, confrontaAnalisi, correggiCodiceProposta, erroreModificaAnalisi, revisione, type PropostaModificaAnalisi,
   accettaCompleta, descriviCompleta, erroreCompleta, type PropostaCompleta, accettaPratica, descriviPratica, errorePratica,
   accettaGiorno, accettaLista, accettaRiserva, applicaRiserva, type PropostaRiserva, descriviGiorno, descriviLista, descriviRiserva, erroreGiorno, erroreLista, erroreRiserva, contaRegistri, revisioneDelleModifiche, togliDalPacchetto,
-  segnaEsiti, type Lavoro, accettaSopra, effettoProposte, importiProposte, pacchettiInConflitto, type Scarto,
+  segnaEsiti, numeriVoci, postoProposta, type Lavoro, accettaSopra, effettoProposte, importiProposte, pacchettiInConflitto, type Scarto,
 } from '../../shared/lavoro'
 import { applicaRichiesta } from '../../shared/lavoro/richieste'
 import { testoValore } from '../../shared/tavole/tavole'
@@ -35,7 +35,7 @@ import { cercaCodici, ordinePrezzari } from '../../shared/prezzari/cerca-codici'
 import { ultimoPrezzario } from '../../shared/prezzari/archivio'
 import { apri } from './main'
 import { eur, fmt } from './schermata'
-import { L, aggiorna, corrente, esc, toast } from './stato'
+import { L, aggiorna, corrente, esc, toast, vista } from './stato'
 import { CON_DOCUMENTI } from './ponte-documenti'
 
 interface ConCodice { codice?: string; prezzario?: string; trovata?: RigaPerProposta | null }
@@ -147,7 +147,26 @@ function dettaglioMisure(v: PropostaVoce): string {
   return out.length ? `<small class="lv-pr__mis">${out.join('<br>')}</small>` : ''
 }
 
-function rigaProposta(r: Revisione, p: PacchettoProposte, v: PropostaVoce, scrive: boolean): string {
+/** «Va in …»: categoria, WBS e sicurezza in una riga sola; vuoto se il computo non le usa. */
+function postoHtml(r: Revisione, v: PropostaVoce): string {
+  const x = postoProposta(r, v, fonteProposta(L, r.id, v))
+  const nuova = ' <i title="Nel computo non c\'è ancora: nasce accettando la voce">(nuova)</i>'
+  const dove = [
+    x.categoria ? `<b>${esc(x.categoria)}</b>${x.categoriaNuova ? nuova : ''}` : '',
+    x.wbs ? `WBS <b>${esc(x.wbs)}</b>${x.wbsNome ? ` ${esc(x.wbsNome)}` : ''}${x.wbsNuova ? nuova : ''}` : '',
+    x.sicurezza ? '<b>oneri della sicurezza</b>' : '',
+    x.manca.length ? `<span class="lv-pr__warn">${x.manca.join(' e ')} non indicat${x.manca.length === 1 ? 'a' : 'e'}</span>` : '',
+  ].filter(Boolean).join(' · ')
+  return dove ? `→ ${dove}` : ''
+}
+/** Il posto, se è lo stesso per tutte le voci del pacchetto: si dice una volta sola, in testa. */
+function postoComune(r: Revisione, p: PacchettoProposte): string {
+  if (p.voci.length < 2) return ''
+  const posti = new Set(p.voci.map((v) => postoHtml(r, v)))
+  return posti.size === 1 ? [...posti][0]! : ''
+}
+
+function rigaProposta(r: Revisione, p: PacchettoProposte, v: PropostaVoce, scrive: boolean, comune: string): string {
   const an = analisiDiProposta(p, v)
   const f = fonteProposta(L, r.id, v)
   const tipo = an ? 'analisi' : f.tipo
@@ -156,13 +175,13 @@ function rigaProposta(r: Revisione, p: PacchettoProposte, v: PropostaVoce, scriv
   const prezzo = an ? analisiDaProposta(L, r.id, an).prezzo : f.tipo === 'elenco' ? f.articolo.prezzo : f.tipo === 'prezzario' ? f.riga.prezzo : null
   const q = quantitaProposta(v, L)
   const codice = an ? (an.codice || 'AP') : f.tipo === 'np' ? 'NP' : f.tipo === 'mancante' ? f.codice : f.tipo === 'elenco' ? f.articolo.codice : f.riga.codice
-  const manca = tipo === 'mancante'
+  const manca = tipo === 'mancante', posto = postoHtml(r, v)
   const testi = testiDi(p, v.id)
   const args = `'${esc(p.id)}','${esc(v.id)}'`
   const cosa = [an ? 'l\'analisi' : '', testi.length ? `${testi.length === 1 ? 'il testo' : `i ${testi.length} testi`} per i documenti` : ''].filter(Boolean).join(' e ')
   return `<tr class="lv-pr__riga${tipo === 'np' || manca ? ' is-np' : ''}">
     <td class="lv-pr__cod">${manca && scrive ? `<input class="lv-pr__in lv-pr__in--cod" value="${esc(codice)}" onchange="lvPrCodice(${args},this.value)" aria-label="Codice da correggere" title="Scrivi il codice giusto: Quadra lo cerca nell'elenco e nei prezzari. Vuoto: nuovo prezzo da completare">` : esc(codice)}</td>
-    <td class="lv-pr__descr"><span>${esc(descr)}</span><small>${manca ? '<b class="lv-pr__warn">codice non trovato</b> nell\'elenco prezzi né nei prezzari: correggilo per accettare la voce' : esc(DA[tipo])}${v.categoria ? ` · ${esc(v.categoria)}` : ''}</small>${v.nota ? `<small class="lv-pr__nota">«${esc(v.nota)}»</small>` : ''}${dettaglioMisure(v)}${an ? dettaglioAnalisi(r, an) : ''}${testi.map((t) => dettaglioTesto(p, t, scrive, false)).join('')}</td>
+    <td class="lv-pr__descr"><span>${esc(descr)}</span><small>${manca ? '<b class="lv-pr__warn">codice non trovato</b> nell\'elenco prezzi né nei prezzari: correggilo per accettare la voce' : esc(DA[tipo])}${posto && !comune ? ` <span class="lv-pr__posto">${posto}</span>` : ''}</small>${v.nota ? `<small class="lv-pr__nota">«${esc(v.nota)}»</small>` : ''}${dettaglioMisure(v)}${an ? dettaglioAnalisi(r, an) : ''}${testi.map((t) => dettaglioTesto(p, t, scrive, false)).join('')}</td>
     <td class="lv-pr__um">${esc(um)}</td>
     <td class="lv-pr__q">${scrive ? `<input class="lv-pr__in" inputmode="decimal" value="${esc(fmt(q, 3).replace(/,?0+$/, ''))}" onchange="lvPrQta(${args},this.value)" aria-label="Quantità proposta">` : esc(fmt(q, 3))}</td>
     <td class="lv-pr__imp">${prezzo == null ? '—' : esc(eur(prezzo))}</td>
@@ -261,6 +280,9 @@ function righePrimaDopo(d: { righeOra?: string[]; righeDopo?: string[] }): strin
   }).join('')}</tbody></table></details>`
 }
 
+/** Il numero d'ordine della voce, quello che si vede nella griglia: la tariffa da sola non dice quale, se torna più volte. */
+const numeroVoce = (n: number | undefined): string => (n ? `<b title="Il numero d'ordine della voce nel computo, com'è ordinato adesso">n. ${n}</b> · ` : '')
+
 /** Una voce che c'è già, cambiata (o tolta): com'è e come sarebbe. */
 function rigaModifica(r: Revisione, p: PacchettoProposte, m: PropostaModifica): string {
   const rev = revisioneDelleModifiche(L, p)?.id ?? null
@@ -268,7 +290,7 @@ function rigaModifica(r: Revisione, p: PacchettoProposte, m: PropostaModifica): 
   const args = `'${esc(p.id)}','${esc(m.id)}'`
   return `<tr class="lv-pr__riga lv-pr__modifica">
     <td class="lv-pr__cod">${m.togli ? 'togli' : 'cambia'}</td>
-    <td class="lv-pr__descr"><span>${esc(d.voce)}</span><small>ora ${esc(d.ora)} → <b>${esc(d.dopo)}</b>${importi(conto(p).importi.get(m.id))}${nota(m.nota, e)}</small>${righePrimaDopo(d)}</td>
+    <td class="lv-pr__descr"><span>${numeroVoce(rev === r.id ? numeriVoci(r, vista.ordine).get(m.voce) : undefined)}${esc(d.voce)}</span><small>ora ${esc(d.ora)} → <b>${esc(d.dopo)}</b>${importi(conto(p).importi.get(m.id))}${nota(m.nota, e)}</small>${righePrimaDopo(d)}</td>
     <td></td><td></td><td></td>
     ${bottoni(`lvPrAccettaModifica(${args})`, `lvPrScartaCantiere(${args},'modifica')`, e, m.togli ? 'Toglie la voce dal computo' : 'Cambia la voce nel computo')}
   </tr>`
@@ -346,20 +368,26 @@ function testaCantiere(p: PacchettoProposte, cosa: string, n: number): string {
 
 const giornoDi = (d: string): number => { const [g, m, a] = d.split('/').map(Number); return Date.UTC(a!, m! - 1, g!) }
 
+/** Sopra una griglia le proposte hanno un'area loro, che scorre da sé: per tante che siano,
+ *  sotto si legge e si scorre il computo. L'altezza trascinata la tiene disegna() (main.ts). */
+const areaProposte = (html: string): string => (html ? `<div class="lv-pr-area" id="lv-pr-area" tabindex="0" role="region" aria-label="Proposte da rivedere">${html}</div>` : '')
+
 /** Le misure proposte per un SAL in bozza, sopra il suo libretto (vuoto se non ce ne sono). */
 export function proposteSalHtml(a: Avanzamento): string {
-  return (L.proposte ?? []).map((p) => {
+  return areaProposte((L.proposte ?? []).map((p) => {
     const ss = (p.misureSal ?? []).filter((s) => s.avanzamento === a.id)
     if (!ss.length) return ''
+    const contrattuale = L.revisioni.find((x) => x.id === a.leggeDa)
+    const numeri = contrattuale && numeriVoci(contrattuale, 'manuale') // il libretto è nell'ordine del computo
     const righe = ss.map((s: PropostaMisuraSal) => {
       const d = descriviMisuraSal(L, s), e = erroreMisuraSal(L, s)
       const args = `'${esc(p.id)}','${esc(s.id)}'`
       return `<tr class="lv-pr__riga"><td class="lv-pr__cod">eseguito</td>
-        <td class="lv-pr__descr"><span>${esc(d.voce)}</span><small><b>${esc(d.dopo)}</b>${nota(s.nota, e)}</small></td><td></td><td></td><td></td>
+        <td class="lv-pr__descr"><span>${numeroVoce(numeri?.get(s.voce))}${esc(d.voce)}</span><small><b>${esc(d.dopo)}</b>${nota(s.nota, e)}</small></td><td></td><td></td><td></td>
         ${bottoni(`lvPrAccettaMisuraSal(${args})`, `lvPrScartaCantiere(${args},'misuraSal')`, e, 'Scrive l\'eseguito nel libretto di questo SAL')}</tr>`
     }).join('')
     return `<div class="lv-pr" role="region" aria-label="Misure proposte dall'assistente">${testaCantiere(p, `${ss.length === 1 ? 'una misura' : `${ss.length} misure`} dell'eseguito`, ss.length)}<table class="lv-pr__tab"><tbody>${righe}</tbody></table></div>`
-  }).join('')
+  }).join(''))
 }
 
 /** Gli atti di cantiere proposti, in testa alla pagina Contabilità (vuoto se non ce ne sono). */
@@ -478,8 +506,8 @@ export function proposteHtml(r: Revisione): string {
   const pacchetti = proposteDi(L, r.id).filter((p) => conta(p) > sullaRevisione(p) || (sullaRevisione(p) > 0 && revisioneDelleModifiche(L, p)?.id === r.id))
   if (!pacchetti.length) return ''
   const scrive = r.stato === 'aperta'
-  return pacchetti.map((p) => {
-    const n = conta(p), sole = analisiSole(p), soli = testiSoli(p)
+  return areaProposte(pacchetti.map((p) => {
+    const n = conta(p), sole = analisiSole(p), soli = testiSoli(p), comune = postoComune(r, p)
     return `<div class="lv-pr" role="region" aria-label="Proposte dell'assistente">
     <div class="lv-pr__testa">
       <b>✦ ${esc(p.da)} propone ${p.voci.length && n === p.voci.length ? `${n} ${n === 1 ? 'voce' : 'voci'}` : `${n === 1 ? 'una cosa' : `${n} cose`}`}${p.titolo ? ` · ${esc(p.titolo)}` : ''}</b>
@@ -490,11 +518,12 @@ export function proposteHtml(r: Revisione): string {
       <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvPrScarta('${esc(p.id)}')">Scarta tutto</button>
     </div>
     ${p.fonti ? `<div class="lv-pr__fonti">Da: ${esc(p.fonti)}</div>` : ''}
+    ${comune ? `<div class="lv-pr__fonti lv-pr__posto">Tutte le voci ${comune}</div>` : ''}
     ${effettoHtml(p)}
-    <table class="lv-pr__tab"><tbody>${p.voci.map((v) => rigaProposta(r, p, v, scrive)).join('')}${sole.map((a) => rigaAnalisi(r, p, a, scrive)).join('')}${(p.qe ?? []).map((q) => rigaQE(p, q)).join('')}${(p.campi ?? []).map((c) => rigaCampo(p, c)).join('')}${(p.modifiche ?? []).map((m) => rigaModifica(r, p, m)).join('')}${(p.analisiModifiche ?? []).map((m) => rigaModificaAnalisi(p, m)).join('')}${(p.articoli ?? []).map((a) => rigaArticolo(r, p, a)).join('')}</tbody></table>
+    <table class="lv-pr__tab"><tbody>${p.voci.map((v) => rigaProposta(r, p, v, scrive, comune)).join('')}${sole.map((a) => rigaAnalisi(r, p, a, scrive)).join('')}${(p.qe ?? []).map((q) => rigaQE(p, q)).join('')}${(p.campi ?? []).map((c) => rigaCampo(p, c)).join('')}${(p.modifiche ?? []).map((m) => rigaModifica(r, p, m)).join('')}${(p.analisiModifiche ?? []).map((m) => rigaModificaAnalisi(p, m)).join('')}${(p.articoli ?? []).map((a) => rigaArticolo(r, p, a)).join('')}</tbody></table>
     ${soli.length ? `<div class="lv-pr__soli">${soli.map((t) => dettaglioTesto(p, t, scrive, true)).join('')}</div>` : ''}
   </div>`
-  }).join('')
+  }).join(''))
 }
 
 /* ── i comandi ────────────────────────────────────────────────────────── */

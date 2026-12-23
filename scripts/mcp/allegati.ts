@@ -21,12 +21,15 @@ const MAX_MESSAGGIO = 10 * 1024 * 1024, MAX_DISCO = 50 * 1024 * 1024
 
 const dentro = (f: string, dir: string): boolean => f === dir || f.startsWith(dir.endsWith(sep) ? dir : dir + sep)
 const campoLetto = new Map<string, { firma: string; valore: { relativa?: unknown; assoluta?: unknown } | null }>()
+const chiave = (d: string): string => resolve(d).normalize('NFC').toLowerCase()
 /**
  * La cartella dei documenti di un lavoro: quella scelta in Quadra (`cartellaDocumenti` nel
- * .quadra, vedi cartelle-documenti.js: stessa lettura), o «Lavoro - Documenti».
+ * .quadra, vedi cartelle-documenti.js: stessa lettura), o «Lavoro - Documenti». Sempre dentro la
+ * cartella del .quadra: una scelta di prima che ne sta fuori non si legge, e lo si dice.
  */
 export function cartellaDocumentiDi(percorso: string): string {
   const dir = dirname(percorso)
+  let fuori: string | null = null
   try {
     const st = statSync(percorso), firma = `${st.mtimeMs}|${st.size}|${st.ino}`
     if (campoLetto.get(percorso)?.firma !== firma) {
@@ -36,13 +39,15 @@ export function cartellaDocumentiDi(percorso: string): string {
     const o = campoLetto.get(percorso)!.valore
     const rel = typeof o?.relativa === 'string' && o.relativa ? resolve(dir, o.relativa) : null
     const ass = typeof o?.assoluta === 'string' && isAbsolute(o.assoluta) ? o.assoluta : null
-    const scelta = [rel, ass].find((d) => d && existsSync(d)) || ass || rel
+    const scelta = [rel, ass].find((d) => d && dentro(chiave(d), chiave(dir)))
     if (scelta) return scelta
+    fuori = ass || rel
   } catch { /* il file non si legge: la cartella di partenza */ }
+  if (fuori) throw new Error(`I documenti di questo lavoro stanno fuori dalla sua cartella (${fuori}): non leggibili da qui. In Quadra l'utente li porta dentro, dalla pagina della fase, «⋯ Altro», «Cambia cartella…»`)
   return join(dir, `${basename(percorso).replace(/\.quadra$/i, '')} - Documenti`)
 }
 /** Le cartelle di Quadra lì dentro: la cartella scelta può avere anche file che col lavoro non c'entrano. */
-const DI_QUADRA = /^(Allegati|In lavorazione|Modelli compilati|Esportazioni|[^/]+\/((Emissione|Bozza) \d+|Annullate))\//
+const DI_QUADRA = /^(Allegati|In lavorazione|Modelli compilati|Esportazioni|Copie consegnate|[^/]+\/((Emissione|Bozza) \d+|Annullate))\//
 
 /* ── leggere ─────────────────────────────────────────────────────────────── */
 
@@ -52,7 +57,7 @@ export function fileDeiDocumenti(percorso: string | null, nome: string): string 
   if (!nome.trim() || nome.includes('\0') || nome.split(/[\\/]/).includes('..')) throw new Error(`«${nome}»: percorso non valido`)
   const base = cartellaDocumentiDi(percorso)
   const f = [join(base, 'Allegati', nome), resolve(base, nome)].find((x) => DI_QUADRA.test(relative(base, x).split(sep).join('/')) && existsSync(x) && statSync(x).isFile())
-  if (!f) throw new Error(`«${nome}» non c'è nella cartella dei documenti del lavoro (${base})`)
+  if (!f) throw new Error(`«${nome}» non c'è nella cartella dei documenti del lavoro (${base})${existsSync(base) ? '' : ', che non esiste'}. Se la cartella è sincronizzata (NAS, Drive), può non essere ancora arrivato`)
   const vero = realpathSync(f)
   if (!dentro(vero, realpathSync(base))) throw new Error(`«${nome}» sta fuori dalla cartella dei documenti del lavoro`)
   return vero

@@ -656,14 +656,33 @@
 
 /* ── La testata di fase ─────────────────────────────────────────────────
    Dove sono · a che prezzi lavoro · a che punto è, uguale in Computo e in
-   Contabilità (src/shared/griglia/testata.ts). A destra un solo «⎙ Stampa…». */
+   Contabilità (src/shared/griglia/testata.ts). A destra i comandi, sempre nello
+   stesso ordine: scelta · comandi · passo avanti · stampa · ⋯ Altro · ?. */
 .ehb-testata { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; padding: 11px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
 /* Il comando di stampa resta in alto a destra, sempre nello stesso posto: se
    nome e pastiglie non ci stanno, vanno a capo LORO, a sinistra. Prima «Stampa…»
    finiva da solo su una seconda riga, sotto le pastiglie. */
-.ehb-testata:has(> .ehb-testata__act) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+/* titolo e comandi su una riga; se non ci stanno, i comandi scendono tutti insieme, sempre a destra */
+.ehb-testata:has(> .ehb-testata__act) { align-items: flex-start; }
+.ehb-testata:has(> .ehb-testata__act) > .ehb-testata__tit { flex: 1 1 320px; }
+.ehb-testata:has(> .ehb-testata__act) .ehb-testata__t { white-space: normal; }
 .ehb-testata__tit { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; margin-right: auto; min-width: 0; }
-.ehb-testata__act { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ehb-testata__act { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: flex-end; margin-left: auto; max-width: 100%; }
+.ehb-testata__act select { max-width: 200px; font-size: var(--fs-sm); padding-top: 5px; padding-bottom: 5px; }
+.ehb-testata__scelta { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--muted); }
+.ehb-testata__aiuto { font-weight: 700; }
+.ehb-testata__aiuto[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+/* La spiegazione della pagina, sotto la testata: si apre col «?». */
+.ehb-spiega { flex: none; max-height: 45vh; overflow: auto; padding: 10px 20px 12px; border-bottom: 1px solid var(--line); background: var(--panel2); font-size: var(--fs-sm); line-height: 1.5; color: var(--text); }
+.ehb-spiega[hidden] { display: none; }
+.ehb-spiega p { margin: 0 0 8px; max-width: 110ch; }
+/* Il titolo di un riquadro, con a destra i comandi che aggiungono a quel riquadro. */
+.ehb-riq-t { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ehb-riq-t > h2 { margin: 0; font: 650 var(--fs-base)/1.2 var(--sans); }
+.ehb-riq-t > h3 { margin: 0; font: 600 var(--fs-xs)/1.2 var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+/* con il bordo: accanto a un titolo il testo nudo non si riconosce come comando */
+.ehb-riq-t__az .ehb-btn--ghost { border-color: var(--line2); background: var(--panel); }
+.ehb-riq-t__az { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: auto; }
 .ehb-testata__t { font: 650 19px/1.25 var(--sans); letter-spacing: -0.35px; color: var(--text);
   max-width: 62ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ehb-testata__n { font-family: var(--mono); font-size: var(--fs-sm); color: var(--faint, var(--muted)); }

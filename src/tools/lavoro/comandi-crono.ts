@@ -9,7 +9,7 @@ import { itToISO } from '../../shared/date-it'
 import { caricaPrezzario } from '../../shared/prezzari/carica'
 import {
   aggiungiFaseLibera, cambiaRaggruppamento, costoOrarioCrono, costoOrarioDa, cronoDi, cronoLavoro, dettagliaFase, impostaContabilita, impostaCrono, modificaFase, nuovoId, riunisciFase,
-  leggiChiusure, revisioneCrono, riepilogoPsc, TIPOLOGIE_OPERE, VOCI_XV, spostaFase, togliFase, type Cronoprogramma, type FaseCrono,
+  leggiChiusure, revisioneCrono, riepilogoPsc, cronoDellaFase, senzaTempi, type Revisione, TIPOLOGIE_OPERE, VOCI_XV, spostaFase, togliFase, type Cronoprogramma, type FaseCrono,
 } from '../../shared/lavoro'
 import { L, aggiorna, oggi, render, toast } from './stato'
 import { stampaHtml } from './comandi-cantiere'
@@ -116,9 +116,10 @@ export function lvCrRiportaGiorni(): void {
 }
 
 /** L'HTML del cronoprogramma (per un'emissione di Documenti), o null se non si fa. */
-export function cronoHtmlPerEmissione(): string | null {
-  const e = cronoLavoro(L)
-  return e ? cronoHTML(L, e, revisioneCrono(L), oggi()) : null
+export function cronoHtmlPerEmissione(rev?: Revisione | null): string | null {
+  const f = rev ? cronoDellaFase(L, rev) : { l: L, altraFase: false }
+  const e = cronoLavoro(f.l)
+  return e ? cronoHTML(f.l, f.altraFase ? senzaTempi(e) : e, revisioneCrono(f.l), oggi(), f.altraFase) : null
 }
 
 export function lvCrStampa(): void {
@@ -155,8 +156,8 @@ export function lvPscClasse(codice: string, lettera: string): void {
 }
 
 /** Il riepilogo per il PSC come HTML, per un'emissione di Documenti (null se non c'è un computo). */
-export function pscHtmlPerEmissione(): string | null {
-  const p = riepilogoPsc(L)
+export function pscHtmlPerEmissione(rev?: Revisione | null): string | null {
+  const p = riepilogoPsc(L, rev)
   return p ? pscHTML(L, p, oggi()) : null
 }
 

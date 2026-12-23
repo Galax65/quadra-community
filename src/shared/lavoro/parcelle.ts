@@ -20,9 +20,10 @@
  *
  * PURO: niente DOM.
  */
+import { nomeConSigla } from './nome-revisione'
 import { type Corrispettivi, type EsitoCorr, type FonteValore, type OperaCorr, calcolaCorrispettivi } from '../corrispettivi/calcolo'
 import { type QuadroEconomico, type RigaQE, inserisciRighe, normalizzaQE } from '../quadro-economico'
-import { type Lavoro, type Revisione, NOME_FASE, importiRevisione, nuovoId, sigla } from './modello'
+import { type Lavoro, type Revisione, NOME_FASE, importiRevisione, nuovoId, } from './modello'
 import { categorieQE, importiVoci } from './qe-lavoro'
 
 const r2 = (n: number): number => Math.round(n * 100) / 100
@@ -58,7 +59,7 @@ export function parcella(l: Lavoro, id: string): Parcella {
 /** Il nome di una revisione, per chi sceglie da dove prendere un valore. */
 export function nomeRevisione(r: Revisione): string {
   const tipo = r.tipo === 'computo' ? `Computo ${NOME_FASE[r.fase || 'PFTE']}` : r.tipo === 'contratto' ? 'Contratto' : 'Perizia'
-  return `${r.nome || tipo} ${sigla(r.numero)}`
+  return nomeConSigla(r, { ripiego: tipo })
 }
 
 /** Le revisioni da cui una parcella può prendere un valore: tutte, nell'ordine della catena. */

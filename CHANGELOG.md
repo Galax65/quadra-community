@@ -1,5 +1,26 @@
 # Novità di Quadra
 
+## 2.5.0 — 23 dicembre 2026
+
+**Ogni comando ha il suo posto, uguale in tutte le finestre** (dalla 3.7 di Quadra)
+
+- In alto a destra, sempre nello stesso ordine: che cosa si guarda, i comandi, il passo avanti (l'unico
+  pulsante pieno), la stampa, «⋯ Altro», «?».
+- «⋯ Altro» raccoglie i comandi rari e quelli che tolgono; il «?» apre la spiegazione della pagina, che non
+  sta più in mezzo ai pulsanti, e da lì la guida.
+- I «＋» stanno a destra del titolo dell'elenco a cui aggiungono: righe del quadro economico, fasi,
+  sospensioni, proroghe, tavole.
+- Nelle finestre di dialogo «Annulla» è sempre il primo pulsante e l'azione principale sempre l'ultimo.
+
+**Computo** (dalla 3.8 di Quadra)
+
+- **Proposte dell'assistente**: anche quando sono tante il computo si scorre e si legge; ognuna dice il
+  numero della voce e dove va a finire.
+- Corretti l'aggiornamento dei prezzi dal prezzario e il grassetto di alcune voci nella stampa del computo;
+  il numero della revisione non è più scritto due volte.
+
+Le schede tutorial hanno le schermate nuove.
+
 ## 2.4.0 — 22 dicembre 2026
 
 **Salvataggio più sicuro** (dalla 3.6 di Quadra)

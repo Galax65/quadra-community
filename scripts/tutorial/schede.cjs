@@ -159,9 +159,9 @@ const PRE = `
   /** i segni: un riquadro attorno all'elemento e il numero accanto; nell'hub, sopra tutto */
   const segna=(el,n)=>{ if(!el) throw new Error('niente da segnare'); el.scrollIntoView({block:'nearest',inline:'nearest'}); const r=rettangolo(el);
     const d=document.createElement('div'); d.className='tut-segno'; const m=5;
-    d.style.cssText='position:fixed;z-index:2147483647;pointer-events:none;left:'+(r.x-m)+'px;top:'+(r.y-m)+'px;width:'+(r.w+2*m)+'px;height:'+(r.h+2*m)+'px;border:3px solid #e2561f;border-radius:9px;box-shadow:0 0 0 3px rgba(255,255,255,.85),0 0 0 9999px rgba(20,24,28,.10)';
+    d.style.cssText='position:fixed;z-index:2147483646;pointer-events:none;left:'+(r.x-m)+'px;top:'+(r.y-m)+'px;width:'+(r.w+2*m)+'px;height:'+(r.h+2*m)+'px;border:3px solid #e2561f;border-radius:9px;box-shadow:0 0 0 3px rgba(255,255,255,.85),0 0 0 9999px rgba(20,24,28,.10)';
     document.body.appendChild(d);
-    if(n){ const b=document.createElement('div'); b.className='tut-segno'; b.textContent=n; b.style.cssText='position:fixed;z-index:2147483647;pointer-events:none;width:26px;height:26px;border-radius:13px;background:#e2561f;color:#fff;font:700 15px/26px -apple-system,Helvetica,Arial,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff;left:'+(r.x-m-14)+'px;top:'+(r.y-m-14)+'px'; document.body.appendChild(b) }
+    if(n){ const b=document.createElement('div'); b.className='tut-segno'; b.textContent=n; b.style.cssText='position:fixed;z-index:2147483647;pointer-events:none;width:26px;height:26px;border-radius:13px;background:#e2561f;color:#fff;font:700 15px/26px -apple-system,Helvetica,Arial,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff;left:'+(r.x-m-14)+'px;top:'+(r.y-m-14<4?r.y+r.h+m-12:r.y-m-14)+'px'; document.body.appendChild(b) }
     return r };
   const togliSegni=()=>document.querySelectorAll('.tut-segno').forEach(e=>e.remove());
 `

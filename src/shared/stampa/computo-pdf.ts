@@ -12,6 +12,7 @@
  *
  * Modulo puro: usa `creaRegistroPdf` con pdf-lib iniettato.
  */
+import { titoloETesto } from './titolo-voce'
 import { creaRegistroPdf, fmtEuro, fmtNum, type RigaTabella } from './registro-pdf'
 import type { VoceComputo } from '../xpwe/xpwe'
 import { CAT_SEP } from '../xpwe/xpwe'
@@ -36,7 +37,7 @@ export interface OpzioniComputoPdf {
   descrizione?: 'estesa' | 'ridotta' | 'compatta'
   /**
    * Con la descrizione estesa (o accorciata): stampa ANCHE la descrizione ridotta, in
-   * grassetto sopra l'estesa (se l'estesa non comincia già con lei). Default: no.
+   * grassetto sopra l'estesa; se l'estesa comincia con lei, sotto va solo il seguito. Default: no.
    */
   conRidotta?: boolean
   /** Righe iniziali della descrizione in modalità 'compatta' (default 3). */
@@ -154,13 +155,11 @@ export function righeComputo(voci: VoceComputo[], nodiWbs: Record<string, string
     n++
     // come negli elaborati di computo: la descrizione estesa (la ridotta solo se manca l'estesa)
     const testo = (modo === 'ridotta' ? (v.desc_short || v.declaratoria || '') : (v.declaratoria || v.desc_short || '')).trim()
-    const ridotta = (v.desc_short || '').trim()
-    // descrizione ridotta in grassetto sopra l'estesa, se richiesta e se aggiunge qualcosa
-    const titolo = opz.conRidotta && modo !== 'ridotta' && ridotta && testo && ridotta !== testo &&
-      !testo.toLowerCase().startsWith(ridotta.toLowerCase()) ? ridotta : ''
+    // il titolo breve in grassetto sopra l'estesa, se richiesto: ogni voce ha il suo (titolo-voce.ts)
+    const { titolo, testo: sotto } = opz.conRidotta && modo !== 'ridotta' ? titoloETesto(v.desc_short || v.declaratoria || v.codice, testo) : { titolo: '', testo }
     if (titolo) righe.push({ celle: { n: String(n), tariffa: v.codice, desc: titolo }, grassetto: true, legaASeguente: true })
-    righe.push({
-      celle: titolo ? { desc: testo } : { n: String(n), tariffa: v.codice, desc: testo || v.codice }, legaASeguente: true,
+    if (!titolo || sotto) righe.push({
+      celle: titolo ? { desc: sotto } : { n: String(n), tariffa: v.codice, desc: testo || v.codice }, legaASeguente: true,
       maxRighe: modo === 'compatta' ? Math.max(1, opz.righeMax ?? 3) : undefined,
       righeFinali: modo === 'compatta' ? Math.max(0, opz.righeFinali ?? 2) : undefined,
     })

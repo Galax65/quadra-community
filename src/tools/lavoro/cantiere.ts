@@ -6,7 +6,7 @@
  * HTML; ogni campo salva da solo (comandi lvGio…, lvRis…, lvEco… in main.ts).
  * Le stampe le fa il motore della Contabilità.
  */
-import { testataHtml } from '../../shared/griglia'
+import { type ComandiTestata, testataHtml } from '../../shared/griglia'
 import {
   attiDi, valoreLista, datiContabilita,
   type Lavoro, type ListaEconomia, type Riserva,
@@ -31,9 +31,9 @@ const bottone = (etichetta: string, onclick: string, titolo = '', stile = 'ghost
   `<button class="ehb-btn ehb-btn--sm ehb-btn--${stile}" onclick="${esc(onclick)}"${titolo ? ` title="${esc(titolo)}"` : ''}>${esc(etichetta)}</button>`
 const togli = (onclick: string, titolo = 'Elimina'): string => `<button class="ehb-icon-btn ehb-icon-btn--danger" title="${esc(titolo)}" onclick="${esc(onclick)}">✕</button>`
 
-function pagina(titolo: string, sottotitolo: string, corpo: string, stampa?: { onclick: string; titolo: string }, proposte = ''): string {
+function pagina(titolo: string, sottotitolo: string, corpo: string, comandi: ComandiTestata = {}, proposte = ''): string {
   return `<section class="lv-page lv-dati">
-    ${testataHtml({ titolo, sottotitolo, pastiglie: [{ testo: 'cantiere', tono: 'fase' }], ...(stampa ? { stampa } : {}) })}
+    ${testataHtml({ titolo, sottotitolo, pastiglie: [{ testo: 'cantiere', tono: 'fase' }], ...comandi })}
     <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">${proposte}${corpo}</div>
   </section>`
 }
@@ -53,10 +53,12 @@ export function paginaGiornale(l: Lavoro, proposte = ''): string {
     </tr>`).join('')
   return pagina('Giornale dei lavori', `${g.length} giorn${g.length === 1 ? 'o' : 'i'}${datiContabilita(l).privato ? '' : ' · art. 12 All. II.14'}`, `
     <section class="lv-ct">
-      <p class="lv-nota">Un giorno per riga: tempo, lavorazioni, manodopera e mezzi. Nella stampa il giornale richiama da sé, giorno per giorno, i SAL, i verbali${datiContabilita(l).privato ? '' : ' e le riserve'} con la loro data.</p>
       ${g.length ? `<table class="lv-ct-tab lv-ct-tab--larga"><thead><tr><th>Data</th><th>Meteo</th><th>Lavorazioni eseguite</th><th>Manodopera</th><th>Mezzi</th><th>Note e ordini</th><th></th></tr></thead><tbody>${righe}</tbody></table>` : '<p class="lv-nota">Il giornale è vuoto.</p>'}
-      ${bottone('＋ Un giorno', 'lvGioNuovo()', 'Una riga nuova, con la data di oggi (o il giorno dopo l\'ultimo)')}
-    </section>`, { onclick: 'lvGioStampa()', titolo: 'Il giornale dei lavori, con i richiami a SAL, verbali e riserve' }, proposte)
+    </section>`, {
+    azioni: [{ etichetta: '＋ Giorno', onclick: 'lvGioNuovo()', titolo: 'Una riga nuova, con la data di oggi (o il giorno dopo l\'ultimo)' }],
+    stampa: { onclick: 'lvGioStampa()', titolo: 'Il giornale dei lavori, con i richiami a SAL, verbali e riserve' },
+    aiuto: `<p>Un giorno per riga: tempo, lavorazioni, manodopera e mezzi. Nella stampa il giornale richiama da sé, giorno per giorno, i SAL, i verbali${datiContabilita(l).privato ? '' : ' e le riserve'} con la loro data.</p>`,
+  }, proposte)
 }
 
 /* ── Le riserve ───────────────────────────────────────────────────────── */
@@ -93,10 +95,12 @@ export function paginaRiserve(l: Lavoro, oggiIso: string, proposte = ''): string
   const importo = aperte.reduce((t, x) => t + (x.importo || 0), 0)
   return pagina('Riserve', `${r.length} riserv${r.length === 1 ? 'a' : 'e'} · ${aperte.length} apert${aperte.length === 1 ? 'a' : 'e'}${importo ? ` per ${eur(importo)}` : ''}`, `
     <section class="lv-ct">
-      <p class="lv-nota">L'esecutore iscrive la riserva sul registro e la esplicita entro 15 giorni, a pena di decadenza; il direttore dei lavori la controdeduce. Al conto finale va confermata, o si ha per abbandonata (art. 7 All. II.14).</p>
-      ${bottone('＋ Riserva', 'lvRisNuova()')}
       ${r.map(scheda).join('') || '<p class="lv-nota">Nessuna riserva.</p>'}
-    </section>`, { onclick: 'lvRisStampa()', titolo: 'Il prospetto delle riserve, come nel registro di contabilità' }, proposte)
+    </section>`, {
+    azioni: [{ etichetta: '＋ Riserva', onclick: 'lvRisNuova()' }],
+    stampa: { onclick: 'lvRisStampa()', titolo: 'Il prospetto delle riserve, come nel registro di contabilità' },
+    aiuto: "<p>L'esecutore iscrive la riserva sul registro e la esplicita entro 15 giorni, a pena di decadenza; il direttore dei lavori la controdeduce. Al conto finale va confermata, o si ha per abbandonata (art. 7 All. II.14).</p>",
+  }, proposte)
 }
 
 /* ── Le liste in economia ─────────────────────────────────────────────── */
@@ -142,10 +146,11 @@ export function paginaEconomie(l: Lavoro, proposte = ''): string {
   }
   return pagina('Liste in economia', `${e.length} list${e.length === 1 ? 'a' : 'e'} · ${eur(totale)}`, `
     <section class="lv-ct">
-      <p class="lv-nota">Lavori ordinati dal direttore dei lavori e pagati per risorse impiegate: operai, mezzi, provviste, a prezzi della lista (senza ribasso). Ogni lista entra nella contabilità del SAL di competenza: nel registro, nel SAL e nel certificato.</p>
-      ${bottone('＋ Lista settimanale', 'lvEcoNuova()')}
       ${e.map(scheda).join('') || '<p class="lv-nota">Nessuna lista.</p>'}
-    </section>`, undefined, proposte)
+    </section>`, {
+    azioni: [{ etichetta: '＋ Lista settimanale', onclick: 'lvEcoNuova()' }],
+    aiuto: '<p>Lavori ordinati dal direttore dei lavori e pagati per risorse impiegate: operai, mezzi, provviste, a prezzi della lista (senza ribasso). Ogni lista entra nella contabilità del SAL di competenza: nel registro, nel SAL e nel certificato.</p>',
+  }, proposte)
 }
 
 /* ── Lo scadenziario ──────────────────────────────────────────────────── */
@@ -156,11 +161,14 @@ export function paginaScadenze(l: Lavoro, m: ContabilitaMotore | null, oggiIso: 
   const d = datiContabilita(l)
   return pagina('Scadenziario', `${lista.filter((s) => s.stato === 'scaduta' || s.stato === 'inScadenza').length} urgenti su ${lista.length}`, `
     <section class="lv-ct">
-      <p class="lv-nota">I termini che la norma fissa a partire dagli atti del lavoro: emissione del certificato e pagamento di ogni SAL, esplicitazione delle riserve, conto finale e collaudo.${d.dataConsegna ? '' : ' Senza la data di consegna alcuni termini non si calcolano.'}</p>
+      ${d.dataConsegna ? '' : '<p class="lv-nota">Senza la data di consegna alcuni termini non si calcolano.</p>'}
       <table class="lv-cfr"><thead><tr><th>Adempimento</th><th>Decorre da</th><th>Entro</th><th>Stato</th></tr></thead><tbody>
         ${lista.map((s) => `<tr class="${s.stato === 'scaduta' ? 'is-diff' : s.stato === 'fatto' ? 'is-ok' : ''}"><td>${esc(s.cosa)}<div class="lv-nota">${esc(s.norma)}</div></td><td>${esc(s.decorre)}</td><td>${esc(s.entro || '—')}</td><td>${esc(SCADENZA_LABEL[s.stato])}<div class="lv-nota">${esc(s.nota)}</div></td></tr>`).join('') || '<tr><td colspan="4">Nessun termine da contare.</td></tr>'}
       </tbody></table>
-    </section>`, { onclick: 'lvScadStampa()', titolo: 'Lo scadenziario, da stampare' })
+    </section>`, {
+    stampa: { onclick: 'lvScadStampa()', titolo: 'Lo scadenziario, da stampare' },
+    aiuto: '<p>I termini che la norma fissa a partire dagli atti del lavoro: emissione del certificato e pagamento di ogni SAL, esplicitazione delle riserve, conto finale e collaudo.</p>',
+  })
 }
 
 export { fmt }
@@ -190,7 +198,6 @@ export function paginaRegistroAtti(l: Lavoro, verifiche: { salNumero: number; es
   const sal = l.avanzamenti.filter((a) => a.stato === 'emesso' && a.tipo !== 'cre')
   return pagina('Registro degli atti prodotti', `${c.length} att${c.length === 1 ? 'o' : 'i'} · ${sal.length} SAL firmat${sal.length === 1 ? 'o' : 'i'}`, `
     <section class="lv-ct">
-      <p class="lv-nota">Ogni SAL emesso si firma con la sua <b>impronta</b> (SHA-256 degli atti): se qualcuno lo riapre e lo cambia, l'impronta ricalcolata non torna. Ogni atto stampato da una tappa chiusa entra qui, con la sua impronta (contabilità digitale, art. 12 c. 10 All. II.14).</p>
       <h3>I SAL firmati</h3>
       ${sal.length ? `<table class="lv-cfr"><thead><tr><th>SAL</th><th>Emesso il</th><th>Impronta</th><th>Verifica</th></tr></thead><tbody>
         ${sal.map((a) => { const v = verifiche.find((x) => x.salNumero === a.n); return `<tr class="${v?.esito === 'modificato' ? 'is-diff' : v?.esito === 'integro' ? 'is-ok' : ''}"><td>${a.tipo === 'salFinale' ? 'SAL finale' : `SAL n. ${a.n}`}</td><td>${esc(a.emessoIl || a.data)}</td><td class="lv-cfr-cod">${esc(a.impronta ? a.impronta.slice(0, 16) + '…' : '—')}</td><td>${esc(v ? ESITO[v.esito] || v.esito : 'verifica in corso…')}${a.sblocchi?.length ? `<div class="lv-nota">riaperto ${a.sblocchi.length} volt${a.sblocchi.length === 1 ? 'a' : 'e'}</div>` : ''}</td></tr>` }).join('')}
@@ -199,5 +206,8 @@ export function paginaRegistroAtti(l: Lavoro, verifiche: { salNumero: number; es
       ${c.length ? `<table class="lv-cfr"><thead><tr><th>Atto</th><th>Data</th><th>Impronta</th></tr></thead><tbody>
         ${c.map((x) => `<tr><td>${esc(x.label)}</td><td>${esc(x.data)}</td><td class="lv-cfr-cod">${esc(x.impronta ? x.impronta.slice(0, 16) + '…' : '—')}</td></tr>`).join('')}
       </tbody></table>` : '<p class="lv-nota">Ancora nessun atto prodotto: le stampe di una tappa chiusa entrano qui.</p>'}
-    </section>`, { onclick: 'lvRegistroAttiStampa()', titolo: 'Il registro degli atti, con la verifica delle impronte' })
+    </section>`, {
+    stampa: { onclick: 'lvRegistroAttiStampa()', titolo: 'Il registro degli atti, con la verifica delle impronte' },
+    aiuto: "<p>Ogni SAL emesso si firma con la sua <b>impronta</b> (SHA-256 degli atti): se qualcuno lo riapre e lo cambia, l'impronta ricalcolata non torna. Ogni atto stampato da una tappa chiusa entra qui, con la sua impronta (contabilità digitale, art. 12 c. 10 All. II.14).</p>",
+  })
 }

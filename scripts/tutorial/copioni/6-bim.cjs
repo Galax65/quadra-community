@@ -39,10 +39,10 @@ module.exports = {
     {
       titolo: 'Il modello: un IFC o Archicad',
       azione: `await nodo(/^Modello BIM/); await w(800);`,
-      zona: [`B(/Apri un file IFC/).parentElement.parentElement`],
-      segna: [`B(/Apri un file IFC/)`, `B(/Leggi da Archicad/)`],
+      zona: [`B(/IFC…/).closest('.ehb-testata')`],
+      segna: [`B(/IFC…/)`, `B(/Archicad/)`],
       testo: [
-        'Con il computo aperto, nella barra laterale **Modello BIM**. (1) **⇩ Apri un file IFC…** legge un IFC esportato da qualunque programma; (2) **⟳ Leggi da Archicad** lo legge dal vivo, con Archicad aperto (solo lettura: il modello non si tocca).',
+        'Con il computo aperto, nella barra laterale **Modello BIM**. (1) **⇩ IFC…** legge un IFC esportato da qualunque programma; (2) **⟳ Archicad** lo legge dal vivo, con Archicad aperto (solo lettura: il modello non si tocca).',
         'Da Archicad conviene leggere dal vivo: le quantità sono quelle di Archicad, strati compresi, senza passare dall\'esportazione.',
       ],
     },
@@ -107,10 +107,10 @@ module.exports = {
       titolo: 'Il modello cambia: le novità',
       azione: `await nodo(/^Modello BIM/); await w(700); L.__file=new L.File([${JSON.stringify(ifc2)}],'Modello-dimostrativo-v2.ifc'); L.lvBimIfc(); await w(4500);`,
       zona: 'modale',
-      segna: [`B(/Aggiorna il computo/)`],
+      segna: [`B(/Aggiorna computo/)`],
       testo: [
         'Rileggendo il modello (un IFC nuovo, o di nuovo da Archicad), Quadra lo confronta elemento per elemento con la lettura di prima: **nuovi**, **spariti**, **cambiati**, e che cosa è cambiato.',
-        '**⟳ Aggiorna il computo** riallinea le righe; quelle degli elementi spariti restano, segnate ⚠. I nuovi senza voce: **Applica le regole ai nuovi…**. Se il computo è consegnato, **Nuova revisione…** ne apre una e la aggiorna.',
+        '**⟳ Aggiorna computo** riallinea le righe; quelle degli elementi spariti restano, segnate ⚠. I nuovi senza voce: **Applica le regole ai nuovi…**. Se il computo è consegnato, **Nuova revisione…** ne apre una e la aggiorna.',
       ],
     },
   ],

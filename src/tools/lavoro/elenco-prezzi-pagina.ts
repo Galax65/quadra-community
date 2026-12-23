@@ -16,7 +16,7 @@
  * Modulo PURO: riceve lo stato e restituisce HTML; i comandi `lvEl…` li espone main.ts.
  */
 import { testataHtml } from '../../shared/griglia'
-import { analisiDi, elencoArticoli, quantitaVoce, prezzoIn, sigla, type Lavoro, type Revisione, type Articolo } from '../../shared/lavoro'
+import { nomeSolo, analisiDi, elencoArticoli, quantitaVoce, prezzoIn, sigla, type Lavoro, type Revisione, type Articolo } from '../../shared/lavoro'
 import { importoQta } from '../../shared/importo'
 import { eur, fmt } from './schermata'
 
@@ -134,23 +134,29 @@ export function paginaElencoPrezzi(l: Lavoro, r: Revisione, st: StatoElenco): st
   const filtri: [FiltroElenco, string][] = [['tutti', 'Tutti gli articoli'], ['usati', 'Usati da qualche voce'], ['inutilizzati', 'Non usati'], ['np', 'Nuovi prezzi e analisi'], ['sicurezza', 'Sicurezza']]
   const revisioni = [...l.revisioni].sort((x, y) => x.ordine - y.ordine)
   const sceltaRev = revisioni.length > 1
-    ? `<select class="lv-el-rev" onchange="lvElRev(this.value)" aria-label="Revisione">${revisioni.map((x) => `<option value="${esc(x.id)}"${x.id === r.id ? ' selected' : ''}>${esc(sigla(x.numero))} · ${esc(x.nome || x.fase || x.tipo)}</option>`).join('')}</select>`
+    ? `<select class="lv-el-rev" onchange="lvElRev(this.value)" aria-label="Revisione">${revisioni.map((x) => `<option value="${esc(x.id)}"${x.id === r.id ? ' selected' : ''}>${esc(sigla(x.numero))} · ${esc(nomeSolo(x, { ripiego: x.fase || x.tipo }))}</option>`).join('')}</select>`
     : ''
   const nota = percheSolaLettura(r)
-    ?? (perizia ? 'In perizia si scrivono i nuovi prezzi: il prezzo degli articoli di contratto resta quello («NP» per farne un nuovo prezzo).'
-      : 'Codice, descrizione, unità e prezzo sono dell\'articolo: la modifica vale per tutte le voci che lo usano. Un prezzo cambiato resta nello storico (passa il mouse sul prezzo).')
-    + ' Origine: «prezzario» dall\'archivio dei prezzari, «importato» da un file XPWE, «scritto a mano», «analisi» composto con un\'analisi prezzi (Σ la apre, o la crea per un prezzo scritto a mano), «NP» nuovo prezzo.'
+    ?? (perizia ? 'In perizia si scrivono i nuovi prezzi: il prezzo degli articoli di contratto resta quello («NP» per farne un nuovo prezzo).' : '')
+  const aiuto = '<p>Codice, descrizione, unità e prezzo sono dell\'articolo: la modifica vale per tutte le voci che lo usano. Un prezzo cambiato resta nello storico (passa il mouse sul prezzo).</p><p>Origine: «prezzario» dall\'archivio dei prezzari, «importato» da un file XPWE, «scritto a mano», «analisi» composto con un\'analisi prezzi, «NP» nuovo prezzo.</p>'
 
   return `<section class="lv-page lv-dati">
     ${testataHtml({
       titolo: 'Elenco prezzi', revisione: sigla(r.numero),
       sottotitolo: `${tutte.length} articol${tutte.length === 1 ? 'o' : 'i'} · ${usati} usat${usati === 1 ? 'o' : 'i'} nelle voci`,
       pastiglie: [{ testo: r.tipo === 'computo' ? 'progetto' : r.tipo, tono: 'fase' }, ...(scrive ? [] : [{ testo: 'sola lettura' }])],
-      azioni: `${sceltaRev}${scrive ? `<button class="ehb-btn ehb-btn--sm" onclick="lvElNuovo(${q(r.id)})" title="Un articolo nuovo nell'elenco, scritto a mano">＋ ${perizia ? 'Nuovo prezzo' : 'Articolo'}…</button>` : ''}<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvElPannello(${q(r.id)})" title="Il pannello a destra: per pescare dal prezzario o da un altro lavoro">≡ Prezzario…</button>${analisiDi(l).length ? `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvStampaAnalisi()" title="Il fascicolo delle analisi dei prezzi, un elaborato a sé accanto all'elenco">⎙ Analisi dei prezzi</button>` : ''}${r.tipo === 'computo' ? `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvPrezziDaPrezzario(undefined,${q(r.id)})" title="Porta i prezzi a un prezzario (il regionale nuovo), per codice: prima si vede che cosa cambia">⟳ Aggiorna prezzi…</button>` : ''}`,
+      scelta: sceltaRev,
+      azioni: [
+        r.tipo === 'computo' && { etichetta: '⟳ Aggiorna prezzi…', onclick: `lvPrezziDaPrezzario(undefined,${q(r.id)})`, titolo: 'Porta i prezzi a un prezzario (il regionale nuovo), per codice: prima si vede che cosa cambia' },
+        { etichetta: '≡ Prezzario…', onclick: `lvElPannello(${q(r.id)})`, titolo: 'Il pannello a destra: per pescare dal prezzario o da un altro lavoro' },
+        scrive && { etichetta: `＋ ${perizia ? 'Nuovo prezzo' : 'Articolo'}…`, onclick: `lvElNuovo(${q(r.id)})`, titolo: 'Un articolo nuovo nell\'elenco, scritto a mano' },
+      ],
+      altro: [analisiDi(l).length > 0 && { etichetta: '⎙ Analisi dei prezzi', onclick: 'lvStampaAnalisi()', titolo: 'Il fascicolo delle analisi dei prezzi, un elaborato a sé accanto all\'elenco' }],
+      aiuto,
       stampa: { onclick: `lvStampaRev(${q(r.id)},'elenco-prezzi')`, titolo: 'Stampa l\'elenco prezzi di questa revisione' },
     })}
     <div class="lv-el-testa">
-      <p class="lv-nota">${esc(nota)}</p>
+      ${nota ? `<p class="lv-nota">${esc(nota)}</p>` : ''}
       <div class="lv-el-barra">
         <input type="search" id="lv-el-q" class="lv-el-q" value="${esc(st.q)}" placeholder="⌕ codice, parole o unità" oninput="lvElCerca(this.value)" autocomplete="off">
         <select onchange="lvElFiltro(this.value)" aria-label="Quali articoli">${filtri.map(([v, t]) => `<option value="${v}"${st.filtro === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>

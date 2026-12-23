@@ -4,7 +4,7 @@
  */
 import { loadPdfLib } from '../../shared'
 import { leggiNumeroTesto } from '../../shared/campo-numero'
-import { type DatiContabilita, type Ruolo, PROFILI, aggiungiFaseProgetto, aggiungiPratica, modificaPratica, nomeTappa, spostaTappa, titoloValido, togliTappa, NOME_FASE_PRIVATO, type TappaPercorso, cambiaRuolo, incaricoDi, aggiungiFattura, aggiungiProroga, aggiungiSospensione, contratto, datiContabilita, impostaContabilita, qeRevisione, sigla, modificaFattura, modificaProroga, modificaSospensione, numeroProposto, nuovaContabilitaLibera, nuovoSal, togliFattura, togliProroga, togliSospensione } from '../../shared/lavoro'
+import { nomeConSigla, type DatiContabilita, type Ruolo, PROFILI, aggiungiFaseProgetto, aggiungiPratica, modificaPratica, nomeTappa, spostaTappa, titoloValido, togliTappa, NOME_FASE_PRIVATO, type TappaPercorso, cambiaRuolo, incaricoDi, aggiungiFattura, aggiungiProroga, aggiungiSospensione, contratto, datiContabilita, impostaContabilita, qeRevisione, modificaFattura, modificaProroga, modificaSospensione, numeroProposto, nuovaContabilitaLibera, nuovoSal, togliFattura, togliProroga, togliSospensione } from '../../shared/lavoro'
 import { anteprimaPdf } from '../../shared/ui/anteprima-pdf'
 import { type Verifica, calcolaSals, registroAttiHTML, registroInBiancoPdf, verificaSal, vistoFatturaHTML } from '../contabilita/engine'
 import { motoreOAvviso, stampaHtml } from './comandi-cantiere'
@@ -95,7 +95,7 @@ export function fondoRevisione(): { accantonate: number; imprevisti: number; tot
   const c = contratto(L); if (!c) return null
   const revQe = [...L.revisioni].filter((r) => r.tipo !== 'perizia' && r.qe && r.ordine <= c.ordine).sort((a, b) => b.ordine - a.ordine)[0]
   if (!revQe) return null
-  return { ...risorseRevisione(qeRevisione(L, revQe)), fonte: `${revQe.nome || 'computo'} ${sigla(revQe.numero)}` }
+  return { ...risorseRevisione(qeRevisione(L, revQe)), fonte: nomeConSigla(revQe, { ripiego: 'computo' }) }
 }
 
 /* L'accordo quadro */

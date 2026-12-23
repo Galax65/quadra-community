@@ -8,7 +8,7 @@
  * Modulo PURO: riceve il lavoro (e il profilo) e restituisce HTML.
  */
 import type { ScaffaleControlli } from '../../shared/lavoro/controllo-prezzario'
-import { testataHtml } from '../../shared/griglia'
+import { testataHtml, titoloRiquadro } from '../../shared/griglia'
 import { corpoDatiGenerali, corpoTecnico, sottotitoloDatiGenerali } from '../../shared/dati-generali-pagina'
 import type { ProfiloTecnico } from '../../shared/studio/profilo'
 import { campoLavoro, controllaLavoro, riassuntoControlli, type Controllo, type Lavoro } from '../../shared/lavoro'
@@ -59,8 +59,8 @@ export function spostaFraSchede(ev: KeyboardEvent): boolean {
 }
 
 /** La testata comune: stesso titolo, la scheda dice dove si è. */
-export const testataDati = (attiva: PaginaDati, sottotitolo: string): string =>
-  testataHtml({ titolo: 'Dati del lavoro', sottotitolo, pastiglie: [{ testo: 'dati', tono: 'fase' }], azioni: schedeDati(attiva) })
+export const testataDati = (attiva: PaginaDati, sottotitolo: string, aiuto?: string): string =>
+  testataHtml({ titolo: 'Dati del lavoro', sottotitolo, pastiglie: [{ testo: 'dati', tono: 'fase' }], scelta: schedeDati(attiva), aiuto })
 
 export function paginaDati(l: Lavoro, sopra = ''): string {
   const corpo = corpoDatiGenerali(l, {
@@ -87,9 +87,8 @@ export function paginaTecnico(p: ProfiloTecnico): string {
     ${testataDati('§tecnico', 'tecnico · su questo computer, per tutti i lavori · si salvano da soli')}
     <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">${corpoTecnico(p, (k) => `lvTecnico('${k}',this.value)`)}
       <section class="lv-dati__carta">
-        <h3>Carta intestata</h3>
+        ${titoloRiquadro('Carta intestata', '<button class="ehb-btn ehb-btn--sm" onclick="lvCartellaModelli()" title="La cartella dei modelli dello studio (app desktop): Documenti/Modelli di Quadra, o quella scelta">Apri la cartella dei modelli…</button>', 3)}
         <p class="lv-nota">Se nella cartella dei modelli dello studio c'è <b>Carta intestata.docx</b>, con <code>{{contenuto}}</code> dove va il testo, le stampe escono su quella carta, in PDF e in Word: intestazione, piè di pagina, logo e margini sono quelli del modello. La prima volta l'app ci mette un modello di partenza da sostituire con il proprio, con lo stesso nome.</p>
-        <button class="ehb-btn ehb-btn--sm" onclick="lvCartellaModelli()" title="La cartella dei modelli dello studio (app desktop): Documenti/Modelli di Quadra, o quella scelta">Apri la cartella dei modelli…</button>
       </section>
     </div>
   </section>`
@@ -128,9 +127,9 @@ export function paginaControlli(l: Lavoro, prezzari?: ScaffaleControlli | 'caric
   }).join('')
   const sotto = cc.length ? [n.errore ? `${n.errore} da correggere` : '', n.avviso ? `${n.avviso} da guardare` : '', n.nota ? `${n.nota} promemoria` : ''].filter(Boolean).join(' · ') : 'niente da segnalare'
   return `<section class="lv-page lv-dati">
-    ${testataDati('§controlli', `controlli · ${sotto}`)}
+    ${testataDati('§controlli', `controlli · ${sotto}`, '<p>Che cosa manca e che cosa non torna: dati del lavoro, contratto e tempi, computo, analisi, quadro economico, testi per i documenti. Si ricalcola a ogni modifica. Un assistente IA collegato legge gli stessi controlli e può proporre i valori che mancano.</p>')}
     <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">
-      <p class="lv-nota">Che cosa manca e che cosa non torna: dati del lavoro, contratto e tempi, computo, analisi, quadro economico, testi per i documenti. Si ricalcola a ogni modifica. Un assistente IA collegato legge gli stessi controlli e può proporre i valori che mancano.${prezzari === 'carica' ? ' <b>Sto leggendo il prezzario, per controllare gli articoli…</b>' : ''}</p>
+      ${prezzari === 'carica' ? '<p class="lv-nota"><b>Sto leggendo il prezzario, per controllare gli articoli…</b></p>' : ''}
       ${gruppi || '<p class="lv-nota">✓ Nessuna mancanza e nessuna incoerenza trovata.</p>'}
     </div>
   </section>`

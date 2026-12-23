@@ -425,6 +425,9 @@ export function chiudi(l: Lavoro, id: string, data: string): Lavoro {
   return { ...l, revisioni, avanzamenti }
 }
 
+/** Perché una revisione chiusa non si può riaprire, o null se si può. */
+export const motivoNonSiRiapre = (l: Lavoro, id: string): string | null => { const p = cheCiPoggia(l, revisione(l, id)); return p ? `ci poggia ${p}` : null }
+
 /** Riapre una revisione chiusa, se niente di già chiuso ci poggia sopra. */
 export function riapri(l: Lavoro, id: string): Lavoro {
   const r = revisione(l, id)

@@ -12,3 +12,6 @@ export const lvDocumenti = (_pagina?: string): void => undefined
 
 /** «Un documento solo» è di Documenti: qui non c'è. */
 export async function lvUnDocumento(): Promise<void> { /* niente Documenti */ }
+
+/** I documenti della fase da consegnare: qui non ci sono. */
+export async function proponiConsegnaDocumenti(_fase: string | undefined): Promise<void> { /* niente Documenti */ }

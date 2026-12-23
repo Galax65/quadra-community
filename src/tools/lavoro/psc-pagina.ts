@@ -8,7 +8,7 @@
  */
 import { testataHtml } from '../../shared/griglia'
 import { renderDocPage } from '../../shared/doc/doc'
-import { TIPOLOGIE_OPERE, VOCI_XV, contenutoRevisione, cronoDi, type Cronoprogramma, sigla, NOME_FASE, type Lavoro, type Revisione, type RiepilogoPsc } from '../../shared/lavoro'
+import { nomeConSigla, CRONO_DI_ALTRA_FASE, TIPOLOGIE_OPERE, VOCI_XV, contenutoRevisione, cronoDi, type Cronoprogramma, sigla, type Lavoro, type Revisione, type RiepilogoPsc } from '../../shared/lavoro'
 import { eur, fmt } from './schermata'
 
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
@@ -18,7 +18,7 @@ const num = (n: number | null | undefined): string => (n == null ? '' : String(n
 const pct = (n: number): string => `${n > 0 ? '+' : ''}${(n * 100).toFixed(1).replace('.', ',')}%`
 
 const nomeRev = (r: Revisione): string =>
-  `${r.tipo === 'computo' ? (r.nome || NOME_FASE[r.fase || 'PFTE']) : r.tipo === 'contratto' ? 'Contratto' : (r.nome || 'Perizia')} ${sigla(r.numero)}`
+  (r.tipo === 'contratto' ? `Contratto ${sigla(r.numero)}` : nomeConSigla(r))
 
 /** Sezione 12: le righe, uguali a video e in stampa. */
 export function righeSezione12(p: RiepilogoPsc): [string, string][] {
@@ -112,6 +112,7 @@ export function paginaPsc(l: Lavoro, p: RiepilogoPsc | null): string {
     titolo: 'Riepilogo per il PSC',
     sottotitolo: p ? `${p.revisioneCosti.id === p.revisione.id ? `dal computo ${nomeRev(p.revisione)}` : `lavorazioni da ${nomeRev(p.revisione)}, costi da ${nomeRev(p.revisioneCosti)}`} e dal cronoprogramma · sezioni 12 e 13` : 'serve un computo',
     pastiglie: [{ testo: 'sicurezza', tono: 'fase' }],
+    azioni: [p && { etichetta: 'Cronoprogramma →', onclick: "lvApri('pagina:cronoprogramma')", titolo: 'Da lì vengono date, durata e addetti' }],
     ...(p ? { stampa: { onclick: 'lvPscStampa()', titolo: 'Le tabelle delle sezioni 12 e 13 del PSC, con le voci dei costi della sicurezza' } } : {}),
   })
   if (!p) return `<section class="lv-page lv-dati">${testata}<div class="lv-body lv-dati__corpo"><p class="lv-nota">Il riepilogo per il PSC si fa dal computo e dal cronoprogramma: prima crea o importa un computo.</p></div></section>`
@@ -127,7 +128,6 @@ export function paginaPsc(l: Lavoro, p: RiepilogoPsc | null): string {
         ${tab(righeSezione12(p))}
         <div class="dg-righe">
           <label class="dg-f" style="flex:0 0 220px"><span>Imprese esecutrici previste (anche non contemporanee)</span><input class="ehb-input" data-k="cr:imprese" value="${num(c.imprese)}" placeholder="${p.crono.imprese.length || 1}" inputmode="numeric" onchange="lvCrSet('imprese',this.value)"></label>
-          <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvApri('pagina:cronoprogramma')">→ Cronoprogramma</button>
         </div>
       </section>
       <section class="dg-sez">
@@ -145,6 +145,8 @@ export function paginaPsc(l: Lavoro, p: RiepilogoPsc | null): string {
 
 /* ── La stampa ────────────────────────────────────────────────────────── */
 
+const DA_COMPLETARE_TEMPI = `<p class="prose"><span class="bt-todo">da completare</span>: ${CRONO_DI_ALTRA_FASE}.</p>`
+
 export function pscHTML(l: Lavoro, p: RiepilogoPsc, oggi: string): string {
   const dg = l.dati
   // i valori sono anche frasi (coordinatori, notifica): testo che va a capo, non .num che non va a capo
@@ -157,9 +159,9 @@ export function pscHTML(l: Lavoro, p: RiepilogoPsc, oggi: string): string {
   }).join('')
   const body = `
     <h2>Sezione 12 · Entità presunta del cantiere</h2>
-    ${tab(righeSezione12(p))}
+    ${p.altraFase ? DA_COMPLETARE_TEMPI : `${tab(righeSezione12(p))}
     <h2>Uomini-giorno</h2>
-    <table class="dtable"><colgroup><col style="width:28%"><col style="width:10%"><col></colgroup><thead><tr><th>Metodo</th><th class="num">U-g</th><th>Come</th></tr></thead><tbody>${righeUominiGiorno(p).map(([a, b, n]) => `<tr><td>${esc(a)}</td><td class="num">${esc(b)}</td><td>${esc(n)}</td></tr>`).join('')}</tbody></table>
+    <table class="dtable"><colgroup><col style="width:28%"><col style="width:10%"><col></colgroup><thead><tr><th>Metodo</th><th class="num">U-g</th><th>Come</th></tr></thead><tbody>${righeUominiGiorno(p).map(([a, b, n]) => `<tr><td>${esc(a)}</td><td class="num">${esc(b)}</td><td>${esc(n)}</td></tr>`).join('')}</tbody></table>`}
     <h2>Sezione 13 · Stima dei costi della sicurezza (All. XV, punto 4)</h2>
     ${c.voci.length ? `<table class="dtable"><thead><tr><th>Voce dell'All. XV, punto 4.1.1</th><th class="num">Importo €</th></tr></thead><tbody>${c.perLettera.map((y) => `<tr><td>${y.lettera ? `${y.lettera}) ` : ''}${esc(y.titolo)}</td><td class="num">${y.importo ? fmt(y.importo) : '—'}</td></tr>`).join('')}<tr><td><b>Totale dei costi della sicurezza, non soggetti a ribasso</b></td><td class="num"><b>${fmt(c.totale)}</b></td></tr></tbody></table>
     <h2>Le voci, per voce dell'All. XV</h2>

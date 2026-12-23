@@ -73,6 +73,29 @@ Tre regole che tengono insieme il disegno:
    fase: totale di progetto, ribasso, contabilizzato e residuo, maggiori e
    minori lavori.
 
+**Dove stanno i comandi.** In ogni pagina di Lavoro e di Documenti, in alto a destra, sempre in
+quest'ordine:
+
+| Posto | Che cosa | Esempi |
+|---|---|---|
+| 1. scelta | che cosa si guarda | revisione, tavola, schede dei dati |
+| 2. comandi | quelli che si usano spesso | ⇩ IFC…, ≡ Prezzario…, Esporta tutto |
+| 3. passo avanti | uno solo, l'unico pulsante pieno | ✓ Consegna, ＋ SAL, Emetti |
+| 4. stampa | sempre qui, se c'è | ⎙ Stampa…, ⎙ Anteprima |
+| 5. ⋯ Altro | comandi rari, o che tolgono | cambia cartella, duplica, elimina |
+| 6. ? | che cos'è la pagina, e la guida | |
+
+- **＋** sta a destra del titolo dell'elenco a cui aggiunge (`titoloRiquadro`); se la pagina è un solo
+  elenco, è l'ultimo dei comandi in testata.
+- Una **spiegazione** va dietro il «?»; nel corpo restano gli avvisi e quello che manca.
+- **→** si usa solo per andare altrove o portare un dato altrove; **…** se il comando chiede qualcosa.
+- Nelle **finestre di dialogo** «Annulla» è il primo pulsante, l'azione principale l'ultimo: l'ordine lo
+  mette `openModal`.
+- «⋯ Altro» e «?» ci sono sempre, così la stampa non si sposta da una pagina all'altra.
+
+Le pagine non scrivono pulsanti propri in testata: li passano a `testataHtml`
+(`src/shared/griglia/testata.ts`). Lo controlla `tests/shared/testata.test.ts`.
+
 ## 4. L'estetica
 
 - **Un accento solo** per tutto il programma. Il colore dice la **fase**, non lo

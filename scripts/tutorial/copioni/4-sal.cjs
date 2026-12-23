@@ -9,7 +9,7 @@ const xpwe = fs.readFileSync(path.join(__dirname, '../../../esempi/Computo-dimos
 const sel = (nome, re) => `{ const s=modale().querySelector('[name="${nome}"]'); const o=[...s.options].find(o=>${re}.test(o.textContent)); if(!o) throw new Error('opzione ${nome}'); s.value=o.value; s.dispatchEvent(new L.Event('change',{bubbles:true})) }`
 const ct = (campo) => `LD.querySelector('[onchange^="lvCt(\\'${campo}\\'"]')`
 // gli id delle voci del SAL, nell'ordine della griglia
-const voci = `[...LD.querySelectorAll('.ehb-gr button')].map(b=>b.getAttribute('onclick')||'').filter(o=>/^lvMisAggiungi\\(.*,1\\)/.test(o)).map(o=>o.match(/'([^']+)'/)[1])`
+const voci = `[...LD.querySelectorAll('.ehb-gr button')].map(b=>b.getAttribute('onclick')||'').filter(o=>/^lvToggleMisure\\(/.test(o)).map(o=>o.match(/'([^']+)'/)[1])`
 const misura = (k, righe) => righe.map(([d, n, l1, l2, h], i) => `L.lvMisAggiungi(ids[${k}],1); await w(250); L.lvMisSet(ids[${k}],${i},'descrizione',${JSON.stringify(d)}); ${[['n', n], ['l1', l1], ['l2', l2], ['h', h]].filter(([, x]) => x != null).map(([c, x]) => `L.lvMisSet(ids[${k}],${i},'${c}',${JSON.stringify(String(x))});`).join(' ')} await w(200);`).join('\n')
 
 module.exports = {
@@ -42,7 +42,7 @@ module.exports = {
     },
     {
       titolo: 'I dati del contratto',
-      azione: `await premi(/^Consegna$/); await w(600); L.lvApriDati(); await w(900); LD.querySelectorAll('.lv-schede-dati .ehb-seg__b')[2].click(); await w(800);
+      azione: `await premi(/^Consegna$/); await w(600); if (modale()) await premi(/^Più tardi$/); await w(300); L.lvApriDati(); await w(900); LD.querySelectorAll('.lv-schede-dati .ehb-seg__b')[2].click(); await w(800);
         L.lvCt('numeroContratto','12/2026'); L.lvCt('dataStipula','15/02/2026'); L.lvCt('dataConsegna','02/03/2026'); L.lvCt('giorniUtili','180');
         L.lvCt('ritenutaPct','0,5'); L.lvCt('anticipazionePct','20'); L.lvCt('penalePerMille','1'); L.lvCt('ivaPct','10'); L.lvCt('importoMinimoSal','20000'); await w(800);`,
       zona: [`LD.querySelector('.lv-schede-dati')`, `${ct('importoMinimoSal')}`, `${ct('giorniUtili')}`],

@@ -2,6 +2,7 @@
  * Stampe di PROGETTO oltre al computo: elenco prezzi unitari, stima dei lavori,
  * quadro economico. Stesso motore «da registro» del computo (registro-pdf).
  */
+import { titoloETesto } from './titolo-voce'
 import { creaRegistroPdf, fmtEuro, fmtNum, type RigaTabella } from './registro-pdf'
 import type { VoceComputo } from '../xpwe/xpwe'
 import { intestazioneStampa, type DatiGenerali } from '../dati-generali'
@@ -67,7 +68,7 @@ export interface OpzioniStampaProgetto {
   /** Con 'compatta': righe all'inizio e alla fine della declaratoria. */
   righeMax?: number
   righeFinali?: number
-  /** La descrizione breve in grassetto sopra l'estesa, se aggiunge qualcosa. */
+  /** La descrizione breve in grassetto sopra l'estesa (che non la ripete, se comincia con lei). */
   conRidotta?: boolean
   /** Titolo del documento (es. «ELENCO DEI NUOVI PREZZI»); default «ELENCO PREZZI UNITARI». */
   titolo?: string
@@ -85,8 +86,7 @@ const testoVoce = (v: VoceComputo, o: OpzioniStampaProgetto): string =>
 function righeVoce(v: VoceComputo, o: OpzioniStampaProgetto, base: 'estesa' | 'ridotta', celle: Record<string, string>, extra: Partial<RigaTabella> = {}, suffisso = ''): RigaTabella[] {
   const modo = o.descrizione ?? base
   const testo = testoVoce(v, { descrizione: modo === 'ridotta' ? 'ridotta' : 'estesa' })
-  const ridotta = (v.desc_short || '').trim()
-  const titolo = o.conRidotta && modo !== 'ridotta' && ridotta && ridotta !== testo && !testo.toLowerCase().startsWith(ridotta.toLowerCase()) ? ridotta : ''
+  const { titolo, testo: sotto } = o.conRidotta && modo !== 'ridotta' ? titoloETesto(v.desc_short || testo, testo) : { titolo: '', testo }
   const taglio: Partial<RigaTabella> = modo === 'compatta' ? { maxRighe: Math.max(1, o.righeMax ?? 3), righeFinali: Math.max(0, o.righeFinali ?? 2) } : {}
   const { maxRighe, righeFinali, ...resto } = extra
   // il limite di righe della stampa vale solo con la breve: l'estesa si stampa intera
@@ -94,7 +94,7 @@ function righeVoce(v: VoceComputo, o: OpzioniStampaProgetto, base: 'estesa' | 'r
   if (!titolo) return [riga]
   return [
     { celle: { n: celle.n ?? '', tariffa: celle.tariffa ?? '', desc: titolo }, grassetto: true, legaASeguente: true },
-    { ...riga, celle: { ...celle, n: '', tariffa: '', desc: testo + suffisso } },
+    { ...riga, celle: { ...celle, n: '', tariffa: '', desc: (sotto + suffisso).trim() } },
   ]
 }
 

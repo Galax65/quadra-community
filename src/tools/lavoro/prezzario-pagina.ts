@@ -67,7 +67,12 @@ export function paginaPrezzario(st: StatoPrezzario, o: OpzioniPrezzario): string
   const mostrate = vis.slice(0, st.mostra)
 
   const scelta = `<select class="lv-el-rev" onchange="lvPpScegli(this.value)" aria-label="Prezzario">${st.id ? '' : '<option value="">— scegli un prezzario —</option>'}${o.prezzari.map((x) => `<option value="${esc(x.id)}"${x.id === st.id ? ' selected' : ''}>${esc(x.nome)}${x.origine === 'archivio' ? ' · archivio' : ''}${x.n ? ` (${x.n.toLocaleString('it-IT')})` : ''}</option>`).join('')}</select>`
-  const azioni = `${scelta}${p && !scrive ? '<button class="ehb-btn ehb-btn--sm" onclick="lvPpCopia()" title="Il prezzario installato resta com\'è: se ne fa una copia nell\'archivio, e si modifica quella">✎ Copia modificabile…</button>' : ''}${scrive ? '<button class="ehb-btn ehb-btn--sm" onclick="lvPpNuova()" title="Una voce nuova in fondo al prezzario">＋ Voce</button>' : ''}<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvPzImportaXpwe()" title="XML o Excel regionale, XPWE, listino Excel, CSV">⇩ Importa…</button>${scrive ? '<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvPpTogliPrezzario()" title="Elimina questo prezzario dall\'archivio del programma">✕ Elimina</button>' : ''}`
+  const azioni = [
+    { etichetta: '⇩ Importa…', onclick: 'lvPzImportaXpwe()', titolo: 'XML o Excel regionale, XPWE, listino Excel, CSV' },
+    p && !scrive && { etichetta: '✎ Copia modificabile…', onclick: 'lvPpCopia()', titolo: 'Il prezzario installato resta com\'è: se ne fa una copia nell\'archivio, e si modifica quella' },
+    scrive && { etichetta: '＋ Voce', onclick: 'lvPpNuova()', titolo: 'Una voce nuova in fondo al prezzario' },
+  ]
+  const altro = [scrive && { etichetta: 'Elimina il prezzario…', onclick: 'lvPpTogliPrezzario()', titolo: 'Elimina questo prezzario dall\'archivio del programma', pericolo: true }]
 
   const f = st.filtri
   const sel = (campo: 'disciplina' | 'sistema' | 'settore', etichetta: string): string => {
@@ -105,19 +110,18 @@ export function paginaPrezzario(st: StatoPrezzario, o: OpzioniPrezzario): string
   }).join('')
 
   const quante = st.righe.length
-  const nota = !p ? 'Scegli un prezzario del programma, o importane uno.'
-    : scrive ? 'Prezzario dell\'archivio del programma: codice, descrizione, unità, prezzo e incidenza della manodopera si scrivono qui e si salvano da soli. Le voci già portate in un computo tengono il loro prezzo: l\'elenco prezzi del lavoro non cambia di nascosto.'
-      : 'Prezzario installato col programma: è il testo ufficiale e si consulta. Per cambiarlo, «✎ Copia modificabile»: la copia va nell\'archivio e si modifica quella.'
+  const nota = !p ? 'Scegli un prezzario del programma, o importane uno.' : ''
+  const aiuto = '<p>Un prezzario <b>dell\'archivio</b> si modifica: codice, descrizione, unità, prezzo e incidenza della manodopera si scrivono qui e si salvano da soli. Le voci già portate in un computo tengono il loro prezzo: l\'elenco prezzi del lavoro non cambia di nascosto.</p><p>Un prezzario <b>installato</b> col programma è il testo ufficiale e si consulta. Per cambiarlo, «✎ Copia modificabile»: la copia va nell\'archivio e si modifica quella.</p>'
 
   return `<section class="lv-page lv-dati">
     ${testataHtml({
       titolo: 'Prezzario', revisione: p ? p.nome : undefined,
       sottotitolo: st.stato || (quante ? `${quante.toLocaleString('it-IT')} voci` : ''),
       pastiglie: p ? [{ testo: scrive ? 'archivio · modificabile' : 'installato · si consulta', tono: 'fase' }] : [],
-      azioni,
+      scelta, azioni, altro, aiuto,
     })}
     <div class="lv-el-testa">
-      <p class="lv-nota">${esc(nota)}${o.destinazione ? ` «＋» porta la voce in <b>${esc(o.destinazione)}</b>.` : ''}</p>
+      ${nota || o.destinazione ? `<p class="lv-nota">${esc(nota)}${o.destinazione ? ` «＋» porta la voce in <b>${esc(o.destinazione)}</b>.` : ''}</p>` : ''}
       ${quante ? `<div class="lv-el-barra">
         <input type="search" id="lv-pp-q" class="lv-el-q" value="${esc(st.q)}" placeholder="⌕ codice, parole o unità" oninput="lvPpCerca(this.value)" autocomplete="off">
         ${filtri}${(f.disciplina || f.sistema || f.settore) ? '<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvPpFiltro(\'\',\'\')">togli i filtri</button>' : ''}

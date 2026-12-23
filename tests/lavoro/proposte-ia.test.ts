@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   accettaProposta, aggiungiPacchetto, aggiungiArticolo, applicaRichiesta, contaProposte, fonteProposta, importiRevisione,
-  leggiPacchetto, leggiRichiesta, nuovoComputo, nuovoLavoro, quantitaVoce, revisione, togliProposta, type Lavoro,
+  leggiPacchetto, leggiRichiesta, postoProposta, diSicurezza, nuovoComputo, nuovoLavoro, quantitaVoce, revisione, togliProposta, type Lavoro,
 } from '../../src/shared/lavoro'
 
 function base(): { l: Lavoro; rev: string } {
@@ -26,6 +26,37 @@ describe('leggiPacchetto', () => {
     expect(() => leggiPacchetto({ id: 'x', voci: [] })).toThrow(/non propone niente/)
     expect(() => leggiPacchetto({ voci: [{ codice: 'A' }] })).toThrow(/id/)
     expect(() => leggiPacchetto({ id: 'x', voci: [{ quantita: 3 }] })).toThrow(/serve un codice/)
+  })
+})
+
+describe('dove va a finire la voce', () => {
+  const voci = [
+    { id: 'v1', codice: 'A.01', quantita: 1, categoria: 'Edile · Scavi', wbs: '01.02', sicurezza: true },
+    { id: 'v2', codice: 'A.01', quantita: 1, categoria: 'Edile' },
+    { id: 'v3', codice: 'A.01', quantita: 1 },
+    { id: 'v4', codice: 'A.01', quantita: 1, categoria: 'Impianti', wbs: '09' },
+  ]
+  it('categoria, WBS e sicurezza si dicono prima; quello che manca o è nuovo si segnala', () => {
+    const { l, rev } = base()
+    const r = { ...revisione(l, rev), struttura: { dichiarate: ['Edile · Scavi'], wbsNodi: { '01.02': 'Sottopasso' } } }
+    const p = leggiPacchetto({ id: 'x', revisione: rev, voci })
+    expect(p.voci.map((v) => postoProposta(r, v))).toEqual([
+      { categoria: 'Edile · Scavi', wbs: '01.02', wbsNome: 'Sottopasso', sicurezza: true, manca: [] },
+      { categoria: 'Edile', sicurezza: false, manca: ['WBS'] },
+      { sicurezza: false, manca: ['categoria', 'WBS'] },
+      { categoria: 'Impianti', categoriaNuova: true, wbs: '09', wbsNuova: true, sicurezza: false, manca: [] },
+    ])
+    // un computo senza categorie né WBS: non c'è niente da segnalare
+    expect(postoProposta(revisione(l, rev), p.voci[2]!)).toEqual({ sicurezza: false, manca: [] })
+  })
+  it('accettata, la voce finisce proprio lì, senza toccare l\'articolo', () => {
+    const { l: l0, rev } = base()
+    const p = leggiPacchetto({ id: 'x', revisione: rev, voci })
+    const l = aggiungiPacchetto(l0, p), v = p.voci[0]!
+    const r = revisione(accettaProposta(l, rev, 'x', v, fonteProposta(l, rev, v)).lavoro, rev)
+    expect(r.voci[0]).toMatchObject({ categoria: 'Edile · Scavi', wbs: '01.02', sicurezza: true, quantita: 1 })
+    expect(diSicurezza(r.voci[0]!, r.articoli[0]!)).toBe(true)
+    expect(r.articoli[0]!.sicurezza).toBeFalsy()
   })
 })
 

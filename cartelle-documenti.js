@@ -4,17 +4,22 @@
  * Una cartella sola, con dentro tutto quello che Quadra genera: gli Allegati, i Word In
  * lavorazione, i Modelli compilati, le Esportazioni, e una cartella per fase con le emissioni.
  * Di partenza è «Lavoro - Documenti», accanto al file. Se ne può scegliere un'altra, usata così
- * com'è: anche quella in cui sta il .quadra.
+ * com'è: quella in cui sta il .quadra, o una sua sottocartella. Mai fuori di lì.
  *
  *   Documenti/
  *      Piazza.quadra
  *      Allegati/  Esportazioni/  In lavorazione/  Esecutivo/Emissione 00/ …
  *
- * La scelta sta nel .quadra (`cartellaDocumenti`: { relativa, assoluta }), non nella configurazione
- * del computer: gli altri dello studio e l'assistente IA (scripts/mcp/allegati.ts la legge allo
- * stesso modo) devono trovare gli stessi allegati. Il percorso relativo vale anche se la cartella
- * del lavoro si sposta, o su un altro computer; quello assoluto è di riserva. Gli strumenti non la
- * conoscono: la scrive main.js, che a ogni salvataggio sullo stesso file la conserva (conserva).
+ * La scelta sta nel .quadra (`cartellaDocumenti`: { relativa }), non nella configurazione del
+ * computer: gli altri dello studio e l'assistente IA (scripts/mcp/allegati.ts la legge allo stesso
+ * modo) devono trovare gli stessi allegati. È SOLO il percorso relativo al .quadra: lo stesso lavoro
+ * si apre dal NAS, da Drive, da un altro computer, e la radice cambia ogni volta. Un percorso
+ * assoluto farebbe leggere e scrivere, di nascosto, nell'altra copia. Gli strumenti non la conoscono:
+ * la scrive main.js, che a ogni salvataggio sullo stesso file la conserva (conserva).
+ *
+ * Fino alla 3.8 si poteva scegliere una cartella fuori da quella del lavoro, e nel campo c'era anche
+ * `assoluta`. Una scelta così (esterna) non si usa più: si dice, e scegliendo una cartella dentro i
+ * file si COPIANO da lì (gli originali restano, può essere la copia di un altro disco).
  * «Salva con nome» non la passa alla copia: due lavori si mescolerebbero allegati ed emissioni.
  *
  * Cambiando cartella i file si spostano (applica): mai sopra un file diverso, e se uno non si
@@ -30,7 +35,7 @@ const path = require('path')
 const crypto = require('crypto')
 
 const DEL_LAVORO = ['Allegati', 'In lavorazione', 'Modelli compilati']
-const FISSE = [...DEL_LAVORO, 'Esportazioni']
+const FISSE = [...DEL_LAVORO, 'Esportazioni', 'Copie consegnate']
 /** Le cartelle delle emissioni, dentro quella della loro fase (shared/documenti/emissioni.ts). */
 const DI_FASE = /^((Emissione|Bozza) \d+|Annullate)$/
 
@@ -48,6 +53,16 @@ function dentro(base, rel) {
 }
 const chiave = (d) => path.resolve(d).normalize('NFC').toLowerCase()
 const uguali = (a, b) => chiave(a) === chiave(b)
+/** Il percorso di `d` rispetto a `base`, coi «/» («.»: la stessa); null se sta fuori. Un collegamento alla stessa cartella vale. */
+function relativaA(base, d) {
+  const vero = (x) => { try { return fs.realpathSync(x) } catch { return path.resolve(x) } }
+  for (const [b, x] of [[path.resolve(base), path.resolve(d)], [vero(base), vero(d)]]) {
+    if (!contiene(chiave(b), chiave(x))) continue
+    const pezzi = (y) => y.split(path.sep).filter(Boolean)
+    return pezzi(x).slice(pezzi(b).length).join('/') || '.'
+  }
+  return null
+}
 
 /* ── La scelta ─────────────────────────────────────────────────────────── */
 
@@ -78,8 +93,9 @@ function conCampo(contenuto, valore) {
 }
 /** Il contenuto da salvare su `progetto`, con la cartella che il file aveva. */
 function conserva(progetto, contenuto) {
-  const v = campo(progetto)
-  return v ? conCampo(contenuto, v) : contenuto
+  const v = campo(progetto), s = v ? scelta(progetto) : null
+  // il percorso assoluto che scrivevano le versioni fino alla 3.8 non si riscrive
+  return v ? conCampo(contenuto, s && s.relativa ? { relativa: s.relativa } : v) : contenuto
 }
 /**
  * La FIRMA di un .quadra: la stessa se il lavoro dentro è lo stesso. Non conta la cartella dei
@@ -95,18 +111,27 @@ function firma(contenuto) {
 function cambiato(progetto, attesa) {
   return !!attesa && fs.existsSync(progetto) && firma(fs.readFileSync(progetto, 'utf8')) !== attesa
 }
-/** La cartella scelta per il lavoro, o null. Una che non c'è (un disco staccato) si dà lo stesso. */
+/**
+ * La cartella scelta per il lavoro, o null: `dir`, e `relativa` se sta dentro quella del .quadra (non
+ * si guarda se c'è). `esterna`: una scelta di prima, fuori di lì, da cui si possono solo portare i file.
+ */
 function scelta(progetto) {
-  const o = campo(progetto)
-  const rel = o && typeof o.relativa === 'string' && o.relativa ? path.resolve(path.dirname(String(progetto)), o.relativa) : null
+  const o = campo(progetto), qui = path.dirname(String(progetto))
+  const rel = o && typeof o.relativa === 'string' && o.relativa ? path.resolve(qui, o.relativa) : null
   const ass = o && typeof o.assoluta === 'string' && path.isAbsolute(o.assoluta) ? o.assoluta : null
-  return [rel, ass].find((d) => d && fs.existsSync(d)) || ass || rel
+  for (const d of [rel, ass]) {
+    const r = d && relativaA(qui, d)
+    if (r) return { dir: path.resolve(qui, r), relativa: r }
+  }
+  const fuori = [rel, ass].find((d) => d && fs.existsSync(d)) || ass || rel
+  return fuori ? { dir: fuori, esterna: true } : null
 }
 /** Cambia solo quel campo nel file: le modifiche non ancora salvate restano tali. */
 function scriviScelta(progetto, dir, scrivi) {
   if (!dir && !campo(progetto)) return
-  const relativa = dir ? path.relative(path.dirname(String(progetto)), dir) || '.' : ''
-  const valore = dir ? { ...(path.isAbsolute(relativa) ? {} : { relativa: relativa.split(path.sep).join('/') }), assoluta: dir } : null
+  const relativa = dir ? relativaA(path.dirname(String(progetto)), dir) : null
+  if (dir && !relativa) throw new Error('la cartella è fuori da quella del lavoro')
+  const valore = dir ? { relativa } : null
   scrivi(String(progetto), conCampo(fs.readFileSync(String(progetto), 'utf8'), valore))
 }
 /** La scelta della 3.4 e della 3.5: il contenitore (`dir`), il nome, e le cartelle di prima. */
@@ -118,10 +143,10 @@ function sceltaVecchia(cfg, progetto) {
   const n = nomeCartella(progetto), dir = buone([x.dir])[0]
   return { base: path.join(dir || path.dirname(String(progetto)), typeof x.nome === 'string' && x.nome ? x.nome : n), contenitore: dir || null, usate: [...buone(x.usate), ...buone(x.prima).map((d) => path.join(d, n))] }
 }
-/** Dove sta tutto: `base` (emissioni, esportazioni), `lavoro` (allegati, lavorazione), `altre` in cui cercare, `serve` che ci sia. */
+/** Dove sta tutto: `base` (emissioni, esportazioni), `lavoro` (allegati, lavorazione), `altre` in cui cercare, `serve` che ci sia, `esterna`: fuori dalla cartella del lavoro, non si legge e non si scrive. */
 function dove(cfg, progetto) {
   const qui = accanto(progetto), s = scelta(progetto)
-  if (s) return { base: s, lavoro: s, altre: [], serve: s }
+  if (s) return { base: s.dir, lavoro: s.dir, altre: [], serve: s.dir, ...(s.esterna ? { esterna: true } : {}) }
   const v = sceltaVecchia(cfg, progetto)
   if (v) return { base: v.base, lavoro: qui, altre: [qui, ...v.usate], serve: v.contenitore }
   return { base: qui, lavoro: qui, altre: [], serve: null }
@@ -132,10 +157,11 @@ function dove(cfg, progetto) {
 /** La cartella (relativa) in cui scrivere. */
 function cartella(cfg, progetto, rel) {
   const d = dove(cfg, progetto)
+  if (d.esterna) throw new Error(`I documenti di questo lavoro stanno fuori dalla sua cartella (${d.base}), e da un altro computer non si troverebbero: portali dentro, dalla pagina della fase, «⋯ Altro», «Cambia cartella…»`)
   const primo = path.relative(d.base, dentro(d.base, rel)).split(path.sep)[0]
   const radice = DEL_LAVORO.includes(primo) ? d.lavoro : d.base
-  // un disco staccato: non si ricrea il suo percorso su questo
-  if (radice === d.base && d.serve && !fs.existsSync(d.serve)) throw new Error(`La cartella scelta per i documenti non si raggiunge: ${d.serve}. Collega il disco, o cambiala nel percorso della fase`)
+  // non si ricrea vuota: se sta ancora arrivando dalla sincronizzazione, ce ne sarebbero due
+  if (radice === d.base && d.serve && !fs.existsSync(d.serve)) throw new Error(`La cartella dei documenti non c'è: ${d.serve}. Se il lavoro è su una cartella sincronizzata (NAS, Drive), aspetta che arrivi`)
   return dentro(radice, rel)
 }
 /** Una cartella che forse c'è già (anche dove usciva prima); se non c'è, dove si scriverebbe. */
@@ -152,8 +178,123 @@ function uscita(cfg, progetto) {
     percorso: d.base, nome: path.basename(d.base) || d.base, scelta: !uguali(d.base, accanto(progetto)),
     ...(uguali(d.base, path.dirname(String(progetto))) ? { delLavoro: true } : {}),
     ...(uguali(d.base, d.lavoro) ? {} : { divisa: true }),
+    ...(d.esterna ? { esterna: true } : {}),
     ...(d.serve && !fs.existsSync(d.serve) ? { manca: true } : {}),
   }
+}
+
+/**
+ * Quali di questi file ({ cartella, nome }) non ci sono: «cartella/nome». `motivo`: perché non se ne
+ * trova nessuno (la cartella dei documenti è esterna, o non c'è); senza, mancano solo quelli.
+ */
+function mancanti(cfg, progetto, file) {
+  let motivo = ''
+  try { cartella(cfg, progetto, '') } catch (e) { motivo = e.message }
+  const ceLo = (f) => { try { return fs.existsSync(path.join(trova(cfg, progetto, String(f.cartella)), path.basename(String(f.nome)))) } catch { return false } }
+  const mancano = file.filter((f) => !ceLo(f)).map((f) => `${f.cartella}/${f.nome}`)
+  return { mancano, ...(motivo && mancano.length && mancano.length === file.length ? { motivo } : {}) }
+}
+
+/* ── Gli allegati, divisi per fase (shared/documenti/allegati-fase.ts) ──── */
+
+/** La cartella «Allegati», o quella di una fase lì dentro («PFTE»). */
+const cartellaAllegati = (cfg, progetto, sotto) => dentro(cartella(cfg, progetto, 'Allegati'), sotto || '.')
+/** Un allegato com'è scritto nel lavoro: «PFTE/Tavola 1.pdf», o «Tavola 1.pdf». */
+const allegato = (cfg, progetto, valore) => dentro(cartella(cfg, progetto, 'Allegati'), String(valore).split('/').join(path.sep))
+
+/**
+ * Copia i file ({ nome, cartella }) da «Allegati» alla cartella della loro fase; `copia` è
+ * copiaSenzaSovrascrivere (ia.js). Gli originali restano: il .quadra sul disco li indica finché
+ * non si salva. Rende `fatti` («fase/nome» → il nome che ha lì) e `mancano`.
+ */
+function riordina(cfg, progetto, file, copia) {
+  const fatti = {}, mancano = []
+  for (const f of file) {
+    const da = allegato(cfg, progetto, path.basename(f.nome))
+    if (!fs.existsSync(da)) { mancano.push(f.nome); continue }
+    try { fatti[`${f.cartella}/${f.nome}`] = copia(da, cartellaAllegati(cfg, progetto, f.cartella), path.basename(f.nome)) } catch (e) { mancano.push(`${f.nome} (${e.message})`) }
+  }
+  return { fatti, mancano: [...new Set(mancano)] }
+}
+/** Il .quadra SUL DISCO indica ancora questo file senza la sua fase? */
+function indicati(progetto) {
+  const out = new Set()
+  const gira = (v, dove) => {
+    if (typeof v === 'string') {
+      if (dove === 'Allegati') out.add(v.normalize('NFC'))
+      if (/^[[{]/.test(v)) { try { gira(JSON.parse(v), dove) } catch { /* è un testo */ } }
+    } else if (Array.isArray(v)) for (const x of v) gira(x, dove)
+    else if (v && typeof v === 'object') { const d = typeof v.cartella === 'string' ? v.cartella : dove; for (const x of Object.values(v)) gira(x, d) }
+  }
+  gira(JSON.parse(fs.readFileSync(progetto, 'utf8')), 'Allegati')
+  return out
+}
+/**
+ * I file rimasti in «Allegati» dopo la divisione: c'è lo stesso in una fase, e né il .quadra sul
+ * disco né la pagina (`usati`) li indicano più. Con `togli` si cancellano, dopo averli confrontati.
+ */
+function doppioni(cfg, progetto, usati, togli) {
+  const base = cartellaAllegati(cfg, progetto)
+  if (!fs.existsSync(base)) return []
+  const fasi = cartelleIn(base).filter((n) => n !== 'Foto')
+  if (!fasi.length) return []
+  const tieni = indicati(progetto)
+  for (const u of usati || []) tieni.add(String(u).normalize('NFC'))
+  const out = []
+  for (const e of fs.readdirSync(base, { withFileTypes: true })) {
+    if (!e.isFile() || e.name.startsWith('.') || tieni.has(e.name.normalize('NFC'))) continue
+    const f = path.join(base, e.name), size = fs.statSync(f).size
+    const gemelli = fasi.map((n) => path.join(base, n, e.name)).filter((g) => fs.existsSync(g) && fs.statSync(g).size === size)
+    if (!gemelli.length) continue
+    if (togli) { if (!gemelli.some((g) => stessoFile(f, g))) continue; fs.rmSync(f) }
+    out.push(e.name)
+  }
+  return out
+}
+
+/**
+ * RINOMINA le cartelle: [{ da, a }], percorsi interi. O tutte o nessuna: prima si guarda che i nomi
+ * nuovi siano liberi, e se una non si sposta (un file aperto) tornano indietro quelle già fatte.
+ * Una che sul disco non c'è (un'emissione cancellata a mano) si salta.
+ */
+function rinomina(cambi) {
+  const ci = cambi.filter((x) => fs.existsSync(x.da)), prese = ci.filter((x) => fs.existsSync(x.a)).map((x) => path.basename(x.a))
+  if (prese.length) throw new Error(`C'è già: ${[...new Set(prese)].join(', ')}`)
+  const fatte = []
+  try { for (const x of ci) { fs.renameSync(x.da, x.a); fatte.push(x) } } catch (e) { for (const x of fatte.reverse()) fs.renameSync(x.a, x.da); throw e }
+  return fatte.length
+}
+
+/* ── La data corretta di un'emissione (tools/documenti/correggi-emissione.ts) ── */
+
+/** Un nome che non c'è ancora: «x», «x 2», «x 3». */
+const libero = (p) => { let q = p; for (let k = 2; fs.existsSync(q); k++) q = `${p} ${k}`; return q }
+/**
+ * Rifà la cartella `dir` coi nomi nuovi. `file`: [{ da, a, con? }], `con` è il percorso del PDF
+ * che prende il posto di quello emesso; `via`: quelli che non servono più. Si prepara una copia
+ * accanto; solo se è completa la cartella di prima va in `parte`, intera, e la copia al suo posto.
+ */
+function correggiEmissione(dir, parte, file, via) {
+  if (!fs.existsSync(dir)) throw new Error(`La cartella dell'emissione non c'è: ${dir}`)
+  const mancano = file.map((f) => f.con || path.join(dir, f.da)).filter((p) => !fs.existsSync(p)).map((p) => path.basename(p))
+  if (mancano.length) throw new Error(`Non ci sono: ${mancano.join(', ')}`)
+  if (new Set(file.map((f) => f.a)).size !== file.length) throw new Error('Due file avrebbero lo stesso nome')
+  const nuova = libero(`${dir} (in correzione)`)
+  try {
+    fs.cpSync(dir, nuova, { recursive: true, preserveTimestamps: true })
+    for (const n of [...via, ...file.filter((f) => f.con || f.da !== f.a).map((f) => f.da)]) fs.rmSync(path.join(nuova, n), { force: true })
+    for (const f of file) {
+      if (!f.con && f.da === f.a) continue
+      const da = f.con || path.join(dir, f.da), a = path.join(nuova, f.a), d = fs.statSync(da)
+      if (fs.existsSync(a)) throw new Error(`«${f.a}» c'è già`)
+      fs.copyFileSync(da, a); fs.utimesSync(a, d.atime, d.mtime)
+    }
+    const tieni = libero(parte)
+    fs.mkdirSync(path.dirname(tieni), { recursive: true })
+    fs.renameSync(dir, tieni)
+    try { fs.renameSync(nuova, dir) } catch (e) { fs.renameSync(tieni, dir); throw e }
+    return tieni
+  } catch (e) { fs.rmSync(nuova, { recursive: true, force: true }); throw e }
 }
 
 /* ── Cambiare ──────────────────────────────────────────────────────────── */
@@ -176,13 +317,19 @@ function diQuadra(base) {
 const stessoFile = (a, b) => fs.statSync(a).size === fs.statSync(b).size && fs.readFileSync(a).equals(fs.readFileSync(b))
 
 /**
- * Che cosa succede scegliendo `dir` (null: di nuovo accanto al lavoro): i file da spostare.
+ * Che cosa succede scegliendo `dir` (null: di nuovo accanto al lavoro): i file da spostare, o da
+ * copiare se adesso stanno fuori dalla cartella del lavoro (`copia`).
  * Non tocca niente; se non si può, lo dice con un errore.
  */
 function prepara(cfg, progetto, dir) {
-  const qui = accanto(progetto), nuova = dir ? path.resolve(String(dir)) : qui
+  const qui = accanto(progetto), casa = path.dirname(String(progetto))
+  const r = dir ? relativaA(casa, String(dir)) : null
+  if (dir && !r) throw new Error(`«${path.basename(String(dir))}» sta fuori dalla cartella del lavoro: da un altro computer, o da una copia sincronizzata, i documenti non si troverebbero. Scegli «${path.basename(casa)}», o una sua sottocartella`)
+  const nuova = dir ? path.resolve(casa, r) : qui
   const d = dove(cfg, progetto)
-  if (d.serve && !fs.existsSync(d.serve)) throw new Error(`La cartella di adesso non si raggiunge (${d.serve}): collega il disco, se no i file che ci sono restano indietro`)
+  const manca = !!d.serve && !fs.existsSync(d.serve)
+  // una esterna può non tornare più (un altro computer): si va avanti lo stesso, e lo dice la conferma
+  if (manca && !d.esterna) throw new Error(`La cartella di adesso non c'è (${d.serve}): se sta ancora arrivando dalla sincronizzazione aspettala, se no i file che ci sono restano indietro`)
   // due lavori nella stessa cartella si mescolerebbero gli allegati e le emissioni
   const vicini = [...new Set([path.dirname(String(progetto)), nuova])].flatMap((c) => { try { return fs.readdirSync(c).filter((n) => /\.quadra$/i.test(n) && !n.startsWith('.')).map((n) => path.join(c, n)) } catch { return [] } })
   const noti = [...vicini, ...(Array.isArray(cfg && cfg.recenti) ? cfg.recenti : []), ...Object.keys((cfg && cfg.cartelleUscita) || {})]
@@ -204,7 +351,7 @@ function prepara(cfg, progetto, dir) {
       prese.add(k); mosse.push({ da: f, a, uguale: fs.existsSync(a) })
     }
   }
-  return { dir: nuova, da, mosse }
+  return { dir: nuova, da, mosse, ...(d.esterna ? { copia: true, daDove: d.base, ...(manca ? { manca: true } : {}) } : {}) }
 }
 
 /** Toglie le cartelle rimaste vuote, da sotto in su; con dentro qualcosa restano. */
@@ -220,22 +367,23 @@ function togliVuote(dir) {
 
 /** Sceglie `dir` e ci porta i file; `scrivi(file, contenuto)` riscrive il .quadra. Rende la configurazione senza la scelta vecchia. */
 function applica(cfg, progetto, dir, scrivi) {
-  const { dir: nuova, da, mosse } = prepara(cfg, progetto, dir)
+  const { dir: nuova, da, mosse, copia } = prepara(cfg, progetto, dir)
   const fatte = [], daTogliere = []
   try {
     fs.mkdirSync(nuova, { recursive: true })
     for (const m of mosse) {
-      if (m.uguale) { daTogliere.push(m.da); continue }
+      if (m.uguale) { if (!copia) daTogliere.push(m.da); continue }
       fs.mkdirSync(path.dirname(m.a), { recursive: true })
-      try { fs.renameSync(m.da, m.a); fatte.push({ ...m, copiato: false }) } catch (e) {
-        if (e.code !== 'EXDEV') throw e
-        // un altro disco: si copia, e l'originale si toglie solo alla fine
+      let copiare = !!copia
+      if (!copiare) { try { fs.renameSync(m.da, m.a); fatte.push({ ...m, copiato: false }) } catch (e) { if (e.code !== 'EXDEV') throw e; copiare = true } }
+      if (copiare) {
+        // un altro disco: si copia, e l'originale si toglie solo alla fine (se viene da fuori, resta)
         fatte.push({ ...m, copiato: true })
         fs.copyFileSync(m.da, m.a, fs.constants.COPYFILE_EXCL)
         const st = fs.statSync(m.da)
         if (fs.statSync(m.a).size !== st.size) throw new Error('copia incompleta di ' + path.basename(m.da))
         fs.utimesSync(m.a, st.atime, st.mtime)
-        daTogliere.push(m.da)
+        if (!copia) daTogliere.push(m.da)
       }
     }
     scriviScelta(progetto, uguali(nuova, accanto(progetto)) ? null : nuova, scrivi) // per ultimo: se non riesce, i file tornano
@@ -244,7 +392,7 @@ function applica(cfg, progetto, dir, scrivi) {
     throw new Error(`I file non si sono spostati, e la cartella resta quella di prima: ${e.message || e}`)
   }
   for (const f of daTogliere) { try { fs.rmSync(f, { force: true }) } catch { /* resta un doppione */ } }
-  for (const b of da) {
+  for (const b of copia ? [] : da) {
     for (const rel of diQuadra(b)) togliVuote(path.join(b, rel))
     // le fasi rimaste vuote, e la cartella stessa se era solo di Quadra
     for (const n of cartelleIn(b)) if (!contiene(chiave(path.join(b, n)), chiave(nuova)) && fs.readdirSync(path.join(b, n)).every(daIgnorare) && mosse.some((m) => contiene(path.join(b, n), m.da))) togliVuote(path.join(b, n))
@@ -265,4 +413,4 @@ function conNome(cfg, progetto, nome) {
   return path.join(path.dirname(d.base), n || nomeCartella(progetto))
 }
 
-module.exports = { accanto, cartella, trova, uscita, prepara, applica, conNome, conserva, firma, cambiato }
+module.exports = { accanto, cartella, cartellaAllegati, allegato, riordina, doppioni, correggiEmissione, rinomina, trova, uscita, mancanti, prepara, applica, conNome, conserva, firma, cambiato }

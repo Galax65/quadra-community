@@ -5,10 +5,10 @@
  * il contratto. Modulo PURO; i calcoli sono quelli condivisi
  * (quadro-economico.ts, offerte.ts).
  */
-import { testataHtml } from '../../shared/griglia'
+import { type ComandiTestata, testataHtml, titoloRiquadro } from '../../shared/griglia'
 import { basiDisponibili, normalizzaQE } from '../../shared/quadro-economico'
 import { valutaOfferte, prezzoOfferto, type Offerta } from '../../shared/offerte'
-import { contratto, contestoQE, nomeFase, parcelleDi, qeRevisione, sigla, type Lavoro, type Revisione } from '../../shared/lavoro'
+import { nomeSolo, contratto, contestoQE, parcelleDi, qeRevisione, sigla, type Lavoro, type Revisione } from '../../shared/lavoro'
 import type { VoceComputo } from '../../shared/xpwe/xpwe'
 import { eur, fmt } from './schermata'
 
@@ -16,9 +16,9 @@ const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => (
 const q = (s: string): string => `'${String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
 const num = (n: number | null | undefined): string => (n == null ? '' : String(n).replace('.', ','))
 
-function pagina(titolo: string, sottotitolo: string, corpo: string, stampa: { onclick: string; titolo: string }, azioni = ''): string {
+function pagina(titolo: string, sottotitolo: string, corpo: string, comandi: ComandiTestata): string {
   return `<section class="lv-page lv-dati">
-    ${testataHtml({ titolo, sottotitolo, pastiglie: [{ testo: 'progetto', tono: 'fase' }], stampa, azioni })}
+    ${testataHtml({ titolo, sottotitolo, pastiglie: [{ testo: 'progetto', tono: 'fase' }], ...comandi })}
     <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">${corpo}</div>
   </section>`
 }
@@ -66,8 +66,13 @@ export function paginaQE(l: Lavoro | null, r: Revisione, privato = false): strin
   // la voce della sidebar porta all'ultimo computo: gli altri si scelgono da qui
   const computi = (l?.revisioni ?? []).filter((x) => x.tipo === 'computo').sort((x, y) => x.ordine - y.ordine)
   const sceltaRev = computi.length > 1
-    ? `<select class="lv-el-rev" onchange="lvApri('pagina:qe:'+this.value)" aria-label="Revisione" title="Il quadro economico di un'altra revisione">${computi.map((x) => `<option value="${esc(x.id)}"${x.id === id ? ' selected' : ''}>${esc(sigla(x.numero))} · ${esc(x.nome || nomeFase(x.fase, privato))}</option>`).join('')}</select>`
+    ? `<select class="lv-el-rev" onchange="lvApri('pagina:qe:'+this.value)" aria-label="Revisione" title="Il quadro economico di un'altra revisione">${computi.map((x) => `<option value="${esc(x.id)}"${x.id === id ? ' selected' : ''}>${esc(sigla(x.numero))} · ${esc(nomeSolo(x, { privato }))}</option>`).join('')}</select>`
     : ''
+  const aggiungi = `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvQENuova(${q(id)})" title="Una riga libera: descrizione e importo come vuoi (va prima delle righe per differenza)">＋ Riga</button>
+        ${categorie.length ? `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvQEIvaCat(${q(id)})" title="Una riga di IVA per ogni categoria del computo: l'aliquota si cambia riga per riga">＋ IVA per categoria</button>` : ''}
+        ${parcelle.length ? `<select class="ehb-input" style="max-width:300px" title="Spese tecniche = il corrispettivo di una parcella, con cassa e IVA: l'importo si copia e la riga ricorda la parcella" onchange="${esc(`lvQEParcella(${q(id)},this.value);this.selectedIndex=0`)}"><option value="">＋ Spese tecniche da una parcella…</option>${parcelle.map((p) => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('')}</select>` : ''}
+        ${diff ? '' : `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvQEDifferenza(${q(id)})" title="Una riga sola, per differenza dal totale fisso: quello che resta, senza arrotondare. Le righe di imprevisti o arrotondamenti scritte prima le lasciano il posto">＋ Imprevisti e arrotondamenti per differenza</button>`}
+        <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvQETipiche(${q(id)})" title="IVA, spese tecniche, cassa, incentivi, ANAC, revisione prezzi, imprevisti e arrotondamenti: quelle che ci sono già si rifanno al loro posto, le altre si aggiungono">＋ Righe tipiche</button>`
   return pagina(`Quadro economico — ${sigla(r.numero)}`, `totale dell'intervento ${eur(t.totale)}`, `
     <section class="lv-ct">
       <h2>A) Lavori</h2>
@@ -79,15 +84,8 @@ export function paginaQE(l: Lavoro | null, r: Revisione, privato = false): strin
       <label class="lv-f" style="max-width:340px"><span>Sicurezza da PSC non computata a voci €</span><input value="${num(qe.sicurezzaExtra)}" inputmode="decimal" onchange="lvQESic(${q(id)},this.value)"></label>
     </section>
     <section class="lv-ct">
-      <h2>B) Somme a disposizione ${privato ? 'del committente' : 'della stazione appaltante'}</h2>
+      ${titoloRiquadro(`B) Somme a disposizione ${privato ? 'del committente' : 'della stazione appaltante'}`, aggiungi)}
       ${n ? `<table class="lv-ct-tab lv-qe-tab"><thead><tr><th>Codice</th><th>Descrizione</th><th>Tipo</th><th>Valore</th><th>Base</th><th>Importo</th><th></th></tr></thead><tbody>${righe}</tbody></table>` : '<p class="lv-nota">Nessuna riga: le somme a disposizione si scrivono qui, una per riga. Si possono anche aggiungere le righe tipiche e poi cambiarle o toglierle.</p>'}
-      <div class="lv-qe__comandi">
-        <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvQENuova(${q(id)})" title="Una riga libera: descrizione e importo come vuoi (va prima delle righe per differenza)">＋ Riga</button>
-        ${categorie.length ? `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvQEIvaCat(${q(id)})" title="Una riga di IVA per ogni categoria del computo: l'aliquota si cambia riga per riga">＋ IVA per categoria</button>` : ''}
-        ${parcelle.length ? `<select class="ehb-input" style="max-width:300px" title="Spese tecniche = il corrispettivo di una parcella, con cassa e IVA: l'importo si copia e la riga ricorda la parcella" onchange="${esc(`lvQEParcella(${q(id)},this.value);this.selectedIndex=0`)}"><option value="">＋ Spese tecniche da una parcella…</option>${parcelle.map((p) => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('')}</select>` : ''}
-        ${diff ? '' : `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvQEDifferenza(${q(id)})" title="Una riga sola, per differenza dal totale fisso: quello che resta, senza arrotondare. Le righe di imprevisti o arrotondamenti scritte prima le lasciano il posto">＋ Imprevisti e arrotondamenti per differenza</button>`}
-        <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvQETipiche(${q(id)})" title="IVA, spese tecniche, cassa, incentivi, ANAC, revisione prezzi, imprevisti e arrotondamenti: quelle che ci sono già si rifanno al loro posto, le altre si aggiungono">＋ Righe tipiche</button>
-      </div>
       <label class="lv-f" style="max-width:340px"><span>Totale dell'intervento fisso €</span><input value="${num(fisso)}" placeholder="nessuno" inputmode="decimal" title="Il totale dato (finanziamento): le righe per differenza prendono quello che manca. Vuoto = il totale è A + B." onchange="lvQEFisso(${q(id)},this.value)"></label>
       <table class="lv-cfr lv-ct-quadro"><tbody>
         <tr><th>B) Totale somme a disposizione</th><td>${eur(t.b)}</td></tr>
@@ -95,8 +93,11 @@ export function paginaQE(l: Lavoro | null, r: Revisione, privato = false): strin
         ${t.totaleFisso != null && t.scarto ? `<tr class="is-warn"><th>Scarto dal totale fisso ${eur(t.totaleFisso)}${diff ? '' : ' — aggiungi una riga per differenza'}</th><td>${eur(t.scarto)}</td></tr>` : ''}
       </tbody></table>
       ${t.controlliIva?.length ? `<ul class="lv-nota lv-qe__avviso lv-qe__controlli">${t.controlliIva.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-      <p class="lv-nota">Le righe sono libere: si aggiungono, si descrivono e si spostano come servono, e ogni importo entra nel totale; i codici B si rinumerano da soli. Una percentuale si calcola su una base: A, A1, A2; una riga B che viene prima (anche più righe: «B2+B3»); una categoria del computo («cat:Opere edili», per l'IVA diversa da una categoria all'altra).${categorie.length ? '' : ' Le categorie si assegnano alle voci del computo.'} Con il totale fisso, la riga «per differenza» (imprevisti e arrotondamenti) prende quello che manca.</p>
-    </section>`, { onclick: `lvStampaRev(${q(id)},'quadro-economico')`, titolo: 'Il quadro economico, da stampare' }, sceltaRev)
+    </section>`, {
+    scelta: sceltaRev,
+    stampa: { onclick: `lvStampaRev(${q(id)},'quadro-economico')`, titolo: 'Il quadro economico, da stampare' },
+    aiuto: `<p>Le righe sono libere: si aggiungono, si descrivono e si spostano come servono, e ogni importo entra nel totale; i codici B si rinumerano da soli. Una percentuale si calcola su una base: A, A1, A2; una riga B che viene prima (anche più righe: «B2+B3»); una categoria del computo («cat:Opere edili», per l'IVA diversa da una categoria all'altra).${categorie.length ? '' : ' Le categorie si assegnano alle voci del computo.'} Con il totale fisso, la riga «per differenza» (imprevisti e arrotondamenti) prende quello che manca.</p>`,
+  })
 }
 
 /* ── Le offerte di gara ───────────────────────────────────────────────── */
@@ -129,7 +130,6 @@ function confrontoVoci(offerte: Offerta[], voci: VoceComputo[], esiti: ReturnTyp
   const minImp = Math.min(...esiti.filter((e) => !e.mancanti.length).map((e) => e.importo))
   return `<section class="lv-ct">
     <h2>Confronto voce per voce</h2>
-    <p class="lv-nota">Prezzi unitari di ogni offerente sulle voci del computo; in verde il più basso. «≈» = abbinato per descrizione, da controllare; «—» = prezzo mancante. Gli importi sono calcolati sulle quantità del computo, uguali per tutti.</p>
     <div class="lv-off-scorre"><table class="lv-ct-tab lv-off-cfr">
       <thead><tr><th>Codice</th><th>Descrizione</th><th>U.M.</th><th class="lv-ct-n">Quantità</th><th class="lv-ct-n">Progetto</th>${offerte.map((o) => `<th class="lv-ct-n">${esc(o.nome)}</th>`).join('')}</tr></thead>
       <tbody>${righe}</tbody>
@@ -168,13 +168,16 @@ export function paginaOfferte(l: Lavoro, r: Revisione, voci: VoceComputo[]): str
   }
   return pagina(`Offerte — ${sigla(r.numero)}`, `${offerte.length} offert${offerte.length === 1 ? 'a' : 'e'}`, `
     <section class="lv-ct">
-      <p class="lv-nota">Le offerte o i preventivi ricevuti su questo computo: a ribasso unico, o a prezzi unitari (dal file del preventivo, o incollati da Excel). La graduatoria è al minor prezzo, tra le offerte complete; la sicurezza non si offre.${puoContratto ? ' Dall\'offerta scelta nasce il contratto, con «→ Contratto».' : r.tipo === 'computo' && r.stato !== 'chiusa' ? ' Per farne il contratto, prima si consegna il computo.' : ''}</p>
-      <div class="lv-righe">
-        <button class="ehb-btn ehb-btn--sm" onclick="lvOffNuova(${esc(q(id))})">＋ Offerta</button>
-        <button class="ehb-btn ehb-btn--sm" onclick="lvOffDaFile(${esc(q(id))})" title="Il preventivo dell'impresa in Excel o CSV: le righe si abbinano alle voci per codice, poi per descrizione">⇩ Preventivo da file…</button>
-        <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvListaDaCompilare(${esc(q(id))})" title="La lista delle lavorazioni senza prezzi, in Excel: le imprese scrivono i loro prezzi, e il file compilato rientra con «Preventivo da file»">⭳ Lista da compilare (Excel)</button>
-      </div>
+      ${!puoContratto && r.tipo === 'computo' && r.stato !== 'chiusa' ? '<p class="lv-nota">Per fare di un\'offerta il contratto, prima si consegna il computo.</p>' : ''}
       ${offerte.map((_, i) => scheda(i)).join('') || '<p class="lv-nota">Nessuna offerta. Per un lavoro privato: si manda alle ditte la <b>lista da compilare</b>, e i preventivi tornano con «Preventivo da file».</p>'}
     </section>
-    ${offerte.length ? confrontoVoci(offerte, voci, esiti) : ''}`, { onclick: `lvStampaRev(${q(id)},'quadro-offerte')`, titolo: 'Il quadro comparativo delle offerte' })
+    ${offerte.length ? confrontoVoci(offerte, voci, esiti) : ''}`, {
+    azioni: [
+      { etichetta: '⭳ Lista da compilare', onclick: `lvListaDaCompilare(${q(id)})`, titolo: 'La lista delle lavorazioni senza prezzi, in Excel: le imprese scrivono i loro prezzi, e il file compilato rientra con «Preventivo da file»' },
+      { etichetta: '⇩ Preventivo da file…', onclick: `lvOffDaFile(${q(id)})`, titolo: 'Il preventivo dell\'impresa in Excel o CSV: le righe si abbinano alle voci per codice, poi per descrizione' },
+      { etichetta: '＋ Offerta', onclick: `lvOffNuova(${q(id)})` },
+    ],
+    stampa: { onclick: `lvStampaRev(${q(id)},'quadro-offerte')`, titolo: 'Il quadro comparativo delle offerte' },
+    aiuto: '<p>Le offerte o i preventivi ricevuti su questo computo: a ribasso unico, o a prezzi unitari (dal file del preventivo, o incollati da Excel). La graduatoria è al minor prezzo, tra le offerte complete; la sicurezza non si offre. Dall\'offerta scelta, a computo consegnato, nasce il contratto con «→ Contratto».</p><p>Prezzi in verde: il più basso. «≈» = abbinato per descrizione, da controllare; «—» = prezzo mancante. Gli importi sono calcolati sulle quantità del computo, uguali per tutti.</p>',
+  })
 }

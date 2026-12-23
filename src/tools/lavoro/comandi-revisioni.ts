@@ -2,7 +2,7 @@
  * COMANDI — le revisioni: nuovo computo, nuova da questa, descrizione, consegna, riapertura.
  * (Diviso da main.ts: vedi l'intestazione di main.ts.)
  */
-import { type Fase, nomeFase, datiContabilita, chiudi, impostaContabilita, fasiProgetto, contratto, descrivi, eliminaRevisione, motivoNonSiElimina, importiContratto, importiPerizia, numeroProposto, nuovoComputo, revisione, riapri, riapriAvanzamento, rinumera, sigla } from '../../shared/lavoro'
+import { nomeConSigla, nomeSenzaSigla, type Fase, datiContabilita, chiudi, impostaContabilita, fasiProgetto, contratto, descrivi, eliminaRevisione, motivoNonSiElimina, importiContratto, importiPerizia, numeroProposto, nuovoComputo, revisione, riapri, riapriAvanzamento, rinumera, sigla } from '../../shared/lavoro'
 import { openModal } from '../../shared/ui/components/modal'
 import { campo, finestra, opzFasi, scelta } from './finestre'
 import { aggiornaPrezzari, computoDaFile } from './comandi-pannello'
@@ -10,6 +10,7 @@ import { lvPrezziDaPrezzario } from './comandi-prezzi'
 import { apri } from './main'
 import { fmt, titoloAvanzamento } from './schermata'
 import { $, L, aggiorna, av, oggi, pz, rev, toast } from './stato'
+import { proponiConsegnaDocumenti } from './ponte-documenti'
 
 /* ── Comandi: le revisioni ────────────────────────────────────────────── */
 
@@ -33,7 +34,7 @@ export async function lvNuovoComputo(da?: string, o: { aggiornaPrezzi?: boolean;
     ${campo('nome', 'Nome (facoltativo)', '', 'placeholder="es. Esecutivo dopo la conferenza dei servizi"')}
     ${scelta('da', 'Parti da', [
       ['', 'un computo vuoto'],
-      ...computi.map((r): [string, string] => [r.id, `${sigla(r.numero)} ${r.nome || nomeFase(r.fase, !!datiContabilita(L).privato)} (${r.voci.length} voci)`]),
+      ...computi.map((r): [string, string] => [r.id, `${nomeConSigla(r, { prima: true, privato: !!datiContabilita(L).privato })} (${r.voci.length} voci)`]),
       [DA_XPWE, 'un computo XPWE o Excel (da un altro programma): con «Crea» si sceglie il file…'],
       [DA_QUADRA, 'un computo di un altro lavoro (file .quadra): con «Crea» si sceglie il file…'],
     ], o.perXpwe ? DA_XPWE : src?.id || '')}
@@ -101,6 +102,7 @@ export async function lvConsegna(): Promise<void> {
   `, contr ? 'In vigore' : 'Consegna')
   if (!v) return
   aggiorna((l) => chiudi(l, r.id, v.data || oggi()), contr ? `Contratto ${sigla(r.numero)} in vigore: ora si apre il SAL n. 1` : `${sigla(r.numero)} consegnata: ora è in sola lettura`)
+  if (!contr && L.revisioni.find((x) => x.id === r.id)?.stato === 'chiusa') await proponiConsegnaDocumenti(r.fase)
 }
 
 export async function lvRiapri(): Promise<void> {
@@ -122,7 +124,7 @@ export async function lvEliminaRevisione(): Promise<void> {
   if (no) { toast(`${sigla(r.numero)} non si elimina: ${no.charAt(0).toLowerCase()}${no.slice(1)}`); return }
   const voci = r.voci.length
   const ok = await openModal({
-    title: `Eliminare ${sigla(r.numero)}${r.nome ? ` «${r.nome}»` : ''}?`,
+    title: `Eliminare ${sigla(r.numero)}${nomeSenzaSigla(r.nome, r.numero) ? ` «${nomeSenzaSigla(r.nome, r.numero)}»` : ''}?`,
     message: `La revisione esce dal lavoro${voci ? ` con ${voci === 1 ? 'la sua voce' : `le sue ${voci} voci`}, le misure, il quadro economico e le offerte` : ''}. Le altre revisioni restano com'erano. Finché non salvi, si torna indietro riaprendo il file senza salvare.`,
     actions: [{ label: 'Annulla', variant: 'ghost', value: false }, { label: 'Elimina', variant: 'accent', value: true }],
   })

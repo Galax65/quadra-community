@@ -42,6 +42,7 @@ import { bindGuideShortcut } from '../../shared/ui/components/guide'
 import { abilitaRidimensionamento } from '../../shared/ui/ridimensiona'
 import { chiudiAnteprimaPdf } from '../../shared/ui/anteprima-pdf'
 import { registerGuide } from '../../shared/ui/guide'
+import { impostaGuida } from '../../shared/griglia'
 import { LAVORO_GUIDE } from '../../shared/guida/lavoro'
 
 import { paginaAnalisi } from './analisi-pagina'
@@ -103,6 +104,9 @@ function disegna(): void {
   const corpoPrima = host.querySelector<HTMLElement>('.lv-body')
   const scroll = paginaDisegnata === chiavePagina() ? (corpoPrima?.scrollTop ?? 0) : 0
   const scrollPz = $('lv-pz-body')?.scrollTop ?? 0
+  // le proposte sopra la griglia: accettandone una si resta dov'era, con l'altezza trascinata
+  const prPrima = paginaDisegnata === chiavePagina() ? $('lv-pr-area') : null
+  const scrollPr = prPrima?.scrollTop ?? 0, altezzaPr = prPrima?.style.height ?? ''
   vista.prezziAperti = pz.aperto
   const r = rev(), a = av()
   // il colore dice la FASE: progetto verde, contratto e contabilità porpora
@@ -143,6 +147,7 @@ function disegna(): void {
   dopoRenderBim() // la tela 3D torna al suo posto
   dopoRenderTavole() // e il visore delle tavole al suo
   const body = host.querySelector<HTMLElement>('.lv-body'); if (body) body.scrollTop = scroll
+  const areaPr = $('lv-pr-area'); if (areaPr) { areaPr.style.height = altezzaPr; areaPr.scrollTop = scrollPr }
   paginaDisegnata = chiavePagina()
   const bpz = $('lv-pz-body'); if (bpz) bpz.scrollTop = scrollPz
   ritrovaFuoco(fuoco, host, sel)
@@ -355,6 +360,7 @@ onHubMessage((hm) => {
 
 // la guida di Lavoro: F1 da dentro lo strumento apre la sua sezione (il «?» della barra fa lo stesso)
 registerGuide(LAVORO_GUIDE)
+impostaGuida(lvAiuto)
 bindGuideShortcut('lavoro')
 // colonne ed elenco prezzi a misura: le larghezze salvate, e le maniglie vive
 abilitaRidimensionamento()
@@ -438,7 +444,10 @@ async function rispondiStampa(r: { id: string; revisione?: string; avanzamento?:
       return
     }
     if (r.tipo === 'cronoprogramma' || r.tipo === 'psc') {
-      const html = r.tipo === 'psc' ? pscHtmlPerEmissione() : cronoHtmlPerEmissione()
+      // chiesta da una fase: con i computi di quella fase, non con gli ultimi del lavoro
+      const rf = r.revisione ? L.revisioni.find((x) => x.id === r.revisione) : null
+      if (r.revisione && !rf) { rispondi({ errore: 'Revisione non trovata in Lavoro' }); return }
+      const html = r.tipo === 'psc' ? pscHtmlPerEmissione(rf) : cronoHtmlPerEmissione(rf)
       rispondi(html ? { dati: { html } } : { errore: r.tipo === 'psc' ? 'Il riepilogo per il PSC si fa dal computo' : 'Il cronoprogramma si fa dal computo' })
       return
     }

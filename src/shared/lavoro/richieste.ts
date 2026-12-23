@@ -13,7 +13,7 @@
  * PURO: niente DOM, niente bus. Una richiesta non valida lancia, col perché.
  */
 import { CAMPI_DATI_GENERALI, type CampoDatiGenerali } from '../dati-generali'
-import { type Lavoro, descrivi, impostaDati } from './modello'
+import { type Lavoro, descrivi, impostaDati, riapri } from './modello'
 import { type DatiContabilita, datiContabilita, impostaContabilita, modificaProroga, modificaSospensione } from './contabilita'
 import { type TipoAttoLibero, aggiungiAtto, modificaAtto, registraConsegna, togliAtto } from './atti'
 import { type TitoloAbilitativo, titoloValido } from './contabilita'
@@ -68,6 +68,8 @@ export type RichiestaLavoro =
   | { cosa: 'atto-nuovo'; tipo: TipoAttoLibero; data: string }
   | { cosa: 'atto'; id: string; campo: (typeof CAMPI_ATTO_DOCUMENTI)[number]; valore: string }
   | { cosa: 'atto-togli'; id: string }
+  /** Un'emissione riaperta in Documenti, col computo da cui viene. */
+  | { cosa: 'riapri-computo'; id: string }
   /** Un atto stampato da una tappa chiusa: entra nel registro degli atti, con la sua impronta. */
   | { cosa: 'consegna'; tipo: string; label: string; data: string; salNumero?: number; impronta?: string }
   /**
@@ -132,6 +134,7 @@ export function leggiRichiesta(x: unknown): RichiestaLavoro | null {
     case 'atto-nuovo': return ha(TIPI_ATTO_LIBERO, r.tipo) && dataValida(testo(r.data)) ? { cosa: 'atto-nuovo', tipo: r.tipo, data: testo(r.data) } : null
     case 'atto': return id && ha(CAMPI_ATTO_DOCUMENTI, r.campo) ? { cosa: 'atto', id, campo: r.campo, valore: v } : null
     case 'atto-togli': return id ? { cosa: 'atto-togli', id } : null
+    case 'riapri-computo': return id ? { cosa: 'riapri-computo', id } : null
     case 'consegna': return typeof r.tipo === 'string' && r.tipo && typeof r.label === 'string' && r.label && dataValida(testo(r.data))
       ? { cosa: 'consegna', tipo: r.tipo, label: r.label, data: testo(r.data), ...(typeof r.salNumero === 'number' ? { salNumero: r.salNumero } : {}), ...(typeof r.impronta === 'string' && r.impronta ? { impronta: r.impronta } : {}) }
       : null
@@ -214,6 +217,10 @@ export function applicaRichiesta(l: Lavoro, r: RichiestaLavoro): Lavoro {
       return modificaAtto(l, r.id, { [r.campo]: r.valore || undefined })
     }
     case 'atto-togli': return togliAtto(l, r.id)
+    case 'riapri-computo': {
+      if (!l.revisioni.some((x) => x.id === r.id && x.tipo === 'computo')) throw new Error('Computo non trovato')
+      return riapri(l, r.id)
+    }
     case 'consegna': return registraConsegna(l, { tipo: r.tipo, label: r.label, data: r.data, ...(r.salNumero != null ? { salNumero: r.salNumero } : {}), ...(r.impronta ? { impronta: r.impronta } : {}) })
     case 'percorso': {
       if (!datiContabilita(l).privato) throw new Error('Il percorso con le pratiche è del lavoro privato')

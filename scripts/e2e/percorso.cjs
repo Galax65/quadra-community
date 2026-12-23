@@ -8,7 +8,7 @@
  *  - E2E_FASE=ripresa  il riavvio: deve chiedere di ripristinare, e ripristinare.
  * Ogni passo stampa una riga «E2E {json}»: nome, esito, dettagli, tempi.
  */
-const { app, session } = require('electron')
+const { app, powerSaveBlocker, session } = require('electron')
 const path = require('path')
 const fs = require('fs')
 
@@ -24,6 +24,9 @@ app.setPath('userData', DATI)
 app.setPath('documents', path.join(DATI, 'documenti'))
 app.commandLine.appendSwitch('disable-renderer-backgrounding')
 app.commandLine.appendSwitch('disable-background-timer-throttling')
+// una finestra coperta da un'altra macOS la dà per nascosta, e pdf.js non disegna finché non si rivede:
+// senza questo l'anteprima di stampa risultava bianca a seconda di che cosa c'era sopra la prova
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
 
 const attendi = (ms) => new Promise((r) => setTimeout(r, ms))
 const esiti = []
@@ -52,6 +55,9 @@ app.on('browser-window-created', (_e, win) => {
   if (principale) return
   principale = win
   win.hide()
+  // se lo schermo del Mac si spegne a metà prova la finestra nascosta può restare senza fotogrammi:
+  // pdf.js non finisce le pagine e i ridimensionamenti restano indietro. Finché gira, resta acceso
+  powerSaveBlocker.start('prevent-display-sleep')
   // main.js apre «Quadra.html» relativo alla cartella dell'avvio (qui scripts/e2e): si apre quella vera
   setImmediate(async () => {
     await win.loadFile(path.join(ROOT, 'Quadra.html'))
@@ -225,6 +231,50 @@ async function esegui(win) {
     const d=Math.abs(th.getBoundingClientRect().top-body.getBoundingClientRect().top);
     return { ok: d<1.5 && barra.parentElement.classList.contains('lv-page'), dettaglio: 'scarto '+d.toFixed(1)+' px' }`)
 
+  // tante proposte dell'assistente schiacciavano il computo a una riga: ora scorrono in un'area loro
+  await passo('tante proposte: il computo sotto si legge e scorre, e decidendone una si resta lì', `
+    const voci=Array.from({length:30},(_,i)=>({id:'v'+i,descrizione:'Lavorazione di prova n. '+(i+1),um:'m²',misure:[{descrizione:'riga',l1:2,l2:3}],...(i%3===0?{categoria:'Opere di prova'}:i%3===1?{categoria:'Opere di prova',sicurezza:true}:{})}));
+    // una modifica a una voce che c'è già: la proposta ne dice il numero, quello della griglia
+    const riga=[...D.querySelectorAll('.ehb-gr tr.ehb-gr-voce')][2], numero=riga.querySelector('.lv-n').textContent.trim();
+    const modifiche=[{id:'m1',voce:riga.dataset.voce||riga.closest('[data-voce]').dataset.voce,quantita:7}];
+    W.postMessage({type:'hub:richiesta',da:'ia',richiesta:{cosa:'proposte',pacchetto:{id:'e2e-tante',da:'Claude',titolo:'Tante proposte',voci,modifiche}}},'*');
+    for(let k=0;k<40&&!D.getElementById('lv-pr-area');k++) await w(150);
+    const area=()=>D.getElementById('lv-pr-area'), corpo=()=>D.getElementById('lv-body');
+    // dove va ogni voce: categoria nuova, sicurezza, categoria non indicata
+    const posti=[...area().querySelectorAll('.lv-pr__riga .lv-pr__posto')].slice(0,3).map(x=>x.textContent);
+    const conPosto=/Opere di prova \\(nuova\\)/.test(posti[0]) && /oneri della sicurezza/.test(posti[1]) && /categoria e WBS non indicate/.test(posti[2]);
+    const H=W.innerHeight, ha=area().offsetHeight, hc=corpo().clientHeight, scorre=area().scrollHeight>ha+100;
+    const pagina=D.scrollingElement.scrollHeight-H;
+    const conNumero=D.querySelector('.lv-pr__modifica .lv-pr__descr').textContent.trim().startsWith('n. '+numero+' · ');
+    corpo().scrollTop=120; const computo=corpo().scrollTop;
+    // il bordo trascinato scrive l'altezza nello style: resta dopo il ridisegno, come lo scorrimento
+    area().style.height='200px'; area().scrollTop=300; await w(100);
+    const testa=Math.abs(area().querySelector('.lv-pr__testa').getBoundingClientRect().top-area().getBoundingClientRect().top);
+    const prima=D.querySelectorAll('.lv-pr__riga').length;
+    [...area().querySelectorAll('button')].filter(b=>b.title.startsWith('Scarta la proposta'))[5].click(); await w(600);
+    const dopo=D.querySelectorAll('.lv-pr__riga').length, st=area().scrollTop, alt=area().offsetHeight;
+    return { ok: conPosto && conNumero && scorre && ha<=H*0.43 && hc>=H*0.2 && pagina<=1 && computo>0 && testa<2 && dopo===prima-1 && Math.abs(st-300)<2 && alt===200,
+      dettaglio: posti.join(' | ')+' — voce n. '+numero+(conNumero?'':' SENZA numero')+', finestra '+H+', proposte '+ha+', computo '+hc+' px; pagina oltre '+pagina+', computo scorso '+computo+', testa '+testa.toFixed(1)+', righe '+prima+'→'+dopo+', scorrimento '+st+', altezza '+alt }`)
+  await foto('proposte-tante')
+  await js(`W.lvPrScarta('e2e-tante'); await w(300);`)
+
+  // «Aggiorna prezzi…»: si guarda il confronto e si annulla (che cosa scrive lo dicono i test di voci-gruppo)
+  // il «prezzario nuovo» è lo stesso computo in XPWE, con le sole descrizioni estese ritoccate
+  const prezzario27 = computo.replace(/<\/DesEstesa>/g, ' Testo del 2027.</DesEstesa>')
+  await passo('aggiorna prezzi: la descrizione estesa cambiata si vede nel confronto', `
+    const d=new W.DataTransfer(); d.items.add(new W.File([${JSON.stringify(prezzario27)}],'nuovo-e2e.xpwe'));
+    const inp=D.createElement('input'); inp.type='file'; inp.files=d.files;
+    await W.lvFilePrezzario(inp); await w(300); W.lvPzChiudi&&W.lvPzChiudi(); await w(300);
+    const confronta=async(conDescr)=>{ const fatto=W.lvPrezziDaPrezzario('arc:nuovo-e2e.xpwe'); await w(500);
+      const c=modale().querySelector('[name=descrizioni]'); c.checked=conDescr; c.dispatchEvent(new W.Event('change',{bubbles:true})); await premi(/^Confronta$/); await w(500);
+      const t=modale().textContent.replace(/\\s+/g,' '), estese=modale().querySelectorAll('td details').length; if(!conDescr){ await premi(/^(Annulla|Chiudi)$/); await fatto } return { t, estese } };
+    const senza=await confronta(false), con=await confronta(true);
+    return { ok: senza.estese===0 && /cambia solo la descrizione/.test(senza.t) && con.estese>5 && /cambia la descrizione estesa/.test(con.t),
+      dettaglio: con.estese+' articoli col testo nuovo; senza la spunta: '+senza.t.slice(0,220) }`)
+  await foto('aggiorna-prezzi')
+  await js(`await premi(/^Annulla$/);
+    await new Promise((res)=>{ const rq=indexedDB.open('quadra-prezzari',1); rq.onsuccess=()=>{ const db=rq.result, t=db.transaction('prezzari','readwrite'); t.objectStore('prezzari').delete('nuovo-e2e.xpwe'); t.oncomplete=()=>{ db.close(); res() } } });`)
+
   await passo('anteprima di stampa del computo (pdf.js)', `
     await premi(/Stampa/); await premi(/^Continua$/);
     // pdf.js disegna le pagine con i suoi tempi: si ricontrolla finché la prima è disegnata (al massimo 15 s)
@@ -303,7 +353,7 @@ async function esegui(win) {
     return { ok, dettaglio: (nodo?'':'NIENTE VOCE NELLA SIDEBAR · ')+righe+' fasi ('+avvisi+' senza manodopera nel computo), '+barre+' barre nel Gantt · '+dopo+' righe dopo «＋ Fase» · stampa '+(/Notifica preliminare/.test(t)?'col riepilogo':'senza riepilogo')+' · PSC '+(pscOk?'pagina':'NIENTE PAGINA')+'/'+(pscStampa?'stampa':'NIENTE STAMPA')+' · '+((fine.match(/Fine presunta\\s*[^G]*/)||[''])[0].trim()) }`)
 
   await passo('contratto e SAL: consegna, contratto al 10%, misure, emissione, certificato', `
-    W.lvConsegna(); await w(500); await premi(/^Consegna$/);
+    W.lvConsegna(); await w(500); await premi(/^Consegna$/); await w(400); const dopo=[...D.querySelectorAll('.ehb-modal button')].find(b=>/^Più tardi$/.test(b.textContent.trim())); if(dopo){ dopo.click(); await w(300) }
     W.lvPromuovi(); await w(500); campo('ribasso','10'); await premi(/Crea il contratto/); await w(800);
     const inp=[...D.querySelectorAll('.ehb-gr td.ehb-gr-c--scrive input')][0];
     if(!inp) return { ok:false, dettaglio:'nessun campo da misurare nel SAL' };
@@ -443,14 +493,38 @@ async function esegui(win) {
     if(!fd) return { ok:false, dettaglio:'Documenti non si apre' };
     const DW=fd.contentWindow, DD=fd.contentDocument; await w(600);
     const prima=(DW.dcStato().stato.computi||{}).pfte||'';
-    DW.dcScheda('pfte.relazione-generale','stato','consegnato'); await w(600);
+    DW.dcScheda('pfte.relazione-generale','stato','consegnato'); for(let i=0;i<30&&!DD.querySelector('.ehb-modal');i++) await w(200); [...DD.querySelectorAll('.ehb-modal button')].find(b=>/^Segna consegnato$/.test(b.textContent.trim())).click(); for(let i=0;i<120&&(DW.dcStato().stato.schede['pfte.relazione-generale']||{}).stato!=='consegnato';i++) await w(250); await w(600);
     const pag=DD.body.innerText;
     const dopo=(DW.dcStato().stato.computi||{}).pfte||'';
     const scelta=DD.querySelector('select[onchange^="dcComputo"]');
-    const ok=!prima && !!dopo && /Computo di riferimento/i.test(pag) && !!scelta && scelta.value===dopo;
-    DW.dcScheda('pfte.relazione-generale','stato',''); DW.dcComputo('pfte',''); await w(300);
+    const ok=!prima && !!dopo && /Importi dal computo/i.test(pag) && !!scelta && scelta.value===dopo;
+    DW.dcScheda('pfte.relazione-generale','stato',''); await w(500); const si=[...DD.querySelectorAll('.ehb-modal button')].find(b=>/^Riporta in lavorazione$/.test(b.textContent.trim())); if(si) si.click(); await w(400); DW.dcComputo('pfte',''); await w(300);
     DW.dcVaiALavoro(); await w(500);
-    return { ok, dettaglio: 'prima '+(prima||'niente')+', fissato '+(dopo||'niente')+(scelta ? ', nella pagina '+(scelta.value||'automatico') : ', manca la scelta')+(/Computo di riferimento/i.test(pag)?'':', manca la sezione') }`)
+    return { ok, dettaglio: 'prima '+(prima||'niente')+', fissato '+(dopo||'niente')+(scelta ? ', nella pagina '+(scelta.value||'automatico') : ', manca la scelta')+(/Importi dal computo/i.test(pag)?'':', manca la scelta in testata') }`)
+  // ogni pagina dell'albero: «⋯ Altro» e «?» alla stessa distanza dal bordo; poi si premono davvero
+  win.setSize(1360, 850); await attendi(300)
+  await passo('i comandi stanno allo stesso posto in tutte le pagine', `
+    const fuori=[]; let viste=0, menu=0, spiega=0; const rif={};
+    for(const app of ${JSON.stringify(CON_DOCUMENTI ? ['lavoro', 'documenti'] : ['lavoro'])}){
+      launchApp(app); await w(1200); const n=document.querySelectorAll('.lv-nodo').length;
+      for(let i=0;i<n;i++){
+        const el=document.querySelectorAll('.lv-nodo')[i]; if(!el) continue; el.click(); await w(180);
+        const f=[...document.querySelectorAll('iframe')].find(x=>x.offsetParent&&x.contentWindow&&(app==='lavoro'?x.contentWindow.lvOffDaFile:x.contentWindow.dcComputo)); if(!f) continue;
+        const D=f.contentDocument, T=D.querySelector('.ehb-testata'); if(!T) { fuori.push('senza testata: '+el.textContent.trim().slice(0,40)); continue }
+        viste++;
+        const dove=c=>{ const b=T.querySelector(c); if(!b) return 'manca'; const r=b.getBoundingClientRect(); return Math.round(D.documentElement.clientWidth-r.right) };
+        for(const c of ['.ehb-testata__aiuto','.ehb-testata__altro']){ const x=dove(c); rif[c]??=x; if(x==='manca'||Math.abs(x-rif[c])>16) fuori.push(T.dataset.pagina+' '+c+' '+x+' invece di '+rif[c]) }
+        const rt=T.getBoundingClientRect(), al=T.querySelector('.ehb-testata__altro'); if(al&&al.getBoundingClientRect().top-rt.top>24) fuori.push(T.dataset.pagina+': i comandi vanno a capo');
+        const nome=T.querySelector('.ehb-testata__t'), az=T.querySelector('.ehb-testata__act'); if(nome&&az){ const a=nome.getBoundingClientRect(), b=az.getBoundingClientRect(); if(a.right>b.left+1&&a.bottom>b.top&&a.top<b.bottom) fuori.push(T.dataset.pagina+': il titolo finisce sotto i comandi') }
+        const voci=T.querySelector('.ehb-testata__voci');
+        if(voci&&!menu){ T.querySelector('.ehb-testata__altro').click(); await w(150); const m=D.querySelector('.ehb-menu'); menu=m?m.querySelectorAll('[role=menuitem]').length:0; if(menu!==voci.querySelectorAll('button').length) fuori.push('«⋯ Altro» di '+T.dataset.pagina+': '+menu+' voci'); D.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown',{key:'Escape',bubbles:true})); m&&m.remove() }
+        const s=T.nextElementSibling;
+        if(!spiega&&s&&s.classList.contains('ehb-spiega')){ const b=T.querySelector('.ehb-testata__aiuto'); const prima=s.hidden; b.click(); spiega=prima&&!s.hidden&&s.offsetHeight>0?1:-1; b.click(); if(spiega<0||!s.hidden) fuori.push('il «?» di '+T.dataset.pagina+' non apre e chiude') }
+      }
+    }
+    launchApp('lavoro'); await w(600);
+    return { ok: viste>10 && !fuori.length && spiega===1${CON_DOCUMENTI ? ' && menu>0' : ''}, dettaglio: viste+' pagine, menu di '+menu+' voci'+(fuori.length?' — '+[...new Set(fuori)].slice(0,8).join('; '):'') }`)
+  win.setSize(1440, 900); await attendi(300)
   await passo('codice progetto: nei dati, nel nome dei file e nelle stampe', `
     W.lvDato('codice','FSC4'); await w(500);
     const nomi=[]; const clk=W.HTMLAnchorElement.prototype.click;
@@ -657,7 +731,7 @@ async function esegui(win) {
     for(let i=0;i<40&&!fd;i++){ await w(250); fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcEmetti) }
     if(!fd) return { ok:false, dettaglio:'Documenti non si apre' };
     const DW=fd.contentWindow, DD=fd.contentDocument; await w(800);
-    const percorso=/Il percorso della fase/i.test(DD.body.innerText);
+    const percorso=!!DD.querySelector('.dc-passi');
     const emetti=[...DD.querySelectorAll('button')].find(b=>/^Emetti/.test(b.textContent.trim()));
     const p=DW.dcEmetti('pfte',true);
     let m=null; for(let i=0;i<20&&!m;i++){ await w(200); m=DD.querySelector('.ehb-modal, [role=dialog]') }
@@ -704,7 +778,7 @@ async function esegui(win) {
     const DW=fd.contentWindow, DD=fd.contentDocument;
     const dove=()=>[...DD.querySelectorAll('code')].map(c=>c.textContent).find(t=>/^(\\/|[A-Z]:)/.test(t))||'';
     const cambia=async(nome)=>{ B(/^Cambia nome…/,DD).click(); await w(400); const m=DD.querySelector('.ehb-modal, [role=dialog]'); m.querySelector('[name=nome]').value=nome; [...m.querySelectorAll('button')].find(b=>/^Cambia nome$/.test(b.textContent.trim())).click(); await w(700); const s=[...DD.querySelectorAll('button')].find(b=>/^Sposta$/.test(b.textContent.trim())); if(s){ s.click(); await w(900) } return dove() };
-    const prima=dove(), dopo=await cambia('Consegne e2e'), pagina=DD.body.innerText.includes('«Consegne e2e»');
+    const prima=dove(), dopo=await cambia('Consegne e2e'), pagina=DD.body.innerText.includes('Consegne e2e');
     const sbagliato=await cambia('a/b'); const avviso=(DD.getElementById('dc-toast')||{}).textContent||'';
     window.__e2eTorna=async()=>{ const x=await cambia(''); DW.dcVaiALavoro(); await w(400); return x===prima };
     return { ok: / - Documenti$/.test(prima) && /Consegne e2e$/.test(dopo) && pagina && sbagliato===dopo && /non possono esserci/.test(avviso), dettaglio: prima.split(/[\\\\/]/).pop()+' → '+dopo.split(/[\\\\/]/).pop() }`)
@@ -728,19 +802,196 @@ async function esegui(win) {
         B(/^Cambia cartella…/,DD).click(); const chiesto=await sposta();
         const scritto=DD.body.innerText;
         window.__e2eAccanto=async()=>{ B(/^Di nuovo accanto al lavoro/,DD).click(); const s=await sposta(); DW.dcVaiALavoro(); await w(400); return s };
-        return { ok: chiesto && /quella del lavoro/.test(scritto) && !B(/^Cambia nome…/,DD), dettaglio: chiesto?'conferma chiesta':'nessuna conferma' }`)
+        return { ok: chiesto && /nella cartella del lavoro/.test(scritto) && !B(/^Cambia nome…/,DD), dettaglio: chiesto?'conferma chiesta':'nessuna conferma' }`)
       await foto('cartella-del-lavoro')
       const li = fs.readdirSync(cartella), campo = () => JSON.parse(fs.readFileSync(file, 'utf8')).cartellaDocumenti
-      const spostati = fs.existsSync(path.join(cartella, 'Allegati', 'prova e2e.txt')) && fs.existsSync(path.join(cartella, 'PFTE')) && !fs.existsSync(base)
+      const spostati = fs.existsSync(path.join(cartella, 'Allegati', 'prova e2e.txt')) && fs.existsSync(path.join(cartella, '1-PFTE')) && !fs.existsSync(base)
       const scritta = campo()
       await win.webContents.executeJavaScript(`document.querySelector('.js-save-project').click()`)
       await new Promise((ok) => setTimeout(ok, 3500))
       const dopo = campo()
-      riporta({ passo: 'cartella dei documenti: sul disco, e nel .quadra anche dopo un salvataggio', ok: spostati && scritta?.relativa === '.' && dopo?.relativa === '.', dettaglio: li.filter((n) => !n.startsWith('.')).join(', ') })
+      riporta({ passo: 'cartella dei documenti: sul disco, e nel .quadra anche dopo un salvataggio', ok: spostati && scritta?.relativa === '.' && dopo?.relativa === '.' && !('assoluta' in dopo), dettaglio: li.filter((n) => !n.startsWith('.')).join(', ') })
+      // una cartella esterna, com'era possibile fino alla 3.8: si dice, e i file si copiano dentro lasciando gli originali
+      const est = path.join(DATI, 'altro disco'); fs.mkdirSync(path.join(est, 'Allegati'), { recursive: true }); fs.writeFileSync(path.join(est, 'Allegati', 'da fuori.txt'), 'x')
+      const pj = JSON.parse(fs.readFileSync(file, 'utf8')); pj.cartellaDocumenti = { assoluta: est }; fs.writeFileSync(file, JSON.stringify(pj, null, 2))
+      await passo('cartella dei documenti: una fuori dal lavoro si segnala, e si porta dentro', `
+        W.lvDocumenti('doc:pfte.relazione-generale'); await w(800); W.lvDocumenti('fase:pfte'); await w(1500);
+        const DD=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcUscita).contentDocument;
+        const detto=/stanno fuori dalla sua cartella/.test(DD.body.innerText);
+        B(/^Porta dentro…/,DD).click(); await w(800);
+        const m=DD.querySelector('.ehb-modal, [role=dialog]'), scritto=m?m.innerText:'';
+        [...DD.querySelectorAll('button')].find(b=>/^Porta dentro$/.test(b.textContent.trim())).click(); await w(1500);
+        return { ok: detto && /Gli originali restano/.test(scritto) && !/stanno fuori dalla sua cartella/.test(DD.body.innerText), dettaglio: scritto.slice(0,160) }`)
+      const da = path.join(cartella, 'Allegati', 'da fuori.txt')
+      riporta({ passo: 'cartella dei documenti: portata dentro, solo il percorso relativo', ok: fs.existsSync(da) && fs.existsSync(path.join(est, 'Allegati', 'da fuori.txt')) && JSON.stringify(campo()) === '{"relativa":"."}', dettaglio: JSON.stringify(campo()) })
+      fs.rmSync(da, { force: true })
     } finally { dialog.showOpenDialog = apri }
     const tornata = await win.webContents.executeJavaScript('window.__e2eAccanto ? window.__e2eAccanto() : false')
     fs.rmSync(path.join(base, 'Allegati', 'prova e2e.txt'), { force: true })
-    riporta({ passo: 'cartella dei documenti: di nuovo accanto al lavoro, coi suoi file', ok: tornata && conta(base) === prima && !fs.existsSync(path.join(cartella, 'PFTE')), dettaglio: `${conta(base)} file su ${prima}` })
+    riporta({ passo: 'cartella dei documenti: di nuovo accanto al lavoro, coi suoi file', ok: tornata && conta(base) === prima && !fs.existsSync(path.join(cartella, '1-PFTE')), dettaglio: `${conta(base)} file su ${prima}` })
+  }
+
+  // LA CONSEGNA: due PDF fatti altrove caricati insieme, e la relazione fissata com'è. Poi il lavoro cambia, e la copia no
+  if (CON_DOCUMENTI) {
+    const { dialog } = require('electron'), apri = dialog.showOpenDialog
+    const { PDFDocument } = require(path.join(ROOT, 'node_modules/pdf-lib'))
+    const da = path.join(DATI, 'pdf-altrui'); fs.mkdirSync(da, { recursive: true })
+    const nomi = ['Quadro economico.pdf', 'Cronoprogramma.pdf']
+    for (const [i, n] of nomi.entries()) { const p = await PDFDocument.create(); p.addPage([300 + i, 400]); fs.writeFileSync(path.join(da, n), await p.save()) }
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: nomi.map((n) => path.join(da, n)) })
+    const lavoro = path.join(cartella, fs.readdirSync(cartella).find((n) => /\.quadra$/.test(n)) || '?')
+    const base = lavoro.replace(/\.quadra$/, '') + ' - Documenti'
+    try {
+      await passo('Documenti: i PDF fatti altrove caricati insieme, abbinati dal nome', `
+        W.lvDocumenti('fase:pfte'); await w(1500);
+        const DW=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcPdfFase).contentWindow, DD=DW.document;
+        const p=DW.dcPdfFase('pfte'); let m=null; for(let i=0;i<30&&!m;i++){ await w(200); m=DD.querySelector('.ehb-modal') }
+        if(!m) return { ok:false, dettaglio:'nessuna finestra: '+(DD.getElementById('dc-toast')||{}).textContent };
+        const scelti=[...m.querySelectorAll('[data-file]')].map(s=>s.value);
+        [...m.querySelectorAll('button')].find(b=>b.textContent.trim()==='Carica').click(); await p; await w(500);
+        const sc=DW.dcStato().stato.schede;
+        DW.dcApri('doc:pfte.qe'); await w(500); const t=DD.body.innerText;
+        return { ok: scelti.join()==='pfte.qe,pfte.cronoprogramma' && !!sc['pfte.qe'].esterno && /senza copertina/.test(t), dettaglio: scelti.join(', ') }`)
+      await foto('pdf-esterno')
+      await passo('Documenti: la relazione consegnata tiene la sua copia, e non si riscrive', `
+        const DW=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcPdfFase).contentWindow, DD=DW.document, id='pfte.relazione-generale';
+        const p=DW.dcConsegnaElaborati('pfte',id); let m=null; for(let i=0;i<30&&!m;i++){ await w(200); m=DD.querySelector('.ehb-modal') }
+        if(!m) return { ok:false, dettaglio:'nessuna finestra' };
+        [...m.querySelectorAll('button')].find(b=>/^Segna consegnato$/.test(b.textContent.trim())).click();
+        let k=null; for(let i=0;i<120&&!k;i++){ await w(250); const x=DW.dcStato().stato.schede[id]||{}; k=x.stato==='consegnato'&&x.copiaConsegna }
+        if(!k) return { ok:false, dettaglio:'nessuna copia: '+DD.body.innerText.slice(-300) };
+        await p; DW.dcApri('doc:'+id); await w(600);
+        window.__e2eCopia={ cartella:k.cartella, file:(k.file||[]).map(f=>f.nome) };
+        const t=DD.body.innerText;
+        return { ok: !!k.html && k.file.length>0 && /Consegnato il/.test(t) && /Riporta in lavorazione/.test(t), dettaglio: k.file.map(f=>f.nome).join(' + ') }`)
+      await foto('consegnato')
+      const k = await win.webContents.executeJavaScript('window.__e2eCopia || null')
+      riporta({ passo: 'Documenti: i file della copia sul disco', ok: !!k && k.file.length > 0 && k.file.every((n) => fs.existsSync(path.join(base, k.cartella, n))), dettaglio: k ? k.cartella : 'nessuna copia' })
+      await passo('Documenti: la fase da consegnare, in una finestra; e riportare in lavorazione chiede conferma', `
+        const DW=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcPdfFase).contentWindow, DD=DW.document, id='pfte.relazione-generale';
+        const p=DW.dcConsegnaElaborati('pfte'); let m=null; for(let i=0;i<30&&!m;i++){ await w(200); m=DD.querySelector('.ehb-modal') }
+        const righe=m?m.querySelectorAll('[data-copia]').length:0, qe=m&&(m.querySelector('[data-copia="pfte.qe"]')||{}).value;
+        window.__e2eChiudi=async()=>{ [...DD.querySelectorAll('.ehb-modal button')].find(b=>b.textContent.trim()==='Annulla').click(); await p;
+          DW.dcScheda(id,'stato','pronto'); await w(500); const c=[...DD.querySelectorAll('.ehb-modal button')].find(b=>/^Riporta in lavorazione$/.test(b.textContent.trim())); if(c) c.click(); await w(400);
+          const x=DW.dcStato().stato.schede[id]; for(const e of ['pfte.qe','pfte.cronoprogramma']) DW.dcEsternoTogli(e); await w(300); DW.dcVaiALavoro(); await w(400); return !!c && x.stato==='pronto' && !!x.copiaConsegna };
+        return { ok: righe>2 && qe==='pdf', dettaglio: righe+' elaborati da consegnare' }`)
+      await foto('consegna-fase')
+      riporta({ passo: 'Documenti: di nuovo in lavorazione, con l\'ultima consegna', ok: await win.webContents.executeJavaScript('window.__e2eChiudi ? window.__e2eChiudi() : false') })
+      // UNA REVISIONE DI PRIMA: si emettono solo PDF che c'erano già, con una data passata; consegnata ancora prima, la data si corregge
+      await passo('emissione: di soli PDF, con una data passata, e consegnata prima', `
+        const DW=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcEmetti).contentWindow, DD=DW.document;
+        window.__e2eStato=JSON.stringify(DW.dcStato().stato);
+        const tieni=['pfte.qe','pfte.cronoprogramma']; W.lvDato('cup','X00X00000000000'); W.lvDocumenti('fase:pfte'); await w(1200); for(const [i,n] of [['pfte.qe','Quadro economico.pdf'],['pfte.cronoprogramma','Cronoprogramma.pdf']]) DW.dcScheda(i,'esterno','1-PFTE/'+n); await w(500);
+        for(let i=0;i<80;i++){ const c=[...DD.querySelectorAll('input[onchange^="dcIncluso("]')].find(x=>x.checked&&!tieni.some(t=>x.getAttribute('onchange').includes("'"+t+"'"))); if(!c) break; c.click(); await w(60) }
+        await w(500); const em=B(/^Emetti — emissione/,DD); if(!em||em.disabled) return { ok:false, dettaglio:'bloccata: '+DD.body.innerText.slice(0,900) };
+        em.click(); let m=null; for(let i=0;i<40&&!m;i++){ await w(200); m=DD.querySelector('.ehb-modal [name=data-emissione]') }
+        if(!m) return { ok:false, dettaglio:'nessun campo della data' };
+        const ok=()=>[...DD.querySelectorAll('.ehb-modal button')].filter(b=>/emetti$/i.test(b.textContent.trim())).at(-1).click();
+        m.value='01/01/2099'; ok(); await w(500); const futura=!!DD.querySelector('.ehb-modal [name=data-emissione]');
+        DD.querySelector('[name=data-emissione]').value='10/03/2026'; ok();
+        let e=null; for(let i=0;i<120&&!e;i++){ await w(250); e=(DW.dcStato().stato.emissioni||[]).find(x=>x.fase==='pfte'&&!x.bozza) }
+        if(!e) return { ok:false, dettaglio:'non emessa: '+(DD.getElementById('dc-toast')||{}).textContent };
+        await w(500); B(/^Segna inviata…/,DD).click(); await w(500); DD.querySelector('[name=data-invio]').value='04/02/2026'; [...DD.querySelectorAll('.ehb-modal button')].find(b=>b.textContent.trim()==='Segna inviata').click(); await w(800);
+        window.__e2eEm=e; const t=DD.body.innerText;
+        return { ok: futura && e.data==='10/03/2026' && e.elaborati.length===2 && e.elaborati.every(x=>/ 260310 /.test(x.file[0])) && /risulta inviata prima, il 04\\/02\\/2026/.test(t), dettaglio: e.elaborati.map(x=>x.file.join()).join(' + ') }`)
+      await foto('emissione-consegnata-prima')
+      await passo('emissione: la data si corregge, e il lavoro si salva', `
+        const DW=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcEmetti).contentWindow, DD=DW.document, n=window.__e2eEm.numero;
+        B(/^Correggi la data/,DD).click(); await w(600); const proposta=DD.querySelector('[name=data-emissione]').value;
+        [...DD.querySelectorAll('.ehb-modal button')].find(b=>b.textContent.trim()==='Correggi e salva').click();
+        let e=null; for(let i=0;i<80&&!(e&&e.corretta);i++){ await w(250); e=(DW.dcStato().stato.emissioni||[]).find(x=>x.fase==='pfte'&&!x.bozza&&x.numero===n) }
+        await w(2500); window.__e2eEm=e; const t=DD.body.innerText;
+        return { ok: proposta==='04/02/2026' && e.data==='04/02/2026' && !/risulta inviata prima/.test(t), dettaglio: (DD.getElementById('dc-toast')||{}).textContent }`)
+      const em = await win.webContents.executeJavaScript('window.__e2eEm')
+      const sulDisco = fs.existsSync(path.join(base, em.cartella)) ? fs.readdirSync(path.join(base, em.cartella)) : []
+      const annullate = path.join(base, '1-PFTE', 'Annullate'), prima = fs.existsSync(annullate) ? fs.readdirSync(annullate) : []
+      const salvato = fs.readFileSync(lavoro, 'utf8')
+      riporta({ passo: 'emissione: i nomi nuovi sul disco e nel .quadra, la cartella di prima in «Annullate»', ok: sulDisco.length === 2 && em.elaborati.every((x) => / 260204 /.test(x.file[0]) && sulDisco.includes(x.file[0]) && salvato.includes(x.file[0])) && prima.length === 1 && fs.readdirSync(path.join(annullate, prima[0])).every((x) => / 260310 /.test(x)), dettaglio: [...sulDisco, ...prima].join(' + ') })
+      // RIAPRIRLA, benché inviata: col suo computo; poi si riemette, stesso numero, già inviata
+      await passo('emissione: inviata, si riapre col computo, e i PDF restano', `
+        const DW=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcEmetti).contentWindow, DD=DW.document, e=window.__e2eEm;
+        window.__e2eLavoro=JSON.stringify(W.lvStato().lavoro); const rev=()=>W.lvStato().lavoro.revisioni.find(r=>r.id===e.computo.id).stato, era=rev();
+        // col contratto che ci poggia il computo non si riapre, e si dice; senza, sì
+        B(/^Riapri…/,DD).click(); await w(600); const prova=DD.querySelector('.ehb-modal'), fermo=prova.querySelector('[name=computo]').disabled && /ci poggia il contratto/.test(prova.innerText);
+        [...prova.querySelectorAll('button')].find(b=>/^Lascia com/.test(b.textContent.trim())).click(); await w(400);
+        const senza=JSON.parse(window.__e2eLavoro); senza.revisioni=senza.revisioni.filter(r=>r.tipo==='computo'); senza.avanzamenti=[];
+        W.postMessage({type:'hub:restore-state',state:senza},'*'); await w(1200); W.lvDocumenti('fase:pfte'); await w(1200);
+        B(/^Riapri…/,DD).click(); await w(600); const m=DD.querySelector('.ehb-modal'), avvisa=/inviata il 04\\/02\\/2026/.test(m.innerText), c=m.querySelector('[name=computo]'); if(c&&!c.disabled) c.click();
+        [...m.querySelectorAll('button')].find(b=>/^Riapri l'emissione/.test(b.textContent.trim())).click(); await w(4500);
+        const s=DW.dcStato().stato, k=['pfte.qe','pfte.cronoprogramma'].map(i=>s.schede[i]), t=DD.body.innerText;
+        window.__e2eRi=s.riaperte.at(-1);
+        return { ok: fermo && avvisa && era==='chiusa' && rev()==='aperta' && !(s.emissioni||[]).some(x=>x.fase==='pfte'&&!x.bozza) && k.every(x=>x.stato==='pronto'&&/^1-PFTE\\/.*[.]pdf$/.test(x.esterno)) && /Riaperta il/.test(t), dettaglio: (fermo?'':'il contratto non lo ferma · ')+era+' → '+rev()+' · '+(DD.getElementById('dc-toast')||{}).textContent }`)
+      const ri = await win.webContents.executeJavaScript('window.__e2eRi'), scritto2 = fs.readFileSync(lavoro, 'utf8')
+      riporta({ passo: 'emissione riaperta: i file di prima in «Annullate», e il .quadra lo sa', ok: !fs.existsSync(path.join(base, em.cartella)) && fs.readdirSync(path.join(base, ri.cartella)).length === 2 && scritto2.includes(ri.cartella), dettaglio: ri.cartella })
+      await foto('emissione-riaperta')
+      await passo('emissione: di nuovo, con lo stesso numero, già inviata', `
+        const DW=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcEmetti).contentWindow, DD=DW.document, n=window.__e2eEm.numero;
+        B(/^Emetti — emissione/,DD).click(); let m=null; for(let i=0;i<40&&!m;i++){ await w(200); m=DD.querySelector('.ehb-modal [name=inviata]') }
+        const chiusi=DD.querySelector('.dc-invio__campi').offsetParent===null; m.click(); await w(200); const aperti=DD.querySelector('.dc-invio__campi').offsetParent!==null;
+        DD.querySelector('[name=data-emissione]').value='05/02/2026'; DD.querySelector('[name=estremi-invio]').value='PEC e2e';
+        const ok=()=>[...DD.querySelectorAll('.ehb-modal button')].filter(b=>/emetti$/i.test(b.textContent.trim())).at(-1).click();
+        DD.querySelector('[name=data-invio]').value='01/02/2026'; ok(); await w(500); const prima=!!DD.querySelector('.ehb-modal [name=data-invio]');
+        DD.querySelector('[name=data-invio]').value=''; ok();
+        let e=null; for(let i=0;i<120&&!(e&&e.consegna);i++){ await w(250); e=(DW.dcStato().stato.emissioni||[]).find(x=>x.fase==='pfte'&&!x.bozza) }
+        await w(600); const sc=DW.dcStato().stato.schede['pfte.qe'];
+        return { ok: chiusi && aperti && prima && !!e && e.numero===n && e.data==='05/02/2026' && e.consegna.data==='05/02/2026' && e.consegna.estremi==='PEC e2e' && sc.stato==='consegnato', dettaglio: e?(DD.getElementById('dc-toast')||{}).textContent:'non emessa' }`)
+      await foto('emissione-gia-inviata')
+      await win.webContents.executeJavaScript(`(async()=>{ const W=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.lvStato).contentWindow; W.postMessage({type:'hub:restore-state',state:JSON.parse(window.__e2eLavoro)},'*'); await new Promise(r=>setTimeout(r,800)) })()`)
+      await win.webContents.executeJavaScript(`(async()=>{ const DW=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcEmetti).contentWindow; for(const x of document.querySelectorAll('iframe')) if(x.contentWindow&&x.contentWindow.lvDato) x.contentWindow.lvDato('cup',''); DW.postMessage({type:'hub:restore-state',state:JSON.parse(window.__e2eStato)},'*'); await new Promise(r=>setTimeout(r,800)); DW.dcVaiALavoro(); await new Promise(r=>setTimeout(r,400)) })()`)
+      // GLI ALLEGATI PER FASE: i nuovi vanno in quella giusta; quelli di prima si dividono, e i doppioni si tolgono a lavoro salvato
+      const all = path.join(base, 'Allegati')
+      riporta({ passo: 'allegati: i PDF caricati stanno nella cartella della loro fase', ok: nomi.every((n) => fs.existsSync(path.join(all, '1-PFTE', n)) && !fs.existsSync(path.join(all, n))) })
+      fs.writeFileSync(path.join(all, 'comune e2e.pdf'), 'x')
+      const DIV = "const DW=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcPdfFase).contentWindow, DD=DW.document, ids=['pfte.relazione-generale','esecutivo.relazione-generale'];"
+      await passo('allegati: un file di due fasi si divide, una copia per ciascuna', `${DIV}
+        for(const i of ids) DW.dcScheda(i,'file','comune e2e.pdf');
+        W.lvDocumenti('fase:pfte'); await w(1500);
+        const detto=/stanno insieme in «Allegati»/.test(DD.body.innerText);
+        B(/^Dividi per fase…/,DD).click(); await w(600); [...DD.querySelectorAll('.ehb-modal button')].find(b=>b.textContent.trim()==='Dividi').click(); await w(1200);
+        const messi=ids.map(i=>DW.dcStato().stato.schede[i].file);
+        DW.dcVaiALavoro(); await w(400);
+        return { ok: detto && messi.join()==='1-PFTE/comune e2e.pdf,2-Esecutivo/comune e2e.pdf', dettaglio: messi.join(', ') }`)
+      const ceLi = () => ['', '1-PFTE', '2-Esecutivo'].map((d) => fs.existsSync(path.join(all, d, 'comune e2e.pdf'))).join()
+      riporta({ passo: 'allegati: finché non si salva, l\'originale resta', ok: ceLi() === 'true,true,true' })
+      await win.webContents.executeJavaScript(`document.querySelector('.js-save-project').click()`)
+      await new Promise((ok) => setTimeout(ok, 3500))
+      await passo('allegati: a lavoro salvato si tolgono i doppioni', `${DIV}
+        W.lvDocumenti('fase:pfte'); await w(1500);
+        const b=B(/^Togli i doppioni/,DD); if(b) b.click(); await w(1200);
+        const resta=!!B(/^Togli i doppioni/,DD); for(const i of ids) DW.dcScheda(i,'file',''); DW.dcVaiALavoro(); await w(400);
+        return { ok: !!b && !resta }`)
+      riporta({ passo: 'allegati: sul disco restano le copie delle fasi', ok: ceLi() === 'false,true,true', dettaglio: ceLi() })
+      // I NUMERI DAVANTI ALLE FASI: il lavoro torna com'era con la 3.9 (disco e collegamenti senza), e si numera dal menu
+      const COPPIE = [['1-PFTE', 'PFTE'], ['2-Esecutivo', 'Esecutivo']]
+      for (const b of [base, all]) for (const [n, v] of COPPIE) if (fs.existsSync(path.join(b, n))) fs.renameSync(path.join(b, n), path.join(b, v))
+      fs.mkdirSync(path.join(base, 'SAL')); fs.writeFileSync(path.join(base, 'SAL', 'appunti miei.txt'), 'x')
+      await passo('cartelle delle fasi: quelle di un lavoro di prima si numerano dal menu', `${DIV}
+        const s0=JSON.stringify(DW.dcStato().stato).replaceAll('1-PFTE','PFTE').replaceAll('2-Esecutivo','Esecutivo'), st=JSON.parse(s0);
+        st.schede['pfte.grafici']={ stato:'consegnato', parti:[{codice:'T1',titolo:'Pianta',file:'PFTE/comune e2e.pdf'}], copiaConsegna:{ quando:'2026-12-01', versioneQuadra:'3.10.0', impronta:'g', cartella:'Allegati/PFTE', file:[{nome:'comune e2e.pdf'}] } };
+        DW.postMessage({type:'hub:restore-state',state:st},'*'); await w(1000);
+        for(const [i,n] of [[ids[0],'PFTE/comune e2e.pdf'],[ids[1],'Esecutivo/comune e2e.pdf']]) DW.dcScheda(i,'file',n);
+        W.lvDocumenti('fase:pfte'); await w(1500);
+        const menu=async()=>{ const b=[...DD.querySelectorAll('.ehb-testata__altro')].find(x=>x.offsetParent); b.click(); await w(300); return [...DD.querySelectorAll('.ehb-menu [role=menuitem]')].find(x=>/^Numera le cartelle/.test(x.textContent.trim())) };
+        const v=await menu(); if(!v) return { ok:false, dettaglio:'manca la voce nel menu' };
+        v.click(); await w(600); const elenco=DD.querySelector('.ehb-modal').innerText;
+        [...DD.querySelectorAll('.ehb-modal button')].find(b=>b.textContent.trim()==='Numera e salva').click(); await w(4500);
+        const messi=ids.map(i=>DW.dcStato().stato.schede[i].file), tav=DW.dcStato().stato.schede['pfte.grafici'].parti[0].file, resta=!!(await menu()); DD.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); await w(200);
+        const altrove=/non c'è più|manca il file/i.test(DD.body.innerText);
+        return { ok: /1-PFTE/.test(elenco) && !resta && !altrove && tav==='1-PFTE/comune e2e.pdf' && messi.join()==='1-PFTE/comune e2e.pdf,2-Esecutivo/comune e2e.pdf', dettaglio: messi.join(', ')+' · '+(DD.getElementById('dc-toast')||{}).textContent }`)
+      const numerate = JSON.stringify(JSON.parse(fs.readFileSync(lavoro, 'utf8')).tools.documenti)
+      riporta({ passo: 'cartelle delle fasi: numerate sul disco e nel .quadra, e quella dell\'utente resta', ok: COPPIE.every(([n, v]) => fs.existsSync(path.join(all, n, 'comune e2e.pdf')) && !fs.existsSync(path.join(all, v)) && numerate.includes(`${n}/comune e2e.pdf`)) && fs.existsSync(path.join(base, '1-PFTE')) && !fs.existsSync(path.join(base, 'PFTE')) && fs.existsSync(path.join(base, 'SAL', 'appunti miei.txt')), dettaglio: `${fs.readdirSync(base).join(', ')} · Allegati: ${fs.readdirSync(all).join(', ')}` })
+      await win.webContents.executeJavaScript(`(async()=>{ ${DIV} for(const i of ids) DW.dcScheda(i,'file',''); DW.dcVaiALavoro(); await new Promise(r=>setTimeout(r,400)) })()`)
+      // UN PDF AL POSTO DEI CAMPI: la relazione composta, col file scelto, si guarda e non si compila; poi si torna ai campi
+      await passo('PDF esterno: spariscono i campi, l\'anteprima mostra il file, e i campi tornano', `${DIV}
+        const id=ids[0], campi=()=>DD.querySelectorAll('[data-k^="cmp:"]').length, preme=async(re)=>{ B(re,DD).click(); await w(700) };
+        const vede=async()=>{ await preme(/Anteprima$/); let n=0; for(let i=0;i<40&&!n;i++){ await w(250); n=DD.querySelectorAll('.ehb-anteprima__pagine canvas').length } const x=DD.querySelector('.ehb-anteprima__pagine canvas'); const largo=x?Math.round(100*x.width/x.height):0; const chiudi=DD.querySelector('[data-tipo="pdf"]'); if(chiudi) chiudi.remove(); return [n,largo] };
+        DW.dcApri('doc:'+id); await w(700); const prima=campi();
+        DW.dcScheda(id,'file','1-PFTE/Quadro economico.pdf'); await w(700); const colFile=campi(), a1=await vede();
+        await preme(/^Togli il frontespizio/); const s1=DW.dcStato().stato.schede[id], a2=await vede();
+        await preme(/^Torna ai campi di Quadra/); const dopo=campi(), resta=/Allega il PDF già pronto/.test(DD.body.innerText), s2=DW.dcStato().stato.schede[id]||{};
+        DW.dcVaiALavoro(); await w(400);
+        return { ok: resta && prima>0 && colFile===0 && dopo===prima && s1.esterno==='1-PFTE/Quadro economico.pdf' && !s1.file && !s2.esterno && a1[0]===2 && a2[0]===1 && a2[1]===75, dettaglio: JSON.stringify([prima,colFile,a1,a2,dopo]) }`)
+    } finally { dialog.showOpenDialog = apri }
   }
 
   // LA DOCUMENTAZIONE FOTOGRAFICA: sei foto trascinate nella pagina (una coricata con l'EXIF che la
