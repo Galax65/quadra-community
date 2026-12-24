@@ -10,6 +10,7 @@
  * è demandato all'IT aziendale.
  */
 import { escHtml as esc } from '../../shared/doc/doc'
+import { NORME, type Norma } from '../../shared/normativa/norme'
 
 export interface ThirdPartyMark {
   /** Nome del marchio/prodotto così come citato nella suite. */
@@ -26,6 +27,17 @@ export interface ThirdPartyMark {
 export const THIRD_PARTY_MARKS: ThirdPartyMark[] = [
   { name: 'XPWE', use: 'formato di interscambio del computo metrico e della contabilità, letto e scritto per lavorare con gli altri programmi del settore' },
 ]
+
+/** Una norma del registro: che cosa regola, e quando la si è verificata. */
+const rigaNorma = (n: Norma): string => {
+  const giorni = [...new Set((n.letti ?? []).map((x) => x.il))]
+  const stato = [
+    n.vigente ? `In vigore, verificata il ${n.vigente}` : giorni.length || n.abrogata ? '' : 'Da verificare',
+    ...giorni.map((g) => `Letti il ${g}: ${n.letti!.filter((x) => x.il === g).map((x) => `${x.art}, ${x.che}`).join('; ')}`),
+    n.nota ? n.nota[0]!.toUpperCase() + n.nota.slice(1) : '',
+  ].filter(Boolean)
+  return `<li><b>${esc(n.cita)}</b> ${esc(n.che)}. <span class="lg-owner">${esc(stato.join('. '))}.</span></li>`
+}
 
 /** HTML del corpo del modale "Note legali" (riusa lo stile .cl-body). */
 export function legalNoticeHTML(): string {
@@ -53,5 +65,11 @@ export function legalNoticeHTML(): string {
 
     <h4>Dati di progetto</h4>
     <p>Quadra gira <b>interamente in locale</b>: nessun dato lascia il computer dell’utente. I dati di
-    progetto sono salvati in file di progetto (<code>.quadra</code>) <b>sotto il controllo esclusivo dell’utente</b>.</p>`
+    progetto sono salvati in file di progetto (<code>.quadra</code>) <b>sotto il controllo esclusivo dell’utente</b>.</p>
+
+    <h4>Norme</h4>
+    <p>Gli atti che Quadra cita nei controlli e nei testi. «Verificata il» dice quando si è visto sulla fonte ufficiale
+    che l’atto è in vigore; degli articoli elencati si è letto il testo vigente. Le altre citazioni vanno controllate
+    prima di firmare. Quadra non si collega a internet: dopo quella data una norma può essere cambiata.</p>
+    <ul class="hub-guide-ul">${NORME.map(rigaNorma).join('')}</ul>`
 }

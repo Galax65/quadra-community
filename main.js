@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, shell, ipcMain, dialog, screen, nativeImage } = require('electron')
+const { app, BrowserWindow, Menu, shell, ipcMain, dialog, screen, nativeImage, session } = require('electron')
 const path = require('path')
 const fs = require('fs')
 const os = require('os')
@@ -7,9 +7,33 @@ const blocco = require('./blocco')
 const inLavorazione = require('./in-lavorazione')
 const caratteri = require('./caratteri')
 const recupero = require('./recupero')
+const storico = require('./storico')
+const lavoriStudio = require('./lavori-studio')
 const ia = require('./ia')
 const cartelleDocumenti = require('./cartelle-documenti')
+const sicurezza = require('./sicurezza')
+const cartellaStudio = require('./cartella-studio')
+const archivioLavoro = require('./archivio-lavoro')
 const { execFile } = require('child_process')
+
+/* I COMANDI DELLA PAGINA (preload.js): si ascolta solo la pagina di Quadra (sicurezza.js). Ogni
+   comando riceve un oggetto; i percorsi li controlla ognuno per sé. */
+function comando(canale, fn) {
+  ipcMain.handle(canale, (e, a) => {
+    if (!sicurezza.ascolta(e.senderFrame, __dirname)) return { error: 'comando non ammesso da questa pagina' }
+    return fn(e, a && typeof a === 'object' && !Array.isArray(a) ? a : {})
+  })
+}
+// La cartella risorse, dove vivono gli .html degli strumenti: la pagina non legge file da sé (sandbox)
+ipcMain.on('ehub:risorse', (e, a) => {
+  try {
+    if (!sicurezza.ascolta(e.senderFrame, __dirname)) throw new Error('comando non ammesso da questa pagina')
+    const nome = a && a.nome != null ? String(a.nome) : null
+    if (nome === null) { e.returnValue = { cartella: path.basename(__dirname) || 'Quadra', html: fs.readdirSync(__dirname, { withFileTypes: true }).filter((d) => d.isFile() && /\.html$/i.test(d.name)).map((d) => d.name) }; return }
+    if (nome !== path.basename(nome) || !/\.html$/i.test(nome)) throw new Error('non è una pagina di Quadra: ' + nome)
+    e.returnValue = { testo: fs.readFileSync(path.join(__dirname, nome), 'utf8') }
+  } catch (err) { e.returnValue = { error: String((err && err.message) || err) } }
+})
 
 // ── Progetto Quadra: cartella di salvataggio ricordata (scelta la prima volta) ──
 function configPath() {
@@ -63,15 +87,120 @@ function dimenticaRecente(p) {
 function recentiPerIa() {
   try { ia.scriviRecenti(app.getPath('userData'), iaAttivo() ? readConfig().recenti || [] : null) } catch (e) { /* al prossimo cambio */ }
 }
-/** Legge un progetto e lo mette in cima ai recenti. Ritorna { path, content, firma } | { error, mancante? }. */
+/* LO STORICO DEI SALVATAGGI (storico.js): ogni «Salva» lascia una copia datata. Si scrive nella
+   cartella scelta (configurazione, `storico`: { cartella, prima[] }), o nella cartella dati di
+   Quadra; si legge anche da quelle scelte prima. */
+const storicoPredefinito = () => path.join(app.getPath('userData'), 'storico')
+const sceltaStorico = () => { const s = readConfig().storico || {}; return { cartella: typeof s.cartella === 'string' && path.isAbsolute(s.cartella) ? s.cartella : null, prima: Array.isArray(s.prima) ? s.prima.filter((x) => typeof x === 'string') : [] } }
+const basiScrittura = () => { const c = sceltaStorico().cartella; return c ? [c, storicoPredefinito()] : [storicoPredefinito()] }
+const basiLettura = () => [...new Set([...basiScrittura(), ...sceltaStorico().prima])]
+/** Scrive un lavoro e ne lascia copia nello storico: prima il file che c'era, se lo storico non lo ha. → lo stato della copia. */
+function scriviConStorico(full, content) {
+  storico.archiviaFile(basiScrittura(), full)
+  scriviSicuro(full, content)
+  return storico.archivia(basiScrittura(), full, content)
+}
+comando('ehub:storico', async (_e, { azione, percorso, file, riassunto } = {}) => {
+  try {
+    const basi = basiLettura()
+    if (percorso != null && (!eProgetto(percorso) || !path.isAbsolute(percorso))) return { error: 'percorso non valido' }
+    if (azione === 'elenco') {
+      const { cartella } = sceltaStorico()
+      return { versioni: percorso ? storico.versioni(basi, percorso) : [], lavori: storico.lavori(basi), cartella: cartella || storicoPredefinito(), scelta: !!cartella, manca: !!cartella && !fs.existsSync(cartella) }
+    }
+    if (azione === 'apertura') return percorso && !storico.dentroStorico(basi, percorso) ? storico.archiviaFile(basiScrittura(), percorso) : {}
+    if (azione === 'leggi') return { content: storico.leggi(basi, file) }
+    if (azione === 'annota') { storico.annota(basi, file, riassunto); return { ok: true } }
+    if (azione === 'ripristina') return { path: storico.ripristina(basi, percorso, file, { altrove: readConfig().projectDir || null }) }
+    if (azione === 'apri-cartella') {
+      const d = basiScrittura().find((b) => fs.existsSync(b))
+      if (!d) return { error: 'la cartella nasce col primo salvataggio' }
+      const err = await shell.openPath(d); return err ? { error: err } : { ok: true }
+    }
+    if (azione === 'scegli-cartella' || azione === 'cartella-predefinita') {
+      const s = sceltaStorico()
+      let nuova = null
+      if (azione === 'scegli-cartella') {
+        const res = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), { title: 'Scegli dove tenere le copie dei salvataggi', properties: ['openDirectory', 'createDirectory'] })
+        if (res.canceled || !res.filePaths || !res.filePaths.length) return { canceled: true }
+        nuova = res.filePaths[0]
+      }
+      const prima = [...new Set([...s.prima, s.cartella].filter((x) => x && x !== nuova))]
+      writeConfig({ ...readConfig(), storico: { ...(nuova ? { cartella: nuova } : {}), prima } })
+      return { ok: true }
+    }
+    return { error: 'azione sconosciuta' }
+  } catch (err) { return { error: String((err && err.message) || err) } }
+})
+
+/* I DATI DELLO STUDIO (cartella-studio.js): la cartella con i file dello studio, e i loro backup.
+   Nella configurazione `studio`: { cartella? } e `backupStudio`: { cartella?, controllato? }. */
+const studioPredefinito = () => path.join(app.getPath('documents'), cartellaStudio.NOME)
+const sceltaStudio = () => { const c = (readConfig().studio || {}).cartella; return typeof c === 'string' && path.isAbsolute(c) ? c : null }
+const dirStudio = () => sceltaStudio() || studioPredefinito()
+const backupPredefinito = () => path.join(app.getPath('userData'), 'backup-studio')
+const sceltaBackup = () => { const c = (readConfig().backupStudio || {}).cartella; return typeof c === 'string' && path.isAbsolute(c) ? c : null }
+const basiBackup = () => { const c = sceltaBackup(); return c ? [c, backupPredefinito()] : [backupPredefinito()] }
+const chiediCartella = async (titolo) => {
+  const res = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), { title: titolo, properties: ['openDirectory', 'createDirectory'] })
+  return res.canceled || !res.filePaths || !res.filePaths.length ? null : res.filePaths[0]
+}
+comando('ehub:studio', async (_e, a) => {
+  try {
+    const dir = dirStudio(), basi = basiBackup()
+    if (a.azione === 'stato') {
+      const elenco = cartellaStudio.elencoBackup(basi), scelta = sceltaBackup()
+      const nella = scelta ? cartellaStudio.elencoBackup([scelta]) : elenco
+      return {
+        cartella: dir, scelta: !!sceltaStudio(), manca: !!sceltaStudio() && !fs.existsSync(dir),
+        backup: { cartella: basi[0], scelta: !!scelta, manca: !!scelta && !fs.existsSync(scelta), ultimo: nella[0] ? nella[0].ts : null, controllato: (readConfig().backupStudio || {}).controllato || null, elenco: elenco.slice(0, 60) },
+      }
+    }
+    if (a.azione === 'prepara') return { id: cartellaStudio.prepara(dir, { crea: !sceltaStudio() }) }
+    if (a.azione === 'leggi') return cartellaStudio.leggiParte(dir, a.parte)
+    if (a.azione === 'scrivi') return cartellaStudio.scriviParte(dir, a.parte, a.dati, a.firma, a.daParte)
+    if (a.azione === 'da-parte') { cartellaStudio.mettiDaParte(dir, a.parte, a.elementi); return { ok: true } }
+    if (a.azione === 'scegli-cartella' || a.azione === 'cartella-predefinita') {
+      let nuova = null
+      if (a.azione === 'scegli-cartella') { const c = await chiediCartella('La cartella dello studio'); if (!c) return { canceled: true }; nuova = cartellaStudio.daScelta(c); cartellaStudio.prepara(nuova) }
+      writeConfig({ ...readConfig(), studio: nuova ? { cartella: nuova } : {} })
+      return { ok: true }
+    }
+    if (a.azione === 'backup') {
+      const r = cartellaStudio.backup(basi, String(a.testo || ''))
+      if (!r.errore && !r.ripiego) writeConfig({ ...readConfig(), backupStudio: { ...(readConfig().backupStudio || {}), controllato: Date.now() } })
+      return r
+    }
+    if (a.azione === 'prezzari-mancanti') return { mancano: cartellaStudio.prezzariMancanti(basi, Array.isArray(a.elenco) ? a.elenco : []) }
+    if (a.azione === 'backup-prezzario') return cartellaStudio.backupPrezzario(basi, a.prezzario, String(a.testo || ''))
+    if (a.azione === 'leggi-backup') return { testo: cartellaStudio.leggiBackup(basi, a.file) }
+    if (a.azione === 'scegli-backup' || a.azione === 'backup-predefinito') {
+      const c = a.azione === 'scegli-backup' ? await chiediCartella('Dove tenere i backup dei dati dello studio') : null
+      if (a.azione === 'scegli-backup' && !c) return { canceled: true }
+      writeConfig({ ...readConfig(), backupStudio: c ? { cartella: c } : {} })
+      return { ok: true }
+    }
+    if (a.azione === 'apri-cartella' || a.azione === 'apri-backup') {
+      const d = a.azione === 'apri-cartella' ? dir : basi.find((b) => fs.existsSync(b))
+      if (!d || !fs.existsSync(d)) return { error: 'la cartella non c\'è' }
+      const err = await shell.openPath(d); return err ? { error: err } : { ok: true }
+    }
+    return { error: 'azione sconosciuta' }
+  } catch (err) { return { error: String((err && err.message) || err) } }
+})
+
+/** Legge un progetto e lo mette in cima ai recenti. Ritorna { path, content, firma } | { error, mancante? }.
+ *  Una copia dello storico, aperta dal Finder, si guarda e basta: { content, versioneDi }. */
 function leggiProgetto(p) {
   if (!eProgetto(p)) return { error: 'non è un file di Quadra' }
   if (!fs.existsSync(p)) { dimenticaRecente(p); return { error: 'il file non c\'è più', mancante: true } }
   const content = fs.readFileSync(p, 'utf8')
+  const copia = storico.diChi(basiLettura(), p)
+  if (copia) return { path: p, content, versioneDi: copia.percorso || p }
   ricordaRecente(p)
   return { path: p, content, firma: cartelleDocumenti.firma(content) }
 }
-ipcMain.handle('ehub:recenti', async () => {
+comando('ehub:recenti', async () => {
   const lista = Array.isArray(readConfig().recenti) ? readConfig().recenti : []
   const out = []
   for (const p of lista) {
@@ -82,8 +211,20 @@ ipcMain.handle('ehub:recenti', async () => {
   }
   return out
 })
+// I lavori dello studio, per cercarci voci e analisi già fatte: si leggono, e non passano fra i recenti.
+const dirsLavori = () => {
+  const cfg = readConfig(), rec = Array.isArray(cfg.recenti) ? cfg.recenti : []
+  return { file: rec, cartelle: [cfg.projectDir, ...rec.map((p) => path.dirname(p))].filter(Boolean), escluse: basiLettura().filter(Boolean) }
+}
+comando('ehub:lavori-studio', async (_e, { azione, percorso }) => {
+  try {
+    if (azione === 'elenco') return await lavoriStudio.elenco(dirsLavori())
+    if (azione === 'leggi') return await lavoriStudio.leggi(dirsLavori(), percorso)
+    return { error: 'azione sconosciuta' }
+  } catch (err) { return { error: String((err && err.message) || err) } }
+})
 // «Apri»: la finestra del sistema, nella cartella dei progetti.
-ipcMain.handle('ehub:apri-progetto', async () => {
+comando('ehub:apri-progetto', async () => {
   try {
     const win = BrowserWindow.getFocusedWindow()
     const cfg = readConfig()
@@ -98,7 +239,7 @@ ipcMain.handle('ehub:apri-progetto', async () => {
   } catch (err) { return { error: String((err && err.message) || err) } }
 })
 // Un lavoro recente, dal suo percorso (solo file .quadra/.ehub).
-ipcMain.handle('ehub:leggi-progetto', async (_e, { path: p }) => {
+comando('ehub:leggi-progetto', async (_e, { path: p }) => {
   try { return leggiProgetto(p) } catch (err) { return { error: String((err && err.message) || err) } }
 })
 
@@ -126,7 +267,7 @@ function consegnaFile(p) {
 }
 app.on('open-file', (e, p) => { e.preventDefault(); consegnaFile(p) })
 fileInAttesa.push(...fileDagliArgomenti(process.argv))
-ipcMain.handle('ehub:file-da-aprire', async (e) => {
+comando('ehub:file-da-aprire', async (e) => {
   finestrePronte.add(e.sender.id)
   e.sender.once('destroyed', () => finestrePronte.delete(e.sender.id))
   return fileInAttesa.shift() || null
@@ -141,7 +282,7 @@ const tenuti = new Set() // i lavori presi in modifica da questa sessione: si la
 const osservati = new Map() // percorso → funzione dell'osservatore
 const io = (chi) => ({ sessione: SESSIONE, chi: String(chi || '').trim() || os.userInfo().username, computer: os.hostname().replace(/\.local$/i, '') })
 let chiUltimo = ''
-ipcMain.handle('ehub:blocco', async (e, { azione, percorso, chi, forza, firma } = {}) => {
+comando('ehub:blocco', async (e, { azione, percorso, chi, forza, firma } = {}) => {
   try {
     if (azione === 'smetti') { for (const [p, f] of osservati) fs.unwatchFile(p, f); osservati.clear(); return { ok: true } }
     if (!eProgetto(percorso) || !path.isAbsolute(percorso)) return { error: 'percorso non valido' }
@@ -197,7 +338,7 @@ app.on('will-quit', () => {
    se c'è, l'hub chiede se ripristinarla. Una per finestra (recupero.js): ogni
    finestra ha il suo posto e scrive, legge e cancella solo la sua copia. */
 const postiFinestre = new Map() // webContents id → posto della finestra
-ipcMain.handle('ehub:recupero', async (e, { azione, content }) => {
+comando('ehub:recupero', async (e, { azione, content }) => {
   const fileRecupero = () => recupero.fileCopia(app.getPath('userData'), postiFinestre.get(e.sender.id) || 1)
   try {
     if (azione === 'scrivi') { scriviSicuro(fileRecupero(), String(content)); return { ok: true } }
@@ -266,7 +407,7 @@ function statoIa() {
     prezzari: prezzariPerIa(),
   }
 }
-ipcMain.handle('ehub:ia', async (e, a = {}) => {
+comando('ehub:ia', async (e, a = {}) => {
   const dati = app.getPath('userData')
   const posto = postiFinestre.get(e.sender.id) || 1
   try {
@@ -295,6 +436,7 @@ ipcMain.handle('ehub:ia', async (e, a = {}) => {
       case 'aperto':
         if (!iaAttivo()) return { ok: false }
         ia.scriviAperto(dati, posto, { percorso: a.percorso || null, nome: a.nome || '', lavoro: a.lavoro, documenti: a.documenti || null, guidati: a.guidati || null, profilo: a.profilo || null, daSalvare: a.daSalvare })
+        ia.scriviScelteStudio(dati, a.studio)
         ia.scriviApp(dati, app.getVersion())
         { const cm = readConfig().modelliDir; ia.scriviCartellaModelli(dati, cm && fs.existsSync(cm) ? cm : path.join(app.getPath('documents'), 'Modelli di Quadra')) }
         return { ok: true }
@@ -313,7 +455,7 @@ ipcMain.handle('ehub:ia', async (e, a = {}) => {
 })
 
 // Salva un progetto Quadra: la prima volta chiede la cartella e la ricorda.
-ipcMain.handle('ehub:save-project', async (_e, { filename, content }) => {
+comando('ehub:save-project', async (_e, { filename, content }) => {
   try {
     let dir = readConfig().projectDir
     if (!dir || !fs.existsSync(dir)) {
@@ -325,9 +467,9 @@ ipcMain.handle('ehub:save-project', async (_e, { filename, content }) => {
     const { name, ext } = path.parse(path.basename(String(filename || 'progetto.quadra')))
     let full = path.join(dir, name + ext)
     for (let i = 2; fs.existsSync(full); i++) full = path.join(dir, `${name} (${i})${ext}`)
-    scriviSicuro(full, content)
+    const st = scriviConStorico(full, content)
     ricordaRecente(full)
-    return { path: full, firma: cartelleDocumenti.firma(content) }
+    return { path: full, firma: cartelleDocumenti.firma(content), storico: st }
   } catch (err) {
     return { error: String((err && err.message) || err) }
   }
@@ -335,7 +477,7 @@ ipcMain.handle('ehub:save-project', async (_e, { filename, content }) => {
 
 // «Salva con nome»: finestra di salvataggio nativa (nome + cartella, pulsante «Salva»).
 // La cartella scelta diventa quella dei progetti. Ritorna { path } | { canceled } | { error }.
-ipcMain.handle('ehub:save-project-as', async (_e, { filename, content, da }) => {
+comando('ehub:save-project-as', async (_e, { filename, content, da }) => {
   try {
     const win = BrowserWindow.getFocusedWindow()
     const cfg = readConfig()
@@ -349,28 +491,44 @@ ipcMain.handle('ehub:save-project-as', async (_e, { filename, content, da }) => 
     })
     if (res.canceled || !res.filePath) return { canceled: true }
     const full = res.filePath.toLowerCase().endsWith('.quadra') ? res.filePath : res.filePath + '.quadra'
+    if (storico.dentroStorico(basiLettura(), full)) return { error: 'è la cartella dello storico dei salvataggi: scegline un\'altra' }
     const occupato = bloccatoDaAltri(full); if (occupato) return { error: occupato }
     // la cartella dei documenti resta al lavoro che ce l'ha: una copia comincia con la sua
-    scriviSicuro(full, full === da ? cartelleDocumenti.conserva(full, content) : content)
+    const st = scriviConStorico(full, full === da ? cartelleDocumenti.conserva(full, content) : content)
     writeConfig({ ...readConfig(), projectDir: path.dirname(full) })
     ricordaRecente(full)
-    return { path: full, firma: cartelleDocumenti.firma(content) }
+    return { path: full, firma: cartelleDocumenti.firma(content), storico: st }
   } catch (err) {
     return { error: String((err && err.message) || err) }
   }
 })
 
+// L'ARCHIVIO DEL LAVORO in un file solo (archivio-lavoro.js): il .quadra com'è sul disco e i suoi documenti.
+comando('ehub:archivio', async (_e, { path: p }) => {
+  try {
+    if (typeof p !== 'string' || !/\.quadra$/i.test(p) || !path.isAbsolute(p)) return { error: 'percorso non valido' }
+    const oggi = new Date(), data = `${oggi.getFullYear()}-${String(oggi.getMonth() + 1).padStart(2, '0')}-${String(oggi.getDate()).padStart(2, '0')}`
+    const res = await dialog.showSaveDialog(BrowserWindow.getFocusedWindow(), {
+      title: 'Archivio del lavoro', buttonLabel: 'Crea l\'archivio', defaultPath: path.join(path.dirname(p), `${path.basename(p).replace(/\.quadra$/i, '')} - archivio ${data}.zip`),
+      filters: [{ name: 'Archivio', extensions: ['zip'] }], properties: ['createDirectory'],
+    })
+    if (res.canceled || !res.filePath) return { canceled: true }
+    return archivioLavoro.crea(readConfig(), p, res.filePath)
+  } catch (err) { return { error: String((err && err.message) || err) } }
+})
+
 // Riscrive un progetto già salvato nello stesso file (dopo «Salva con nome»). `firma`: com'era il file
 // quando lo si è letto o salvato; se adesso è un altro non si tocca → { error, cambiato: true }.
-ipcMain.handle('ehub:save-project-to', async (_e, { path: p, content, firma }) => {
+comando('ehub:save-project-to', async (_e, { path: p, content, firma }) => {
   try {
     if (!p || typeof p !== 'string' || !p.toLowerCase().endsWith('.quadra')) return { error: 'percorso non valido' }
     if (!fs.existsSync(path.dirname(p))) return { error: 'cartella non trovata' }
+    if (storico.dentroStorico(basiLettura(), p)) return { error: 'è una copia dello storico: non si riscrive' }
     const occupato = bloccatoDaAltri(p); if (occupato) return { error: occupato, occupato: true }
     if (cartelleDocumenti.cambiato(p, firma)) return { error: 'il file è stato cambiato da un altro', cambiato: true }
-    scriviSicuro(p, cartelleDocumenti.conserva(p, content))
+    const st = scriviConStorico(p, cartelleDocumenti.conserva(p, content))
     ricordaRecente(p)
-    return { path: p, firma: cartelleDocumenti.firma(content) }
+    return { path: p, firma: cartelleDocumenti.firma(content), storico: st }
   } catch (err) {
     return { error: String((err && err.message) || err) }
   }
@@ -381,7 +539,7 @@ ipcMain.handle('ehub:save-project-to', async (_e, { path: p, content, firma }) =
    tutte le opzioni della stampante e non dipende dal visore PDF di Chromium,
    che nell'app lasciava il riquadro bianco. Il file va in una cartella
    temporanea di Quadra, col nome del documento. */
-ipcMain.handle('ehub:apri-pdf', async (_e, { data, filename }) => {
+comando('ehub:apri-pdf', async (_e, { data, filename }) => {
   try {
     const dir = path.join(app.getPath('temp'), 'Quadra-stampe')
     fs.mkdirSync(dir, { recursive: true })
@@ -425,7 +583,7 @@ async function archicadTrova() {
   }))
   return vive.find((p) => p !== null) ?? null
 }
-ipcMain.handle('ehub:archicad', async (_e, { comando, parametri }) => {
+comando('ehub:archicad', async (_e, { comando, parametri }) => {
   const command = String(comando || '').startsWith('API.') ? String(comando) : 'API.' + comando
   if (!ARCHICAD_COMANDI.has(command)) return { error: 'Comando non ammesso: ' + command }
   try {
@@ -535,7 +693,7 @@ const fileModello = (nome) => {
   if (!safe || !MODELLI_ESTENSIONI.test(safe)) throw new Error('Non è un modello: ' + safe)
   return path.join(cartellaModelli(), safe)
 }
-ipcMain.handle('ehub:modelli', async (_e, { azione, nome, testo } = {}) => {
+comando('ehub:modelli', async (_e, { azione, nome, testo } = {}) => {
   try {
     if (azione === 'elenco') {
       const dir = cartellaModelli()
@@ -661,7 +819,7 @@ async function scegliFile(a, opzioni) {
 }
 /** I PDF scelti per una consegna: alla pagina va solo il nome; si copiano in «Allegati» quando conferma. */
 const _pdfScelti = new Map()
-ipcMain.handle('ehub:documenti', async (_e, a = {}) => {
+comando('ehub:documenti', async (_e, a = {}) => {
   try {
     if (a.azione === 'pdf') return { dati: new Uint8Array(await pdfDaHtml(a.html, a)) }
     if (a.azione === 'scrivi') {
@@ -818,6 +976,17 @@ ipcMain.handle('ehub:documenti', async (_e, a = {}) => {
       if (fatto) return { dati: new Uint8Array(fatto) }
       return { error: `Manca il PDF di «${path.basename(String(a.file))}»: in Word, File › Salva con nome › PDF, nella stessa cartella e con lo stesso nome.` }
     }
+    // I FILE DEL LAVORO: che cosa c'è nella cartella dei documenti (shared/documenti/file-lavoro.ts)
+    if (a.azione === 'elenca-file') return archivioLavoro.elenca(readConfig(), a.progetto)
+    // LE CARTELLE DELLE FASI di un lavoro nuovo: quelle che mancano, vuote
+    if (a.azione === 'crea-cartelle') {
+      const nuove = []
+      for (const c of (Array.isArray(a.cartelle) ? a.cartelle : []).slice(0, 60)) {
+        const d = cartellaDocumenti(a.progetto, String(c))
+        if (!fs.existsSync(d)) { fs.mkdirSync(d, { recursive: true }); nuove.push(String(c)) }
+      }
+      return { nuove }
+    }
     if (a.azione === 'esiste') return { esiste: fs.existsSync(trovaDocumenti(a.progetto, a.cartella)) }
     if (a.azione === 'leggi') return { dati: new Uint8Array(fs.readFileSync(path.join(trovaDocumenti(a.progetto, a.cartella), nomeFileSicuro(a.nome)))) }
     // LA CARTELLA DEI DOCUMENTI DI QUESTO LAVORO: si legge; si sceglie (o si rinomina, o torna accanto al lavoro),
@@ -856,7 +1025,7 @@ ipcMain.handle('ehub:documenti', async (_e, a = {}) => {
   } catch (err) { return { error: String((err && err.message) || err) } }
 })
 
-ipcMain.handle('ehub:choose-project-dir', async () => {
+comando('ehub:choose-project-dir', async () => {
   const dir = await pickProjectDir()
   if (!dir) return { canceled: true }
   writeConfig({ ...readConfig(), projectDir: dir })
@@ -879,6 +1048,12 @@ async function zoomVista(w, verso) {
   else wc.setZoomLevel(wc.getZoomLevel() + (verso === 'piu' ? 0.5 : -0.5))
 }
 
+/* Il menu File fa le stesse cose dei pulsanti in alto a sinistra (src/hub/ui/comandi.js). */
+function comandoHub(w, comando) {
+  if (!w || w.isDestroyed()) return
+  w.webContents.executeJavaScript(`window.__quadraComando && void window.__quadraComando(${JSON.stringify(comando)})`).catch(() => { /* pagina non pronta */ })
+}
+
 function buildMenu() {
   const isMac = process.platform === 'darwin'
 
@@ -891,6 +1066,14 @@ function buildMenu() {
   const menuFile = {
     label: 'File',
     submenu: [
+      { label: 'Nuovo lavoro', accelerator: 'CmdOrCtrl+N', click: (_i, w) => comandoHub(w, 'nuovo') },
+      { label: 'Apri…', accelerator: 'CmdOrCtrl+O', click: (_i, w) => comandoHub(w, 'apri') },
+      { label: 'Salva', accelerator: 'CmdOrCtrl+S', click: (_i, w) => comandoHub(w, 'salva') },
+      { label: 'Salva con nome…', accelerator: 'CmdOrCtrl+Shift+S', click: (_i, w) => comandoHub(w, 'salva-nome') },
+      { label: 'Archivio del lavoro…', click: (_i, w) => comandoHub(w, 'archivio') },
+      { type: 'separator' },
+      { label: 'Cerca un comando…', accelerator: 'CmdOrCtrl+K', click: (_i, w) => comandoHub(w, 'cerca') },
+      { type: 'separator' },
       { label: 'Nuova finestra', accelerator: 'CmdOrCtrl+Shift+N', click: () => createWindow() },
       { label: 'Affianca le finestre', accelerator: 'CmdOrCtrl+Alt+A', click: () => affiancaFinestre() },
       { type: 'separator' },
@@ -1031,11 +1214,10 @@ function createWindow(o = {}) {
       preload: path.join(__dirname, 'preload.js'),
       // STEP 7 — hardening: il renderer (hub) è ISOLATO dal contesto Node. Il
       // preload espone solo un'API minima via contextBridge (window.ehubNative).
-      // sandbox resta false perché il preload usa 'fs' per la cartella risorse;
-      // il renderer non ha comunque accesso diretto a Node.
+      // La pagina è anche nel recinto del sistema (sandbox): i file li legge solo main.js.
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
       // Il visore PDF di Chromium è un PLUGIN, e in Electron i plugin sono
       // spenti di default: senza questo, l'anteprima di stampa mostra una
       // pagina bianca invece del documento.
@@ -1110,14 +1292,15 @@ function createWindow(o = {}) {
 
   win.loadFile('Quadra.html')
 
-  // Apri i link esterni nel browser di sistema, non in una finestra Electron.
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      shell.openExternal(url)
-      return { action: 'deny' }
-    }
-    return { action: 'allow' }
+  // La finestra resta su Quadra: i link esterni nel browser di sistema, il resto non si apre (sicurezza.js)
+  const fuori = (url) => { if (sicurezza.esterno(url)) shell.openExternal(url) }
+  win.webContents.setWindowOpenHandler(({ url }) => { fuori(url); return { action: 'deny' } })
+  win.webContents.on('will-frame-navigate', (e) => {
+    if (sicurezza.puoAndare(e.url, e.isMainFrame, __dirname)) return
+    e.preventDefault()
+    fuori(e.url)
   })
+  win.webContents.on('will-attach-webview', (e) => e.preventDefault())
   return win
 }
 
@@ -1137,6 +1320,10 @@ if (!primaIstanza) {
 
 app.whenReady().then(() => {
   if (!primaIstanza) return
+  const sessione = session.defaultSession
+  sessione.setPermissionRequestHandler((_wc, nome, rispondi) => rispondi(sicurezza.permesso(nome)))
+  sessione.setPermissionCheckHandler((_wc, nome) => sicurezza.permesso(nome))
+  sessione.webRequest.onBeforeRequest((r, rispondi) => rispondi({ cancel: !sicurezza.senzaRete(r.url) }))
   if (iaAttivo()) osservaProposte()
   buildMenu()
   createWindow()

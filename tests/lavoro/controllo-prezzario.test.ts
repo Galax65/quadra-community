@@ -81,7 +81,7 @@ describe('gli articoli contro il prezzario', () => {
       const r = await STRUMENTI.find((s) => s.nome === 'controlla_lavoro')!.run({}, { prezzari: join(dir, 'nessuno'), lavori: [], dati: dir, cliente: 'prova' }) as ReturnType<typeof controlliDelLavoro>
       const suoi = (x: typeof r) => x.controlli.filter((c) => 'articolo' in c)
       expect(suoi(r).map((c) => c.articolo)).toEqual(['X.2', 'X.3', 'X.4'])
-      expect(suoi(r)).toEqual(suoi(controlliDelLavoro(l, scaffale)))
+      expect(suoi(r)).toEqual(suoi(controlliDelLavoro(l, { prezzari: scaffale })))
       expect(STRUMENTI.find((s) => s.nome === 'controlla_lavoro')!.descrizione).toMatch(/un'altra unità/)
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })

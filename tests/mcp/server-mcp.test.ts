@@ -98,7 +98,7 @@ describe('server MCP — protocollo', () => {
   it('nessuno strumento scrive nel lavoro: leggono, cercano o elencano; solo proponi_ manda proposte da rivedere (e ritira_ toglie le proprie)', () => {
     for (const s of STRUMENTI_BASE) {
       if (s.propone) expect(s.nome).toMatch(/^(proponi|ritira)_/)
-      else expect(s.nome).toMatch(/^(elenco|cerca|leggi|voce|voci|riepilogo|tavole|sezioni|campi|parte|controlla|stato|esito)_/)
+      else expect(s.nome).toMatch(/^(elenco|cerca|leggi|voce|voci|riepilogo|tavole|sezioni|campi|parte|controlla|stato|esito|confronta)_/)
     }
   })
 })

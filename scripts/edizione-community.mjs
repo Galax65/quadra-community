@@ -18,7 +18,7 @@
  *     non ne resta nessuno), e i file di `edizione-community/` si sovrappongono
  *     (il LEGGIMI dei modelli, CONTRIBUTING e il modello delle PR, che la community ha suoi);
  *  5. nei testi (.md, e le stringhe della guida in .ts/.js/.html) le parti fra `<!-- SOLO-COMPLETA -->` e `<!-- /SOLO-COMPLETA -->`
- *     si tolgono (e le righe con `<!-- SOLO-COMPLETA-RIGA -->`), quelle in `<!-- COMMUNITY: … -->` si scoprono; i link a file che non
+ *     si tolgono (e le righe con `<!-- SOLO-COMPLETA-RIGA -->`, nei .yml `# SOLO-COMPLETA-RIGA`), quelle in `<!-- COMMUNITY: … -->` si scoprono; i link a file che non
  *     ci sono più restano solo testo; i rimandi a Galax65/quadra vanno a quadra-community.
  *     Nel codice, le righe fra `// SOLO-COMPLETA:START` e `// SOLO-COMPLETA:END` si tolgono.
  * La cartella di destinazione si svuota prima (salvo `.git` e `node_modules`), poi si ricontrolla:
@@ -117,12 +117,14 @@ const SOLO_COMPLETA = /<!-- SOLO-COMPLETA -->[\s\S]*?<!-- \/SOLO-COMPLETA -->\n?
 const SOLO_COMMUNITY = /<!-- COMMUNITY:\n([\s\S]*?)-->\n?/g
 const SOLO_COMMUNITY_IN_RIGA = /<!-- COMMUNITY: ([^\n]*?) -->/g
 const RIGA = /^.*<!-- SOLO-COMPLETA-RIGA -->.*\n/gm
+const RIGA_YML = /^.*# SOLO-COMPLETA-RIGA\n/gm
 const BLOCCO_CODICE = /^[ \t]*\/\/ SOLO-COMPLETA:START[\s\S]*?^[ \t]*\/\/ SOLO-COMPLETA:END.*\n/gm
 for (const f of file) {
-  if (!/\.(md|json|ts|js|html)$/.test(f)) continue
+  if (!/\.(md|json|ts|js|html|yml)$/.test(f)) continue
   const p = join(DEST, f), t = readFileSync(p, 'utf8')
   // i testi (anche quelli della guida, dentro il codice): via le parti solo della completa, in chiaro quelle della community
   let n = f.endsWith('.json') ? t : t.replace(BLOCCO_CODICE, '').replace(SOLO_COMPLETA, '').replace(SOLO_COMMUNITY, '$1').replace(SOLO_COMMUNITY_IN_RIGA, '$1').replace(RIGA, '')
+  if (f.endsWith('.yml')) n = t.replace(RIGA_YML, '')
   if (/\.(md|json)$/.test(f)) n = n.replace(/Galax65\/quadra(?![-\w])/g, 'Galax65/quadra-community')
   if (n !== t) writeFileSync(p, n)
 }

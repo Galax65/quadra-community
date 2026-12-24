@@ -4,6 +4,7 @@ import {
   modificaVoce, modificaArticolo, voceDaArticolo, modificaRigaAvanzamento, importiAvanzamento, impostaContabilita, type Lavoro,
 } from '../../src/shared/lavoro'
 import { contabilitaMotore } from '../../src/tools/lavoro/motore-contabilita'
+import { paginaContabilita } from '../../src/tools/lavoro/contabilita'
 import * as lib from 'pdf-lib'
 import {
   calcolaSal, librettoPdf, registroPdf, sommarioPdf, statoFinalePdf, quadroComparativoPdf,
@@ -193,5 +194,19 @@ describe('la revisione dei prezzi con la tabella degli indici mensili', () => {
     l = impostaContabilita(l, { indiciMensili: undefined, indiceBase: undefined })
     expect(contabilitaMotore(l)!.sals[1].indiceRevisione).toBeUndefined()
     expect(contabilitaMotore(l)!.appalto.revisione?.indiceBase).toBeNull()
+  })
+  it('con le TOL: ISmo 100, ISpx dalla media pesata; un SAL col suo indice non cambia', () => {
+    let { l } = catena()
+    const tol = { tol: [{ n: 1, peso: 60 }, { n: 14, peso: 40 }], indiciTol: { 1: { '2025-12': 120, '2026-01': 132 }, 14: { '2025-12': 80, '2026-01': 80 } } }
+    l = impostaContabilita(l, { revisioneAttiva: true, meseAggiudicazione: '12/2025', dataConsegna: '01/12/2025', ...tol })
+    const m = contabilitaMotore(l)!
+    expect(m.appalto.revisione).toMatchObject({ indiceBase: 100, descrizioneIndice: 'indice sintetico: TOL.1 60%, TOL.14 40%' })
+    expect(m.sals.map((s) => s.indiceRevisione)).toEqual([103, 106, 106])
+    l = { ...l, avanzamenti: l.avanzamenti.map((a, i) => (i === 0 ? { ...a, indiceRevisione: 104 } : a)) }
+    expect(contabilitaMotore(l)!.sals[0].indiceRevisione).toBe(104)
+    // pesi che non fanno 100: nessun indice, e la pagina dice perché
+    l = impostaContabilita(l, { tol: [{ n: 1, peso: 60 }] })
+    expect(contabilitaMotore(l)!.appalto.revisione?.indiceBase).toBeNull()
+    expect(paginaContabilita(l, '24/12/2026')).toMatch(/non si può calcolare.*i pesi fanno 60%/)
   })
 })

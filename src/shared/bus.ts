@@ -6,6 +6,7 @@
  * La validazione dei messaggi in ingresso (`parseHubMessage`) è pura e testabile
  * senza DOM; `sendToHub`/`onHubMessage` sono glue sottile su window.
  */
+import type { SchedaLavoro } from './aiuto/lavori-studio'
 export type Theme = 'light' | 'dark'
 
 /**
@@ -71,6 +72,11 @@ export function isMotionMode(m: unknown): m is MotionMode {
  * moltiplica l'alpha di --shadow-1/2/3 via color-mix — copertura reale parziale
  * (circa metà dei box-shadow della suite usa i token, il resto è rgba() letterale).
  */
+/** Densità di suite: normale (testo di lavoro 13 px) o compatta (12 px, righe più basse). */
+export const DENSITIES = ['comfortable', 'compact'] as const
+export type Density = (typeof DENSITIES)[number]
+export const DEFAULT_DENSITY: Density = 'comfortable'
+
 export const SHADOW_INTENSITIES = ['flat', 'soft', 'normal', 'deep'] as const
 export type ShadowIntensity = (typeof SHADOW_INTENSITIES)[number]
 export const DEFAULT_SHADOW: ShadowIntensity = 'normal'
@@ -118,6 +124,12 @@ export type HubToTool =
   | { type: 'hub:set-motion'; motion: MotionMode }
   /** Intensità ombre (ORTOGONALE alle altre): propagata sempre a tutti i tool. */
   | { type: 'hub:set-shadow'; shadow: ShadowIntensity }
+  /** Densità (ORTOGONALE alle altre): propagata sempre a tutti i tool. */
+  | { type: 'hub:set-density'; density: Density }
+  /** La ricerca dei comandi (⌘K) chiede al tool aperto che cosa si può fare adesso (risposta: `app:comandi`). */
+  | { type: 'hub:elenca-comandi' }
+  /** Un comando scelto dalla ricerca: l'id è quello mandato con `app:comandi`. */
+  | { type: 'hub:esegui-comando'; id: string }
   /** Risposta a `app:request-state`: lo stato pubblicato da un altro tool. */
   | { type: 'hub:project-state'; source: string; project: unknown }
   /** "Progetto Quadra": l'hub chiede al tool il suo stato pieno serializzabile. */
@@ -158,9 +170,21 @@ export type HubToTool =
    *  chiude prima ciò che ha sopra (anteprima, finestra, menu); se non c'è niente
    *  da chiudere risponde `hub:go-home`. Vedi `escDalHub`. */
   | { type: 'hub:esc' }
+  /** Le schede degli altri lavori dello studio (shared/aiuto/lavori-studio.ts), chieste con
+   *  `app:lavori-studio`. `disponibile`: false nel browser, dove i file non si leggono. */
+  | { type: 'hub:lavori-studio'; schede: SchedaLavoro[]; nonLetti: number; disponibile: boolean; errore?: string }
 
 /** Il lavoro aperto è in modifica da un altro (hub:progetto). */
-export interface SolaLettura { chi: string; computer?: string; da?: string }
+export interface SolaLettura {
+  chi: string; computer?: string; da?: string
+  /** Non è di un collega: è una versione precedente dello storico, salvata allora («24/12/2026 alle 10:45»). */
+  versione?: string
+}
+
+/** Un comando della pagina, com'è scritto sul suo pulsante. */
+export interface ComandoPagina { id: string; etichetta: string; titolo?: string }
+/** Le scorciatoie che valgono ovunque: ⌘K, ⌘S, ⇧⌘S, ⌘O. */
+export type ScorciatoiaQuadra = 'cerca' | 'salva' | 'salva-nome' | 'apri'
 
 /** Messaggi dal tool verso l'hub. */
 export type ToolToHub =
@@ -170,8 +194,10 @@ export type ToolToHub =
   | { type: 'app:theme'; theme: Theme; palette?: Palette }
   /** Il tool chiede lo stato condiviso di un altro tool (`want` = quale). */
   | { type: 'app:request-state'; want?: string }
-  /** Il tool pubblica il proprio stato corrente, così gli altri possono consumarlo. */
-  | { type: 'app:project-update'; appId: string; project: unknown }
+  /** Il tool pubblica il proprio stato corrente, così gli altri possono consumarlo.
+   *  `cambiato`: i dati sono cambiati dall'ultima volta, e il lavoro è da salvare; `false` se è solo
+   *  una ripubblicazione (apertura, cambio di pagina). Chi non lo dice vale come una modifica. */
+  | { type: 'app:project-update'; appId: string; project: unknown; cambiato?: boolean }
   /** Risposta a `hub:collect-state`: stato pieno del tool per il progetto Quadra. */
   | { type: 'app:full-state'; appId: string; state: unknown }
   /** Il tool chiede all'hub di aprire un altro tool (i "ponti" fra strumenti);
@@ -185,16 +211,23 @@ export type ToolToHub =
   | { type: 'app:condividi'; appId: string; dati: unknown }
   /** Il tool ha importato, corretto o tolto un prezzario dell'archivio: l'hub aggiorna la copia per l'assistente IA. */
   | { type: 'app:prezzari' }
+  /** Il tool vuole le voci e le analisi degli altri lavori dello studio (risposta: `hub:lavori-studio`). */
+  | { type: 'app:lavori-studio' }
   /** Il tool chiede al tool `a` di cambiare i dati di quello (vedi `hub:richiesta`). */
   | { type: 'app:richiesta'; a: string; richiesta: unknown }
+  /** I comandi della pagina aperta, per la ricerca (vedi `hub:elenca-comandi`). */
+  | { type: 'app:comandi'; appId: string; elenco: ComandoPagina[] }
+  /** Una scorciatoia di Quadra premuta dentro il tool: i tasti di un iframe non risalgono all'hub. */
+  | { type: 'app:scorciatoia'; comando: ScorciatoiaQuadra }
   /** La risposta a una `hub:richiesta` che aveva un `id`: va al tool `a` (vedi `hub:risposta`). */
   | { type: 'app:risposta'; a: string; id: string; dati?: unknown; errore?: string }
 
 const HUB_TYPES = new Set<HubToTool['type']>([
-  'hub:set-theme', 'hub:set-palette', 'hub:set-font', 'hub:set-text-size', 'hub:set-motion', 'hub:set-shadow',
+  'hub:set-theme', 'hub:set-palette', 'hub:set-font', 'hub:set-text-size', 'hub:set-motion', 'hub:set-shadow', 'hub:set-density',
+  'hub:elenca-comandi', 'hub:esegui-comando',
   'hub:project-state', 'hub:collect-state', 'hub:restore-state', 'hub:set-company',
   'hub:vai-a', 'hub:apri-documento', 'hub:comando', 'hub:recenti',
-  'hub:condiviso', 'hub:richiesta', 'hub:risposta', 'hub:progetto', 'hub:esc',
+  'hub:condiviso', 'hub:richiesta', 'hub:risposta', 'hub:progetto', 'hub:esc', 'hub:lavori-studio',
 ])
 
 /** Valida e tipizza un messaggio in arrivo dall'hub; null se non riconosciuto. */
@@ -216,6 +249,8 @@ export function parseHubMessage(data: unknown): HubToTool | null {
       (typeof m.scale !== 'number' || !Number.isFinite(m.scale) || m.scale < 0.5 || m.scale > 2)) return null
   if (m.type === 'hub:set-motion' && !isMotionMode(m.motion)) return null
   if (m.type === 'hub:set-shadow' && !isShadowIntensity(m.shadow)) return null
+  if (m.type === 'hub:set-density' && !(DENSITIES as readonly unknown[]).includes(m.density)) return null
+  if (m.type === 'hub:esegui-comando' && (typeof m.id !== 'string' || !m.id)) return null
   if (m.type === 'hub:project-state' && typeof m.source !== 'string') return null
   if (m.type === 'hub:restore-state' && !('state' in m)) return null
   // la navigazione dall'albero porta sempre una fase, e l'atto anche il tipo
@@ -228,6 +263,7 @@ export function parseHubMessage(data: unknown): HubToTool | null {
   if (m.type === 'hub:risposta' && (typeof m.da !== 'string' || !m.da || typeof m.id !== 'string' || !m.id)) return null
   if (m.type === 'hub:progetto' && m.percorso !== null && typeof m.percorso !== 'string') return null
   if (m.type === 'hub:progetto' && m.solaLettura != null && (typeof m.solaLettura !== 'object' || typeof (m.solaLettura as SolaLettura).chi !== 'string')) return null
+  if (m.type === 'hub:lavori-studio' && (!Array.isArray(m.schede) || typeof m.disponibile !== 'boolean')) return null
   if (m.type === 'hub:recenti' && (!Array.isArray(m.elenco) || !m.elenco.every((x) =>
     x && typeof x === 'object' && typeof (x as LavoroRecente).percorso === 'string' && typeof (x as LavoroRecente).nome === 'string'))) return null
   if (m.type === 'hub:set-company') {

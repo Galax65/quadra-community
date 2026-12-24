@@ -1,6 +1,6 @@
 /**
- * IL CONTRASTO dell'accento usato come testo (--accent-text): almeno 4,5:1 (WCAG AA) in ogni
- * palette, chiara e scura, sui fondi su cui si scrive. I colori si leggono da tokens.css.
+ * IL CONTRASTO dei testi: almeno 4,5:1 (WCAG AA) in ogni palette, chiara e scura, sui fondi su
+ * cui si scrive. Vale per l'accento usato come testo, per i toni minori e per gli esiti. I colori si leggono da tokens.css.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -32,6 +32,27 @@ describe('--accent-text si legge in ogni tema', () => {
       const testo = mescola(a, t.v.text!, quota(tool, t.scuro))
       for (const f of ['bg', 'panel', 'panel2'] as const) expect(contrasto(testo, t.v[f]!), `${t.nome} su --${f}`).toBeGreaterThanOrEqual(4.5)
       expect(contrasto(testo, mescola(a, t.v.panel!, 0.18)), `${t.nome} su --accent-soft`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+})
+
+/** Quanto del colore entra nei fondi tenui (--ok-soft…): si legge dal foglio, tema per tema. */
+const tenue = (nome: string, colore: string): number => {
+  const corpo = regole.find(([sel, c]) => sel === nome && c.includes('--bg:'))![1]
+  return Number(new RegExp(`--${colore}-soft:[^;]*?(\\d+)%`).exec(corpo)![1]) / 100
+}
+
+describe('i testi si leggono in ogni tema', () => {
+  it.each(['text', 'muted', 'faint', 'ok', 'warn', 'bad'])('--%s: almeno 4,5:1 sui fondi', (colore) => {
+    for (const t of temi) for (const f of ['bg', 'panel', 'panel2'] as const) {
+      expect(t.v[colore], `${t.nome}: --${colore}`).toBeDefined()
+      expect(contrasto(t.v[colore]!, t.v[f]!), `${t.nome}: --${colore} su --${f}`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+  it.each(['ok', 'warn', 'bad'])('--%s sul suo fondo tenue (le etichette)', (colore) => {
+    for (const t of temi) for (const f of ['bg', 'panel'] as const) {
+      const c = t.v[colore]!
+      expect(contrasto(c, mescola(c, t.v[f]!, tenue(t.nome, colore))), `${t.nome}: --${colore}-soft su --${f}`).toBeGreaterThanOrEqual(4.5)
     }
   })
 })

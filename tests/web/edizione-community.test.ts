@@ -57,6 +57,7 @@ describe.runIf(CON_DOCUMENTI)('edizione community', () => {
   it('README, guida utente, guida nel programma e CLAUDE.md non citano Documenti', () => {
     for (const f of ['README.md', 'Docs/02-Guida-Utente.md', 'src/shared/guida/lavoro.ts', 'src/hub/data/guida.ts', 'CLAUDE.md'])
       expect(citaDocumenti(leggi(f)), f).toEqual([])
+    for (const f of ['bug', 'proposta']) expect(leggi(`.github/ISSUE_TEMPLATE/${f}.yml`)).not.toMatch(/Documenti|SOLO-COMPLETA/)
     expect(leggi('README.md')).toMatch(/^# Quadra\n/)
     expect(leggi('README.md')).toContain('Cerchiamo aiuto')
     expect(leggi('README.md')).not.toMatch(/Galax65\/quadra(?![-\w])/)

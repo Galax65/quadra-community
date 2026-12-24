@@ -27,6 +27,9 @@ import {
   accettaGiorno, accettaLista, accettaRiserva, applicaRiserva, type PropostaRiserva, descriviGiorno, descriviLista, descriviRiserva, erroreGiorno, erroreLista, erroreRiserva, contaRegistri, revisioneDelleModifiche, togliDalPacchetto,
   segnaEsiti, numeriVoci, postoProposta, type Lavoro, accettaSopra, effettoProposte, importiProposte, pacchettiInConflitto, type Scarto,
 } from '../../shared/lavoro'
+import { elementiMancanti } from '../../shared/lavoro/proposte'
+import { metodo } from '../../shared/bim/modello'
+import { REGISTRO_LAVORO } from '../../shared/revisore/regole-lavoro'
 import { applicaRichiesta } from '../../shared/lavoro/richieste'
 import { testoValore } from '../../shared/tavole/tavole'
 import { fonteDellaRiga } from '../../shared/compositore/analisi-prezzi'
@@ -71,6 +74,14 @@ async function trovaNeiPrezzari(xx: ConCodice[]): Promise<void> {
   }
 }
 
+/** Gli articoli da riportare al prezzario: vale solo la riga del prezzario che ha detto il controllo, non quella di un altro. */
+async function trovaRiporti(xx: PropostaArticolo[], r: Revisione | null): Promise<void> {
+  const nudo = (id?: string): string => (id ?? '').replace(/^(pkg|arc):/, '')
+  const cercati = xx.filter((x) => x.riporta).map((x) => ({ x, k: { codice: r?.articoli.find((a) => a.id === x.articolo)?.codice, prezzario: x.prezzario } as ConCodice }))
+  await trovaNeiPrezzari(cercati.map((c) => c.k))
+  for (const { x, k } of cercati) x.trovata = k.trovata && x.prezzario && nudo(k.trovata.da?.id) === nudo(x.prezzario) ? k.trovata : null
+}
+
 /** Quello che si rivede sopra il computo: voci, analisi, testi, dati, QE e le modifiche alle voci. */
 const conta = (p: PacchettoProposte): number => p.voci.length + analisiSole(p).length + testiSoli(p).length + (p.campi?.length ?? 0) + (p.qe?.length ?? 0) + (p.modifiche?.length ?? 0) + (p.articoli?.length ?? 0) + (p.analisiModifiche?.length ?? 0)
 /** Un pacchetto che propone solo dati del lavoro: si rivede nella pagina dei dati. */
@@ -84,6 +95,7 @@ export async function riceviProposte(p: PacchettoProposte): Promise<void> {
   const elenco = new Set((r ?? rm)?.articoli.map((a) => a.codice.trim().toLowerCase()) ?? [])
   const tutte: ConCodice[] = [...p.voci, ...(p.modifiche ?? []), ...(p.analisi ?? []).flatMap((a) => a.righe), ...(p.analisiModifiche ?? []).flatMap((a) => a.righe ?? [])]
   await trovaNeiPrezzari(tutte.filter((x) => x.codice && !elenco.has(x.codice.trim().toLowerCase())))
+  await trovaRiporti(p.articoli ?? [], rm)
   if (!aggiorna((l) => aggiungiPacchetto(l, p))) return
   // dove si rivede: il primo posto si apre, gli altri si dicono
   const n = conta(p) + (p.misureSal?.length ?? 0) + (p.atti?.length ?? 0) + (p.completa?.length ?? 0) + (p.pratiche?.length ?? 0) + contaRegistri(p) + (p.crono?.length ?? 0)
@@ -127,7 +139,7 @@ function dettaglioTesto(p: PacchettoProposte, t: PropostaTesto, scrive: boolean,
   const args = `'${esc(p.id)}','${esc(t.id)}'`
   const paragrafi = t.testo.split(/\n\s*\n/).map((x) => `<p>${esc(x).replace(/\n/g, '<br>')}</p>`).join('')
   return `<details class="lv-pr__det lv-pr__testo">
-    <summary>${esc(DOCUMENTI_SPECIFICA[t.documento])}: <b>${esc(t.titolo)}</b>${solo ? `<span class="lv-pr__az">${scrive ? `<button class="ehb-btn ehb-btn--sm ehb-btn--accent" onclick="event.preventDefault();lvPrAccettaTesto(${args})" title="Il testo entra nel lavoro: Documenti lo mette nel documento">✓ Accetta</button>` : ''}<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="event.preventDefault();lvPrScartaTesto(${args})" title="Scarta il testo">✕</button></span>` : ''}</summary>
+    <summary>${esc(DOCUMENTI_SPECIFICA[t.documento])}: <b>${esc(t.titolo)}</b>${solo ? `<span class="lv-pr__az">${scrive ? `<button class="ehb-btn ehb-btn--sm ehb-btn--accent" onclick="event.preventDefault();lvPrAccettaTesto(${args})" title="Il testo entra nel lavoro: Documenti lo mette nel documento">✓ Accetta</button>` : ''}<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="event.preventDefault();lvPrScartaTesto(${args})" title="Scarta il testo" aria-label="Scarta il testo">✕</button></span>` : ''}</summary>
     <div class="lv-pr__corpo">${paragrafi}</div>
     ${t.nota ? `<small class="lv-pr__nota">«${esc(t.nota)}»</small>` : ''}
   </details>`
@@ -142,6 +154,10 @@ function dettaglioMisure(v: PropostaVoce): string {
     out.push(t && !mancanti.has(m)
       ? `📐 ${esc(t.tavola.nome.replace(/\.(pdf|dxf)$/i, ''))} · ${esc(t.misura.nome)}: ${esc(testoValore(t.tavola, t.misura))}${m.k ? ` × ${esc(fmt(m.k, 3))}` : ''}`
       : `<b class="lv-pr__warn">⚠ ${esc(m.tavola)} · ${esc(m.misura)}: ${t ? 'la pagina non ha la scala' : 'non c\'è nelle tavole del lavoro'}</b>`)
+  }
+  if (v.modello) {
+    const n = new Set(v.modello.rifs.map((x) => x.guid)).size, persi = elementiMancanti(L, v).length, me = metodo(v.modello.metodo)
+    out.push(`🧱 dal modello BIM: ${n} element${n === 1 ? 'o' : 'i'}, ${esc(me?.etichetta ?? v.modello.metodo)}${v.modello.k ? ` × ${esc(fmt(v.modello.k, 3))}` : ''}${persi ? ` · <b class="lv-pr__warn">⚠ ${L.bim ? `${persi} non si misurano più nel modello di adesso: la proposta va rifatta` : 'il lavoro non ha il modello'}</b>` : ''}`)
   }
   if (v.misure?.length) out.push(`${v.misure.length} rig${v.misure.length === 1 ? 'a' : 'he'} scritt${v.misure.length === 1 ? 'a' : 'e'} dall'assistente, da controllare${v.misure.some((m) => m.descrizione) ? `: ${esc(v.misure.map((m) => m.descrizione).filter(Boolean).join(', '))}` : ''}`)
   return out.length ? `<small class="lv-pr__mis">${out.join('<br>')}</small>` : ''
@@ -197,7 +213,7 @@ function rigaAnalisi(r: Revisione, p: PacchettoProposte, a: PropostaAnalisi, scr
     <td class="lv-pr__descr"><span>${esc(a.descrizione)}</span><small>analisi prezzi, da applicare dove serve</small>${dettaglioAnalisi(r, a)}</td>
     <td class="lv-pr__um">${esc(a.um)}</td><td></td>
     <td class="lv-pr__imp">${esc(eur(analisiDaProposta(L, r.id, a).prezzo))}</td>
-    <td class="lv-pr__az">${scrive ? `<button class="ehb-btn ehb-btn--sm ehb-btn--accent" onclick="lvPrAccettaAnalisi(${args})" title="L'analisi entra in ANALISI PREZZI">✓ Accetta</button>` : ''}<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvPrScartaAnalisi(${args})" title="Scarta l'analisi">✕</button></td>
+    <td class="lv-pr__az">${scrive ? `<button class="ehb-btn ehb-btn--sm ehb-btn--accent" onclick="lvPrAccettaAnalisi(${args})" title="L'analisi entra in ANALISI PREZZI">✓ Accetta</button>` : ''}<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvPrScartaAnalisi(${args})" title="Scarta l'analisi" aria-label="Scarta l'analisi">✕</button></td>
   </tr>`
 }
 
@@ -216,9 +232,9 @@ function rigaCampo(p: PacchettoProposte, c: PropostaCampo): string {
   const args = `'${esc(p.id)}','${esc(c.id)}'`
   return `<tr class="lv-pr__riga lv-pr__campo">
     <td class="lv-pr__cod">${esc(k.gruppo)}</td>
-    <td class="lv-pr__descr"><span>${esc(k.etichetta)}: <b>${esc(testoValoreCampo(k, c.valore))}</b></span><small>${ora == null ? 'ora vuoto' : `<span class="lv-pr__warn">sostituisce</span> «${esc(testoValoreCampo(k, ora))}»`}${c.nota ? ` · ${esc(c.nota)}` : ''}</small></td>
+    <td class="lv-pr__descr"><span>${esc(k.etichetta)}: <b>${esc(testoValoreCampo(k, c.valore))}</b></span><small>${ora == null ? 'ora vuoto' : `<span class="lv-pr__warn">sostituisce</span> «${esc(testoValoreCampo(k, ora))}»`}${daRegola(c)}${c.nota ? ` · ${esc(c.nota)}` : ''}</small></td>
     <td></td><td></td><td></td>
-    <td class="lv-pr__az"><button class="ehb-btn ehb-btn--sm ehb-btn--accent" onclick="lvPrAccettaCampo(${args})" title="Scrive il valore nei dati del lavoro">✓ Accetta</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvPrScartaCampo(${args})" title="Scarta il valore">✕</button></td>
+    <td class="lv-pr__az"><button class="ehb-btn ehb-btn--sm ehb-btn--accent" onclick="lvPrAccettaCampo(${args})" title="Scrive il valore nei dati del lavoro">✓ Accetta</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvPrScartaCampo(${args})" title="Scarta il valore" aria-label="Scarta il valore">✕</button></td>
   </tr>`
 }
 
@@ -230,7 +246,7 @@ function rigaQE(p: PacchettoProposte, q: PropostaRigaQE): string {
     <td class="lv-pr__cod">QE</td>
     <td class="lv-pr__descr"><span>${esc(q.descrizione)}</span><small>somma a disposizione${q.nota ? ` · ${esc(q.nota)}` : ''}</small></td>
     <td></td><td></td><td class="lv-pr__imp">${valore}</td>
-    <td class="lv-pr__az"><button class="ehb-btn ehb-btn--sm ehb-btn--accent" onclick="lvPrAccettaQE(${args})" title="La riga entra in fondo alle somme a disposizione del quadro economico">✓ Accetta</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvPrScartaQE(${args})" title="Scarta la riga">✕</button></td>
+    <td class="lv-pr__az"><button class="ehb-btn ehb-btn--sm ehb-btn--accent" onclick="lvPrAccettaQE(${args})" title="La riga entra in fondo alle somme a disposizione del quadro economico">✓ Accetta</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvPrScartaQE(${args})" title="Scarta la riga" aria-label="Scarta la riga">✕</button></td>
   </tr>`
 }
 
@@ -267,7 +283,9 @@ function effettoHtml(p: PacchettoProposte): string {
 /* ── le proposte di cantiere (proposte-cantiere.ts) ───────────────────── */
 
 const bottoni = (accetta: string, scarta: string, errore: string | null, titolo: string): string =>
-  `<td class="lv-pr__az"><button class="ehb-btn ehb-btn--sm ehb-btn--accent" onclick="${accetta}"${errore ? ' disabled' : ''} title="${esc(errore ?? titolo)}">✓ Accetta</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="${scarta}" title="Scarta la proposta">✕</button></td>`
+  `<td class="lv-pr__az"><button class="ehb-btn ehb-btn--sm ehb-btn--accent" onclick="${accetta}"${errore ? ' disabled' : ''} title="${esc(errore ?? titolo)}">✓ Accetta</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="${scarta}" title="Scarta la proposta" aria-label="Scarta la proposta">✕</button></td>`
+/** Il controllo a cui la proposta rimedia. */
+const daRegola = (x: { regola?: string }): string => (x.regola ? ` · <i>dal controllo «${esc(REGISTRO_LAVORO.get(x.regola)?.titolo ?? x.regola)}»</i>` : '')
 const nota = (n?: string, errore?: string | null): string => `${n ? ` · ${esc(n)}` : ''}${errore ? ` · <span class="lv-pr__warn">${esc(errore)}</span>` : ''}` // dopo un testo che c'è sempre
 
 /** Le righe di misura di adesso e quelle proposte, una sotto l'altra: le nuove sostituiscono tutte le vecchie. */
@@ -290,7 +308,7 @@ function rigaModifica(r: Revisione, p: PacchettoProposte, m: PropostaModifica): 
   const args = `'${esc(p.id)}','${esc(m.id)}'`
   return `<tr class="lv-pr__riga lv-pr__modifica">
     <td class="lv-pr__cod">${m.togli ? 'togli' : 'cambia'}</td>
-    <td class="lv-pr__descr"><span>${numeroVoce(rev === r.id ? numeriVoci(r, vista.ordine).get(m.voce) : undefined)}${esc(d.voce)}</span><small>ora ${esc(d.ora)} → <b>${esc(d.dopo)}</b>${importi(conto(p).importi.get(m.id))}${nota(m.nota, e)}</small>${righePrimaDopo(d)}</td>
+    <td class="lv-pr__descr"><span>${numeroVoce(rev === r.id ? numeriVoci(r, vista.ordine).get(m.voce) : undefined)}${esc(d.voce)}</span><small>ora ${esc(d.ora)} → <b>${esc(d.dopo)}</b>${importi(conto(p).importi.get(m.id))}${daRegola(m)}${nota(m.nota, e)}</small>${righePrimaDopo(d)}</td>
     <td></td><td></td><td></td>
     ${bottoni(`lvPrAccettaModifica(${args})`, `lvPrScartaCantiere(${args},'modifica')`, e, m.togli ? 'Toglie la voce dal computo' : 'Cambia la voce nel computo')}
   </tr>`
@@ -327,7 +345,7 @@ function rigaArticolo(r: Revisione, p: PacchettoProposte, a: PropostaArticolo): 
   const d = descriviArticolo(L, rev, a), e = erroreArticolo(L, rev === r.id ? rev : null, a)
   const args = `'${esc(p.id)}','${esc(a.id)}'`
   return `<tr class="lv-pr__riga"><td class="lv-pr__cod">${a.togli ? 'togli' : 'elenco'}</td>
-    <td class="lv-pr__descr"><span>${esc(d.articolo)}</span><small><b>${esc(d.cambia.join(' · '))}</b>${importi(conto(p).importi.get(a.id))}${nota(a.nota, e)}</small></td><td></td><td></td><td></td>
+    <td class="lv-pr__descr"><span>${esc(d.articolo)}</span><small><b>${esc(d.cambia.join(' · '))}</b>${importi(conto(p).importi.get(a.id))}${daRegola(a)}${nota(a.nota, e)}</small></td><td></td><td></td><td></td>
     ${bottoni(`lvPrAccettaArticolo(${args})`, `lvPrScartaCantiere(${args},'articolo')`, e, a.togli ? "Toglie l'articolo dall'elenco prezzi" : "Cambia l'articolo nell'elenco prezzi: vale per tutte le voci che lo usano")}</tr>`
 }
 

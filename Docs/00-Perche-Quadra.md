@@ -14,13 +14,15 @@ software commerciale chiuso, che gira solo su Windows e scambia i dati in un for
 
 ## Cosa fa Quadra
 
-Quadra è un programma **per Mac e Windows** per:
+Quadra è un programma **per Mac, Windows e Linux** per:
 
 - **leggere i prezzari regionali** (tra cui Friuli Venezia Giulia, Veneto, Lombardia, Valle
   d'Aosta, Basilicata, Emilia-Romagna, Cratere Centro Italia) e cercare le voci;
 - **comporre il computo metrico**: elenco prezzi, misure (lunghezza × larghezza × altezza ×
   parti uguali, con detrazioni), categorie, analisi prezzi;
 - **scambiare il computo con altri programmi** in formato **XPWE**, in entrambe le direzioni;
+- **computare dal modello BIM** (IFC o Archicad) e dalle tavole PDF e DXF;
+- **controllare il lavoro mentre lo si fa**: il Revisore segnala quello che manca e quello che non torna;
 - **tenere la contabilità dei lavori pubblici** secondo il D.Lgs. 36/2023 (Allegato II.14):
   giornale dei lavori, libretto delle misure, registro di contabilità, sommario, SAL, certificato
   di pagamento, conto finale, liste in economia, verbali del Direttore dei Lavori; appalti a
@@ -39,21 +41,16 @@ Tutto gira **in locale**: nessun account, nessun cloud, nessun dato che lascia i
 
 ## Stato del progetto
 
-Quadra è **in sviluppo**, prima della 1.0. Il numero di versione corrente e le novità di
-ciascuna stanno in [CHANGELOG.md](../CHANGELOG.md).
+Il numero di versione corrente e le novità di ciascuna stanno in [CHANGELOG.md](../CHANGELOG.md);
+quello che manca, nella [ROADMAP](../ROADMAP.md).
 
-Già funzionante: lettura dei prezzari regionali e dei listini in XML e fogli di calcolo, computo con misure,
-categorie a tre livelli e WBS, analisi prezzi, voci a corpo e offerte a prezzi unitari,
-import/export XPWE, **revisioni del computo** (PFTE → definitivo → esecutivo → contratto, con
-quadro comparativo), e la contabilità completa: libretto, registro, sommario, SAL, certificato
-di pagamento, lavori in economia, verbali, riserve, perizie di variante con **iter di
-approvazione** e **nuovi prezzi numerati**, stato finale e conto finale, con le stampe PDF
-impaginate «da registro» e il blocco degli atti alla firma del SAL.
+Le funzioni ci sono: computo e revisioni, offerte, contratto, SAL, perizie, stato finale e CRE,
+con le stampe; quadro economico, corrispettivi, cronoprogramma, revisione dei prezzi; lavoro
+privato; computo dal modello BIM; assistente IA facoltativo. Gli importi coincidono al centesimo con quelli di un lavoro
+pubblico già chiuso, rifatto in Quadra.
 
-In lavorazione verso la 1.0: impronta e data sul fascicolo firmato (contabilità digitale,
-All. II.14 art. 12 c. 10), export in formato aperto e il collaudo di una commessa intera a
-confronto con un programma commerciale di riferimento, al centesimo. Le funzioni assistite dall'intelligenza artificiale e il
-computo dal modello IFC vengono dopo la 1.0: prima un programma di contabilità affidabile.
+Manca la prova più importante: **un'opera reale condotta per intero in Quadra**. Finché non c'è,
+tieni un riscontro con lo strumento che usavi prima.
 
 I documenti prodotti vanno sempre **verificati dal tecnico** che li firma: Quadra è uno
 strumento di supporto, non sostituisce la responsabilità professionale.
@@ -72,5 +69,5 @@ crediti dell'app.
 
 Quadra non include prezzari, cataloghi o marchi di terzi: i prezzari si scaricano dai portali
 ufficiali e si caricano nell'app (vedi [CLAUDE.md](../CLAUDE.md), sezione «Porta il tuo
-prezzario»). Il nome e i dati dello studio (intestazioni, logo) si impostano in
-`src/hub/data/companies.ts`.
+prezzario»). Il nome e i dati dello studio (intestazioni, logo) si impostano
+dall'app, in Amministrazione.

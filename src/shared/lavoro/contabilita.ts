@@ -9,6 +9,7 @@
  * senza ripresa resta aperta e lo si dice; un termine che non si può calcolare
  * si dichiara tale, con il dato che manca (art. 121 D.Lgs. 36/2023).
  */
+import type { IndiciTol, QuotaTol } from './tol'
 import { TITOLI_FVG_ELENCO, titoloNellAmbito, type AmbitoNormativo } from './normativa'
 import type { Incarico } from './incarico'
 import { addDaysIt, giorniTraIt } from '../date-it'
@@ -82,6 +83,8 @@ export interface DatiContabilita {
   comuniAvviso?: string
   /** Approvazione del progetto («delibera della Giunta Comunale n. 64 del 24/04/2025»). */
   approvazioneProgetto?: string
+  /** Se la Regione ha prorogato il prezzario: fino a quando e con quale atto (validita-prezzario.ts). */
+  prorogaPrezzario?: string
   /** Aggiudicazione («determinazione n. 909 del 10/06/2025»). */
   aggiudicazione?: string
   /** Inizio dei lavori, se non è il giorno della consegna: ha un suo verbale. */
@@ -126,6 +129,9 @@ export interface DatiContabilita {
   indiceDescrizione?: string
   /** Gli indici pubblicati, mese per mese («aaaa-mm»): ne escono l'ISmo e l'ISpx di ogni SAL (indici-revisione.ts). */
   indiciMensili?: Record<string, number>
+  /** Le TOL del progetto coi loro pesi e gli indici pubblicati di ognuna: l'indice sintetico esce da qui (tol.ts). */
+  tol?: QuotaTol[]
+  indiciTol?: IndiciTol
   /* La chiusura. */
   /** Iter del conto finale (art. 7 c. 3 e art. 12 c. 1 lett. e) All. II.14). */
   contoFinale?: { dataCompilazione?: string; dataInvito?: string; giorniTermine?: number | null; dataFirma?: string; esito?: 'firmatoConConferma' | 'firmatoSenzaConferma' | 'nonFirmato' }

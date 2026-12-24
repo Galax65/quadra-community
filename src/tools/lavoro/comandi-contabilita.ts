@@ -13,6 +13,7 @@ import { lvImportaXpweSal } from './comandi-xpwe'
 import { campo, finestra, spunta } from './finestre'
 import { risorseRevisione } from '../../shared/quadro-economico'
 import { indiciDeiSal, leggiIndici, meseInParole } from '../../shared/lavoro/indici-revisione'
+import { fonteIndici, leggiIndiciTol, type QuotaTol } from '../../shared/lavoro/tol'
 import { libXlsx, scegliFile } from './comandi-offerte'
 import { apri } from './main'
 import { contabilitaMotore } from './motore-contabilita'
@@ -65,9 +66,10 @@ function salvaIndici(testo: string, sostituisci: boolean): void {
   if (n) toast(`${n} ${n === 1 ? 'indice' : 'indici'} mensili${scartate ? ` · ${scartate} righe non lette` : ''}`)
 }
 export function lvCtIndici(testo: string): void { salvaIndici(testo, true) }
-export async function lvCtIndiciFile(): Promise<void> {
+/** Una tabella da un file: il testo del CSV, o il primo foglio con le celle separate da tabulazioni. */
+async function tabellaDaFile(): Promise<string | null> {
   const f = await scegliFile('.csv,.txt,.tsv,.xlsx,.xls,.ods')
-  if (!f) return
+  if (!f) return null
   let testo = ''
   if (/\.(xlsx|xls|ods)$/i.test(f.name)) {
     const X = await libXlsx()
@@ -76,8 +78,45 @@ export async function lvCtIndiciFile(): Promise<void> {
     const righe = X.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' })
     testo = righe.map((r) => r.map((c) => String(c ?? '').trim()).join('\t')).join('\n')
   } else testo = await f.text()
-  salvaIndici(testo, false)
+  return testo
 }
+export async function lvCtIndiciFile(): Promise<void> { const t = await tabellaDaFile(); if (t != null) salvaIndici(t, false) }
+
+/* Le TOL del progetto: tipologie, pesi e indici pubblicati (shared/lavoro/tol.ts) */
+function salvaTol(tol: QuotaTol[]): void {
+  const prima = datiContabilita(L).tol ?? []
+  // con le TOL la base diventa 100: un SAL che ha già il suo indice cambierebbe importo
+  const dc = datiContabilita(L), ispx = indiciDeiSal(L.avanzamenti, fonteIndici(dc).indiciMensili, dc.dataConsegna)
+  if (!prima.length !== !tol.length && L.avanzamenti.some((a) => a.indiceRevisione != null || (a.stato === 'emesso' && ispx[a.id]))) {
+    toast('Un SAL ha già il suo indice, su un\'altra base: le TOL non si possono più mettere o togliere'); render(); return
+  }
+  aggiorna((l) => impostaContabilita(l, { tol: tol.length ? [...tol].sort((a, b) => a.n - b.n) : undefined }))
+}
+export function lvCtTol(n: number): void {
+  const prima = datiContabilita(L).tol ?? []
+  if (!(n >= 1 && n <= 20) || prima.some((x) => x.n === n)) { render(); return }
+  const resto = Math.max(0, Math.round((100 - prima.reduce((t, x) => t + x.peso, 0)) * 100) / 100)
+  salvaTol([...prima, { n, peso: resto }])
+}
+export function lvCtTolPeso(n: number, testo: string): void {
+  const p = leggiNumeroTesto(String(testo).replace('%', '').trim())
+  if (p == null || !(p > 0 && p <= 100)) { toast('Il peso va da 0 a 100'); render(); return }
+  salvaTol((datiContabilita(L).tol ?? []).map((x) => (x.n === n ? { n, peso: p } : x)))
+}
+export function lvCtTolTogli(n: number): void { salvaTol((datiContabilita(L).tol ?? []).filter((x) => x.n !== n)) }
+/** Gli indici delle TOL: si aggiungono a quelli che ci sono; un mese già scritto prende il valore nuovo. */
+export function lvCtTolIndici(testo: string): void {
+  if (!String(testo).trim()) return
+  const { indici, scartate, disordine } = leggiIndiciTol(testo), nn = Object.keys(indici)
+  if (disordine) { toast(`I mesi in testa alla tabella non sono in ordine (${disordine}): correggila e riprova`); render(); return }
+  if (!nn.length) { toast('Nessun indice letto: serve una riga con i mesi e una riga per ogni TOL («TOL.1 …»)'); render(); return }
+  aggiorna((l) => {
+    const prima = datiContabilita(l).indiciTol ?? {}
+    return impostaContabilita(l, { indiciTol: { ...prima, ...Object.fromEntries(nn.map((n) => [n, { ...prima[n], ...indici[n] }])) } })
+  })
+  toast(`Indici letti per ${nn.length} TOL${scartate ? ` · ${scartate} righe non lette` : ''}`)
+}
+export async function lvCtTolFile(): Promise<void> { const t = await tabellaDaFile(); if (t != null) lvCtTolIndici(t) }
 /** Il periodo di un SAL in parole, per il prospetto: «media di marzo 2026 – maggio 2026», o il mese. */
 export function periodoInParole(mesi: { mese: string; usato: string }[]): string {
   if (!mesi.length) return ''
@@ -183,7 +222,7 @@ export function prospettoRevisione(): { numero: number; data: string; indice: nu
   const m = contabilitaMotore(L); if (!m) return []
   try {
     const dc = datiContabilita(L)
-    const ispx = indiciDeiSal(L.avanzamenti, dc.indiciMensili, dc.dataConsegna)
+    const ispx = indiciDeiSal(L.avanzamenti, fonteIndici(dc).indiciMensili, dc.dataConsegna)
     const perN = new Map(L.avanzamenti.filter((a) => a.tipo !== 'cre').map((a) => [a.n, ispx[a.id]]))
     return calcolaSals(m.appalto, m.partite, m.sals, m.liste).map((r) => ({
       numero: r.numero, data: r.data || "", indice: m.sals.find((s) => s.numero === r.numero)?.indiceRevisione ?? null,

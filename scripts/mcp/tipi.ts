@@ -27,3 +27,13 @@ export interface StrumentoMcp {
   /** Manda qualcosa a Quadra (proposte da rivedere): non è in sola lettura. Non modifica mai il lavoro da sé. */
   propone?: true
 }
+
+/** Un percorso pronto (un «prompt» MCP): l'utente lo sceglie da un elenco nel suo assistente. */
+export interface PercorsoMcp {
+  nome: string
+  titolo: string
+  descrizione: string
+  argomenti: { nome: string; descrizione: string }[]
+  /** I passi, una riga per uno. */
+  testo: string[]
+}

@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- CSP — nessuno schema http:/https: compare in questa policy: la suite non può
      caricare nulla dalla rete né spedire nulla fuori, e non è più solo una promessa
-     del codice. 'unsafe-inline'/'unsafe-eval' servono perché i bundle sono file
+     del codice. 'unsafe-inline'/'wasm-unsafe-eval' servono perché i bundle sono file
      unici (tutto inlinato) e pdf.js/JSZip usano eval al proprio interno; la via
      d'esecuzione JS dei PDF ostili è chiusa alla fonte con isEvalSupported:false. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' file: blob: 'unsafe-inline' 'unsafe-eval'; style-src 'self' file: data: 'unsafe-inline'; img-src 'self' file: data: blob:; font-src 'self' file: data:; connect-src 'self' file: data: blob:; worker-src 'self' file: blob:; frame-src 'self' file: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' file: blob: 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' file: data: 'unsafe-inline'; img-src 'self' file: data: blob:; font-src 'self' file: data:; connect-src 'self' file: data: blob:; worker-src 'self' file: blob:; frame-src 'self' file: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Amministrazione — Centro di controllo dell'hub</title>
 <!-- Design system condiviso: token + componenti; Amministrazione tiene solo i propri specifici.
      Accento NEUTRO nero/bianco per tema (data-tool="amministrazione"), non un colore fisso:
@@ -36,7 +36,7 @@
   </nav>
   <div class="ehb-hdr__spacer"></div>
   <div class="ehb-hdr__actions">
-    <button id="btnTheme" class="ehb-icon-btn" onclick="toggleTheme()" title="Cambia tema (chiaro/scuro) di questo tool">☀</button>
+    <button id="btnTheme" class="ehb-icon-btn" onclick="toggleTheme()" title="Cambia tema (chiaro/scuro) di questo tool" aria-label="Cambia tema">☀</button>
   </div>
 </header>
 

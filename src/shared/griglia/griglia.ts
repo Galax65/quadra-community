@@ -93,6 +93,8 @@ export interface OpzioniGriglia {
   idCorpo?: string
   /** Classi in più sulla tabella. */
   classe?: string
+  /** Le colonne nascoste (colonne.ts): quante sono e il JS che apre la scelta (anche col tasto destro sull'intestazione). */
+  colonne?: { nascoste: number; onclick: string }
 }
 
 type Fase = StrutturaFase
@@ -102,16 +104,26 @@ export function colonneGriglia(fase: Fase, conSelezione = false): number {
   return fase.colonne.length + (conSelezione ? 1 : 0)
 }
 
-function cellaHtml(fase: Fase, id: IdColonna, c: Cella | undefined): string {
+function cellaHtml(fase: Fase, id: IdColonna, c: Cella | undefined, span = 1): string {
+  if (span > 1) return cellaHtml(fase, id, c).replace('<td ', `<td colspan="${span}" `)
   if (c && typeof c === 'object' && 'tipo' in c) return cellaVoceHtml(fase, id, c)
   const o = typeof c === 'string' || c == null ? { html: c ?? '' } : c
   return `<td class="${classiCella(fase, id)}"${o.id ? ` id="${esc(o.id)}"` : ''}${o.titolo ? ` title="${esc(o.titolo)}"` : ''}${o.attributi ? ' ' + o.attributi : ''}>${o.html}</td>`
 }
 
-/** La riga di una voce: le celle nell'ordine della fase, quelle mancanti vuote. */
+/**
+ * La riga di una voce: le celle nell'ordine della fase, quelle mancanti vuote. Le colonne vuote subito
+ * dopo la designazione (sulla testa di una voce quelle delle misure, e nel foglio anche i numeri, che
+ * stanno su SOMMANO) le lasciano il posto: la descrizione usa tutta la larghezza che c'è.
+ */
 export function rigaVoceHtml(fase: Fase, r: RigaVoce, conSelezione = false): string {
   const sel = conSelezione ? `<td class="ehb-gr-c ehb-gr-c--sel">${r.sel || ''}</td>` : ''
-  return `<tr class="ehb-gr-voce${r.compatta ? ' is-compatta' : ''}${r.classe ? ' ' + r.classe : ''}"${r.attributi ? ' ' + r.attributi : ''}>${sel}${fase.colonne.map((c) => cellaHtml(fase, c.id, r.celle[c.id])).join('')}</tr>${r.dopo || ''}`
+  const ids = fase.colonne.map((c) => c.id)
+  const iDes = ids.indexOf('designazione')
+  let span = 1
+  if (iDes >= 0 && r.celle.designazione !== undefined) while (iDes + span < ids.length && r.celle[ids[iDes + span]!] === undefined) span++
+  const celle = ids.map((id, k) => (k > iDes && k < iDes + span ? '' : cellaHtml(fase, id, r.celle[id], k === iDes ? span : 1))).join('')
+  return `<tr class="ehb-gr-voce${r.compatta ? ' is-compatta' : ''}${r.classe ? ' ' + r.classe : ''}"${r.attributi ? ' ' + r.attributi : ''}>${sel}${celle}</tr>${r.dopo || ''}`
 }
 
 /** Titolo di un gruppo (categoria, WBS, capitolo): occupa tutta la riga. */
@@ -130,7 +142,8 @@ export function rigaTotaleHtml(fase: Fase, t: Omit<RigaTotale, 'tipo'>, conSelez
   const ids = fase.colonne.map((c) => c.id)
   let i = ids.indexOf('importo')
   if (i < 0) i = ids.indexOf('differenza')
-  if (i < 0) i = ids.length - 1
+  // la colonna dell'importo è nascosta: il valore sta accanto al titolo, non sotto una quantità
+  if (i < 0) return `<tr class="ehb-gr-totale"><td colspan="${colonneGriglia(fase, conSelezione)}" class="ehb-gr-num">${esc(t.titolo)} ${esc(t.valore)}</td></tr>`
   const prima = i + (conSelezione ? 1 : 0)
   const dopo = ids.length - i - 1
   return `<tr class="ehb-gr-totale"><td colspan="${prima}" class="ehb-gr-num">${esc(t.titolo)}</td><td class="ehb-gr-c ehb-gr-num">${esc(t.valore)}</td>${dopo ? `<td colspan="${dopo}"></td>` : ''}</tr>`
@@ -170,14 +183,16 @@ function rigaMisuraFoglio(f: Fase, o: OpzioniFoglio, i: number): string {
   const a = o.azioni
   const neg = (m.quantita || 0) < 0
   const tr = a.trascina
+  const unita = colCodice(f)
   const cella = (id: IdColonna): string => {
+    if (unita && id === 'codice') return ''
     const c = classiCella(f, id) + ' ehb-gr-mis-c'
     if (id === 'designazione') {
       const vv = m.vediVoce && o.etichettaVediVoce ? `<span class="ehb-mis-vv" title="La quantità di quella voce entra come Lung.">↪ ${esc(o.etichettaVediVoce(m.vediVoce))}</span>` : ''
       // i comandi della riga stanno sulla designazione, e compaiono passandoci sopra
       // fuori dal giro del Tab: col Tab si passa di cella in cella, come in un foglio
-      const cmd = o.soloLettura ? '' : `<span class="ehb-gr-mis-cmd">${a.vediVoce ? `<button class="ehb-icon-btn" tabindex="-1" onclick="${esc(a.vediVoce(i))}" title="Vedi voce: la quantità di un'altra voce entra come lunghezza">↪</button>` : ''}<button class="ehb-icon-btn" tabindex="-1" onclick="${esc(a.duplica(i))}" title="Duplica la riga (Ctrl+D)">⧉</button><button class="ehb-icon-btn is-pericolo" tabindex="-1" onclick="${esc(a.elimina(i))}" title="Elimina la riga (Ctrl+Canc)">✕</button></span>`
-      return `<td class="${c}">${vv}${campoMisuraHtml(o, i, 'descrizione')}${cmd}</td>`
+      const cmd = o.soloLettura ? '' : `<span class="ehb-gr-mis-cmd">${a.vediVoce ? `<button class="ehb-icon-btn" tabindex="-1" onclick="${esc(a.vediVoce(i))}" title="Vedi voce: la quantità di un'altra voce entra come lunghezza" aria-label="Vedi voce">↪</button>` : ''}<button class="ehb-icon-btn" tabindex="-1" onclick="${esc(a.duplica(i))}" title="Duplica la riga (Ctrl+D)" aria-label="Duplica la riga">⧉</button><button class="ehb-icon-btn is-pericolo" tabindex="-1" onclick="${esc(a.elimina(i))}" title="Elimina la riga (Ctrl+Canc)" aria-label="Elimina la riga">✕</button></span>`
+      return `<td class="${c}${unita ? ' is-larga' : ''}"${unita ? ' colspan="2"' : ''}>${vv}${campoMisuraHtml(o, i, 'descrizione')}${cmd}</td>`
     }
     const mis = COLONNE_MISURA.find((x) => x.id === id)
     if (mis) return `<td class="${c}">${campoMisuraHtml(o, i, mis.campo)}</td>`
@@ -189,6 +204,9 @@ function rigaMisuraFoglio(f: Fase, o: OpzioniFoglio, i: number): string {
     : ''
   return `<tr class="ehb-gr-mis${neg ? ' is-neg' : ''}"${o.attributi ? ' ' + o.attributi : ''}${a.menu && !o.soloLettura ? ` oncontextmenu="${esc(a.menu(i))}"` : ''}${tr ? ` ondragover="${esc(tr.sopra)}" ondragleave="${esc(tr.esce)}" ondrop="${esc(tr.rilascia(i))}"` : ''}>${sel}${f.colonne.map((c) => cella(c.id)).join('')}</tr>`
 }
+
+/** Sotto la testa della voce il codice non c'è: la designazione ne prende il posto, se le sta accanto. */
+const colCodice = (f: Fase): boolean => f.colonne.findIndex((c) => c.id === 'designazione') === f.colonne.findIndex((c) => c.id === 'codice') + 1 && f.colonne.some((c) => c.id === 'codice')
 
 /** Le righe di misura e la riga SOMMANO di una voce: HTML di <tr> da mettere dopo la voce. */
 export function righeFoglioHtml(f: Fase, o: OpzioniFoglio): string {
@@ -202,13 +220,15 @@ export function righeFoglioHtml(f: Fase, o: OpzioniFoglio): string {
   const tot = sommaMisurazioni(o.righe)
   const comandi = o.soloLettura ? '' : `<span class="ehb-gr-som-az">
       <button class="ehb-gr-som-b" onclick="${esc(a.aggiungi)}" title="Una riga di misura in fondo (Invio sull'ultima riga fa lo stesso)">＋ misura</button>
-      ${a.detrazione ? `<button class="ehb-gr-som-b is-neg" onclick="${esc(a.detrazione)}" title="Una riga in detrazione (parti uguali negative)">− detrazione</button>` : ''}
+      ${a.detrazione ? `<button class="ehb-gr-som-b" onclick="${esc(a.detrazione)}" title="Una riga in detrazione (parti uguali negative)">− detrazione</button>` : ''}
       ${o.comandi || ''}
       <span class="ehb-gr-som-tasti" tabindex="-1" title="${esc(TASTI_MISURE)}">⌨</span>
     </span>`
   const etichetta = o.etichetta ?? `SOMMANO${o.um ? ' ' + o.um : ''}`
+  const unita = colCodice(f)
   const celle = ids.map((id, k) => {
-    if (k === iDes) return `<td class="${classiCella(f, id)} ehb-gr-som-des" colspan="${span}">${comandi}<span class="ehb-gr-som-lab">${esc(etichetta)}${o.righe.length > 1 ? `<span class="ehb-gr-som-n"> · ${o.righe.length} righe</span>` : ''}</span></td>`
+    if (unita && id === 'codice') return ''
+    if (k === iDes) return `<td class="${classiCella(f, id)} ehb-gr-som-des${unita ? ' is-larga' : ''}" colspan="${span + (unita ? 1 : 0)}">${comandi}<span class="ehb-gr-som-lab">${esc(etichetta)}${o.righe.length > 1 ? `<span class="ehb-gr-som-n"> · ${o.righe.length} righe</span>` : ''}</span></td>`
     if (k > iDes && k < iDes + span) return ''
     const c = o.sommano[id]
     if (id === 'quantita' && c === undefined) return `<td class="${classiCella(f, id)}" data-mis-tot>${esc(o.fmt(tot))}</td>`
@@ -241,13 +261,15 @@ function rigaHtml(o: OpzioniGriglia, r: RigaGriglia): string {
 export function grigliaHtml(o: OpzioniGriglia): string {
   const f = o.fase
   const s = !!o.selezione
+  const n = o.colonne?.nascoste ?? 0
+  const nascoste = n ? ` <button type="button" class="ehb-gr-nascoste" onclick="${esc(o.colonne!.onclick)}" title="Scegli quali colonne vedere: i dati e i conti ci sono tutti">${n === 1 ? '1 colonna nascosta' : `${n} colonne nascoste`}</button>` : ''
   // ogni colonna si allarga trascinandone il bordo destro, tranne la designazione, che prende il resto
   const th = (id: IdColonna, titolo: string, aiuto?: string): string =>
-    `<th class="ehb-gr-h ehb-gr-h--${id}${COLONNE_NUMERICHE.has(id) ? ' ehb-gr-num' : ''}${f.scrive === id ? ' ehb-gr-h--scrive' : ''}"${aiuto ? ` title="${esc(aiuto)}"` : ''}>${esc(titolo)}${id === 'designazione' ? '' : manigliaHtml(`--gr-w-${id}`, { min: 40, max: 360 })}</th>`
+    `<th class="ehb-gr-h ehb-gr-h--${id}${COLONNE_NUMERICHE.has(id) ? ' ehb-gr-num' : ''}${f.scrive === id ? ' ehb-gr-h--scrive' : ''}"${aiuto ? ` title="${esc(aiuto)}"` : ''}>${esc(titolo)}${id === 'designazione' ? nascoste : manigliaHtml(`--gr-w-${id}`, { min: 40, max: 360 })}</th>`
   const testa = (s ? `<th class="ehb-gr-h ehb-gr-h--sel">${o.selezione?.tutte ? `<input type="checkbox" class="ehb-gr-selbox"${o.selezione.piena ? ' checked' : ''} onchange="${esc(o.selezione.tutte)}" title="${o.selezione.piena ? 'Deseleziona tutte le voci' : 'Seleziona tutte le voci a schermo'}">` : ''}</th>` : '')
     + f.colonne.map((c) => th(c.id, c.titolo, c.aiuto)).join('')
   const corpo = o.righe.length
     ? o.righe.map((r) => rigaHtml(o, r)).join('')
     : `<tr class="ehb-gr-vuoto"><td colspan="${colonneGriglia(f, s)}">${esc(o.vuoto || 'Nessuna voce.')}</td></tr>`
-  return `<table class="ehb-gr${o.classe ? ' ' + o.classe : ''}" data-fase="${esc(f.fase)}"><thead><tr>${testa}</tr></thead><tbody${o.idCorpo ? ` id="${esc(o.idCorpo)}"` : ''}>${corpo}</tbody></table>`
+  return `<table class="ehb-gr${o.classe ? ' ' + o.classe : ''}" data-fase="${esc(f.fase)}"><thead><tr${o.colonne ? ` oncontextmenu="${esc(o.colonne.onclick)}"` : ''}>${testa}</tr></thead><tbody${o.idCorpo ? ` id="${esc(o.idCorpo)}"` : ''}>${corpo}</tbody></table>`
 }

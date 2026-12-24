@@ -6,11 +6,11 @@
  * non si può leggere: una nota sola, «controllo non eseguito». Modulo PURO: le righe dei
  * prezzari le porta chi chiama (la pagina dei controlli, il server dell'assistente).
  */
-import type { Controllo } from './controlli'
+import type { Trovato } from './controlli'
 import { conRevisioneAperta, sigla, type Articolo, type Lavoro, type Prezzario, type Revisione } from './modello'
 
 /** Una riga di prezzario, nei campi che servono (PriceRow li ha tutti). */
-export interface RigaRiferimento { codice: string; um: string; prezzo: number; senzaPrezzo?: boolean }
+export interface RigaRiferimento { codice: string; um: string; prezzo: number; senzaPrezzo?: boolean; desc_short?: string; declaratoria?: string }
 
 export interface ScaffaleControlli {
   /** I prezzari che ci sono qui. */
@@ -20,10 +20,10 @@ export interface ScaffaleControlli {
 }
 
 const parole = (s: string): string[] => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
-const anno4 = (s?: string): string => /20\d{2}/.exec(s ?? '')?.[0] ?? ''
+export const anno4 = (s?: string): string => /20\d{2}/.exec(s ?? '')?.[0] ?? ''
 
 /** Il prezzario dello scaffale che è lo stesso: per id, o per regione e anno (importato con un altro nome). */
-function nelloScaffale(p: Prezzario, qui: Prezzario[]): Prezzario | null {
+export function nelloScaffale(p: Prezzario, qui: Prezzario[]): Prezzario | null {
   const suo = qui.find((x) => x.id === p.id)
   if (suo) return suo
   const r = parole(p.regione ?? '').join(' '), a = anno4(p.anno)
@@ -53,7 +53,7 @@ export function prezzariDiRiferimento(l: Lavoro, qui: Prezzario[]): { trovati: P
 
 const chiave = (c: string): string => c.trim().toUpperCase()
 /** L'unità scritta in modi diversi: «m²», «mq», «m2» sono la stessa. */
-const unita = (u: string): string => {
+export const unita = (u: string): string => {
   const x = u.toLowerCase().replace(/²/g, '2').replace(/³/g, '3').replace(/[\s.]/g, '')
   return ({ mq: 'm2', mc: 'm3', ml: 'm', cadauno: 'cad', cadauna: 'cad', n: 'cad', nr: 'cad', acorpo: 'corpo', ore: 'h', ora: 'h' } as Record<string, string>)[x] ?? x
 }
@@ -75,8 +75,8 @@ const daControllare = (r: Revisione): Articolo[] => {
   return r.articoli.filter((a) => usati.has(a.id) && a.origine === 'prezzario' && !!a.codice.trim() && !eVerificato(a))
 }
 
-/** Che cosa non torna di un articolo, fra le righe col suo codice; null se una riga lo conferma. */
-function motivo(a: Articolo, rr: { riga: RigaRiferimento; p: Prezzario }[]): string | null {
+/** Che cosa non torna di un articolo, fra le righe col suo codice; null se una riga lo conferma. `prezzo`: quello del prezzario, se il rimedio è uno solo. */
+function motivo(a: Articolo, rr: { riga: RigaRiferimento; p: Prezzario }[]): { testo: string; prezzo?: number } | null {
   const umDiversa = (x: RigaRiferimento): boolean => !!x.um && !!a.um && unita(x.um) !== unita(a.um)
   const prezzoDiverso = (x: RigaRiferimento): boolean => a.prezzo != null && (!!x.senzaPrezzo || Math.abs(a.prezzo - x.prezzo) >= 0.005)
   if (rr.some(({ riga }) => !umDiversa(riga) && !prezzoDiverso(riga))) return null
@@ -86,11 +86,12 @@ function motivo(a: Articolo, rr: { riga: RigaRiferimento; p: Prezzario }[]): str
     ? `in ${p.nome} questa voce non ha un prezzo: il prezzo a computo non ha una fonte (${euro(a.prezzo!)})`
     : `il prezzo a computo è ${euro(a.prezzo!)}, in ${p.nome} è ${euro(riga.prezzo)}`)
   if (umDiversa(riga)) out.push(`l'unità di misura a computo è «${a.um}», in ${p.nome} è «${riga.um}»`)
-  return out.join('; ')
+  const sicuro = rr.length === 1 && prezzoDiverso(riga) && !riga.senzaPrezzo && !umDiversa(riga)
+  return { testo: out.join('; '), ...(sicuro ? { prezzo: riga.prezzo } : {}) }
 }
 
 /** Il controllo delle revisioni aperte contro i prezzari dello scaffale. */
-export function controlliPrezzario(l: Lavoro, s: ScaffaleControlli): Controllo[] {
+export function controlliPrezzario(l: Lavoro, s: ScaffaleControlli): Trovato[] {
   const rev = l.revisioni.filter((r) => r.stato === 'aperta').map((r) => ({ r, aa: daControllare(r) })).filter((x) => x.aa.length)
   if (!rev.length) return []
   const { trovati, assenti } = prezzariDiRiferimento(l, s.disponibili)
@@ -102,7 +103,7 @@ export function controlliPrezzario(l: Lavoro, s: ScaffaleControlli): Controllo[]
     letti.push(p)
     for (const riga of righe) { const c = chiave(riga.codice || ''); if (codici.has(c)) per.set(c, [...(per.get(c) ?? []), { riga, p }]) }
   }
-  const out: Controllo[] = []
+  const out: Trovato[] = []
   let saltati = 0
   for (const { r, aa } of rev) for (const a of aa) {
     // l'articolo dice da quale prezzario viene: si guarda quello, se è qui
@@ -110,11 +111,12 @@ export function controlliPrezzario(l: Lavoro, s: ScaffaleControlli): Controllo[]
     if (!letti.length || (a.prezzario && !suo)) { saltati++; continue }
     const rr = (per.get(chiave(a.codice)) ?? []).filter((x) => !suo || x.p.id === suo.id)
     if (!rr.length && !suo && assenti.length) { saltati++; continue } // potrebbe essere in quello che manca
-    const m = rr.length ? motivo(a, rr) : `il codice non c'è in ${(suo ? [suo] : letti).map((p) => p.nome).join(', né in ')}`
-    if (m) out.push({ livello: 'avviso', area: 'computo', dove: r.id, articolo: a.id, testo: `${sigla(r.numero)}, ${a.codice}: ${m}.` })
+    const m = rr.length ? motivo(a, rr) : { testo: `il codice non c'è in ${(suo ? [suo] : letti).map((p) => p.nome).join(', né in ')}` }
+    if (m) out.push({ regola: rr.length ? 'prezzi.diverso-dal-prezzario' : 'prezzi.codice-non-nel-prezzario', livello: 'avviso', area: 'computo', dove: r.id, articolo: a.id, testo: `${sigla(r.numero)}, ${a.codice}: ${m.testo}.`,
+      ...(m.prezzo != null ? { correzione: { campo: 'prezzo' as const, adesso: a.prezzo, nuovo: m.prezzo } } : {}) })
   }
   if (saltati) out.push({
-    livello: 'nota', area: 'computo',
+    regola: 'prezzi.prezzario-non-letto', livello: 'nota', area: 'computo',
     testo: `Prezzi e prezzario: controllo non eseguito${letti.length ? ` per ${saltati === 1 ? 'un articolo' : `${saltati} articoli`}` : ''}. ${assenti.length ? `Su questo computer non c'è ${assenti.map((p) => p.nome).join(', ')}` : 'Il lavoro non dice quale prezzario usa, o qui non è installato'}.`,
   })
   return out

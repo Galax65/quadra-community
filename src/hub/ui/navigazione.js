@@ -1,8 +1,11 @@
 /* hub — lista dei tool, card di benvenuto, ricerca e scorciatoie da tastiera. */
+import { closeRegole } from './regole.js'
+import { closeStudio } from './studio.js'
+import { closeStorico } from './storico.js'
 import { toolGlyphSvgById } from '../../shared/ui/glyphs'
 import { escHtml } from './shell.js'
 import { groupByCategory } from '../data/registry'
-import { filterApps } from '../engine/index'
+import { apriComandi } from './comandi.js'
 import { enabledApps } from './auth.js'
 import { closeSession, currentId, folder, goHome, launchApp, loadedFrames, reloadApp } from './frames.js'
 import { closeAppearance, closeCredits, closeGuide, closeLegal } from './guida.js'
@@ -170,7 +173,7 @@ export function welcomeCardHTML(app, arrow, desc = '') {
 }
 
 export function filterList() {
-  renderList(filterApps(enabledApps(), document.getElementById('search').value));
+  renderList(enabledApps());
 }
 
 /* ══════════════════════════════════════════════
@@ -198,13 +201,15 @@ document.addEventListener('keydown', e => {
     if (e.key === 'Escape') closeAppearance();
     return;
   }
-  if (e.target === document.getElementById('search')) {
-    if (e.key === 'Escape') { e.target.value = ''; filterList(); e.target.blur(); }
+  for (const [id, chiudi] of [['studio-overlay', closeStudio], ['storico-overlay', closeStorico], ['regole-overlay', closeRegole]]) {
+    if (!document.getElementById(id)?.classList.contains('open')) continue;
+    if (e.key === 'Escape') chiudi();
     return;
   }
   // Qualsiasi altro campo di input (es. login) non deve subire le scorciatoie
   // globali (T/B/R): stesso guard di bindThemeShortcut in shared/theme.ts.
   const activeEl = e.target;
+  if (e.metaKey || e.ctrlKey || e.altKey) return; // ⌘R ricarica la finestra, ⌘K e ⌘S stanno in comandi.js
   if (activeEl && (/input|select|textarea/i.test(activeEl.tagName) || activeEl.isContentEditable)) return;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
@@ -213,7 +218,7 @@ document.addEventListener('keydown', e => {
     if (el) { el.focus(); el.scrollIntoView({ block:'nearest' }); }
   }
   else if (e.key === 'Enter' && focusIndex >= 0) launchApp(visibleIds[focusIndex]);
-  else if (e.key === '/') { e.preventDefault(); document.getElementById('search').focus(); }
+  else if (e.key === '/') { e.preventDefault(); apriComandi(); }
   else if (e.key.toLowerCase() === 't') toggleTheme();
   else if (e.key.toLowerCase() === 'b') toggleSidebar();
   else if (e.key.toLowerCase() === 'r') { e.preventDefault(); reloadApp(); }

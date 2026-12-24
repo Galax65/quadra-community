@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- CSP — nessuno schema http:/https: compare in questa policy: la suite non può
      caricare nulla dalla rete né spedire nulla fuori, e non è più solo una promessa
-     del codice. 'unsafe-inline'/'unsafe-eval' servono perché i bundle sono file
+     del codice. 'unsafe-inline'/'wasm-unsafe-eval' servono perché i bundle sono file
      unici (tutto inlinato) e pdf.js/JSZip usano eval al proprio interno; la via
      d'esecuzione JS dei PDF ostili è chiusa alla fonte con isEvalSupported:false. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' file: blob: 'unsafe-inline' 'unsafe-eval'; style-src 'self' file: data: 'unsafe-inline'; img-src 'self' file: data: blob:; font-src 'self' file: data:; connect-src 'self' file: data: blob:; worker-src 'self' file: blob:; frame-src 'self' file: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; script-src 'self' file: blob: 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' file: data: 'unsafe-inline'; img-src 'self' file: data: blob:; font-src 'self' file: data:; connect-src 'self' file: data: blob:; worker-src 'self' file: blob:; frame-src 'self' file: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Quadra — lavori pubblici e privati</title>
 <link href="vendor/fonts.css" rel="stylesheet">
 <!-- Design system condiviso (STEP 8): token + libreria componenti, poi gli stili propri dell'hub. -->
@@ -23,19 +23,46 @@
     <span class="ehb-ridim ehb-ridim--destra" data-ridimensiona="--sidebar-w" data-lato="destra" data-min="200" data-max="520" title="Trascina per stringere o allargare · doppio clic: larghezza di partenza" aria-hidden="true"></span>
     <div id="brand">
       <div id="brand-left">
-        <div id="brand-mark" onclick="goHome()" title="Home"><svg class="ehb-mark-svg" viewBox="40 40 920 920" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M230 80H650A150 150 0 0 1 800 230V650A150 150 0 0 1 650 800H230A150 150 0 0 1 80 650V230A150 150 0 0 1 230 80ZM240 185A55 55 0 0 0 185 240V640A55 55 0 0 0 240 695H640A55 55 0 0 0 695 640V240A55 55 0 0 0 640 185ZM424 185H456V695H424ZM185 424H695V456H185ZM692.4 607.6L892.4 807.6L807.6 892.4L607.6 692.4Z" fill="currentColor"/><circle cx="862" cy="862" r="88" fill="#e5484d"/></svg></div>
+        <div id="brand-mark" onclick="goHome()" onkeydown="if(event.key==='Enter')goHome()" role="button" tabindex="0" aria-label="Home" title="Home"><svg class="ehb-mark-svg" viewBox="40 40 920 920" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M230 80H650A150 150 0 0 1 800 230V650A150 150 0 0 1 650 800H230A150 150 0 0 1 80 650V230A150 150 0 0 1 230 80ZM240 185A55 55 0 0 0 185 240V640A55 55 0 0 0 240 695H640A55 55 0 0 0 695 640V240A55 55 0 0 0 640 185ZM424 185H456V695H424ZM185 424H695V456H185ZM692.4 607.6L892.4 807.6L807.6 892.4L607.6 692.4Z" fill="currentColor"/><circle cx="862" cy="862" r="88" fill="#e5484d"/></svg></div>
         <div id="brand-txt" onclick="goHome()" title="Home">
           <div id="brand-name">Quadra</div>
           <div id="brand-sub">Lavori pubblici e privati</div>
         </div>
       </div>
-      <button id="brand-toggle" onclick="toggleSidebar()" title="Apri / chiudi menu (B)">
+      <button id="brand-toggle" onclick="toggleSidebar()" title="Apri / chiudi menu (B)" aria-label="Apri o chiudi la barra laterale">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
       </button>
     </div>
 
+    <!-- IL FILE DEL LAVORO: Nuovo, Apri e Salva sempre qui in alto, con lo stato del
+         salvataggio e il posto del file (ui/progetto.js, renderStatoFile). -->
+    <div id="side-proj">
+      <button class="side-proj-btn" onclick="newProgettoQuadra()" title="Nuovo progetto">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M12 11v6M9 14h6"/></svg>
+        <span class="side-proj-lbl">Nuovo</span>
+      </button>
+      <button class="side-proj-btn" onclick="openProgettoQuadra()" title="Apri un progetto Quadra (.quadra)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span class="side-proj-lbl">Apri</span>
+      </button>
+      <button class="side-proj-btn js-save-project" onclick="saveProgettoQuadra()" title="Salva il lavoro nel suo file .quadra">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
+        <span class="side-proj-lbl">Salva</span><span class="side-proj-punto" aria-hidden="true"></span>
+      </button>
+      <button class="side-proj-btn" onclick="saveProgettoQuadraAs()" title="Salva con nome: scegli nome e cartella">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/><path d="M12 3v4"/></svg>
+        <span class="side-proj-lbl">Con nome</span>
+      </button>
+      <button class="side-proj-btn side-proj-btn--guide" onclick="openGuide()" title="Guida rapida a Quadra">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+        <span class="side-proj-lbl">Guida</span>
+      </button>
+    </div>
+    <div id="stato-file" aria-live="polite"></div>
+
+    <!-- La ricerca dei comandi (⌘K, ui/comandi.js): i comandi di Quadra, l'albero e la pagina aperta. -->
     <div id="search-wrap">
-      <input id="search" type="text" placeholder="Cerca…  ( / )" oninput="filterList()" autocomplete="off" spellcheck="false">
+      <button type="button" id="cerca-comandi" onclick="apriComandi()"><span class="cerca-t">Cerca un comando…</span><kbd></kbd></button>
     </div>
 
     <!-- LA LISTA DEI TOOL NON C'È PIÙ. Non si sceglie uno «strumento» e poi
@@ -53,7 +80,7 @@
     <div id="dati-lavoro"></div>
 
     <div class="nav-label" id="rev-label" hidden><span>Lavoro</span>
-      <span class="rev-tools"><button type="button" onclick="espandiRami(true)" title="Apri tutto: le sezioni e i documenti di ogni tappa">⊞</button><button type="button" onclick="espandiRami(false)" title="Chiudi: prima i documenti, poi le sezioni">⊟</button></span>
+      <span class="rev-tools"><button type="button" onclick="espandiRami(true)" title="Apri tutto: le sezioni e i documenti di ogni tappa" aria-label="Apri tutto">⊞</button><button type="button" onclick="espandiRami(false)" title="Chiudi: prima i documenti, poi le sezioni" aria-label="Chiudi">⊟</button></span>
       <span class="count" id="rev-count">0</span></div>
     <div id="rev-list"></div>
 
@@ -73,6 +100,12 @@
             <span class="side-set-lbl">Aspetto</span>
             <span class="side-set-caret" aria-hidden="true">→</span>
           </button>
+          <!-- IL MIO STUDIO (ui/studio.js): cartella e backup, tecnici, predefiniti, modelli. -->
+          <button type="button" class="side-set-appearance" onclick="openStudio()" title="I dati dello studio: tecnici, logo, carta intestata, predefiniti dei lavori nuovi, cartella condivisa e backup automatico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-5h6v5"/><path d="M9 10h.01M15 10h.01M12 10h.01"/></svg>
+            <span class="side-set-lbl">Il mio studio</span>
+            <span class="side-set-caret" aria-hidden="true">→</span>
+          </button>
           <!-- LA MEMORIA DELLO STUDIO — quello che Quadra ha imparato lavorando (cos'è ogni
                blocco, come si computa, le Analisi Prezzi già fatte). Vive nel browser di
                QUESTA macchina: finché non c'è il server aziendale, esportarla è l'unico modo
@@ -80,6 +113,17 @@
           <button type="button" class="side-set-appearance" onclick="openBackup()" title="Backup dei dati dello studio: libreria voci con le Analisi Prezzi, modelli di struttura, dati dello studio, prezzari importati">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h7M9 11h5"/></svg>
             <span class="side-set-lbl">Backup dati</span>
+            <span class="side-set-caret" aria-hidden="true">→</span>
+          </button>
+          <!-- LE VERSIONI PRECEDENTI (ui/storico.js): solo nell'app desktop, lo scopre initStorico. -->
+          <button type="button" class="side-set-appearance" id="set-storico" onclick="openStorico()" title="Le copie che Quadra tiene a ogni salvataggio: si guardano e si ripristinano in un file nuovo" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+            <span class="side-set-lbl">Versioni precedenti…</span>
+            <span class="side-set-caret" aria-hidden="true">→</span>
+          </button>
+          <button type="button" class="side-set-appearance" onclick="openRegole()" title="Quali controlli accendere, con quali soglie, e la tabella delle lavorazioni collegate">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg>
+            <span class="side-set-lbl">Regole dei controlli</span>
             <span class="side-set-caret" aria-hidden="true">→</span>
           </button>
           <!-- L'ASSISTENTE IA (ui/ia.js): solo nell'app desktop, lo scopre initIa. -->
@@ -102,35 +146,11 @@
           </div>
         </div>
       </div>
-      <!-- I comandi del file in una riga sola di icone: erano cinque righe di
-           testo che rubavano spazio all'albero, cioè al lavoro. -->
-      <div id="side-proj">
-        <button class="side-proj-btn" onclick="newProgettoQuadra()" title="Nuovo progetto">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M12 11v6M9 14h6"/></svg>
-          <span class="side-proj-lbl">Nuovo</span>
-        </button>
-        <button class="side-proj-btn" onclick="openProgettoQuadra()" title="Apri un progetto Quadra (.quadra)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-          <span class="side-proj-lbl">Apri</span>
-        </button>
-        <button class="side-proj-btn js-save-project" onclick="saveProgettoQuadra()" title="Salva l'intero stato del programma in un file .quadra">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
-          <span class="side-proj-lbl">Salva</span>
-        </button>
-        <button class="side-proj-btn" onclick="saveProgettoQuadraAs()" title="Salva con nome: scegli nome e cartella">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/><path d="M12 3v4"/></svg>
-          <span class="side-proj-lbl">Con nome</span>
-        </button>
-        <button class="side-proj-btn side-proj-btn--guide" onclick="openGuide()" title="Guida rapida a Quadra">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
-          <span class="side-proj-lbl">Guida</span>
-        </button>
-      </div>
       <!-- Logo azienda DISCRETO (solo profilo aziendale; admin → nascosto). -->
       <div id="side-company" hidden></div>
       <div id="stat-row">
         <div class="stat-item" title="Versione di Quadra"><div class="stat-lbl">versione</div><div class="stat-val" id="stat-hubver">—</div></div>
-        <button id="theme-btn" onclick="toggleTheme()" title="Tema chiaro/scuro (T)">
+        <button id="theme-btn" aria-label="Tema chiaro o scuro" onclick="toggleTheme()" title="Tema chiaro/scuro (T)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
         </button>
       </div>
@@ -202,11 +222,11 @@
       <div class="cl-box" role="dialog" aria-label="Backup dati">
         <div class="cl-head">
           <span class="cl-title">Backup dati</span>
-          <button class="cl-close" onclick="closeBackup()" title="Chiudi (Esc)">✕</button>
+          <button class="cl-close" onclick="closeBackup()" title="Chiudi (Esc)" aria-label="Chiudi">✕</button>
         </div>
         <div class="cl-body">
           <p>Qui salvi quello che lo studio ha costruito mentre lavorava e che non sta dentro un singolo progetto: le voci composte con le loro <b>Analisi Prezzi</b>, i modelli di struttura (categorie e WBS), i <b>dati dello studio</b> per le intestazioni e i <b>prezzari importati</b>. I lavori no: stanno nei loro file <code>.quadra</code>, che si copiano come qualunque file. Utenti e impostazioni del programma neppure: li salva l'amministratore da <b>Amministrazione › Configurazione</b>.</p>
-          <p class="bk-warn" id="bk-warn">Questi dati stanno <b>solo su questo computer</b>, perché per ora non c'è un server aziendale che li tenga insieme per tutti. Finché non ci sarà, il backup è il modo per passarli a un collega, spostarli su un altro PC o non perderli.</p>
+          <p class="bk-warn" id="bk-warn">Questo file si fa a mano, per passare i dati a chi non usa la stessa <b>cartella dello studio</b>. La copia che si fa da sola, e la cartella condivisa, stanno in <b>Impostazioni › Il mio studio</b>.</p>
           <div id="bk-list" class="bk-list"><!-- inventario, via JS --></div>
           <div class="bk-acts">
             <button class="ehb-btn ehb-btn--accent" onclick="backupEsporta()">↓ Esporta backup</button>
@@ -219,12 +239,45 @@
       </div>
     </div>
 
+    <!-- IL MIO STUDIO: i dati dello studio in una pagina (ui/studio.js). -->
+    <div id="studio-overlay" class="cl-overlay" onclick="if(event.target===this)closeStudio()">
+      <div class="cl-box cl-box--largo" role="dialog" aria-label="Il mio studio">
+        <div class="cl-head">
+          <span class="cl-title">Il mio studio</span>
+          <button class="cl-close" onclick="closeStudio()" title="Chiudi (Esc)" aria-label="Chiudi">✕</button>
+        </div>
+        <div class="cl-body" id="ms-body"><!-- via JS --></div>
+      </div>
+    </div>
+
+    <!-- VERSIONI PRECEDENTI: lo storico dei salvataggi (ui/storico.js). -->
+    <div id="storico-overlay" class="cl-overlay" onclick="if(event.target===this)closeStorico()">
+      <div class="cl-box cl-box--largo" role="dialog" aria-label="Versioni precedenti">
+        <div class="cl-head">
+          <span class="cl-title">Versioni precedenti</span>
+          <button class="cl-close" onclick="closeStorico()" title="Chiudi (Esc)" aria-label="Chiudi">✕</button>
+        </div>
+        <div class="cl-body" id="st-body"><!-- via JS --></div>
+      </div>
+    </div>
+
+    <!-- REGOLE DEI CONTROLLI: accendere, spegnere, tarare (ui/regole.js). -->
+    <div id="regole-overlay" class="cl-overlay" onclick="if(event.target===this)closeRegole()">
+      <div class="cl-box cl-box--largo" role="dialog" aria-label="Regole dei controlli">
+        <div class="cl-head">
+          <span class="cl-title">Regole dei controlli</span>
+          <button class="cl-close" onclick="closeRegole()" title="Chiudi (Esc)" aria-label="Chiudi">✕</button>
+        </div>
+        <div class="cl-body" id="rg-body"><!-- via JS --></div>
+      </div>
+    </div>
+
     <!-- ASSISTENTE IA: collegare un assistente senza terminale (ui/ia.js). -->
     <div id="ia-overlay" class="cl-overlay" onclick="if(event.target===this)closeIa()">
       <div class="cl-box" role="dialog" aria-label="Assistente IA">
         <div class="cl-head">
           <span class="cl-title">Assistente IA</span>
-          <button class="cl-close" onclick="closeIa()" title="Chiudi (Esc)">✕</button>
+          <button class="cl-close" onclick="closeIa()" title="Chiudi (Esc)" aria-label="Chiudi">✕</button>
         </div>
         <div class="cl-body" id="ia-body"><!-- via JS --></div>
       </div>
@@ -235,7 +288,7 @@
       <div class="cl-box" role="dialog" aria-label="Aspetto Quadra">
         <div class="cl-head">
           <span class="cl-title">Aspetto · Quadra</span>
-          <button class="cl-close" onclick="closeAppearance()" title="Chiudi (Esc)">✕</button>
+          <button class="cl-close" onclick="closeAppearance()" title="Chiudi (Esc)" aria-label="Chiudi">✕</button>
         </div>
         <div class="cl-body">
           <div class="set-grid">
@@ -323,7 +376,7 @@
       <div class="cl-box" role="dialog" aria-label="Crediti Quadra">
         <div class="cl-head">
           <span class="cl-title">Crediti · Quadra</span>
-          <button class="cl-close" onclick="closeCredits()" title="Chiudi (Esc)">✕</button>
+          <button class="cl-close" onclick="closeCredits()" title="Chiudi (Esc)" aria-label="Chiudi">✕</button>
         </div>
         <div id="credits-body" class="cl-body"></div>
       </div>
@@ -334,7 +387,7 @@
       <div class="cl-box" role="dialog" aria-label="Note legali Quadra">
         <div class="cl-head">
           <span class="cl-title">Note legali · Quadra</span>
-          <button class="cl-close" onclick="closeLegal()" title="Chiudi (Esc)">✕</button>
+          <button class="cl-close" onclick="closeLegal()" title="Chiudi (Esc)" aria-label="Chiudi">✕</button>
         </div>
         <div id="legal-body" class="cl-body"></div>
       </div>

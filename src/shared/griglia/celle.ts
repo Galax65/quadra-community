@@ -118,7 +118,8 @@ function designazioneHtml(d: CellaDesignazione): string {
     ? `<div class="ehb-gr-des" title="${esc(d.testo)}">${esc(d.testo)}</div>`
     : `<div class="ehb-gr-des is-vuota">${esc(d.vuoto || 'senza descrizione')}</div>`
   const meta = [d.nota ? `<span class="ehb-gr-meta__nota">${esc(d.nota)}</span>` : '', ...(d.meta || []), d.azioni || ''].filter((x) => x && x.trim())
-  return testo + (meta.length ? `<div class="ehb-gr-meta">${meta.join('')}</div>` : '')
+  // dati e comandi accanto alla descrizione finché c'è posto, sotto quando non basta
+  return meta.length ? `<div class="ehb-gr-dm">${testo}<div class="ehb-gr-meta">${meta.join('')}</div></div>` : testo
 }
 
 function campoHtml(c: CellaCampo): string {
@@ -132,7 +133,7 @@ function campoHtml(c: CellaCampo): string {
     + ` ${evento}="${esc(c.comando)}">`
   const um = c.percento ? '%' : c.um
   return (c.prefisso ? `<span class="ehb-gr-um">${esc(c.prefisso)}</span> ` : '') + input
-    + (um ? ` <span class="ehb-gr-um">${esc(um)}</span>` : '') + (c.dopo ? `<span class="ehb-gr-dopo">${c.dopo}</span>` : '')
+    + (um ? ` <span class="ehb-gr-um${um.length > 3 ? ' is-sotto' : ''}">${esc(um)}</span>` : '') + (c.dopo ? `<span class="ehb-gr-dopo">${c.dopo}</span>` : '')
 }
 
 function misurataHtml(m: CellaMisurata): string {

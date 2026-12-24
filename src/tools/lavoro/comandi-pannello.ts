@@ -5,6 +5,7 @@
 import { leggiNumeroTesto } from '../../shared/campo-numero'
 import { leggiCampo } from '../../shared/compositore/misure-edit'
 import { nomeConSigla, segnaVerificato, type AppuntiVoci, type Articolo, type Lavoro, cambiaArticoloVoci, copiaVoci, aggiungiRigaAnalisi, aggiungiVoce, contratto, modificaArticolo, modificaRigaAvanzamento, modificaVoce, registraPrezzario, rigaDi, sigla, spostaVoce, tipoDaVoce, voceDaArticolo } from '../../shared/lavoro'
+import { leggiPredefiniti } from '../../shared/studio/predefiniti'
 import { aggiornaRighePrezzario, fileArchivio, ricordaUltimo, salvaPrezzario, togliPrezzario, ultimoPrezzario } from '../../shared/prezzari/archivio'
 import { sendToHub } from '../../shared/bus'
 import { caricaPrezzario, cercaNelPrezzario, dimenticaPrezzario, prezzariDisponibili } from '../../shared/prezzari/carica'
@@ -15,6 +16,7 @@ import { parseProgettoQuadra } from '../../shared/progetto-quadra'
 import { openModal } from '../../shared/ui/components/modal'
 import { loadXLSX } from '../../shared/vendor'
 import { type PriceRow } from '../computo/engine/types'
+import { cercaStudio, chiediStudio, lvPerVoce } from './comandi-aiuto'
 import { assegnaArticoloBim, bimSenzaScelta, inAssegnazioneBim } from './comandi-bim'
 import { assegnaArticoloPdf, inAssegnazionePdf, pdfSenzaScelta } from './comandi-tavole'
 import { copiaAppunti, incollaAppunti, selezionate } from './comandi-selezione'
@@ -32,16 +34,16 @@ import { $, L, aggiorna, apriMisure, av, corrente, esc, oggi, impostaCorrente, i
 
 /** «≡ Prezzi» nella barra: apre e chiude la colonna dei prezzi. */
 export function lvPzAlterna(): void { pz.aperto = !pz.aperto; if (!pz.aperto) { pz.sostituisci = undefined; pz.assegnaBim = undefined } render() }
-export function lvPzApri(scheda?: SchedaPrezzi): void { pz.aperto = true; if (scheda && scheda !== pz.scheda) { pz.scheda = scheda; pz.q = ''; trova() } render() }
+export function lvPzApri(scheda?: SchedaPrezzi): void { pz.aperto = true; if (scheda && scheda !== pz.scheda) { pz.scheda = scheda; pz.q = ''; trova(); if (scheda === 'altro' && !pz.altro) chiediStudio() } render() }
 export function lvPzChiudi(): void { pz.aperto = false; pz.sostituisci = undefined; pz.assegnaBim = undefined; render() }
-export function lvPzScheda(s: SchedaPrezzi): void { pz.scheda = s; pz.q = ''; pz.soloNp = false; if (s === 'prezzario' && !pz.prezzario) void scegliIniziale(); render() }
+export function lvPzScheda(s: SchedaPrezzi): void { pz.scheda = s; pz.q = ''; pz.soloNp = false; if (s === 'prezzario' && !pz.prezzario) void scegliIniziale(); if (s === 'voce') { lvPerVoce(); return } if (s === 'altro' && !pz.altro) { chiediStudio(); cercaStudio() } render() }
 export function lvPzSoloNp(on: boolean): void { pz.soloNp = on; render() }
 export let _pzT: number | undefined
 export function lvPzCerca(testo: string): void {
   pz.q = testo
-  if (pz.scheda !== 'prezzario') { render(); return }
+  if (pz.scheda !== 'prezzario' && (pz.scheda !== 'altro' || pz.altro)) { render(); return }
   clearTimeout(_pzT)
-  _pzT = window.setTimeout(() => { trova(); render() }, 160)
+  _pzT = window.setTimeout(() => { if (pz.scheda === 'altro') cercaStudio(); else trova(); render() }, 160)
 }
 export const MAX_SFOGLIA = 200
 export function trova(): void {
@@ -67,12 +69,12 @@ export function lvPzFiltro(campo: string, valore: string): void {
 export async function aggiornaPrezzari(): Promise<void> {
   try { pz.prezzari = await prezzariDisponibili() } catch { pz.prezzari = [] }
 }
-/** Il prezzario da cui si parte: l'ultimo usato in questo lavoro, o nel programma. */
+/** Il prezzario da cui si parte: l'ultimo usato in questo lavoro, quello dello studio, o l'ultimo nel programma. */
 export async function scegliIniziale(): Promise<void> {
   if (!pz.prezzari.length) await aggiornaPrezzari()
   const ult = L.prezzari.at(-1)?.id
   const ricordato = ultimoPrezzario()
-  const id = [ult, ricordato ? `arc:${ricordato}` : null].find((x) => x && pz.prezzari.some((p) => p.id === x)) || pz.prezzari[0]?.id
+  const id = [ult, leggiPredefiniti().prezzario, ricordato ? `arc:${ricordato}` : null].find((x) => x && pz.prezzari.some((p) => p.id === x)) || pz.prezzari[0]?.id
   if (id) await lvPzScegli(id)
 }
 export async function lvPzScegli(id: string): Promise<void> {

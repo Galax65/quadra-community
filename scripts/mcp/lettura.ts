@@ -30,7 +30,12 @@ import { analisiDi, usiAnalisi } from '../../src/shared/lavoro/analisi'
 import { analisiDaStampare, analisiDellArticolo } from '../../src/shared/lavoro/analisi-congelate'
 import { campiLavoro, ePrivato } from '../../src/shared/lavoro/campi-lavoro'
 import type { ScaffaleControlli } from '../../src/shared/lavoro/controllo-prezzario'
-import { type Controllo, controllaLavoro, riassuntoControlli } from '../../src/shared/lavoro/controlli'
+import { type Controllo, esaminaLavoro, riassuntoControlli } from '../../src/shared/lavoro/controlli'
+import { opzioniStudio, scelteInChiaro } from '../../src/shared/revisore/taratura-studio'
+import { rimedioDi } from '../../src/shared/revisore/rimedi'
+import { forse, fra, pagina } from './parametri'
+import { SCELTE_IGNOTE, type ScelteLette } from './scelte'
+import { REGISTRO_LAVORO } from '../../src/shared/revisore/regole-lavoro'
 import { contestoQE } from '../../src/shared/lavoro/qe-lavoro'
 import { calcolaQE, normalizzaQE } from '../../src/shared/quadro-economico'
 import { fonteDellaRiga } from '../../src/shared/compositore/analisi-prezzi'
@@ -415,15 +420,45 @@ export function pacchettoInBreve(p: { id?: string; da?: string; titolo?: string 
   }
 }
 
-/** I controlli del lavoro (controlli.ts), raggruppati: che cosa manca e che cosa non torna. */
-export function controlliDelLavoro(l: Lavoro, prezzari?: ScaffaleControlli) {
-  const cc = controllaLavoro(l, prezzari)
-  const codice = (c: Controllo): string | undefined => l.revisioni.find((r) => r.id === c.dove)?.articoli.find((a) => a.id === c.articolo)?.codice
+/** Che cosa c'è sui dati dello studio, in frasi; o che da qui non si vedono. */
+const scelteDette = (s?: ScelteLette): string | string[] => (!s?.lette ? SCELTE_IGNOTE : scelteInChiaro(s.controlli, REGISTRO_LAVORO).length ? scelteInChiaro(s.controlli, REGISTRO_LAVORO) : 'nessuna: le regole sono quelle di fabbrica')
+
+/** I controlli del lavoro (controlli.ts), come li vede Quadra: regola, posizione, fonte, rimedio. A pagine, dagli errori alle note. */
+export function controlliDelLavoro(l: Lavoro, con: { prezzari?: ScaffaleControlli; scelte?: ScelteLette } = {}, a: Record<string, unknown> = {}) {
+  const numeri = new Map<string, Map<string, number>>()
+  const { aperti: tutti, chiusi } = esaminaLavoro(l, { ...opzioniStudio(), ...(con.prezzari ? { prezzari: con.prezzari } : {}) })
+  const livello = fra(a['livello'], 'livello', ['errore', 'avviso', 'nota'] as const), area = fra(a['area'], 'area', [...new Set(tutti.map((c) => c.area))]), regola = forse(a['regola'])
+  if (regola && ![...REGISTRO_LAVORO.keys()].some((k) => k === regola || k.startsWith(`${regola}.`))) throw new Error(`Regola «${regola}» sconosciuta. Le famiglie sono: ${[...new Set([...REGISTRO_LAVORO.keys()].map((k) => k.split('.')[0]))].join(', ')}`)
+  const p = pagina(tutti.filter((c) => (!livello || c.livello === livello) && (!area || c.area === area) && (!regola || c.regola === regola || c.regola.startsWith(`${regola}.`))), a, 50, 200)
+  const rev = (c: Controllo) => { const id = l.avanzamenti.find((x) => x.id === c.dove)?.leggeDa ?? c.dove; return l.revisioni.find((r) => r.id === id) }
+  const codice = (c: Controllo): string | undefined => rev(c)?.articoli.find((x) => x.id === c.articolo)?.codice
+  /** Le voci di cui si parla: l'id (quello di voci_computo), il numero delle stampe, il codice; `riga`: la riga di misura. */
+  const voci = (c: Controllo): { id: string; numero?: number; articolo?: string; riga?: number }[] => {
+    const r = rev(c); if (!r || !c.posti?.length) return []
+    const n = numeri.get(r.id) ?? numeriVoci(r, 'categorie'); numeri.set(r.id, n)
+    return c.posti.filter((x) => x.voce).slice(0, MAX_POSTI).flatMap((x) => {
+      const v = r.voci.find((y) => y.id === x.voce); if (!v) return []
+      const cod = r.articoli.find((y) => y.id === v.articolo)?.codice
+      return [{ id: v.id, ...(n.has(v.id) ? { numero: n.get(v.id)! } : {}), ...(cod ? { articolo: cod } : {}), ...(x.riga != null ? { riga: x.riga + 1 } : {}) }]
+    })
+  }
+  /** Gli articoli senza voce di cui si parla (quelli che nessuno usa, quelli di un altro anno). */
+  const articoli = (c: Controllo): string[] => { const r = rev(c); return (c.posti ?? []).filter((x) => !x.voce && x.articolo).slice(0, MAX_POSTI).flatMap((x) => r?.articoli.find((y) => y.id === x.articolo)?.codice ?? []) }
   return {
-    riassunto: riassuntoControlli(cc),
-    controlli: cc.map((c) => ({ livello: c.livello, area: c.area, testo: c.testo, ...(c.campo ? { campo: c.campo } : {}), ...(c.articolo ? { articolo: codice(c) } : {}) })),
+    riassunto: riassuntoControlli(tutti), scelteDelloStudio: scelteDette(con.scelte), totale: p.totale, da: p.da, ...(p.prossima != null ? { prossima: p.prossima } : {}),
+    controlli: p.righe.map((c) => {
+      const g = REGISTRO_LAVORO.get(c.regola)!, vv = voci(c), aa = articoli(c), r = rev(c), quanti = (c.posti ?? []).length, rim = rimedioDi(l, c)
+      return {
+        avviso: c.chiave, livello: c.livello, area: c.area, testo: c.testo, regola: c.regola, perche: g.perche, come: g.come, ...(g.fonte ? { fonte: g.fonte.norma } : {}), ...(r ? { revisione: sigla(r.numero) } : {}),
+        ...(c.campo ? { campo: c.campo } : {}), ...(c.articolo ? { articolo: codice(c) } : {}), ...(vv.length ? { voci: vv } : {}), ...(aa.length ? { articoli: aa } : {}), ...(quanti > MAX_POSTI ? { altrePosizioni: quanti - MAX_POSTI } : {}),
+        ...(c.candidate ? { candidate: c.candidate } : {}), ...(c.correzione ? { correzione: c.correzione } : {}), ...(rim ? { rimedio: `${rim.testo}${rim.serve ? ` (serve «${rim.serve}»)` : ''}` } : {}),
+      }
+    }),
+    ...(chiusi.length ? { chiusiDallUtente: chiusi.slice(0, 100).map((c) => ({ regola: c.regola, testo: c.testo, nota: c.nota })) } : {}),
   }
 }
+/** Quante voci si elencano per ogni controllo: le altre si contano. */
+const MAX_POSTI = 20
 
 /**
  * GLI ATTI DEL LAVORO che hanno un documento in Documenti (verbali dei tempi, ordini di

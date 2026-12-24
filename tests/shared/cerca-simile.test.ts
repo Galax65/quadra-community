@@ -3,7 +3,7 @@
  * scritte con quelle del prezzario.
  */
 import { describe, it, expect } from 'vitest'
-import { cercaSimili, legame, distanza, intervalliEvidenza, nelTitolo, ordinaTrovate } from '../../src/shared/prezzari/cerca-simile'
+import { cercaSimili, conTutteNelTitolo, legame, distanza, intervalliEvidenza, nelTitolo, ordinaTrovate } from '../../src/shared/prezzari/cerca-simile'
 import { cercaNelPrezzario } from '../../src/shared/prezzari/carica'
 import type { PriceRow } from '../../src/tools/computo/engine/types'
 
@@ -99,4 +99,16 @@ describe('trovate nel titolo, poi le altre', () => {
     const t = 'Ferro tondo e ferri lavorati'
     expect(intervalliEvidenza(t, 'ferr').map(([a, b]) => t.slice(a, b))).toEqual(['Ferr', 'ferr'])
   })
+})
+
+describe('conTutteNelTitolo', () => {
+  const r = (codice: string, desc_short: string): never => ({ codice, desc_short, declaratoria: '', keywords: '', tipologia: '', um: 'm' }) as never
+  const righe = [r('A.1', 'Cordolo in calcestruzzo vibrocompresso 12x25'), r('A.2', 'Cordonata in calcestruzzo'), r('A.3', 'Cordolo in pietra'), r('A.4', 'Tubo')]
+  const codici = (t: string, max = 0): string[] => conTutteNelTitolo(righe, t, max).map((x) => x.codice)
+  it('trova chi ha tutte le parole, coi sinonimi, dalla più breve; dice lo stesso di nelTitolo', () => {
+    expect(codici('cordolo in cls')).toEqual(['A.2', 'A.1'])
+    expect(codici('cordolo in cls', 1)).toEqual(['A.2'])
+    for (const q of ['cordolo in cls', 'cordolo', 'cordolo cls 12x25', 'tubo', 'pietra']) expect(codici(q).sort(), q).toEqual(righe.filter((x) => nelTitolo(x, q)).map((x: { codice: string }) => x.codice).sort())
+  })
+  it('niente parole, o una che non c\'è: niente', () => expect([codici(''), codici('12x25'), codici('cordolo in granito')]).toEqual([[], [], []]))
 })

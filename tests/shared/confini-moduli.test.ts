@@ -51,10 +51,12 @@ describe('confine fra computo e contabilità e Documenti', () => {
   })
 
   // nell'edizione community i ponti sono già al loro posto, e i .community.ts non ci sono più
-  it.runIf(CON_DOCUMENTI)('ci sono i ponti attesi: Lavoro, elenco degli strumenti, guida', () => {
+  it.runIf(CON_DOCUMENTI)('ci sono i ponti attesi: Lavoro, elenco degli strumenti, guida, regole, cartelle dello studio', () => {
     expect([...PONTI].sort()).toEqual([
       'src/hub/data/registry-documenti.ts',
       'src/hub/guide-documenti.ts',
+      'src/hub/regole-documenti.ts',
+      'src/hub/studio-cartelle.ts',
       'src/tools/lavoro/ponte-documenti.ts',
     ])
   })

@@ -159,8 +159,8 @@ function renderUserRow(u) {
           onclick="toggleActive('${esc(u.id)}')">${u.active ? 'attivo' : 'disattivo'}</button>
         <button type="button" class="adm-chip" title="Fa ripartire il tour guidato al prossimo accesso di questo utente"
           onclick="resetTour('${esc(u.id)}')">↺ Tour</button>
-        <button type="button" class="adm-chip" title="Rinomina nome/utente" onclick="beginRenameUser('${esc(u.id)}')">✎</button>
-        <button type="button" class="adm-user__del" title="Rimuovi" onclick="removeUser('${esc(u.id)}')">✕</button>
+        <button type="button" class="adm-chip" title="Rinomina nome/utente" aria-label="Rinomina nome/utente" onclick="beginRenameUser('${esc(u.id)}')">✎</button>
+        <button type="button" class="adm-user__del" title="Rimuovi" aria-label="Rimuovi" onclick="removeUser('${esc(u.id)}')">✕</button>
       </div>
     </div>`
 }
@@ -215,8 +215,8 @@ function beginRenameUser(id) {
   cell.innerHTML = `<form class="adm-user__rename" onsubmit="return commitRenameUser(event,'${esc(id)}')">
       <input class="adm-user__rename-name" value="${esc(u.name)}" placeholder="Nome e cognome" autocomplete="off" required>
       <input class="adm-user__rename-uname" value="${esc(u.username)}" placeholder="utente" autocomplete="off" required>
-      <button type="submit" class="adm-chip is-on" title="Salva">✓</button>
-      <button type="button" class="adm-chip" title="Annulla" onclick="cancelRenameUser('${esc(id)}')">✕</button>
+      <button type="submit" class="adm-chip is-on" title="Salva" aria-label="Salva">✓</button>
+      <button type="button" class="adm-chip" title="Annulla" aria-label="Annulla" onclick="cancelRenameUser('${esc(id)}')">✕</button>
     </form>`
   cell.querySelectorAll('input').forEach(inp => inp.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); cancelRenameUser(id) } }))
   const first = cell.querySelector('.adm-user__rename-name')

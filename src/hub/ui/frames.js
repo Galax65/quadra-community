@@ -2,7 +2,7 @@
    vita degli iframe: apertura, ricarica, chiusura, ritorno alla home. */
 import { APP_REGISTRY } from '../data/registry'
 import { resolveFiles } from '../engine/index'
-import { effectiveFont, effectiveMotion, effectiveShadow, effectiveTextSize, suiteUiScale } from './aspetto.js'
+import { effectiveFont, effectiveMotion, effectiveShadow, effectiveTextSize, suiteUiScale, uiDensity } from './aspetto.js'
 import { currentCompanyBrand } from './auth.js'
 import { pushStateToFrame } from './bus.js'
 import { filterList, renderWelcomeCards, setFocusIndex } from './navigazione.js'
@@ -136,6 +136,7 @@ export async function launchApp(id) {
     try { loadedFrames[id].contentWindow.postMessage({ type:'hub:set-text-size', size: effectiveTextSize(), scale: suiteUiScale }, '*'); } catch(e) {}
     try { loadedFrames[id].contentWindow.postMessage({ type:'hub:set-motion', motion: effectiveMotion() }, '*'); } catch(e) {}
     try { loadedFrames[id].contentWindow.postMessage({ type:'hub:set-shadow', shadow: effectiveShadow() }, '*'); } catch(e) {}
+    try { loadedFrames[id].contentWindow.postMessage({ type:'hub:set-density', density: uiDensity }, '*'); } catch(e) {}
     try { loadedFrames[id].contentWindow.postMessage({ type:'hub:set-company', company: currentCompanyBrand() }, '*'); } catch(e) {}
     hideOverlay();
     filterList();   // aggiorna dot "sessione attiva" + evidenziazione
@@ -178,6 +179,7 @@ export async function launchApp(id) {
       try { frame.contentWindow.postMessage({ type:'hub:set-text-size', size: effectiveTextSize(), scale: suiteUiScale }, '*'); } catch(e) {}
       try { frame.contentWindow.postMessage({ type:'hub:set-motion', motion: effectiveMotion() }, '*'); } catch(e) {}
       try { frame.contentWindow.postMessage({ type:'hub:set-shadow', shadow: effectiveShadow() }, '*'); } catch(e) {}
+      try { frame.contentWindow.postMessage({ type:'hub:set-density', density: uiDensity }, '*'); } catch(e) {}
       try { frame.contentWindow.postMessage({ type:'hub:set-company', company: currentCompanyBrand() }, '*'); } catch(e) {}
       pushStateToFrame(frame);
       flushPendingRestore(id, frame);

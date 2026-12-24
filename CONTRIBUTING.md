@@ -45,8 +45,9 @@ vendor, font) è già nel repo — la suite è pensata per funzionare offline.
 ```bash
 npm run typecheck     # tsc --noEmit — deve dare 0 errori
 npx vitest run          # test unitari dei motori — deve essere tutto verde
-npm run lint:css        # stylelint sul contratto UI (vedi CLAUDE.md §6)
+npm run lint:css        # stylelint sul contratto UI (vedi CLAUDE.md §5)
 npm run build:web       # se hai toccato sorgenti di un tool: rigenera i bundle .html
+npm run test:e2e        # se hai toccato l'interfaccia: l'app vera, pilotata (qualche minuto)
 ```
 
 Se hai modificato `src/hub/data/registry.ts`, `src/shared/bus.ts` o
@@ -72,7 +73,7 @@ build: aggiorna pdf-lib in vendor/ alla 1.17.2
 ```
 
 `ambito` è tipicamente lo strumento (`lavoro`, `amministrazione`, `hub`) o un'area
-(`prezzari`, `contabilita`, `stampe`, `xpwe`, `shared`, `docs`, `build`). Preferisci
+(`prezzari`, `contabilita`, `stampe`, `xpwe`, `revisore`, `bim`, `mcp`, `shared`, `docs`, `build`). Preferisci
 messaggi che spiegano il **perché** oltre al cosa, quando non è ovvio dal diff.
 
 ## Stile del codice
@@ -80,7 +81,7 @@ messaggi che spiegano il **perché** oltre al cosa, quando non è ovvio dal diff
 - TypeScript strict (vedi `tsconfig.json`: `noUnusedLocals`, `noUnusedParameters`,
   niente `any` implicito). I motori di dominio (`engine/`) sono **puri**: nessun
   accesso diretto al DOM, testabili da Node/Vitest senza browser.
-- Segui il Contratto UI per qualunque markup/CSS nuovo (vedi [CLAUDE.md](CLAUDE.md) §6):
+- Segui il Contratto UI per qualunque markup/CSS nuovo (vedi [CLAUDE.md](CLAUDE.md) §5):
   pulsanti solo `.ehb-btn*`/`.ehb-icon-btn`, colori solo da token CSS
   (`src/shared/ui/tokens.css`), mai un hex inline in un CSS di tool.
 - Commenti solo dove il codice non parla da sé (perché una scelta è stata fatta,
@@ -97,6 +98,9 @@ Un tool nuovo o una funzione nuova che tocca lo stato di progetto deve avere tes
 - interconnessione con l'hub (bus, file di progetto `.quadra`) se pubblica/consuma stato condiviso;
 - per i conti (importi, ribassi, ritenute, arrotondamenti): un test con i numeri attesi
   scritti a mano, e la norma o la prassi da cui vengono.
+
+Una regola nuova del Revisore vuole almeno tre test (scatta, non scatta, caso limite) in
+`tests/revisore/`, e un id che poi non cambia: gli avvisi chiusi nei lavori si riferiscono a quello.
 
 Vedi `tests/<area>/` per gli esempi esistenti — un'area per tool più `hub/`, `shared/`,
 `integration/`, `docs/`, `web/` (catene di build), `ui/` (coerenza del contratto UI).

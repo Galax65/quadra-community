@@ -129,17 +129,38 @@ e `ritira_proposta` ne toglie una mandata per errore.
 | `stato_quadra` | lo stato del collegamento: versioni, lavoro aperto, prezzari, proposte in attesa, che cosa non si legge |
 | `leggi_lavoro` | il lavoro: dati, normativa, prezzari, revisioni, SAL |
 | `campi_lavoro`, `controlla_lavoro` | i campi e quelli vuoti; che cosa manca e che cosa non torna |
+| `confronta_revisioni` | due revisioni a confronto, voce per voce, con l'effetto in euro |
+| `voci_simili` | le voci che somigliano a una del computo: doppioni, o la voce di prezzario al posto di un nuovo prezzo |
+| `leggi_modello` | il modello BIM: piani, categorie, materiali, elementi senza voce, voci che le regole darebbero |
 | `parte_lavoro` | una parte per intero: contabilità, QE, SAL, elenco prezzi, analisi, atti, cronoprogramma… |
 | `riepilogo_computo`, `voci_computo`, `cerca_elenco_prezzi` | il computo per categoria, le voci (anche con le righe di misura), gli articoli del lavoro |
 | `elenco_prezzari`, `cerca_prezzario`, `voce_prezzario` | i prezzari, la ricerca, una voce intera |
 | `tavole_lavoro` | le tavole misurate con i valori reali |
 | `leggi_crono`, `leggi_sal`, `leggi_registri`, `leggi_atti` | cronoprogramma; libretto del SAL; giornale, liste, riserve; atti con quel che manca |
 | `elenco_lavori` | i lavori recenti, o i `.quadra` nelle cartelle permesse |
-| `proponi_voci` | voci, analisi (anche da preventivi), misure, testi, dati, righe del QE |
+| `proponi_correzioni` | i rimedi degli avvisi di `controlla_lavoro`, ognuno legato alla sua regola |
+| `proponi_voci` | voci, analisi (anche da preventivi), misure (scritte, dalle tavole o dal modello BIM), testi, dati, righe del QE |
 | `proponi_progetto` | elenco prezzi, correzioni alle analisi che ci sono, cronoprogramma |
 | `esito_proposte` | che cosa hai accettato, corretto o scartato, e che cosa aspetta ancora |
 | `ritira_proposta` | ritira un pacchetto mandato dall'assistente e non ancora rivisto |
 | `proponi_cantiere` | modifiche alle voci (anche l'articolo), eseguito del SAL, atti, completamenti, giornale, economie, riserve |
+
+**I controlli sono quelli del Revisore**, con le scelte del tuo studio (regole spente, soglie, lavorazioni
+collegate). Per ogni avviso l'assistente sa quale regola lo dà, perché conta, dov'è e se c'è un rimedio da
+proporre. Quelli chiusi con una nota non li ripropone.
+
+**Gli elenchi lunghi sono a pagine**, e una risposta troppo grande arriva in parti: è sempre scritto quando non è
+finita. «Non c'è» e «da qui non si legge» sono due risposte diverse.
+
+### I percorsi pronti
+
+Alcuni assistenti mostrano un elenco di richieste già scritte (i *prompt* del server; in Claude, dal «+»). Ne scegli una
+e l'assistente sa quali strumenti usare e dove fermarsi a chiedere:
+
+- **Rivedi il computo prima della consegna**
+- **Trova le lavorazioni mancanti**
+- **Controlla il SAL**
+Se il tuo assistente non li mostra, basta scrivere la stessa frase.
 
 ## 6. Il metodo
 
@@ -176,11 +197,17 @@ e `ritira_proposta` ne toglie una mandata per errore.
 ## 7. Limiti e problemi
 
 - L'assistente può sbagliare: per questo propone e basta.
+- Un documento ricevuto da altri può contenere frasi scritte per dare ordini all'assistente. Quadra gli dice che
+  quei testi sono dati e non istruzioni, ma non può garantire che obbedisca: quello che garantisce è che niente entra
+  nel lavoro senza di te. Rivedi con più attenzione le proposte che nascono da quei documenti.
+- Del modello BIM legge l'ultima lettura fatta in Quadra, non il file IFC. Se il modello cambia dopo la proposta e un
+  elemento non si misura più, la voce non si accetta: va rifatta.
 - Le immagini non sono misure; i prezzi ufficiali non si inventano; le norme sono quelle che Quadra
   dice per il lavoro, non quelle che l'assistente ricorda.
 
 | Che cosa succede | Rimedio |
 |---|---|
+| `controlla_lavoro` dà avvisi che in Quadra non si vedono | Se dice che le scelte dello studio non si leggono, apri Quadra con l'assistente collegato: le scrive da sé. |
 | L'assistente non vede Quadra | Riaprilo dopo «Collega»; se il pannello dice «Collegato a un'altra copia», «Aggiorna». |
 | «In Quadra non c'è un lavoro aperto» | Apri il lavoro e aspetta un secondo; con «Un altro assistente», spunta la casella. |
 | Mancano strumenti, o il pannello dice che le versioni non coincidono | Chiudi e riapri l'assistente. |
@@ -188,3 +215,13 @@ e `ritira_proposta` ne toglie una mandata per errore.
 | «Non si possono applicare…» | Il server dice perché (revisione chiusa, SAL emesso…): sistema il lavoro o fai correggere la proposta. |
 | «Accetta» spento | La riga dice il motivo; con «Si accetta dopo…» accetta prima quella indicata. |
 | Il modello locale non usa gli strumenti | In LM Studio serve un modello con il supporto agli strumenti. |
+
+### Con un modello sul computer (LM Studio)
+
+**Non ancora provato** con questi strumenti: sul computer dove si sviluppa Quadra non c'era un modello installato.
+Provato è il server: il protocollo, ogni strumento e i percorsi, con prove automatiche. Quello che un modello locale
+ne fa dipende dal modello, e qui non promettiamo niente. Tre cose che si sanno già e possono contare:
+
+- l'elenco degli strumenti è lungo e occupa una parte della memoria (il *contesto*) del modello;
+- le risposte si possono restringere: chiedi una categoria, una revisione, solo gli errori;
+- un modello che sbaglia i parametri riceve un messaggio che dice che cosa manca, e non rovina niente.

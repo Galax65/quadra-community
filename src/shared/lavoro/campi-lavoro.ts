@@ -39,6 +39,7 @@ const CONTABILITA: [ChiaveContabilita, string, string, TipoCampo, ('pubblico' | 
   ['ufficioRup', 'Ufficio del RUP', 'Committente', 'testo', 'pubblico'],
   ['pecCommittente', 'PEC del committente', 'Committente', 'testo'],
   ['approvazioneProgetto', 'Approvazione del progetto (atto)', 'Atti a monte', 'testo', 'pubblico'],
+  ['prorogaPrezzario', 'Proroga del prezzario (fino a quando, atto)', 'Atti a monte', 'testo', 'pubblico'],
   ['aggiudicazione', 'Aggiudicazione (atto)', 'Atti a monte', 'testo', 'pubblico'],
   ['numeroContratto', 'Numero del contratto (repertorio)', 'Contratto', 'testo'],
   ['dataStipula', 'Data di stipula', 'Contratto', 'data', undefined, 'gg/mm/aaaa'],

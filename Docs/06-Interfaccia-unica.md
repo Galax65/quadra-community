@@ -93,6 +93,14 @@ quest'ordine:
   mette `openModal`.
 - «⋯ Altro» e «?» ci sono sempre, così la stampa non si sposta da una pagina all'altra.
 
+**La barra laterale.** In alto, sempre nello stesso punto: Nuovo, Apri, Salva, Con nome, lo stato del file
+(da salvare, ora, cartella) e la ricerca dei comandi (`⌘K` / `Ctrl+K`). La ricerca legge i pulsanti che la
+pagina ha già (`src/shared/ui/comandi-pagina.ts`): un comando messo al suo posto si trova da solo.
+
+**La griglia.** Scorrendo le misure, codice e descrizione della voce restano in cima (`voce-fissa.ts`). Le
+colonne si nascondono dall'intestazione (`colonne.ts`), solo a schermo: mai il codice, la descrizione e la
+colonna che si scrive; le stampe non cambiano.
+
 Le pagine non scrivono pulsanti propri in testata: li passano a `testataHtml`
 (`src/shared/griglia/testata.ts`). Lo controlla `tests/shared/testata.test.ts`.
 
@@ -101,8 +109,17 @@ Le pagine non scrivono pulsanti propri in testata: li passano a `testataHtml`
 - **Un accento solo** per tutto il programma. Il colore dice la **fase**, non lo
   strumento: progetto (verde), contratto (ocra), contabilità (porpora), perizia
   (viola).
-- **Densità da computo**: righe da 30 px, codici in monospazio, numeri tabulari
-  a destra, descrizioni su una riga.
+- **Densità da computo**: griglia a 13 px, codici in monospazio, numeri tabulari a destra. La
+  descrizione occupa anche le colonne vuote della sua riga. Con la densità **compatta**
+  (`data-density="compact"`) la griglia torna a 12 px e a righe più basse.
+- **Misure minime**, con la densità normale: testo di lavoro 13 px, testo secondario 11 px, comandi
+  24×24 px (`tests/shared/dimensioni.test.ts`).
+- **Contrasto** almeno 4,5:1 per ogni testo, in tutte le palette e nei due temi
+  (`tests/shared/contrasto.test.ts`).
+- **Un significato per colore**: l'accento della fase per l'azione principale, il rosso solo per errori ed
+  eliminazioni, l'ambra per quello che chiede attenzione, compreso «Da salvare». Una detrazione è un
+  numero giusto: si scrive in corsivo, non in rosso.
+- **Un segno da solo ha un nome** (`aria-label`): serve a chi usa la tastiera o un lettore di schermo.
 - **Niente riquadri dentro riquadri.** Tre superfici: fondo, pannello, riga
   attiva.
 - **Il campo che si scrive si vede**: solo la quantità della fase ha l'aspetto
@@ -123,7 +140,9 @@ Ognuna è rilasciabile da sola e non rompe quella prima.
    quali colonne e in che ordine, quale si scrive, quale si confronta, che cosa
    offre MOSTRA e quali valori stanno in calce; la **griglia** (`griglia.ts`)
    dispone intestazione, voci, gruppi, sezioni, totali e riga di dettaglio; il
-   **piede** (`piede.ts`) i valori di controllo. Viste, ordinamenti e ricerca
+   **piede** (`piede.ts`) i valori di controllo e, a sinistra, l'indicatore
+   dei controlli (`lv-rv-ind`), che apre il loro pannello al posto dell'elenco prezzi. I segni accanto
+   alle voci ci sono anche nei SAL. Viste, ordinamenti e ricerca
    sono gli stessi; barra e misure di dettaglio sono riesportate da lì. Il
    libretto, la perizia e il computo disegnano le voci con la stessa griglia
    (`tests/shared/griglia.test.ts` lo presidia). Le celle le riempie ancora

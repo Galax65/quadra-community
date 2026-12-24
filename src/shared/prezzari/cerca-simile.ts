@@ -320,6 +320,27 @@ export function nelTitolo(r: PriceRow, query: string): boolean {
   return forme.every((ff) => ff.some((f) => (/\d/.test(f) ? testo.includes(f) : ww.some((w) => w.startsWith(f)))))
 }
 
+/**
+ * Le voci che hanno nel titolo TUTTE le parole di una descrizione (come `nelTitolo`), dalla più
+ * breve. Parte dal dizionario e interseca, senza dare punteggi: serve a chi confronta molte
+ * descrizioni con lo stesso prezzario (il Revisore).
+ */
+export function conTutteNelTitolo(righe: PriceRow[], testo: string, max = 0): PriceRow[] {
+  const forme = formeRicerca(testo).filter((ff) => ff.length)
+  const aParole = forme.filter((ff) => ff.some((f) => !/\d/.test(f)))
+  if (!aParole.length) return []
+  const d = dizionario(righe)
+  let restano: Set<number> | null = null
+  for (const ff of aParole) {
+    const qui = new Set<number>()
+    for (const f of ff) for (const w of d.perIniziale.get(f[0]!) ?? []) if (w.startsWith(f)) for (const i of d.voci.get(w)!.breve ?? []) if (!restano || restano.has(i)) qui.add(i)
+    restano = qui
+    if (!qui.size) return []
+  }
+  const out = [...restano!].map((i) => righe[i]!).filter((r) => nelTitolo(r, testo)).sort((a, b) => (a.desc_short || '').length - (b.desc_short || '').length)
+  return max ? out.slice(0, max) : out
+}
+
 /** Le voci trovate in due gruppi: prima quelle col termine nel titolo, in ordine di codice; poi le altre, per pertinenza. */
 export function ordinaTrovate(trovate: PriceRow[], query: string): { titolo: PriceRow[]; altre: PriceRow[] } {
   const titolo: PriceRow[] = [], altre: PriceRow[] = []

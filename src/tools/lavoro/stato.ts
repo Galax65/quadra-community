@@ -49,7 +49,7 @@ export function aggiorna(f: (l: Lavoro) => Lavoro, messaggio?: string): boolean 
   try {
     const prima = L
     L = f(L)
-    if (L !== prima) { _indietro.push(prima); if (_indietro.length > PASSI_ANNULLA) _indietro.shift(); _avanti.length = 0 }
+    if (L !== prima) { _cambiato = true; _indietro.push(prima); if (_indietro.length > PASSI_ANNULLA) _indietro.shift(); _avanti.length = 0 }
     // si è lasciato un campo (Tab, clic altrove): si ridisegna DOPO che il fuoco
     // è arrivato dove va, così si ritrova quel campo e si continua a scrivere
     if (window.event?.type === 'change' && !_fuocoDopo) { _ridisegnoInAttesa = true; setTimeout(() => { if (_ridisegnoInAttesa) { _ridisegnoInAttesa = false; render() } }, 0); pubblica() }
@@ -71,7 +71,7 @@ export function impostaFuocoDopo(k: string | null): void { _fuocoDopo = k }
 export function prendiFuocoDopo(): string | null { const k = _fuocoDopo; _fuocoDopo = null; return k }
 export function annullaRidisegno(): void { _ridisegnoInAttesa = false }
 /** Sostituisce il lavoro; `nuovo` (un altro file aperto) azzera anche l'annulla. */
-export function impostaL(x: Lavoro, nuovo = false): void { L = x; if (nuovo) { _indietro.length = 0; _avanti.length = 0 } }
+export function impostaL(x: Lavoro, nuovo = false): void { _cambiato = !nuovo && (_cambiato || x !== L); L = x; if (nuovo) { _indietro.length = 0; _avanti.length = 0 } }
 
 /* ── Annulla e ripeti (⌘Z, ⇧⌘Z): il lavoro com'era prima di ogni modifica ── */
 const PASSI_ANNULLA = 100
@@ -82,7 +82,7 @@ export function annullaPasso(avanti = false): boolean {
   const da = avanti ? _avanti : _indietro
   const a = avanti ? _indietro : _avanti
   const x = da.pop(); if (!x) return false
-  a.push(L); L = x
+  a.push(L); L = x; _cambiato = true
   // la tappa aperta può non esserci più (tolta o appena creata)
   if (corrente && !L.revisioni.some((r) => r.id === corrente) && !L.avanzamenti.some((y) => y.id === corrente)) corrente = L.revisioni.at(-1)?.id ?? null
   render(); pubblica()
@@ -96,3 +96,7 @@ let _pubblica: () => void = () => undefined
 export function collegaDisegno(disegna: () => void, pubblicaAlbero: () => void): void { _disegna = disegna; _pubblica = pubblicaAlbero }
 export function render(): void { _disegna() }
 export function pubblica(): void { _pubblica() }
+
+/** Il lavoro è cambiato dall'ultima pubblicazione? Lo dice all'hub, che segna «da salvare» (app:project-update). */
+let _cambiato = false
+export function prendiCambiato(): boolean { const c = _cambiato; _cambiato = false; return c }

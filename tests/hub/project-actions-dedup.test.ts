@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 /**
- * CONTROLLI PROGETTO — Nuovo/Apri/Salva in un posto solo (il piede della sidebar).
+ * CONTROLLI PROGETTO — Nuovo/Apri/Salva in un posto solo (in alto nella sidebar).
  *
  * In passato i pulsanti erano in 2 contesti (app-bar + welcome), poi
  * RIPRISTINATI anche nella sidebar (3 contesti). Su richiesta utente la
@@ -45,8 +45,11 @@ describe('hub index.html — controlli progetto Quadra (sidebar + avvio rapido)'
     expect(count(HTML, 'js-save-project')).toBe(1)
   })
 
-  it('la sidebar ha il blocco #side-proj nel footer', () => {
+  it('la sidebar ha il blocco #side-proj in alto, col suo stato', () => {
     expect(HTML).toContain('id="side-proj"')
+    // sopra l'albero e la ricerca, non nel piede: sta sempre nello stesso punto
+    expect(HTML.indexOf('id="side-proj"')).toBeLessThan(HTML.indexOf('id="rev-list"'))
+    expect(HTML.indexOf('id="stato-file"')).toBeGreaterThan(HTML.indexOf('id="side-proj"'))
     expect(count(HTML, 'class="side-proj-btn"')).toBe(3) // Nuovo + Apri + Salva con nome (sidebar)
     expect(count(HTML, 'class="side-proj-btn js-save-project"')).toBe(1) // Salva (sidebar)
   })

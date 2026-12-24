@@ -67,14 +67,15 @@ const documenti = new Map<string, visore.PdfDoc>()
 const inLettura = new Set<string>()
 const cercate = new Set<string>()
 
-interface PdfJs { getDocument(o: { data: Uint8Array }): { promise: Promise<visore.PdfDoc> } }
+interface PdfJs { getDocument(o: { data: Uint8Array; isEvalSupported: false }): { promise: Promise<visore.PdfDoc> } }
 async function leggiPdf(dati: ArrayBuffer): Promise<visore.PdfDoc> {
   const { loadPdfJs } = await import('../../shared/vendor')
   await loadPdfJs()
   const lib = (globalThis as unknown as { pdfjsLib?: PdfJs }).pdfjsLib
   if (!lib) throw new Error('Il lettore PDF (pdf.js) non si è caricato')
-  // pdf.js si prende il buffer (lo passa al worker): gli si dà una copia
-  return lib.getDocument({ data: new Uint8Array(dati.slice(0)) }).promise
+  // pdf.js si prende il buffer (lo passa al worker): gli si dà una copia. La tavola arriva da fuori:
+  // isEvalSupported spento, o un PDF ostile eseguirebbe codice (CVE-2024-4367)
+  return lib.getDocument({ data: new Uint8Array(dati.slice(0)), isEvalSupported: false }).promise
 }
 
 /** La tavola mostrata non è aperta: la si cerca su questo computer, una volta. */

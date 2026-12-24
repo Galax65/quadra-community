@@ -21,6 +21,7 @@
  * approvazione di una perizia, emissione di un SAL — e anche riaprire: non si
  * riapre ciò su cui poggia qualcosa di già chiuso.
  */
+import type { Chiusi } from '../revisore/chiusi'
 import type { Cronoprogramma } from './cronoprogramma'
 import type { Parcella } from './parcelle'
 import type { PacchettoProposte } from './proposte'
@@ -272,6 +273,11 @@ export interface Lavoro {
    * del capitolato, la scheda del PSC, il paragrafo del fascicolo. Assente = nessuna.
    */
   specifiche?: Specifica[]
+  /**
+   * I CONTROLLI CHIUSI con una nota («va bene così, perché…»: controlli.ts). Le regole spente
+   * o tarate non stanno qui: sono dello studio. Assente = nessuno.
+   */
+  revisore?: { chiusi?: Chiusi }
 }
 
 export type Tappa = (Revisione & { famiglia: 'revisione' }) | (Avanzamento & { famiglia: 'avanzamento' })

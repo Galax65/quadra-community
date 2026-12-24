@@ -74,6 +74,19 @@ function scriviCartellaModelli(dati, cartella) {
   scriviAtomico(file, JSON.stringify({ cartella }))
 }
 
+/**
+ * Le scelte dello studio che stanno nella memoria dell'app: le regole dei controlli spente o tarate con
+ * la tabella delle lavorazioni collegate (`controlli`) e la libreria delle regole del modello
+ * (`regoleBim`). Con queste il server guarda il lavoro come lo guarda Quadra. Si riscrive solo se cambia.
+ */
+function scriviScelteStudio(dati, scelte) {
+  if (!scelte || typeof scelte !== 'object') return
+  const o = { controlli: scelte.controlli && typeof scelte.controlli === 'object' ? scelte.controlli : {}, regoleBim: Array.isArray(scelte.regoleBim) ? scelte.regoleBim : [] }
+  const file = path.join(cartellaIa(dati), 'studio.json'), testo = JSON.stringify(o)
+  try { if (fs.readFileSync(file, 'utf8') === testo) return } catch { /* non c'era */ }
+  scriviAtomico(file, testo)
+}
+
 function togliAperto(dati, posto) {
   try { fs.unlinkSync(fileAperto(dati, posto)) } catch { /* non c'era */ }
 }
@@ -320,7 +333,7 @@ const configurazioneDaCopiare = (voce) => JSON.stringify({ mcpServers: { [NOME_S
 
 module.exports = {
   NOME_SERVER, cartellaIa, fileAperto, cartellaProposte,
-  scriviAperto, scriviApp, serverAttivi, scriviCartellaModelli, scriviRecenti, togliAperto, lavoriAperti, scriviProposte, proposteInAttesa, togliProposte,
+  scriviAperto, scriviApp, serverAttivi, scriviCartellaModelli, scriviScelteStudio, scriviRecenti, togliAperto, lavoriAperti, scriviProposte, proposteInAttesa, togliProposte,
   cartellaAllegati, allegatoProposto, copiaSenzaSovrascrivere, prendiAllegato, togliAllegato, togliAllegatiPacchetto,
   cartellaPrezzari, prezzariCopiati, scriviPrezzario, togliPrezzario, svuotaPrezzari,
   clienti, voceServer, statoClienti, collega, scollega, configurazioneDaCopiare,

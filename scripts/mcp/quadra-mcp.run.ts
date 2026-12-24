@@ -22,6 +22,7 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { gestisci } from './protocollo'
 import { segnalaServer, togliServer } from './scambio'
+import { PERCORSI } from './percorsi'
 import { STRUMENTI } from './strumenti'
 import type { ConfigMcp } from './tipi'
 
@@ -52,7 +53,7 @@ rl.on('line', (riga) => {
     return
   }
   inCorso++
-  void gestisci(msg, STRUMENTI, cfg, info)
+  void gestisci(msg, STRUMENTI, cfg, info, PERCORSI)
     .then((r) => { if ((msg as { method?: unknown })?.method === 'initialize') segnalaServer(cfg); if (r) process.stdout.write(JSON.stringify(r) + '\n') })
     .finally(() => { inCorso--; if (chiuso && !inCorso) esci() })
 })

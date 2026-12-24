@@ -141,6 +141,24 @@ async function esegui(win) {
     const voci=D.querySelectorAll('.ehb-gr tr.ehb-gr-voce').length;
     return { ok: voci===10 && testo().includes('54.326,42'), dettaglio: voci+' voci, totale '+(testo().match(/€\\s?[\\d.]+,\\d\\d/)||[''])[0] }`)
 
+  await passo('controlli: indicatore, pannello, nota, riapri', `
+    const aspetta=async f=>{ for(let i=0;i<40&&!f();i++) await w(150); return !!f() };
+    const ind=()=>(D.getElementById('lv-rv-ind')||{}).innerText||'';
+    const prima=!!D.getElementById('lv-prezzi');
+    if(!await aspetta(()=>/da correggere|da guardare|promemoria|niente da segnalare/.test(ind()))) return { ok:false, dettaglio:'indicatore: '+ind() };
+    const testoInd=ind().replace(/\\s+/g,' ').trim();
+    D.querySelector('#lv-rv-ind button').click(); await w(400);
+    const righe=()=>D.querySelectorAll('#lv-revisore .lv-rv-riga').length, n=righe(), alPosto=!D.getElementById('lv-prezzi');
+    const pr=t=>[...D.querySelectorAll('#lv-revisore .lv-rv-riga button')].find(b=>t.test(b.textContent));
+    const vb=pr(/Va bene così/); if(!vb) return { ok:false, dettaglio:n+' righe, nessuna da chiudere con una nota' };
+    // si segue l'avviso scelto, non il numero di righe: quelle sul prezzario arrivano qualche secondo dopo
+    const suo=vb.closest('.lv-rv-riga').querySelector('.lv-rv-t').textContent, c_e=()=>[...D.querySelectorAll('#lv-revisore .lv-rv-riga .lv-rv-t')].some(x=>x.textContent===suo);
+    vb.click(); await w(400); campo('nota','prova'); await premi(/Chiudi l.avviso/); const chiuso=await aspetta(()=>!c_e());
+    W.lvRvLivello('chiusi'); await w(200); const r=pr(/^Riapri$/); if(r) r.click(); await w(300); W.lvRvLivello('tutti'); const riaperto=await aspetta(c_e);
+    W.lvRvAlterna(); await w(300);
+    const torna=!!D.getElementById('lv-prezzi')===prima && !D.getElementById('lv-revisore');
+    return { ok: n>0 && alPosto && chiuso && riaperto && torna && testo().includes('54.326,42'), dettaglio: testoInd+' · '+n+' righe · nota '+(chiuso?'ok':'NO')+' · riapri '+(riaperto?'ok':'NO')+' · prezzi '+(torna?'come prima':'NON TORNATI') }`)
+
   await passo('preventivi: lista da compilare, due preventivi, confronto', `
     W.__salvati.length=0; await W.lvListaDaCompilare(); await w(400);
     const X=W.XLSX; const wb0=X.read(await W.__salvati.pop().arrayBuffer(),{type:'array'});
@@ -364,6 +382,23 @@ async function esegui(win) {
     D.querySelector('#ehb-anteprima [data-az="chiudi"]')?.click();
     return { ok: /Certificato di Pagamento/i.test(t) && /CERTIFICA/.test(t), dettaglio: (t.match(/la rata di[^\\n]*/)||['certificato senza importo'])[0].slice(0,80) }`)
 
+  await passo('SAL oltre il contratto, confronto fra revisioni, verifica interna', `
+    const aspetta=async f=>{ for(let i=0;i<60&&!f();i++) await w(150); return !!f() };
+    const stato=()=>W.lvStato().lavoro, prima=JSON.stringify(stato()), da=W.lvStato().corrente;
+    const contr=stato().revisioni.find(r=>r.tipo==='contratto');
+    // si guarda e basta: il lavoro alla fine è lo stesso
+    W.lvApri(contr.id); await w(400); const conf=W.lvConfrontaRevisioni(); await w(500);
+    if(D.querySelector('.ehb-modal select[name=con]')) await premi(/^Confronta$/);
+    const cfr=await aspetta(()=>/Voci cambiate|voci sono uguali|voci cambiate|voce cambiata/i.test((modale()||{}).innerText||''));
+    await premi(/^Annulla$/); await conf;
+    W.lvApri('pagina:controlli'); await w(500);
+    const b=D.querySelector('[onclick="lvVerificaStampa()"]'); if(!b) return { ok:false, dettaglio:'manca il comando nella scheda Controlli' };
+    b.click(); const t=await testoAnteprima();
+    D.querySelector('#ehb-anteprima [data-az="chiudi"]')?.click(); await w(200);
+    if(da) W.lvApri(da); await w(300);
+    const dice=/controllo interno/i.test(t)&&/non la sostituisce/i.test(t.replace(/\\s+/g,' ')), uguale=JSON.stringify(stato())===prima;
+    return { ok: cfr&&dice&&uguale, dettaglio:'confronto '+(cfr?'ok':'NO')+' · verifica '+(dice?'ok':'NO: '+t.slice(0,80))+' · lavoro '+(uguale?'uguale':'CAMBIATO') }`)
+
   // Documenti, lo strumento accanto: legge il lavoro che Lavoro condivide, gli chiede le
   // modifiche (le parti tornano scritte solo se Lavoro le ha applicate) e prepara i verbali
   await passo('Documenti: il lavoro condiviso, una modifica chiesta a Lavoro, consegna, schema di contratto, capitolato e sopralluogo del CSE in Word', `
@@ -541,6 +576,13 @@ async function esegui(win) {
   docx.file('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
   docx.file('word/document.xml', '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Oggetto: {{ogg</w:t></w:r><w:r><w:t>etto}} — CUP {{cup}}</w:t></w:r></w:p></w:body></w:document>')
   const modelloDocx = await docx.generateAsync({ type: 'nodebuffer' })
+  await passo('dati dello studio: la cartella, il backup automatico e la pagina', `
+    localStorage.setItem('quadra:predefiniti', JSON.stringify({ commessa: '{aa}-{nnn}' }));
+    const b=await __quadraStudio.backup(); await __quadraStudio.allinea();
+    const e=__quadraStudio.esito(), st=await window.ehubNative.studio('stato'), letto=await window.ehubNative.studio('leggi',{ parte:'predefiniti' });
+    await openStudio(); await w(600); const t=document.getElementById('ms-body').textContent; closeStudio();
+    localStorage.removeItem('quadra:predefiniti'); await __quadraStudio.allinea();
+    return { ok: !b.errore && !!e && !e.errore && !!st.backup.ultimo && letto.dati && letto.dati.commessa==='{aa}-{nnn}' && /Ultima copia/.test(t) && /il prossimo/.test(t), dettaglio: st.backup.elenco.length+' copie'+(e&&e.errore?' '+e.errore:'') }`)
   await passo('modelli dello studio: la cartella, con i modelli di partenza', `
     W.lvDocumenti(); let fd=null;
     for(let i=0;i<40&&!fd;i++){ await w(250); fd=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcModello) }
@@ -1106,7 +1148,8 @@ async function esegui(win) {
       if(m) [...m.querySelectorAll('button')].find(b=>/Ho capito/.test(b.textContent)).click();
       await p; await w(400);
       const s=document.getElementById('sola-lettura');
-      const striscia=!!s && !s.hidden && /Sola lettura/.test(s.textContent) && /Collega Prova/.test(s.textContent) && /ALTRO-PC/.test(s.textContent);
+      const r=s&&s.getBoundingClientRect(), davanti=!!r && s.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      const striscia=davanti && !s.hidden && /Sola lettura/.test(s.textContent) && /Collega Prova/.test(s.textContent) && /ALTRO-PC/.test(s.textContent);
       return { ok: !!m && nome && striscia, dettaglio: (m?'avvisato':'NESSUN avviso')+(striscia?', striscia «Sola lettura — Collega Prova»':', striscia assente') }`)
     const dopo = fs.existsSync(file) ? fs.statSync(file).mtimeMs : -1
     riporta({ passo: 'lavoro in più persone: il blocco era nostro, e il file del collega è intatto', ok: !!nostro && nostro.sessione !== 'collega-e2e' && prima === dopo,
@@ -1151,6 +1194,43 @@ async function esegui(win) {
       for(let i=0;i<20;i++){ await w(200); const m=[...document.querySelectorAll('.ehb-modal')].find(x=>/Prendilo comunque|Rileggi e prendilo/.test(x.textContent)); if(m) [...m.querySelectorAll('button')].find(b=>/^(Prendilo comunque|Rileggi e prendilo)$/.test(b.textContent.trim())).click(); if(s.hidden) break }
       await w(3500);
       return { ok: s.hidden, dettaglio: s.hidden?'in modifica':'ancora in sola lettura' }`)
+    // LO STORICO DEI SALVATAGGI: due salvataggi, una versione ripristinata in un file nuovo, una guardata; il lavoro resta com'è
+    await passo('storico: due salvataggi, le versioni con data e importo', `
+      for(const n of ['Versione prima','Versione dopo']){ W.lvCt('rappresentante',n); await w(500); if(!await window.__quadraSalva()) return { ok:false, dettaglio:'non salvato' }; await w(1100) }
+      await window.openStorico(); await w(2500);
+      const r=[...document.querySelectorAll('#storico-overlay .st-riga')].map(x=>x.innerText.replace(/\\s+/g,' '));
+      return { ok: r.length>=2 && r.slice(0,2).every(x=>/oggi alle/.test(x) && /rev\\.\\d\\d/.test(x) && /€ [\\d.]+,\\d\\d/.test(x)), dettaglio: r.length+' versioni · '+r[0] }`)
+    const intatto = fs.readFileSync(file, 'utf8')
+    await passo('storico: la versione prima, ripristinata in un file nuovo', `
+      document.querySelectorAll('#storico-overlay .st-riga')[1].querySelector('[data-fa=ripristina]').click(); await w(4500);
+      let st=null; const f1=(e)=>{ if(e.data&&e.data.type==='app:full-state') st=e.data.state }; window.addEventListener('message',f1); f.contentWindow.postMessage({type:'hub:collect-state'},'*'); await w(1200); window.removeEventListener('message',f1);
+      return { ok: !!st && st.contabilita.rappresentante==='Versione prima', dettaglio: st?st.contabilita.rappresentante:'nessuno stato' }`)
+    const copie = fs.readdirSync(cartella).filter((n) => /^[^.].*\(versione del .*\.quadra$/.test(n))
+    riporta({ passo: 'storico: il file nuovo è accanto, quello del lavoro è intatto', ok: copie.length === 1 && fs.readFileSync(file, 'utf8') === intatto, dettaglio: copie.join(', ') || 'NESSUN file' })
+    await passo('storico: una versione si guarda in sola lettura, e si torna al lavoro', `
+      await window.openStorico(${JSON.stringify(file)}); await w(1200);
+      document.querySelectorAll('#storico-overlay .st-riga')[1].querySelector('[data-fa=guarda]').click();
+      // guardare non è modificare: Quadra non deve chiedere di scartare niente, né andando né tornando
+      let chiesto=false;
+      const aspetta=async(fatto)=>{ for(let i=0;i<75&&!fatto();i++){ await w(200); const m=[...document.querySelectorAll('.ehb-modal')].find(x=>/modifiche non salvate/.test(x.textContent)); if(m){ chiesto=true; [...m.querySelectorAll('button')].find(b=>/^Scarta/.test(b.textContent.trim())).click() } } };
+      await aspetta(()=>{ const x=document.getElementById('sola-lettura'); return !!x && !x.hidden && /Versione precedente/.test(x.textContent) }); await w(4000);
+      const daSalvare=!!document.querySelector('.js-save-project.dirty');
+      const s=document.getElementById('sola-lettura');
+      const r=s&&s.getBoundingClientRect(), davanti=!!r && s.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      const striscia=davanti && !s.hidden && /Versione precedente/.test(s.textContent);
+      const b=striscia && [...s.querySelectorAll('button')].find(x=>/Torna al lavoro/.test(x.textContent)); if(b) b.click(); await aspetta(()=>s.hidden); await w(4500);
+      const dopo=!!document.querySelector('.js-save-project.dirty');
+      return { ok: !!striscia && s.hidden && !chiesto && !daSalvare && !dopo, dettaglio: (striscia?'striscia':'striscia ASSENTE')+(s.hidden?', tornato':', NON tornato')+(chiesto?', ha CHIESTO di scartare':'')+(daSalvare||dopo?', segnato DA SALVARE':', niente da salvare') }`)
+    riporta({ passo: 'storico: guardando, il file del lavoro non cambia', ok: fs.readFileSync(file, 'utf8') === intatto })
+    for (const n of copie) fs.rmSync(path.join(cartella, n), { force: true })
+    for (const n of fs.readdirSync(cartella)) if (/^\..*\(versione del .*\.blocco$/.test(n)) fs.rmSync(path.join(cartella, n), { force: true })
+    await passo('regole dei controlli: una spenta si vede in Lavoro, e si rimette', `
+      window.openRegole(); await w(300);
+      const c=document.querySelector('[data-regola="computo.articoli-non-usati"]'); c.click(); await w(300); window.closeRegole();
+      W.lvApri('pagina:controlli'); await w(800); const detto=/regole che lo studio ha spento/.test(D.body.innerText);
+      window.openRegole(); await w(200); document.querySelector('[data-fa=fabbrica]').click(); await w(600); window.closeRegole();
+      const via=!/regole che lo studio ha spento/.test(D.body.innerText);
+      return { ok: detto && via, dettaglio: (detto?'detto in Lavoro':'NON detto')+(via?', rimessa':', NON rimessa') }`)
     // un collega salva mentre il nostro blocco non c'era più
     const suo = JSON.parse(fs.readFileSync(file, 'utf8')); suo.name = 'Salvato dal collega'
     fs.writeFileSync(file, JSON.stringify(suo, null, 2)); fs.rmSync(path.join(cartella, `.${lavoro}.blocco`), { force: true })

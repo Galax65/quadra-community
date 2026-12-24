@@ -18,14 +18,16 @@ const os = require('os')
 const ROOT = path.resolve(__dirname, '../..')
 const FOTO = path.join(ROOT, 'Docs/screenshots')
 app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'quadra-foto-')))
+app.setPath('documents', app.getPath('userData')) // la cartella dello studio nasce qui, non nei Documenti veri
 app.commandLine.appendSwitch('force-device-scale-factor', '1.5')
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
 const attendi = (ms) => new Promise((r) => setTimeout(r, ms))
 
 require(path.join(ROOT, 'main.js'))
 
 app.on('browser-window-created', (_e, win) => {
-  // una finestra nascosta non ridisegna: la si mostra trasparente, senza fuoco né clic del mouse
-  win.setOpacity(0); win.setIgnoreMouseEvents(true); win.setFocusable(false); win.showInactive(); win.webContents.setBackgroundThrottling(false)
+  // una finestra nascosta o del tutto trasparente non si fotografa: si mostra senza fuoco né clic del mouse
+  win.setIgnoreMouseEvents(true); win.setFocusable(false); win.showInactive(); win.webContents.setBackgroundThrottling(false)
   setImmediate(async () => {
     await win.loadFile(path.join(ROOT, 'Quadra.html'))
     win.setContentSize(1200, 721)

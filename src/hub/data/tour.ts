@@ -10,8 +10,8 @@ export const HUB_TOUR: Tour = {
     },
     {
       selector: '#search-wrap',
-      title: 'Cerca uno strumento',
-      text: 'Digita per filtrare l’elenco qui sotto, o premi / per metterti subito a fuoco sulla ricerca.',
+      title: 'Cerca un comando',
+      text: 'Con ⌘K (Ctrl+K su Windows) trovi per nome qualunque comando, pagina o documento del lavoro, senza cercarlo nei menu.',
     },
     {
       selector: '#welcome-cards',
@@ -21,7 +21,7 @@ export const HUB_TOUR: Tour = {
     {
       selector: '#side-proj',
       title: 'Progetto Quadra',
-      text: 'Salva e apri il lavoro in un file .quadra; "Nuovo" riparte da zero. Mentre lavori, ogni minuto Quadra tiene una copia di recupero.',
+      text: 'Salva e apri il lavoro in un file .quadra; "Nuovo" riparte da zero. Sotto vedi se c’è qualcosa da salvare e dove sta il file. Mentre lavori, ogni minuto Quadra tiene una copia di recupero.',
     },
     {
       selector: '.side-proj-btn--guide',

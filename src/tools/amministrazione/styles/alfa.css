@@ -75,14 +75,14 @@ body { margin: 0; font-family: var(--sans); background: var(--bg); color: var(--
 .adm-modello__head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .adm-modello__nome { flex: 1; min-width: 180px; font: inherit; font-weight: 600; padding: 4px 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text); }
 .adm-modello__nome:hover, .adm-modello__nome:focus { border-color: var(--line2); background: var(--panel); }
-.adm-modello__info { color: var(--muted); font-size: var(--fs-sm, 12px); }
-.adm-modello__det { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; font-size: var(--fs-sm, 12px); border-top: 1px solid var(--line); padding-top: 8px; }
+.adm-modello__info { color: var(--muted); font-size: var(--fs-sm); }
+.adm-modello__det { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; font-size: var(--fs-sm); border-top: 1px solid var(--line); padding-top: 8px; }
 .adm-modello__det ul { margin: 4px 0 0; padding-left: 18px; }
 
 /* Dati dello studio (Azienda) */
 .adm-az { display: grid; gap: 10px; max-width: 640px; margin-top: 14px; }
-.adm-az__f { display: grid; gap: 4px; font-size: var(--fs-sm, 12px); color: var(--muted); }
+.adm-az__f { display: grid; gap: 4px; font-size: var(--fs-sm); color: var(--muted); }
 .adm-az__riga { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.adm-az__logo { display: flex; align-items: center; gap: 10px; font-size: var(--fs-sm, 12px); color: var(--muted); }
+.adm-az__logo { display: flex; align-items: center; gap: 10px; font-size: var(--fs-sm); color: var(--muted); }
 .adm-az__nologo { color: var(--muted); font-style: italic; }
 .adm-az__azioni { display: flex; gap: 8px; margin-top: 4px; }

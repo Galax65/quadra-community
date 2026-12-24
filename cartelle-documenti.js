@@ -413,4 +413,4 @@ function conNome(cfg, progetto, nome) {
   return path.join(path.dirname(d.base), n || nomeCartella(progetto))
 }
 
-module.exports = { accanto, cartella, cartellaAllegati, allegato, riordina, doppioni, correggiEmissione, rinomina, trova, uscita, mancanti, prepara, applica, conNome, conserva, firma, cambiato }
+module.exports = { dove, scelta, diQuadra, accanto, cartella, cartellaAllegati, allegato, riordina, doppioni, correggiEmissione, rinomina, trova, uscita, mancanti, prepara, applica, conNome, conserva, firma, cambiato }

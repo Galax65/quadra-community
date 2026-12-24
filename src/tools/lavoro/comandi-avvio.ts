@@ -12,6 +12,7 @@ import {
   type AmbitoNormativo, type Lavoro, type TitoloAbilitativo, AMBITI_NORMATIVI, PROFILI, TITOLI_ABILITATIVI, aggiungiFaseProgetto, aggiungiPratica,
   ambitoAttivo, ambitoDi, impostaContabilita, impostaDati, incaricoDi, profiloDi, titoliPer, titoloNellAmbitoEsiste,
 } from '../../shared/lavoro'
+import { commessaUsata, leggiPredefiniti, proponiCommessa, scriviPredefiniti } from '../../shared/studio/predefiniti'
 import { CON_DOCUMENTI, lvDocumenti } from './ponte-documenti'
 import { campo, finestra, scelta, spunta } from './finestre'
 import { lvApriDati } from './comandi-xpwe'
@@ -32,18 +33,27 @@ const opzAmbiti = (): [string, string][] => AMBITI_NORMATIVI.map((a) => [a.id, a
 
 /** I dati che tutti e due gli avvii chiedono, già scritti se il lavoro li ha. */
 function campiComuni(l: Lavoro, privato: boolean): string {
-  const profilo = profiloDi(incaricoDi(l))?.id ?? 'completo'
-  return `${campo('oggetto', 'Oggetto dei lavori', String(l.dati.oggetto ?? ''), 'placeholder="Ampliamento di una casa unifamiliare"')}
+  // da che cosa comincia lo studio (shared/studio/predefiniti.ts), se il lavoro non dice già altro
+  const p = leggiPredefiniti(), profilo = (incaricoDi(l) ? undefined : p.incarico) ?? profiloDi(incaricoDi(l))?.id ?? 'completo'
+  const codice = String(l.dati.codice ?? '').trim() || proponiCommessa(p)
+  return `${p.commessa ? campo('codice', 'Codice del progetto', codice, 'title="Proposto dalla numerazione dello studio: si può cambiare"') : ''}
+    ${campo('oggetto', 'Oggetto dei lavori', String(l.dati.oggetto ?? ''), 'placeholder="Ampliamento di una casa unifamiliare"')}
     ${campo('committente', privato ? 'Committente' : 'Stazione appaltante', String(l.dati.committente ?? ''), `placeholder="${privato ? 'nome e cognome, o ragione sociale' : 'Comune di …'}"`)}
     ${privato ? campo('altri', 'Altri intestatari (separati da «;»)', String((l.dati as Record<string, unknown>).altriIntestatari ?? ''), 'placeholder="comproprietari, titolari della pratica"') : ''}
     ${campo('comune', 'Comune dei lavori', String(l.dati.comune ?? ''))}
     ${scelta('incarico', 'Il mio incarico', PROFILI.map((p) => [p.id, p.titolo]), profilo)}`
 }
 
+/** Avviato: il numero della commessa proposto è preso, il prossimo lavoro avrà quello dopo. */
+function segnaCommessa(v: Record<string, string>): void {
+  const p = leggiPredefiniti(), n = v.codice ? commessaUsata(p, v.codice) : p
+  if (n !== p) scriviPredefiniti(n)
+}
+
 /** Scrive dati e incarico; l'opera pubblica o privata. */
 function scriviComuni(l: Lavoro, v: Record<string, string>, privato: boolean): Lavoro {
   const p = PROFILI.find((x) => x.id === v.incarico)
-  let x = impostaDati(l, { oggetto: v.oggetto.trim(), committente: v.committente.trim(), comune: v.comune.trim(), ...(privato ? { altriIntestatari: (v.altri ?? '').trim() } : {}) })
+  let x = impostaDati(l, { ...(v.codice?.trim() ? { codice: v.codice.trim() } : {}), oggetto: v.oggetto.trim(), committente: v.committente.trim(), comune: v.comune.trim(), ...(privato ? { altriIntestatari: (v.altri ?? '').trim() } : {}) })
   x = impostaContabilita(x, { privato: privato || undefined, incarico: !p || p.id === 'completo' ? undefined : { ruoli: [...p.ruoli] } })
   return x
 }
@@ -61,7 +71,7 @@ export async function lvAvviaPrivato(): Promise<void> {
     ${spunta('pratica', 'La pratica edilizia dell\'intervento', true)}${scelta('tipoPratica', 'Titolo della pratica', opz(PRATICHE), 'scia')}
     ${spunta('esecutivo', 'Il progetto esecutivo', false)}` : ''
   const v = await finestra('Avvia un lavoro privato', `<p class="lv-nota">Opera privata: il Codice dei contratti non si applica; le pratiche seguono la legge sull'edilizia del posto: il Codice regionale del Friuli Venezia Giulia o il Testo unico nazionale. Niente computo per ora: si aggiunge quando serve.</p>
-    ${campiComuni(L, true)}${scelta('ambito', 'Normativa edilizia', opzAmbiti(), ambitoDi(L))}${percorso}`, 'Avvia')
+    ${campiComuni(L, true)}${scelta('ambito', 'Normativa edilizia', opzAmbiti(), (L.contabilita as { ambitoNormativo?: string } | undefined)?.ambitoNormativo ?? leggiPredefiniti().ambito ?? ambitoDi(L))}${percorso}`, 'Avvia')
   if (!v) return
   if (!v.oggetto.trim()) { toast('Scrivi l\'oggetto dei lavori: è il nome del lavoro'); return }
   if (!ambitoAttivo(v.ambito)) { toast('Questa normativa è in arrivo: per ora si sceglie fra Friuli Venezia Giulia, Veneto e nazionale', 5000); return }
@@ -80,6 +90,7 @@ export async function lvAvviaPrivato(): Promise<void> {
     if (v.esecutivo) x = aggiungiFaseProgetto(x, 'esecutivo')
     return x
   }, `Lavoro privato avviato: ${v.oggetto.trim()}`)
+  segnaCommessa(v)
   if (CON_DOCUMENTI) lvDocumenti('percorso'); else lvApriDati()
 }
 
@@ -100,5 +111,6 @@ export async function lvAvviaPubblico(): Promise<void> {
   if (!v) return
   if (!v.oggetto.trim()) { toast('Scrivi l\'oggetto dei lavori: è il nome del lavoro'); return }
   aggiorna((l) => scriviComuni(l, v, false), `Opera pubblica avviata: ${v.oggetto.trim()}`)
+  segnaCommessa(v)
   if (CON_DOCUMENTI) lvDocumenti(v.da || 'mappa'); else lvApriDati()
 }

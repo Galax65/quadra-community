@@ -184,7 +184,7 @@ function elencoMisure(t: Tavola, d: DatiPaginaTavole, scelte: string[]): string 
       <td>${voci.map((c) => `<button type="button" class="lv-bim-voce" onclick="lvTavVoce(${q(c)},${q(m.id)})" title="${esc(c)}: vai alla voce o togli la misura dalla voce">${esc(c)}</button>`).join('')}</td>
       <td class="lv-tav-az">
         ${m.tipo !== 'conteggio' ? `<button class="ehb-icon-btn${m.detrai ? ' is-on' : ''}" onclick="lvTavDetrai(${q(m.id)})" title="${m.detrai ? 'Si toglie (detrazione): clic per sommarla' : 'Da togliere (vani, cavedi): la riga va col segno meno'}" aria-pressed="${!!m.detrai}">−</button>` : ''}
-        <button class="ehb-icon-btn ehb-icon-btn--danger" onclick="lvTavTogli(${q(m.id)})" title="Togli la misura">✕</button>
+        <button class="ehb-icon-btn ehb-icon-btn--danger" onclick="lvTavTogli(${q(m.id)})" title="Togli la misura" aria-label="Togli la misura">✕</button>
       </td>
     </tr>`
   }).join('')

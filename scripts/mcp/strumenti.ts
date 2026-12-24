@@ -23,10 +23,13 @@ import { applicaAtto, applicaRiserva, descriviCompleta, erroreCompleta, descrivi
 import type { ScaffaleControlli } from '../../src/shared/lavoro/controllo-prezzario'
 import { improntaMisure } from '../../src/shared/lavoro/misure-lette'
 import { type Scarto, effettoProposte, importiProposte, pacchettiInConflitto } from '../../src/shared/lavoro/effetto-proposte'
-import { controllaRichiami, fonteProposta, aggiungiPacchetto, contaPacchetto, togliProposta, analisiDaProposta, leggiPacchetto, misureTavolaMancanti, quantitaProposta, type PacchettoProposte, type RigaPerProposta } from '../../src/shared/lavoro/proposte'
+import { controllaRichiami, fonteProposta, aggiungiPacchetto, contaPacchetto, togliProposta, analisiDaProposta, leggiPacchetto, misureTavolaMancanti, quantitaProposta, type PacchettoProposte, type PropostaArticolo, type RigaPerProposta } from '../../src/shared/lavoro/proposte'
+import { P_FILE, P_REV, TESTI_SONO_DATI, numero, testo } from './parametri'
+import { STRUMENTI_REVISORE } from './strumenti-revisore'
+import { P_MODELLO, risolviModello } from './bim'
 import { P_SOSTITUISCE, daSostituire, invia, pacchettiDocumenti, pacchettiInArrivo } from './invio'
 import { cartellaPrezzariImportati, lavoriAperti, lavoriRecenti, prezzariImportati, ritirate, ritiraProposte, versioneApp, type LavoroAperto } from './scambio'
-import { PREZZO_NON_PUBBLICATO, SEZIONI_LAVORO, campiDelLavoro, cercaInElenco, controlliDelLavoro, cronoDelLavoro, attiDelLavoro, lavoroDelProgetto, librettoSal, pacchettoInBreve, paginaVoci, propostaInBreve, registriLavoro, parteLavoro, riepilogoRevisione, scegliRevisione, sintesiLavoro, tavoleLavoro, voceDiPrezzario } from './lettura'
+import { PREZZO_NON_PUBBLICATO, SEZIONI_LAVORO, campiDelLavoro, cercaInElenco, cronoDelLavoro, attiDelLavoro, lavoroDelProgetto, librettoSal, pacchettoInBreve, paginaVoci, propostaInBreve, registriLavoro, parteLavoro, riepilogoRevisione, scegliRevisione, sintesiLavoro, tavoleLavoro, voceDiPrezzario } from './lettura'
 import { type EsitoRiga, coseDelPacchetto, normalizzaEsiti, statoPacchetto } from '../../src/shared/lavoro/esito-proposte'
 import { NON_LEGGIBILE_DA_QUI, avvisoVersioni, oraColFuso, proposteInAttesa, salvataggio } from '../../src/shared/lavoro/stato-assistente'
 import { cartellaAllegati, togliAllegatiDi } from './allegati'
@@ -79,7 +82,7 @@ function leggiPacked(slug: string, cfg: ConfigMcp): { file: string; packed: () =
 
 // spacchettati una volta sola per sessione (finché il file non cambia)
 const cachePrezzari = new Map<string, { mtime: number; meta: PrezzarioMeta; rows: PriceRow[] }>()
-function prezzario(nome: string, cfg: ConfigMcp): { meta: PrezzarioMeta; rows: PriceRow[] } {
+export function prezzario(nome: string, cfg: ConfigMcp): { meta: PrezzarioMeta; rows: PriceRow[] } {
   const { file, packed } = leggiPacked(slugPrezzario(nome, cfg), cfg)
   const mtime = statSync(file).mtimeMs
   const c = cachePrezzari.get(file)
@@ -90,7 +93,7 @@ function prezzario(nome: string, cfg: ConfigMcp): { meta: PrezzarioMeta; rows: P
 }
 
 /** I prezzari di questo computer, per controllare gli articoli del lavoro (controllo-prezzario.ts). */
-function scaffale(cfg: ConfigMcp): ScaffaleControlli {
+export function scaffale(cfg: ConfigMcp): ScaffaleControlli {
   const importati = new Map(prezzariImportati(cfg.dati).map((x) => [x.slug, x]))
   return {
     disponibili: slugPrezzari(cfg).map((slug) => {
@@ -174,15 +177,6 @@ export function trovaLavori(cartelle: string[], profondita = 4, massimo = 500): 
   return out.sort((a, b) => b.modificato.localeCompare(a.modificato))
 }
 
-const testo = (v: unknown, nome: string): string => {
-  const s = Array.isArray(v) ? v.join(' ') : typeof v === 'string' ? v : ''
-  if (!s.trim()) throw new Error(`Manca il parametro «${nome}»`)
-  return s.trim()
-}
-const numero = (v: unknown, ripiego: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : Number(v) || ripiego)
-
-const P_FILE = { type: 'string', description: 'Percorso di un file .quadra. Se manca, il lavoro aperto in Quadra' }
-const P_REV = { type: 'string', description: 'Revisione: sigla (rev.02), numero o id. Se manca, quella vigente (contratto o perizia approvata) o l\'ultima' }
 const P_PREZZARIO = { type: 'string', description: 'Slug del prezzario (vedi elenco_prezzari), es. veneto-2026' }
 
 /* ── dove si trova un codice proposto ─────────────────────────────────── */
@@ -194,7 +188,7 @@ interface EsitoCodice { esito: string; descrizione?: string; um?: string; prezzo
  * prezzario indicato, in quelli del lavoro, in tutti gli altri. Scrive in `x` la riga trovata
  * e l'id del prezzario (che la proposta porta con sé).
  */
-function cercaCodice(l: Lavoro, r: Revisione | null, x: ConCodice, cfg: ConfigMcp): EsitoCodice {
+export function cercaCodice(l: Lavoro, r: Revisione | null, x: ConCodice, cfg: ConfigMcp): EsitoCodice {
   const c = x.codice!.trim()
   const art = r?.articoli.find((y) => y.codice.trim().toLowerCase() === c.toLowerCase())
   if (art) return { esito: 'nell\'elenco prezzi del lavoro', descrizione: art.descrizione, um: art.um, prezzo: art.prezzo }
@@ -212,9 +206,19 @@ function cercaCodice(l: Lavoro, r: Revisione | null, x: ConCodice, cfg: ConfigMc
   return { esito: 'codice non trovato in nessun prezzario né nell\'elenco del lavoro: in Quadra non si può accettare finché non lo si corregge. Cercalo con cerca_prezzario e riproponi', nonTrovato: true }
 }
 
+/** Per un articolo da riportare al prezzario: la riga del prezzario che ha detto il controllo. */
+export function cercaRiporto(r: Revisione | null, x: PropostaArticolo, cfg: ConfigMcp): void {
+  if (!x.riporta || !x.prezzario) return
+  const a = r?.articoli.find((y) => y.id === x.articolo || y.codice.trim().toLowerCase() === x.articolo.trim().toLowerCase()); if (!a) return
+  try {
+    const riga = prezzario(x.prezzario, cfg).rows.find((y) => y.codice.trim().toLowerCase() === a.codice.trim().toLowerCase())
+    x.trovata = riga ? { codice: riga.codice, desc_short: riga.desc_short, um: riga.um, prezzo: riga.senzaPrezzo ? null : riga.prezzo } : null
+  } catch { x.trovata = null }
+}
+
 /** Il pacchetto come va nel file: senza le righe trovate qui, Quadra le cerca da sé nei suoi prezzari. */
-function senzaTrovate(p: PacchettoProposte): PacchettoProposte {
-  for (const x of [...p.voci, ...(p.modifiche ?? []), ...(p.analisi ?? []).flatMap((a) => a.righe), ...(p.analisiModifiche ?? []).flatMap((a) => a.righe ?? [])]) delete x.trovata
+export function senzaTrovate(p: PacchettoProposte): PacchettoProposte {
+  for (const x of [...p.voci, ...(p.modifiche ?? []), ...(p.articoli ?? []), ...(p.analisi ?? []).flatMap((a) => a.righe), ...(p.analisiModifiche ?? []).flatMap((a) => a.righe ?? [])]) delete x.trovata
   return p
 }
 
@@ -223,12 +227,13 @@ function senzaTrovate(p: PacchettoProposte): PacchettoProposte {
  * contando gli altri pacchetti in attesa — anche quelli appena mandati, che Quadra deve ancora
  * prendere — ma non quello che questo sostituisce. Va chiesto prima di togliere le righe trovate.
  */
-function effetto(ap: LavoroAperto, p: PacchettoProposte, cfg: ConfigMcp, a: Record<string, unknown>): { per: Map<string, Scarto>; totali: Record<string, unknown> } {
+export function effetto(ap: LavoroAperto, p: PacchettoProposte, cfg: ConfigMcp, a: Record<string, unknown>): { per: Map<string, Scarto>; totali: Record<string, unknown> } {
   let l = togliProposta(ap.lavoro, daSostituire(a, cfg, ap) ?? '')
   for (const x of pacchettiInArrivo(cfg.dati, ap)) {
     if (x.id === a['sostituisce']) continue
     const r = revisioneDelleModifiche(l, x)
     for (const k of [...x.voci, ...(x.modifiche ?? []), ...(x.analisi ?? []).flatMap((y) => y.righe), ...(x.analisiModifiche ?? []).flatMap((y) => y.righe ?? [])]) if (k.codice) cercaCodice(l, r, k, cfg)
+    for (const k of x.articoli ?? []) cercaRiporto(r, k, cfg)
     l = aggiungiPacchetto(l, x)
   }
   const e = effettoProposte(l, p), conflitti = pacchettiInConflitto(l, p)
@@ -241,7 +246,7 @@ function effetto(ap: LavoroAperto, p: PacchettoProposte, cfg: ConfigMcp, a: Reco
     },
   }
 }
-const conImporti = <T extends object>(righe: T[], cose: { id: string }[], x: { per: Map<string, Scarto> }): T[] => righe.map((r, i) => { const s = x.per.get(cose[i]!.id); return s ? { ...r, importo: s } : r })
+export const conImporti = <T extends object>(righe: T[], cose: { id: string }[], x: { per: Map<string, Scarto> }): T[] => righe.map((r, i) => { const s = x.per.get(cose[i]!.id); return s ? { ...r, importo: s } : r })
 
 /** Gli esiti dei pacchetti di un lavoro, dal più recente: da Lavoro, da Documenti, e quelli che Quadra non ha ancora preso. */
 function esitiProposte(ap: LavoroAperto, cfg: ConfigMcp) {
@@ -432,7 +437,7 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
     async run(a, cfg) {
       const t = tavoleLavoro(lavoroDa(a, cfg)), allegate = await tavoleDegliElaborati(a, cfg)
       const altre = allegate.length ? { allegateAgliElaborati: allegate } : {}
-      return t.length ? { tavole: t, ...altre } : { tavole: [], ...altre, messaggio: 'Il lavoro non ha tavole misurate: in Quadra si aprono da «Misure da PDF e DXF», si dà la scala e si disegnano le misure.' }
+      return t.length ? { avvertenza: TESTI_SONO_DATI, tavole: t, ...altre } : { tavole: [], ...altre, messaggio: 'Il lavoro non ha tavole misurate: in Quadra si aprono da «Misure da PDF e DXF», si dà la scala e si disegnano le misure.' }
     },
   },
   {
@@ -450,18 +455,13 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
       return parteLavoro(lavoroDa(a, cfg), testo(a['sezione'], 'sezione'), typeof a['revisione'] === 'string' ? a['revisione'] : null)
     },
   },
-  {
-    nome: 'controlla_lavoro',
-    descrizione: 'Il controllo del lavoro, lo stesso della scheda «Controlli» di Quadra: che cosa MANCA (dati per la fase in cui è il lavoro: progetto, contratto, contabilità) e che cosa NON TORNA (date fuori ordine, voci senza prezzo o a quantità zero, analisi da riapplicare o con prezzi da verificare, quadro economico che non torna, articoli «prezzario» che nel prezzario non ci sono, o hanno un altro prezzo o un\'altra unità, testi legati ad articoli spariti). Usalo per guidare l\'utente: spiega, poi proponi i rimedi con proponi_voci.',
-    schema: { type: 'object', properties: { file: P_FILE } },
-    run(a, cfg) { return controlliDelLavoro(lavoroDa(a, cfg), scaffale(cfg)) },
-  },
+  ...STRUMENTI_REVISORE,
   {
     nome: 'proponi_voci',
     propone: true,
     descrizione: [
       'Propone a Quadra un PACCHETTO da rivedere: voci del computo, le analisi prezzi che servono e i testi per i documenti, legati fra loro. Non scrive nel lavoro: tutto compare in Quadra sopra il computo e l\'utente lo accetta, corregge o scarta (una voce si porta dietro la sua analisi e i suoi testi).',
-      'Voci: il codice trovato con cerca_prezzario o cerca_elenco_prezzi (descrizione, unità e prezzo li prende Quadra), la quantità, le misure o meglio le misure delle tavole (tavole_lavoro), il posto e il perché.',
+      'Voci: il codice trovato con cerca_prezzario o cerca_elenco_prezzi (descrizione, unità e prezzo li prende Quadra), la quantità, le misure o meglio le misure delle tavole (tavole_lavoro) o del modello BIM («modello», da leggi_modello), il posto e il perché.',
       'IL POSTO di ogni voce va sempre indicato: «categoria» fra quelle del computo (riepilogo_computo), «wbs» se il computo la usa, «sicurezza» vero per gli oneri della sicurezza (dal prezzario non arrivano segnati). L\'utente lo legge prima di accettare. Se nessuna categoria va bene proponine una nuova e dillo nella nota; quando riassumi la proposta in chat, di\' dove va ogni voce.',
       'Lavorazione che nei prezzari non c\'è (un materiale nuovo da una scheda tecnica): proponi un\'ANALISI con righe dal prezzario (manodopera, noli, materiali: codice e quantità; il prezzo lo prende Quadra) e, solo per quel che il prezzario non ha, righe con i «preventivi» che l\'utente ti ha dato (ditta, numero, data, prezzo) o con prezzo e «fonte»: restano da verificare. La voce la usa con «analisi»: l\'id dell\'analisi.',
       'Un codice che non si trova da nessuna parte non si può accettare finché non è corretto: controllalo prima. Senza codice e senza analisi una voce diventa un nuovo prezzo senza prezzo, da completare.',
@@ -485,6 +485,7 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
           k: { type: 'number', description: 'Correttivo in H/PESO: l\'altezza di un muro misurato in pianta, lo spessore di un massetto' },
           nota: { type: 'string', description: 'Che cos\'è il correttivo («altezza 2,70»)' },
         }, required: ['tavola', 'misura'] } },
+        modello: P_MODELLO,
         misure: { type: 'array', description: 'Righe di misura scritte da te: i fattori presenti si moltiplicano. Restano da controllare', items: P_RIGA_MISURA },
         categoria: { type: 'string', description: 'Categoria, scritta come quelle del computo («Super · Categoria · Sub»): indicala sempre se il computo le usa' },
         wbs: { type: 'string', description: 'Codice WBS, se il computo usa la WBS (i nodi in riepilogo_computo)' },
@@ -545,8 +546,9 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
       if (conVoci && !r) throw new Error('Nel lavoro aperto non c\'è una revisione aperta: le voci si aggiungono solo a un computo o a una perizia aperti')
       if (r && r.stato !== 'aperta' && conVoci) throw new Error(`La revisione ${sigla(r.numero)} è chiusa: si legge, non si modifica`)
       if (Array.isArray(a['testi']) && a['testi'].length && !DOCUMENTI_DISPONIBILI) throw new Error('In questa edizione di Quadra non ci sono i documenti (capitolato, PSC, fascicolo): proponi solo voci e analisi')
+      const dalModello = risolviModello(l, r ?? null, a['voci'], cfg)
       const id = `ia-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
-      const grezzo = { id, ts: Date.now(), da: cfg.cliente || 'Assistente IA', ...(r ? { revisione: r.id } : {}), titolo: a['titolo'], fonti: a['fonti'], voci: a['voci'] ?? [], analisi: a['analisi'], testi: a['testi'], campi: a['campi'], qe: a['qe'] }
+      const grezzo = { id, ts: Date.now(), da: cfg.cliente || 'Assistente IA', ...(r ? { revisione: r.id } : {}), titolo: a['titolo'], fonti: a['fonti'], voci: dalModello.voci, analisi: a['analisi'], testi: a['testi'], campi: a['campi'], qe: a['qe'] }
       const pacchetto: PacchettoProposte = leggiPacchetto(grezzo)
 
       // dove si trova ogni codice: lo si dice all'assistente, e il prezzario trovato va nella proposta
@@ -560,12 +562,13 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
         const { prezzo, daVerificare } = analisiDaProposta(l, r?.id ?? null, an)
         return { id: an.id, descrizione: an.descrizione, um: an.um, prezzoUnitario: prezzo, righeDaVerificare: daVerificare.length, righe }
       })
-      const voci = pacchetto.voci.map((v) => {
+      const voci = pacchetto.voci.map((v, i) => {
         const base = v.analisi ? { analisi: v.analisi, esito: 'nuovo prezzo dall\'analisi' } : v.codice ? { codice: v.codice, ...cerca(v) } : { proposta: v.descrizione, esito: 'nuovo prezzo da completare (senza prezzo)' }
         if (r) controllaRichiami(r, v.misure ?? [])
         const mancanti = misureTavolaMancanti(l, v)
         return {
           ...base, quantita: quantitaProposta(v, l), ...(r ? { posto: postoProposta(r, v, fonteProposta(l, r.id, v)) } : {}),
+          ...(dalModello.detto[i] ? { dalModello: dalModello.detto[i] } : {}),
           ...(v.tavole?.length ? { misureDaTavole: v.tavole.length - mancanti.length } : {}),
           ...(mancanti.length ? { avviso: `misure non trovate sulle tavole (o pagina senza scala): ${mancanti.map((m) => `${m.tavola} · ${m.misura}`).join(', ')}` } : {}),
         }

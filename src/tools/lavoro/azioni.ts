@@ -35,10 +35,11 @@ export function azioniTappa(L: Lavoro, id: string): AzioneTappa[] {
     return [
       t('apri', 'Apri'), t('stampa', '⎙ Stampa…'), 'sep',
       t('elenco', '≣ Elenco prezzi…'),
+      ...(L.revisioni.length > 1 ? [t('confronta-rev', "⇄ Confronta con un'altra revisione…", "Che cosa è cambiato, voce per voce, con l'effetto in euro")] : []),
       ...(r.tipo !== 'contratto' ? [t('struttura', '⌸ Struttura: categorie e WBS…')] : []),
       ...(r.tipo === 'computo' ? [t('qe', '⌸ Quadro economico…'), t('offerte', '⌸ Offerte e gara…'), 'sep' as const] : []),
       ...(r.tipo === 'computo' ? (aperta
-        ? [t('voce', '＋ Voce libera…'), t('xpwe', '⇩ Importa un computo XPWE…'), t('varia-prezzi', '％ Varia i prezzi…'), t('prezzi-prezzario', '⟳ Aggiorna i prezzi a un prezzario…', 'Per codice, al prezzario regionale nuovo: si vede prima che cosa cambia'), t('consegna', '✓ Consegna il progetto…', 'Consegna degli elaborati di progetto (non dei lavori): chiude la revisione, da qui si legge e non si modifica')]
+        ? [t('partenza', '☑ Partenza guidata…', 'Dal tipo di intervento: le categorie e le lavorazioni tipiche da spuntare, senza quantità né prezzi'), t('voce', '＋ Voce libera…'), t('xpwe', '⇩ Importa un computo XPWE…'), t('varia-prezzi', '％ Varia i prezzi…'), t('prezzi-prezzario', '⟳ Aggiorna i prezzi a un prezzario…', 'Per codice, al prezzario regionale nuovo: si vede prima che cosa cambia'), t('consegna', '✓ Consegna il progetto…', 'Consegna degli elaborati di progetto (non dei lavori): chiude la revisione, da qui si legge e non si modifica')]
         : [...(!c ? [t('promuovi', '→ Contratto…', 'Questo computo consegnato diventa contratto'), t('nuova-da', '＋ Nuova revisione da questa…'), t('prezzi-prezzario', '⟳ Nuova revisione coi prezzi aggiornati…', 'Una revisione copiata da questa, coi prezzi portati al prezzario nuovo')] : [])]) : []),
       ...(r.tipo === 'contratto' ? [
         ...(offertaModificabile(L) ? [t('ribasso', '% Ribasso…'), ...(r.contratto?.prezziOfferti ? [] : [t('prezzi-unitari', '€ Prezzi unitari…')])] : []),

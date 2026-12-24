@@ -11,6 +11,7 @@ import { openModal } from '../../shared/ui/components/modal'
 import { leggiProfilo } from '../../shared/studio/profilo'
 import { chiLoTiene } from '../../shared/lavoro-condiviso'
 import { hubToast } from './shell.js'
+import { ripristinaVersione } from './storico.js'
 
 const BATTITO_MS = 60000      // il blocco si rinnova ogni minuto (main lo dà per abbandonato dopo tre)
 const GUARDA_MS = 30000       // in sola lettura: il collega lo ha lasciato?
@@ -35,8 +36,8 @@ export function collegaBlocco(ganci) {
 /** Lo stato per i tool (hub:progetto): null se il lavoro è modificabile. */
 export function solaLettura() {
   if (!corrente.sola) return null
-  const { chi: c, computer, da } = corrente.sola
-  return { chi: c || '', computer: computer || '', da: da || '' }
+  const { chi: c, computer, da, versione } = corrente.sola
+  return { chi: c || '', computer: computer || '', da: da || '', ...(versione ? { versione: versione.quando } : {}) }
 }
 
 /**
@@ -84,6 +85,15 @@ export async function entraNelLavoro(percorso, modo = 'scrittura') {
   inScrittura(percorso, { senzaBlocco: true })
 }
 
+/** Una versione dello storico, appena caricata: si guarda. Il suo lavoro non si prende e non si osserva.
+ *  `v`: { percorso (del lavoro), file (della copia), quando }. */
+export async function guardaCopia(v) {
+  fermaTutto()
+  corrente.percorso = null; corrente.sola = { chi: '', versione: v }; corrente.libero = false
+  mostraStriscia()
+  if (_ganci) _ganci.avvisaTool()
+}
+
 /** Lascia il lavoro (nuovo progetto, un altro lavoro): il blocco si toglie. */
 export async function lasciaLavoro() {
   const n = nativo()
@@ -98,9 +108,10 @@ export async function lasciaLavoro() {
 /** Il «Salva» quando il lavoro è in sola lettura: solo una copia. → true se gestito qui. */
 export async function salvaInSolaLettura() {
   if (!corrente.sola) return false
+  const v = corrente.sola.versione
   const scelta = await openModal({
-    title: 'Il lavoro è in sola lettura',
-    message: `Lo ha in modifica ${chiLoTiene(corrente.sola)}: il suo file non si sovrascrive. ` +
+    title: v ? 'È una versione precedente' : 'Il lavoro è in sola lettura',
+    message: v ? `Salvata ${v.quando}: si guarda e basta, e il file del lavoro non si tocca. Le tue modifiche si possono salvare come copia, in un altro file.` : `Lo ha in modifica ${chiLoTiene(corrente.sola)}: il suo file non si sovrascrive. ` +
       'Le tue modifiche si possono salvare come copia, in un altro file.',
     actions: [
       { label: 'Annulla', variant: 'ghost', value: 'annulla' },
@@ -276,6 +287,7 @@ function mostraStriscia() {
   }
   el.hidden = false
   el.replaceChildren()
+  if (corrente.sola.versione) { strisciaVersione(el, corrente.sola.versione); return }
   const testo = document.createElement('span')
   testo.className = 'sl-testo'
   const b = document.createElement('b'); b.textContent = 'Sola lettura'
@@ -291,4 +303,17 @@ function mostraStriscia() {
   copia.textContent = 'Salva una copia…'
   copia.onclick = () => _ganci && _ganci.salvaCopia()
   el.append(testo, copia, prendi)
+}
+
+/* Una versione precedente: si torna al lavoro, o la si ripristina in un file nuovo. */
+function strisciaVersione(el, v) {
+  const testo = document.createElement('span')
+  testo.className = 'sl-testo'
+  const b = document.createElement('b'); b.textContent = 'Versione precedente'
+  testo.append(b, ` — «${nomeDi(v.percorso)}» com'era ${v.quando}, in sola lettura. Il lavoro di adesso non è cambiato.`)
+  const bottone = (etichetta, classe, fa) => { const x = document.createElement('button'); x.className = 'ehb-btn' + classe; x.textContent = etichetta; x.onclick = fa; return x }
+  const conScarto = async (titolo, fa) => { if (_ganci && await _ganci.confermaScarto(titolo)) await fa() }
+  el.append(testo,
+    bottone('Torna al lavoro', ' ehb-btn--ghost', () => conScarto('Tornare al lavoro', () => _ganci.riapri(v.percorso))),
+    bottone('Ripristina come copia', ' ehb-btn--accent', () => conScarto('Ripristinare la versione', () => ripristinaVersione(v.percorso, v.file))))
 }

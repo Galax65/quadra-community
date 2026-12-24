@@ -42,7 +42,7 @@ export function paginaAnalisi(l: Lavoro, a: AnalisiPrezzi, aperta: Revisione | n
       <td>${cella(i, 'prezzoUnitario', num(r.prezzoUnitario), 'inputmode="decimal" style="width:90px"')}</td>
       <td>${r.tipo === 'manodopera' ? '<span class="lv-nota">100</span>' : cella(i, 'incMdo', num(r.incMdo), 'inputmode="decimal" style="width:60px" aria-label="Manodopera compresa, %" title="La manodopera compresa nel prezzo della riga (opera compiuta, nolo con operatore), in %"')}</td>
       <td class="lv-ct-n">${eur((r.quantita || 0) * (r.prezzoUnitario || 0))}</td>
-      <td><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina la riga" onclick="lvApRigaTogli(${q(id)},${i})">✕</button></td>
+      <td><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina la riga" aria-label="Elimina la riga" onclick="lvApRigaTogli(${q(id)},${i})">✕</button></td>
     </tr>${r.preventivi?.length || r.daVerificare ? `<tr class="lv-ap-sotto"><td></td><td colspan="7">${preventiviRiga(id, i, r)}</td></tr>` : ''}`).join('')
   const usi = usiAnalisi(l, id)
   const quadro = `<table class="lv-cfr lv-ct-quadro"><tbody>

@@ -18,12 +18,12 @@ describe('memoria dello studio — cosa è conoscenza e cosa no', () => {
   })
 
   it('niente parti di funzioni che Quadra non ha più (blocchi CAD, profili DXF)', () => {
-    expect(PARTI.map(p => p.id)).toEqual(['libreria-voci', 'categorie', 'modelli-struttura', 'regole-bim', 'azienda'])
+    expect(PARTI.map(p => p.id)).toEqual(['libreria-voci', 'categorie', 'modelli-struttura', 'regole-bim', 'regole-controlli', 'azienda', 'tecnici', 'predefiniti', 'schemi-stampa'])
     expect(PARTI.some(p => /dxf|cad|blocc/i.test(p.cosa))).toBe(false)
   })
 
   it('i tool si chiamano col loro nome, non con una lettera greca', () => {
-    expect(PARTI.map(p => p.tool).sort()).toEqual(['Amministrazione', 'Amministrazione', 'Computo', 'Computo', 'Computo'])
+    expect(PARTI.map(p => p.tool).sort()).toEqual(['Amministrazione', 'Amministrazione', 'Amministrazione', 'Amministrazione', 'Computo', 'Computo', 'Computo', 'Computo', 'Computo'])
   })
 
   it('una parte compartimentata per studio usa la chiave del SUO studio', () => {

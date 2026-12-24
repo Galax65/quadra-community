@@ -1,15 +1,13 @@
 /* hub — impostazioni estetiche di suite: densità, font, scala del testo,
    animazioni, ombre. Ognuna si applica alla chrome e si trasmette
    a tutti i frame aperti. */
-import { DEFAULT_FONT, DEFAULT_MOTION, DEFAULT_SHADOW, DEFAULT_TEXT_SIZE, FONTS, MOTION_MODES, SHADOW_INTENSITIES, TEXT_SIZES } from '../../shared/bus'
+import { DEFAULT_DENSITY, DENSITIES, DEFAULT_FONT, DEFAULT_MOTION, DEFAULT_SHADOW, DEFAULT_TEXT_SIZE, FONTS, MOTION_MODES, SHADOW_INTENSITIES, TEXT_SIZES } from '../../shared/bus'
 import { authProfile } from './auth.js'
 import { loadedFrames } from './frames.js'
 import { closeFontMenu } from './tema.js'
 
-/* Densità UI: comfortable | compact. Persiste e applica su <html>.
-   Per ora scoped all'hub; propagazione ai tool = follow-up. */
-export const DENSITIES = ['comfortable', 'compact'];
-export let uiDensity = 'comfortable';
+/* Densità UI: comfortable | compact. Persiste, si applica su <html> e a tutti i tool aperti. */
+export let uiDensity = DEFAULT_DENSITY;
 try {
   const saved = localStorage.getItem('hub:density');
   if (saved && DENSITIES.includes(saved)) uiDensity = saved;
@@ -25,6 +23,9 @@ export function setDensity(mode) {
   uiDensity = mode;
   try { localStorage.setItem('hub:density', mode); } catch (e) {}
   applyDensity();
+  Object.values(loadedFrames).forEach(f => {
+    try { f.contentWindow.postMessage({ type: 'hub:set-density', density: uiDensity }, '*'); } catch (e) {}
+  });
 }
 
 /* Font di sistema: ORTOGONALE a tema/palette/densità, come la

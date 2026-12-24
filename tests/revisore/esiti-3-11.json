@@ -1,0 +1,45 @@
+{
+  "vuoto": [
+    "errore · dati · Manca «Oggetto dei lavori»: sta in testa a ogni stampa.",
+    "errore · dati · Manca «Committente / stazione appaltante»: sta in testa a ogni stampa.",
+    "avviso · dati · Manca «Comune / località»: il luogo dei lavori.",
+    "avviso · dati · Manca «CUP»: obbligatorio negli atti di un'opera pubblica.",
+    "avviso · dati · Manca «RUP»: firma gli atti di un'opera pubblica."
+  ],
+  "pulito": [],
+  "computo": [
+    "errore · computo · rev.00: 1 voce senza articolo nell'elenco prezzi.",
+    "errore · computo · rev.00: un articolo usato è senza prezzo: M.01.",
+    "errore · quadro economico · rev.00: il quadro economico non torna col totale fisso (scarto 80,30 €).",
+    "avviso · dati · Manca «Comune / località»: il luogo dei lavori.",
+    "avviso · computo · rev.00: una voce ha quantità zero o negativa: M.02.",
+    "avviso · tavole · rev.00: 1 voce ha righe legate a una misura delle tavole che non si trova più (o senza scala).",
+    "avviso · computo · rev.00, M.06, riga 2: è scritto «vedi voce Z.99», ma nessuna voce ha più quel codice.",
+    "avviso · computo · rev.00, E.02: il prezzo a computo è 18,30 €, in Fantasia 2026 è 20,00 €.",
+    "avviso · computo · rev.00, E.03: il codice non c'è in Fantasia 2026.",
+    "avviso · analisi · L'analisi AN.01 Vuota non ha righe.",
+    "avviso · analisi · L'analisi AN.02 Da finire: una riga è senza prezzo o quantità (Parapetto).",
+    "avviso · analisi · L'analisi AN.03 Cambiata dà 75,90 €, ma in rev.00 il prezzo è 37,95 €: va riapplicata.",
+    "avviso · documenti · Il testo «Infissi» (Capitolato speciale) è legato all'articolo Q.77, che non è più in nessun elenco prezzi.",
+    "nota · computo · rev.00: 1 voce senza categoria, mentre le altre ce l'hanno.",
+    "nota · computo · rev.00: 3 articoli dell'elenco senza voci.",
+    "nota · computo · rev.00, M.06, riga 1: «vedi voce E.01» è solo una scritta, con un numero fermo. Trasformata in richiamo, codice e quantità seguono quella voce.",
+    "nota · computo · Prezzi e prezzario: controllo non eseguito per un articolo. Su questo computer non c'è altrove-2025.xlsx.",
+    "nota · analisi · L'analisi AN.02 Da finire ha un prezzo da verificare: Parapetto.",
+    "nota · analisi · L'analisi AN.02 Da finire non ha manodopera: la posa è compresa nel prezzo del fornitore?"
+  ],
+  "contabilita": [
+    "errore · dati · Manca «Impresa esecutrice»: c'è il contratto.",
+    "errore · dati · Manca «Direttore dei lavori»: c'è il contratto.",
+    "errore · contratto · Manca «Tempo utile»: ci sono SAL: serve il termine dei lavori.",
+    "errore · contratto · «Data di inizio dei lavori» non è una data gg/mm/aaaa: «domani».",
+    "errore · contratto · La consegna dei lavori viene prima della stipula del contratto: va bene solo con la consegna in via d'urgenza, da dire nel verbale.",
+    "errore · contratto · L'ultimazione viene prima della consegna dei lavori.",
+    "avviso · dati · Manca «CIG»: c'è il contratto.",
+    "avviso · contratto · Manca «Numero del contratto (repertorio)»: gli atti citano il contratto.",
+    "avviso · contratto · Il SAL n. 1 (05/12/2026) viene prima della consegna dei lavori (10/12/2026)."
+  ],
+  "privato": [
+    "errore · dati · La pratica «Recupero in autotutela» è un titolo che c'è solo nel Codice regionale del FVG, ma la normativa del lavoro è nazionale (D.P.R. 380/2001): cambia il titolo o la normativa."
+  ]
+}

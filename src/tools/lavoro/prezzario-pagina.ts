@@ -104,7 +104,7 @@ export function paginaPrezzario(st: StatoPrezzario, o: OpzioniPrezzario): string
       <td class="lv-str-az">
         <button class="ehb-icon-btn" onclick="lvPpVoce(${i})" title="${scrive ? 'Tutta la voce: anche la descrizione estesa' : 'La voce per intero, con la descrizione estesa'}">${scrive ? '✎' : '⌕'}</button>
         ${o.destinazione ? `<button class="ehb-btn ehb-btn--sm ehb-btn--accent-soft" onclick="lvPpPrendi(${i})" title="Una voce nuova di questo articolo in ${esc(o.destinazione)}">＋</button>` : ''}
-        ${scrive ? `<button class="ehb-icon-btn is-pericolo" onclick="lvPpTogli(${i})" title="Elimina la voce dal prezzario">✕</button>` : ''}
+        ${scrive ? `<button class="ehb-icon-btn is-pericolo" onclick="lvPpTogli(${i})" title="Elimina la voce dal prezzario" aria-label="Elimina la voce dal prezzario">✕</button>` : ''}
       </td>
     </tr>`
   }).join('')

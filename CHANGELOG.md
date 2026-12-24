@@ -1,5 +1,65 @@
 # Novità di Quadra
 
+## 2.6.0 — 24 dicembre 2026
+
+**Controlli: il Revisore** (dalla 3.12 di Quadra)
+
+- **Quadra controlla il lavoro mentre lo fai**, senza IA. In fondo alla pagina vedi quante cose ci sono da correggere e da guardare; un segno le indica accanto alla voce, e con un clic arrivi al punto giusto.
+- **Controlli nuovi**: unità e misure che non tornano, valori fuori scala, voci doppie, articoli quasi uguali, prezzi diversi dal prezzario, nuovi prezzi che il prezzario ha già, lavorazioni che di solito ne portano un'altra, analisi, quadro economico, cronoprogramma, PSC, SAL.
+- **Ogni avviso dice perché** e si chiude con una nota, che resta nel lavoro. Se i dati cambiano, torna. Quadra non corregge niente da sé.
+- **Prima di consegnare** un riepilogo mostra che cosa resta aperto.
+- **«⇄ Confronta con un'altra revisione…»**: che cosa è cambiato, voce per voce, con l'effetto in euro.
+- **Regole dei controlli**, nelle impostazioni: lo studio le accende, le spegne e ne cambia le soglie.
+
+**Aiuto alla compilazione**, senza IA
+
+- **Prezzi**: per la voce scelta Quadra mostra gli articoli simili e quelli che nei tuoi lavori stanno di solito insieme. Le quantità le metti tu.
+- **I computi dei tuoi lavori** si cercano per parole, e una voce si prende col suo articolo.
+- **«Partenza guidata…»**: un elenco di lavorazioni per tipo di intervento, da spuntare. Entrano categorie e voci da completare, senza prezzi né quantità.
+- **«Adesso»**: una riga in cima dice il prossimo passo, e ci porta. Si chiude, e si riapre da «⋯ Altro».
+
+**Interfaccia**
+
+- **«Da salvare» solo se hai cambiato qualcosa**: aprire un lavoro grande, o girare fra le pagine, non lo segna più. Una modifica fatta appena aperto il lavoro ora conta sempre.
+- **Testi e pulsanti più grandi**, e contrasto più alto in tutti i colori. Chi preferisce la griglia di prima sceglie la densità compatta, in Impostazioni › Aspetto.
+- **Nuovo, Apri e Salva stanno in alto** nella barra laterale. Sotto leggi se il lavoro è da salvare, a che ora l'hai salvato e in quale cartella.
+- **«Salva» non diventa più rosso**: un punto e «Da salvare». Il rosso resta per errori ed eliminazioni.
+- **⌘K (Ctrl+K)** trova per nome comandi, pagine e documenti. Prende il posto della ricerca nella barra. ⌘N, ⌘O e ⌘S per nuovo, apri e salva.
+- **Nella griglia** la descrizione usa tutto lo spazio libero; codice e descrizione restano in cima mentre scorri le misure; le colonne che non servono si nascondono (i conti e le stampe non cambiano).
+- **In basso c'è il nome del tecnico** al posto di «admin».
+- **L'esempio** si apre con cinque passi che dicono dove guardare. Si saltano quando vuoi.
+- Gli avvisi non si coprono più fra loro e non nascondono il totale.
+- **Schemi di stampa**: le scelte delle «Opzioni» si salvano con un nome, per esempio quello del committente.
+
+**Dati al sicuro**
+
+- **«Il mio studio»**, nelle impostazioni: studio e logo, tecnici, modelli, regole, e da che cosa parte un lavoro nuovo (prezzario, normativa, incarico, codice della commessa) in una pagina sola.
+- **La cartella dello studio**: libreria delle voci, modelli, regole e predefiniti stanno in «Documenti/Studio di Quadra», un file per parte. Messa su un NAS, tutti i computer hanno gli stessi dati. I dati di oggi ci vanno da soli, dopo una copia; se due computer cambiano la stessa cosa, la versione che non resta va «Da parte».
+- **Backup automatico** dei dati dello studio, in una cartella scelta: vedi quando è stata fatta l'ultima copia, e la riprendi da lì.
+- **«Archivio del lavoro…»** (menu File): il lavoro e i suoi documenti in uno zip, con l'elenco e le impronte dei file.
+- **«Versioni precedenti…»**: a ogni «Salva» resta una copia del lavoro (le 10 più recenti, una al giorno per 30 giorni, una al mese). Si guarda in sola lettura e si ripristina in un file nuovo.
+- **All'apertura** Quadra controlla che il file sia intero, e avvisa se l'ha salvato una versione più recente.
+- **La striscia «Sola lettura» adesso si vede**: era coperta dalla pagina, anche quando il lavoro lo aveva un collega.
+- **Più sicurezza coi PDF ricevuti**: una tavola in PDF preparata per fare danni non può più eseguire codice.
+- **Protezioni più strette**: le pagine girano isolate dal computer, senza rete, e aprono solo le finestre previste.
+
+**Normativa**
+
+- **Prezzario non più utilizzabile**: per le opere pubbliche Quadra avvisa se i prezzi vengono da un prezzario scaduto alla data di approvazione del progetto. Una proroga della Regione si scrive nei dati del lavoro.
+- **Revisione dei prezzi con più lavorazioni**: scegli le TOL del progetto e i loro pesi, incolla o importa gli indici ISTAT, e l'indice sintetico lo calcola Quadra. Chi scrive l'indice a mano continua come prima.
+- **Le norme che Quadra cita**, in Note legali: per ognuna, che cosa regola e quando è stata verificata.
+
+**Assistente IA** (facoltativo)
+
+- **Usa gli stessi controlli di Quadra**, con le scelte del tuo studio, e può proporre la correzione di un avviso: la proposta dice da quale controllo viene. Decidi sempre tu.
+- **Legge il modello BIM**: gli elementi senza voce, le quantità. Le voci che propone restano legate agli elementi.
+- **Confronta due revisioni** e trova le voci simili nel computo e nel prezzario.
+- **Percorsi pronti** da scegliere, per esempio «Rivedi il computo prima della consegna».
+
+**Documentazione**
+
+- README, guide e architettura dicono quello che il programma fa oggi, e quale versione scaricare per ogni sistema.
+
 ## 2.5.0 — 23 dicembre 2026
 
 **Ogni comando ha il suo posto, uguale in tutte le finestre** (dalla 3.7 di Quadra)

@@ -29,17 +29,26 @@ body:
         3. …
     validations:
       required: true
-  - type: input
-    id: tool
+  - type: dropdown
+    id: area
     attributes:
-      label: Quale tool
-      placeholder: Lavoro — computo · Lavoro — contabilità · stampe · prezzari · XPWE · Amministrazione
+      label: Area
+      multiple: true
+      options:
+        - Lavoro (computo, contratto, SAL, perizie, stampe)
+        - Revisore (controlli, confronto fra revisioni)
+        - Assistente (server MCP, proposte)
+        - BIM (IFC, Archicad, vista 3D)
+        - Dati (prezzari, XPWE, salvataggi, versioni precedenti, backup)
+        - Altro
+    validations:
+      required: true
   - type: input
     id: versione
     attributes:
       label: Versione di Quadra
-      description: La trovi in basso nell'hub, o in `versions.js`.
-      placeholder: 0.13.0
+      description: La trovi in basso nella barra laterale.
+      placeholder: 3.11.0
     validations:
       required: true
   - type: input

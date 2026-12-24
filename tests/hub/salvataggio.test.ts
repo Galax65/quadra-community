@@ -73,6 +73,20 @@ async function premi(titolo: RegExp, pulsante: RegExp): Promise<string> {
   return testo
 }
 
+describe('da salvare: solo se i dati sono cambiati', () => {
+  const manda = (cambiato?: boolean): void => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'app:project-update', appId: 'lavoro', project: {}, ...(cambiato === undefined ? {} : { cambiato }) } })) }
+  beforeEach(async () => { // @ts-expect-error modulo JS dell'hub: ascolta i messaggi appena caricato
+    await import('../../src/hub/ui/bus.js'); await P.apriRecente(FILE) })
+  it('ripubblicare, anche molto dopo l\'apertura, non segna niente; senza l\'indicazione vale come prima', () => {
+    expect(P.projectDirty).toBe(false)
+    const spia = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000)
+    manda(false); expect(P.projectDirty).toBe(false)
+    manda(); expect(P.projectDirty).toBe(true)
+    spia.mockRestore()
+  })
+  it('una modifica vera conta anche appena aperto il lavoro', () => { manda(); expect(P.projectDirty).toBe(false); manda(true); expect(P.projectDirty).toBe(true) })
+})
+
 describe('salvare nel suo file', () => {
   it('riesce: dice la firma che aveva letto, e tiene quella nuova', async () => {
     expect(await P.saveProgettoQuadra()).toBe(true)

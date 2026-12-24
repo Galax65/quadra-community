@@ -10,7 +10,9 @@ import { openModal } from '../../shared/ui/components/modal'
 import { improntaSal } from '../contabilita/engine'
 import { regolaRibasso } from './comandi-voci'
 import { indiceBaseDi, indicePeriodo, indiciDeiSal } from '../../shared/lavoro/indici-revisione'
+import { fonteIndici } from '../../shared/lavoro/tol'
 import { periodoInParole } from './comandi-contabilita'
+import { riepilogoPrima } from './comandi-revisore'
 import { campo, finestra, scelta, spunta } from './finestre'
 import { apri } from './main'
 import { contabilitaMotore } from './motore-contabilita'
@@ -107,17 +109,18 @@ export async function lvEmetti(): Promise<void> {
   let revAvviso = ''
   let fissaIspx: number | null = null
   if (!cre && dc.revisioneAttiva && !dc.privato) {
-    const ispx = indiciDeiSal(L.avanzamenti, dc.indiciMensili, dc.dataConsegna)[a.id]
-    const ismo = indiceBaseDi(dc)
+    const ispx = indiciDeiSal(L.avanzamenti, fonteIndici(dc).indiciMensili, dc.dataConsegna)[a.id]
+    const ismo = indiceBaseDi(fonteIndici(dc))
     const manca = [...(!ismo ? ["l'indice del mese di aggiudicazione (ISmo), nei dati del contratto"] : []), ...(!ispx ? ["l'indice del periodo di questo SAL (ISpx), nei «Dati del SAL» o nella tabella degli indici"] : [])]
     if (ispx?.daTabella) fissaIspx = ispx.valore
     revAvviso = manca.length
       ? `<p class="lv-nota lv-eccede"><b>Revisione dei prezzi: manca ${manca.join(' e ')}.</b> Emesso così, il SAL esce senza SAL revisionale; il conguaglio andrà nel SAL dopo o nel saldo (All. II.2-bis art. 5 c. 7).</p>`
       : `<p class="lv-nota">Revisione dei prezzi: ISpx ${String(ispx!.valore).replace('.', ',')}${ispx!.daTabella ? ' dalla tabella degli indici' : ''}, ISmo ${String(ismo!.valore).replace('.', ',')}. Il SAL revisionale entra nel fascicolo del SAL.</p>`
   }
+  const rp = riepilogoPrima(a.id, cre ? 'Puoi approvare lo stesso.' : 'Puoi emettere lo stesso.')
   const v = await finestra(cre ? 'Approvazione del certificato di regolare esecuzione' : `Emissione del ${titoloAvanzamento(a)}`, `
-    <p class="lv-nota">${testo}</p>${avviso}${revAvviso}
-    ${campo('data', cre ? 'Data di approvazione' : 'Data di emissione', oggi())}`, cre ? 'Approva' : 'Emetti')
+    <p class="lv-nota">${testo}</p>${avviso}${revAvviso}${rp.html}
+    ${campo('data', cre ? 'Data di approvazione' : 'Data di emissione', oggi())}`, cre ? 'Approva' : 'Emetti', rp.guarda)
   if (!v) return
   // l'ISpx preso dalla tabella si fissa nel SAL: correggere dopo la tabella non cambia un SAL emesso
   const fissa = (l: typeof L): typeof L => (fissaIspx != null ? datiAvanzamento(l, a.id, { indiceRevisione: fissaIspx }) : l)
@@ -228,13 +231,13 @@ export async function lvDatiSal(): Promise<void> {
   }
   const dc = datiContabilita(L)
   // l'ISpx che darebbe la tabella degli indici (vale se il campo resta vuoto)
-  const dallaTabella = dc.revisioneAttiva ? indicePeriodo(dc.indiciMensili, a.data, [...L.avanzamenti].filter((x) => x.tipo !== 'cre' && x.ordine < a.ordine).sort((x, y) => y.ordine - x.ordine)[0]?.data ?? dc.dataConsegna) : null
+  const dallaTabella = dc.revisioneAttiva ? indicePeriodo(fonteIndici(dc).indiciMensili, a.data, [...L.avanzamenti].filter((x) => x.tipo !== 'cre' && x.ordine < a.ordine).sort((x, y) => y.ordine - x.ordine)[0]?.data ?? dc.dataConsegna) : null
   const v = await finestra(`Dati del ${titoloAvanzamento(a)}`, `
     ${campo('detrazioni', 'Detrazioni a tutto il SAL €', a.detrazioni ? fmt(a.detrazioni) : '', 'inputmode="decimal" style="width:160px"')}
     <p class="lv-nota">Lavorazioni non conformi o in contestazione: l'importo si toglie dal contabilizzato del certificato (progressivo: vale a tutto il SAL).</p>
     ${dc.revisioneAttiva ? `${campo('indice', 'Indice sintetico revisionale del periodo (ISpx)', a.indiceRevisione != null ? String(a.indiceRevisione).replace('.', ',') : '', `inputmode="decimal" style="width:160px"${dallaTabella ? ` placeholder="${String(dallaTabella.valore).replace('.', ',')}"` : ''}`)}
     ${dallaTabella ? `<p class="lv-nota">Dalla tabella degli indici: <b>${String(dallaTabella.valore).replace('.', ',')}</b> (${esc(periodoInParole(dallaTabella.mesi))}). Vale se il campo resta vuoto; un valore scritto prevale.</p>` : ''}
-    <p class="lv-nota">Revisione dei prezzi (art. 60): l'indice più aggiornato del periodo di maturazione del SAL; per un SAL di più mesi, la media degli indici del periodo (All. II.2-bis, Tab. B c. 6). Base: ${dc.indiceBase != null ? `ISmo = ${String(dc.indiceBase).replace('.', ',')}` : '<b>indice del mese di aggiudicazione da scrivere nei dati del contratto</b>'}. ${dallaTabella ? '' : 'Vuoto = nessuna revisione su questo SAL (o scrivi gli indici mese per mese nella pagina del contratto).'}</p>` : ''}
+    <p class="lv-nota">Revisione dei prezzi (art. 60): l'indice più aggiornato del periodo di maturazione del SAL; per un SAL di più mesi, la media degli indici del periodo (All. II.2-bis, Tab. B c. 6). Base: ${indiceBaseDi(fonteIndici(dc)) ? `ISmo = ${String(indiceBaseDi(fonteIndici(dc))!.valore).replace('.', ',')}` : '<b>indice del mese di aggiudicazione da scrivere nei dati del contratto</b>'}. ${dallaTabella ? '' : 'Vuoto = nessuna revisione su questo SAL (o scrivi gli indici mese per mese nella pagina del contratto).'}</p>` : ''}
     <label class="lv-f"><span>Note</span><textarea name="note" rows="3">${esc(a.note || '')}</textarea></label>`, 'Salva')
   if (!v) return
   const n = v.detrazioni.trim() ? leggiNumeroTesto(v.detrazioni) : 0

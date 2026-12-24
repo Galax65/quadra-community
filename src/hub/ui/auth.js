@@ -1,9 +1,10 @@
 /* hub — utenti, profilo (fisso, locale), sessione e visibilità dei tool per utente. */
+import { CHIAVE_PROFILO, leggiProfilo } from '../../shared/studio/profilo'
 import { writeAuth } from '../../shared/session-profile'
 import { aziendaSalvata, companyLogoHtml, findCompany, recapitiAzienda, studio } from '../data/companies'
 import { APP_REGISTRY } from '../data/registry'
 import { findUser, normalizeUsers } from '../data/users'
-import { filterApps, isToolVisible, profileLabel } from '../engine/index'
+import { isToolVisible } from '../engine/index'
 import { applyFont, broadcastFont, resolveFont, suiteFont } from './aspetto.js'
 import { loadedFrames } from './frames.js'
 import { refreshProfileUI } from './guida.js'
@@ -42,12 +43,18 @@ export function isToolEnabledForCurrentUser(id) {
 export function enabledApps() { return APP_REGISTRY.filter(a => isToolEnabledForCurrentUser(a.id)); }
 /* Ridisegna lista, welcome e conteggio secondo i flag correnti. */
 export function refreshToolVisibility() {
-  const q = (document.getElementById('search') || {}).value || '';
-  renderList(filterApps(enabledApps(), q));
+  renderList(enabledApps());
   renderWelcomeCards();
 }
 export const USER_ICON = '<svg class="prof-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
-/* Impostazioni: icona utente + AZIENDA (o «Amministratore»), SENZA username.
+/* Il nome da mostrare: il tecnico (titolo, nome e cognome) e sotto lo studio. Mai «admin», che è solo
+   il ruolo interno. `nome` vuoto = nessuno l'ha ancora scritto. */
+function chiLavora() {
+  const p = leggiProfilo(), azienda = aziendaProfilo();
+  const nome = [p.titolo, p.nome].filter(Boolean).join(' ');
+  return p.nome ? { nome, sotto: azienda ? azienda.name : '' } : { nome: '', sotto: azienda ? azienda.name : 'Scrivi il tuo nome' };
+}
+/* Impostazioni: icona utente e nome.
    Logo azienda discreto nel footer solo per i profili aziendali (admin → niente). */
 export function renderAuthProfile() {
   const row = document.getElementById('set-profile');
@@ -60,22 +67,18 @@ export function renderAuthProfile() {
     if (sideCo) { sideCo.hidden = true; sideCo.innerHTML = ''; }
     return;
   }
-  who.innerHTML = `${USER_ICON}<span class="set-prof__name">${profileLabel(authProfile)}</span>`;
+  const { nome, sotto } = chiLavora();
+  who.innerHTML = `${USER_ICON}<span class="set-prof__name">${escHtml(nome || sotto)}</span>`;
   row.hidden = false;
   if (adminBtn) adminBtn.hidden = authProfile.role !== 'admin';
   const company = aziendaProfilo();
   if (sideCo) {
-    // Chi sono, SEMPRE: nome utente in evidenza + azienda sotto (quando c'è).
-    // Il footer compare anche per i profili SENZA azienda e per l'admin, che
-    // prima non vedevano nulla: su una macchina condivisa dev'essere sempre
-    // leggibile con quale identità si sta lavorando.
-    const chi = escHtml((authProfile.utente || '').trim());
-    const sotto = company ? escHtml(company.name) : (authProfile.role === 'admin' ? 'Amministratore' : 'Profilo personale');
+    // Chi lavora, SEMPRE: il tecnico e il suo studio, com'è scritto nella pagina «Tecnico»
+    // (o in Amministrazione). Finché non c'è un nome, il riquadro porta a scriverlo.
     const logo = company ? companyLogoHtml(company, 'side-co__logo') : USER_ICON;
-    if (chi || company) {
-      sideCo.innerHTML = `${logo}<span class="side-co__txt"><span class="side-co__user">${chi || sotto}</span>${chi ? `<span class="side-co__name">${sotto}</span>` : ''}</span>`;
-      sideCo.hidden = false;
-    } else { sideCo.hidden = true; sideCo.innerHTML = ''; }
+    sideCo.innerHTML = `<button type="button" class="side-co__b" onclick="apriTecnico()" title="Chi firma: nome, iscrizione, studio. Vale per tutti i lavori, su questo computer">${logo}`
+      + `<span class="side-co__txt"><span class="side-co__user">${escHtml(nome || sotto)}</span>${nome && sotto ? `<span class="side-co__name">${escHtml(sotto)}</span>` : ''}</span></button>`;
+    sideCo.hidden = false;
   }
 }
 /* Brand azienda per le STAMPE dei tool: ragione sociale + indirizzo +
@@ -96,6 +99,7 @@ function aziendaProfilo() {
    riceve l'evento storage, ridisegna il profilo e lo ripassa a tutti i tool. */
 export function ascoltaAzienda() {
   window.addEventListener('storage', (e) => {
+    if (e.key === CHIAVE_PROFILO) renderAuthProfile(); // il nome del tecnico, scritto in Lavoro
     if (e.key !== 'hub:azienda') return;
     renderAuthProfile(); broadcastCompany();
   });

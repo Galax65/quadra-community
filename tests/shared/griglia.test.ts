@@ -183,9 +183,11 @@ describe('il foglio: le misure dentro la griglia', () => {
     }
     expect(FASE_CONTRATTO.colonne.map((c) => c.id)).not.toContain('parti')
   })
-  it('una riga di misura ha una cella per ogni colonna, e i fattori stanno nelle loro', () => {
+  it('una riga di misura è larga quanto la griglia, e i fattori stanno nelle loro colonne', () => {
     const tr = html().split('</tr>')[0]
-    expect(celle(tr)).toHaveLength(colonneGriglia(FASE_PROGETTO, true))
+    // la designazione prende anche il posto del codice, che nelle misure non c'è
+    expect(tr).toMatch(/colspan="2">[^]*?data-mis-input="0:descrizione"/)
+    expect(celle(tr).length + 1).toBe(colonneGriglia(FASE_PROGETTO, true))
     expect(tr).toContain('data-mis-input="0:descrizione"')
     for (const c of COLONNE_MISURA) expect(tr).toMatch(new RegExp(`ehb-gr-c--${c.id}[^"]*"><input[^>]*data-mis-input="0:${c.campo}"`))
     expect(tr).toMatch(/ehb-gr-c--quantita[^"]*" data-mis-qt>120,00</)

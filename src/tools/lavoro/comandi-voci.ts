@@ -5,9 +5,10 @@
 import { leggiNumeroTesto } from '../../shared/campo-numero'
 import { type MisurazioneRiga } from '../../shared/compositore/misurazioni'
 import { type Fattore, copiaRighe, impostaCampo, leggiCampo, misureATesto, spostaRiga, testoAMisure } from '../../shared/compositore/misure-edit'
-import { nomeConSigla, eVerificato, misurePerStampa, scrittaInRichiamo, type Articolo, type Lavoro, type Revisione, type RigaAvanzamento, type Voce, aggiungiArticolo, aggiungiVoce, avanzamento, contratto, duplicaVoce, eliminaVoce, modificaArticolo, modificaRigaAvanzamento, modificaVoce, modificabile, quantitaVoce, revisione, ribassoRisultante, rigaDi, sigla, spostaVoce, voceNelContrattoLibero } from '../../shared/lavoro'
+import { nomeConSigla, registraPrezzario, eVerificato, misurePerStampa, scrittaInRichiamo, type Articolo, type Lavoro, type Revisione, type RigaAvanzamento, type Voce, aggiungiArticolo, aggiungiVoce, avanzamento, contratto, duplicaVoce, eliminaVoce, modificaArticolo, modificaRigaAvanzamento, modificaVoce, modificabile, quantitaVoce, revisione, ribassoRisultante, rigaDi, sigla, spostaVoce, voceNelContrattoLibero } from '../../shared/lavoro'
 import { type VoceMenu, apriMenuContestuale } from '../../shared/ui/components/menu'
 import { azioniTappa } from './azioni'
+import { passoNascosto, sceltaFinestra } from './comandi-aiuto'
 
 import { lvConfrontaCodice, lvLibSalvaVoce, lvRendiNP } from './comandi-prezzi'
 import { campo, finestra, scelta, spunta } from './finestre'
@@ -52,7 +53,8 @@ export async function finestraVoce(r: Revisione, a: Partial<Articolo>, v: Partia
       ${campo('um', 'U.M.', a.um || '', 'style="width:70px"')}
       ${campo('prezzo', 'Prezzo €', a.prezzo != null ? fmt(a.prezzo) : '', 'inputmode="decimal" style="width:110px"')}
     </div>
-    ${campo('descrizione', 'Descrizione', a.descrizione || '')}
+    ${campo('descrizione', 'Descrizione', a.descrizione || '', a.codice ? '' : 'oninput="lvFvCerca(this)"')}
+    ${a.codice ? '' : '<div class="lv-fvs" data-fv aria-live="polite"></div>'}
     <label class="lv-f"><span>Descrizione estesa</span><textarea name="estesa" rows="4">${esc(a.estesa || '')}</textarea></label>
     <div class="lv-righe">
       ${scelta('categoria', 'Categoria', opzioniStruttura(sc.categorie, v.categoria, 'nessuna categoria'), v.categoria || '')}
@@ -111,8 +113,10 @@ export async function lvVoceLibera(): Promise<void> {
   const x = await finestraVoce(r, { origine: np ? 'np' : 'manuale' }, {}, np ? 'Nuovo prezzo' : 'Voce nuova')
   if (!x) return
   let voceId = ''
+  // presa dal prezzario nella finestra: vale come dal pannello (in perizia resta un nuovo prezzo, col codice da cui nasce)
+  const s = sceltaFinestra(x.art), dal = s ? (np ? { ...s.articolo, origine: 'np' as const, codiceOrig: x.art.codice } : s.articolo) : {}
   aggiorna((l) => {
-    const a = aggiungiArticolo(l, r.id, { codice: '', descrizione: '', um: '', prezzo: null, origine: np ? 'np' : 'manuale', ...x.art } as Omit<Articolo, 'id'>)
+    const a = aggiungiArticolo(s ? registraPrezzario(l, s.prezzario) : l, r.id, { codice: '', descrizione: '', um: '', prezzo: null, origine: np ? 'np' : 'manuale', ...x.art, ...dal } as Omit<Articolo, 'id'>)
     const v = aggiungiVoce(a.lavoro, r.id, { articolo: a.id })
     voceId = v.id
     // nasce con una riga di misura vuota: si scrive subito, senza cercare il comando
@@ -127,7 +131,8 @@ export async function lvModificaVoce(voceId: string): Promise<void> {
   const a = articoloDi(r, v)
   const x = await finestraVoce(r, a, v, `${a.codice || 'Voce'} — modifica`)
   if (!x) return
-  aggiorna((l) => modificaVoce(modificaArticolo(l, r.id, a.id, x.art), r.id, v.id, x.voce))
+  const s = a.origine === 'manuale' ? sceltaFinestra(x.art) : null
+  aggiorna((l) => modificaVoce(modificaArticolo(s ? registraPrezzario(l, s.prezzario) : l, r.id, a.id, { ...x.art, ...(s?.articolo ?? {}) }), r.id, v.id, x.voce))
 }
 
 /**
@@ -381,6 +386,8 @@ export function lvMenuPagina(ev: MouseEvent): void {
 export function lvMenuAltro(ev: MouseEvent): void {
   if (!corrente) return
   const azioni = azioniTappa(L, corrente).filter((v) => v === 'sep' || !v.comando.startsWith('t:apri:'))
+  if (passoNascosto() && document.getElementById('lv-passo')) azioni.push('sep', { etichetta: '◉ Mostra il prossimo passo', comando: `t:passo:${corrente}`, titolo: 'La riga sotto la testata con la cosa più utile da fare adesso' })
+  if (document.querySelector('#lv-app table.ehb-gr')) azioni.push('sep', { etichetta: '▥ Colonne…', comando: `t:colonne:${corrente}`, titolo: 'Quali colonne vedere nella griglia (anche col tasto destro sulla sua intestazione)' })
   if (!azioni.length) return
   const b = (ev.currentTarget as HTMLElement | null)?.getBoundingClientRect()
   menuDaAzioni(b ? b.right : ev.clientX, b ? b.bottom + 4 : ev.clientY, azioni, titoloCorrente())

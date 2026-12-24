@@ -1,10 +1,12 @@
 /* hub — il bus: stato condiviso fra i tool e listener dei messaggi dai frame. */
+import { arrivanoComandi, esegui } from './comandi.js'
 import { valida } from '../../shared/memoria-studio'
 import { APP_REGISTRY } from '../data/registry'
 import { emptyHubProjectState, ensureProjectId, projectStateMessages, setToolProject, sourceForApp } from '../engine/index'
 import { loadUsers, refreshToolVisibility } from './auth.js'
 import { goHome, hideOverlay, launchApp, loadedFrames } from './frames.js'
 import { consegnaProposte, copiaPrezzari, fotografiaDocumenti, fotografiaLavoro } from './ia.js'
+import { mandaLavoriStudio } from './lavori.js'
 import { _collector, apriRecente, inviaRecenti, markProjectDirty, openProgettoQuadra } from './progetto.js'
 import { apriPaginaDi, setAlberoLavoro, setRevisioni, setSezioniLavoro, setTestaLavoro } from './revisioni-nav.js'
 import { setTheme, suiteTheme } from './tema.js'
@@ -83,6 +85,9 @@ window.addEventListener('message', event => {
       if (msg.theme !== suiteTheme.mode) setTheme(msg.theme, { user: true, exceptWindow: event.source });
       break;
     }
+    // la ricerca dei comandi, e le scorciatoie premute dentro uno strumento (ui/comandi.js)
+    case 'app:comandi': arrivanoComandi(msg.appId, msg.elenco); break;
+    case 'app:scorciatoia': if (['cerca', 'salva', 'salva-nome', 'apri'].includes(msg.comando)) esegui(msg.comando); break;
     case 'app:ready':
       hideOverlay(); inviaRecenti(event.source);
       // proposte dell'assistente rimaste in attesa che Lavoro fosse pronto
@@ -109,7 +114,8 @@ window.addEventListener('message', event => {
     case 'app:project-update': {
       // GENERICO per qualsiasi appId del registry (nessun ramo per-tool hard-coded).
       if (!msg.appId || !APP_REGISTRY.some(a => a.id === msg.appId)) break;
-      markProjectDirty(); // un tool ha cambiato qualcosa → progetto non salvato
+      // da salvare solo se i dati sono cambiati: aprire un lavoro o cambiare pagina ripubblica e basta
+      if (msg.cambiato !== false) markProjectDirty(msg.cambiato === true);
       hubState = setToolProject(hubState, msg.appId, msg.project || null);
       // la catena delle revisioni va in sidebar: è la cronologia del lavoro
       if (msg.appId === 'lavoro' && msg.project) setTestaLavoro(msg.project);
@@ -135,6 +141,9 @@ window.addEventListener('message', event => {
 
     /* È cambiato l'archivio dei prezzari importati: la copia per l'assistente IA si aggiorna. */
     case 'app:prezzari': copiaPrezzari(); break;
+
+    /* Le voci e le analisi degli altri lavori dello studio, per cercarle (ui/lavori.js). */
+    case 'app:lavori-studio': mandaLavoriStudio(event.source); break;
 
     /* Un tool chiede a un altro di cambiare i dati di quello: la si consegna al
        destinatario, che decide (e ripubblica). Il mittente si riconosce dal frame. */

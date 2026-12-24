@@ -3,7 +3,7 @@
 import { DEFAULT_PALETTE, PALETTES } from '../../shared/bus'
 import { migrateSuiteTheme, resolveStartupMode } from '../../shared/theme'
 import { APP_REGISTRY } from '../data/registry'
-import { suiteFont, suiteMotion, suiteShadow, suiteTextSize, suiteUiScale } from './aspetto.js'
+import { suiteFont, suiteMotion, suiteShadow, suiteTextSize, suiteUiScale, uiDensity } from './aspetto.js'
 import { currentId, loadedFrames } from './frames.js'
 import { LOGO_MAP } from './shell.js'
 
@@ -102,6 +102,7 @@ export function injectSuiteThemeIntoHtml(html) {
   out = injectStyleVar(out, '--ui-scale', String(suiteUiScale));
   out = injectAttr(out, 'data-motion', suiteMotion);
   out = injectAttr(out, 'data-shadow', suiteShadow);
+  out = injectAttr(out, 'data-density', uiDensity);
   return out;
 }
 /* Transizione morbida del cambio tema (la classe è gestita da tokens.css). */

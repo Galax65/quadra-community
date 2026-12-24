@@ -8,10 +8,13 @@
  * Modulo PURO: riceve il lavoro (e il profilo) e restituisce HTML.
  */
 import type { ScaffaleControlli } from '../../shared/lavoro/controllo-prezzario'
-import { testataHtml, titoloRiquadro } from '../../shared/griglia'
+import { type ComandiTestata, testataHtml, titoloRiquadro } from '../../shared/griglia'
 import { corpoDatiGenerali, corpoTecnico, sottotitoloDatiGenerali } from '../../shared/dati-generali-pagina'
 import type { ProfiloTecnico } from '../../shared/studio/profilo'
-import { campoLavoro, controllaLavoro, riassuntoControlli, type Controllo, type Lavoro } from '../../shared/lavoro'
+import { REGISTRO_LAVORO } from '../../shared/revisore/regole-lavoro'
+import { leggiScelte, opzioniStudio, scelteInChiaro } from '../../shared/revisore/taratura-studio'
+import { campoLavoro, esaminaLavoro, riassuntoControlli, type Controllo, type Lavoro } from '../../shared/lavoro'
+import { chiusiHtml } from './revisore-pannello'
 import { CON_DOCUMENTI } from './ponte-documenti'
 
 /** Le schede, nell'ordine: la chiave è quella di `apri` (lvApri). */
@@ -59,8 +62,8 @@ export function spostaFraSchede(ev: KeyboardEvent): boolean {
 }
 
 /** La testata comune: stesso titolo, la scheda dice dove si è. */
-export const testataDati = (attiva: PaginaDati, sottotitolo: string, aiuto?: string): string =>
-  testataHtml({ titolo: 'Dati del lavoro', sottotitolo, pastiglie: [{ testo: 'dati', tono: 'fase' }], scelta: schedeDati(attiva), aiuto })
+export const testataDati = (attiva: PaginaDati, sottotitolo: string, aiuto?: string, azioni?: ComandiTestata['azioni']): string =>
+  testataHtml({ titolo: 'Dati del lavoro', sottotitolo, pastiglie: [{ testo: 'dati', tono: 'fase' }], scelta: schedeDati(attiva), aiuto, ...(azioni ? { azioni } : {}) })
 
 export function paginaDati(l: Lavoro, sopra = ''): string {
   const corpo = corpoDatiGenerali(l, {
@@ -104,6 +107,7 @@ function vaiA(l: Lavoro, c: Controllo): { apre: string; etichetta: string } | nu
   if (!c.dove) return null
   if (c.articolo) return { apre: c.dove, etichetta: 'Apri l\'articolo' }
   if (c.area === 'quadro economico') return { apre: `pagina:qe:${c.dove}`, etichetta: 'Quadro economico' }
+  if (c.area === 'cronoprogramma') return { apre: 'pagina:cronoprogramma', etichetta: 'Cronoprogramma' }
   if (c.area === 'analisi') return { apre: `pagina:analisi:${c.dove}`, etichetta: 'Analisi' }
   if (l.revisioni.some((r) => r.id === c.dove) || l.avanzamenti.some((a) => a.id === c.dove)) return { apre: c.dove, etichetta: 'Apri' }
   return null
@@ -115,22 +119,25 @@ function vaiA(l: Lavoro, c: Controllo): { apre: string; etichetta: string } | nu
  * legge l'assistente IA, quando è collegato: qui valgono anche senza.
  */
 export function paginaControlli(l: Lavoro, prezzari?: ScaffaleControlli | 'carica'): string {
-  const cc = controllaLavoro(l, prezzari === 'carica' ? undefined : prezzari)
+  const e = esaminaLavoro(l, { ...opzioniStudio(), ...(prezzari && prezzari !== 'carica' ? { prezzari } : {}) }), cc = e.aperti
   const n = riassuntoControlli(cc)
   const gruppi = (['errore', 'avviso', 'nota'] as const).map((liv) => {
     const xs = cc.filter((c) => c.livello === liv)
     if (!xs.length) return ''
     return `<section class="lv-ct lv-ctl lv-ctl--${liv}"><h2>${ICONA[liv]} ${TITOLO[liv]} <small>${xs.length}</small></h2><ul>${xs.map((c) => {
       const v = vaiA(l, c)
-      return `<li><span class="lv-ctl__area">${escH(c.area)}</span> ${escH(c.testo)}${c.campo ? ` <small class="lv-nota">(${escH(campoLavoro(c.campo)?.gruppo ?? '')})</small>` : ''}${v ? ` <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="${c.articolo ? `lvElModifica('${escH(c.dove)}','${escH(c.articolo)}')` : `lvApri('${escH(v.apre)}')`}">${escH(v.etichetta)} →</button>` : ''}${c.articolo && c.dove ? ` <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvVerificato('${escH(c.dove)}','${escH(c.articolo)}')" title="Lo hai controllato: con una nota (per esempio la fonte del prezzo) l'avviso non torna finché prezzo e codice restano questi">Verificato…</button>` : ''}${c.richiamo && c.dove ? ` <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvScrittaInRichiamo('${escH(c.dove)}','${escH(c.richiamo.voce)}',${c.richiamo.riga})" title="La riga richiama la voce: codice e quantità la seguono quando cambia">Trasforma in richiamo</button>` : ''}</li>`
+      const g = REGISTRO_LAVORO.get(c.regola)!
+      return `<li data-regola="${escH(c.regola)}"><span class="lv-ctl__area" title="${escH(`${g.che} ${g.perche} ${g.come}`)}">${escH(c.area)}</span> ${escH(c.testo)}${c.campo ? ` <small class="lv-nota">(${escH(campoLavoro(c.campo)?.gruppo ?? '')})</small>` : ''}${v ? ` <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="${c.articolo ? `lvElModifica('${escH(c.dove)}','${escH(c.articolo)}')` : `lvApri('${escH(v.apre)}')`}">${escH(v.etichetta)} →</button>` : ''}${c.articolo && c.dove ? ` <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvVerificato('${escH(c.dove)}','${escH(c.articolo)}')" title="Lo hai controllato: con una nota (per esempio la fonte del prezzo) l'avviso non torna finché prezzo e codice restano questi">Verificato…</button>` : ''}${c.richiamo && c.dove ? ` <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvScrittaInRichiamo('${escH(c.dove)}','${escH(c.richiamo.voce)}',${c.richiamo.riga})" title="La riga richiama la voce: codice e quantità la seguono quando cambia">Trasforma in richiamo</button>` : ''}</li>`
     }).join('')}</ul></section>`
   }).join('')
   const sotto = cc.length ? [n.errore ? `${n.errore} da correggere` : '', n.avviso ? `${n.avviso} da guardare` : '', n.nota ? `${n.nota} promemoria` : ''].filter(Boolean).join(' · ') : 'niente da segnalare'
   return `<section class="lv-page lv-dati">
-    ${testataDati('§controlli', `controlli · ${sotto}`, '<p>Che cosa manca e che cosa non torna: dati del lavoro, contratto e tempi, computo, analisi, quadro economico, testi per i documenti. Si ricalcola a ogni modifica. Un assistente IA collegato legge gli stessi controlli e può proporre i valori che mancano.</p>')}
+    ${testataDati('§controlli', `controlli · ${sotto}`, '<p>Che cosa manca e che cosa non torna: dati del lavoro, contratto e tempi, computo, analisi, quadro economico, cronoprogramma, SAL, testi per i documenti. Si ricalcola a ogni modifica. Un assistente IA collegato legge gli stessi controlli e può proporre i valori che mancano.</p>', [{ etichetta: '⎙ Stampa la verifica…', onclick: 'lvVerificaStampa()', titolo: '«Verifica interna del progetto»: esiti, note e data, per gli atti dello studio' }])}
     <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">
       ${prezzari === 'carica' ? '<p class="lv-nota"><b>Sto leggendo il prezzario, per controllare gli articoli…</b></p>' : ''}
       ${gruppi || '<p class="lv-nota">✓ Nessuna mancanza e nessuna incoerenza trovata.</p>'}
+      ${chiusiHtml(e.chiusi)}
+      ${scelteInChiaro(leggiScelte(), REGISTRO_LAVORO).map((x) => `<p class="lv-nota lv-ctl-scelte">${escH(x)}</p>`).join('')}
     </div>
   </section>`
 }

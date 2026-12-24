@@ -100,6 +100,27 @@ export function setTestaLavoro(p) {
 /** Apre i dati del lavoro, da qualunque strumento si sia. */
 export function apriDatiLavoro() { alTool('lavoro', { type: 'hub:vai-a', fase: 'dati' }); }
 
+/** Apre la pagina «Tecnico»: chi firma. */
+export function apriTecnico() { alTool('lavoro', { type: 'hub:vai-a', fase: 'pagina:tecnico' }); }
+
+/** Tutto l'albero, anche i rami chiusi, per la ricerca dei comandi: Lavoro e Documenti. */
+export function nodiPerRicerca() {
+  const out = [];
+  for (const tool of STRUMENTI_ALBERO) {
+    const x = sezioniPerTool[tool];
+    if (!x || !x.sezioni) continue;
+    const vai = (fase) => () => alTool(tool, { type: 'hub:vai-a', fase });
+    for (const s of x.sezioni) {
+      for (const n of s.nodi) out.push({
+        etichetta: `${n.etichetta}${n.sigla ? ' ' + n.sigla : ''}`, dove: s.titolo, titolo: n.nota || '',
+        fai: vai(n.apre.cosa === 'tappa' ? n.apre.id : n.apre.id ? `${n.apre.cosa}:${n.apre.id}` : n.apre.cosa),
+      });
+      for (const a of x.azioni) if (a.sezione === s.id && !a.trascina) out.push({ etichetta: a.etichetta, dove: s.titolo, titolo: a.titolo || '', fai: () => comandoAlbero(a.comando, tool) });
+    }
+  }
+  return out;
+}
+
 function renderDatiLavoro() {
   const host = document.getElementById('dati-lavoro');
   if (!host) return;
@@ -362,7 +383,7 @@ function ramoHTML(r) {
         ${nota ? `<span class="rev-nota" title="${escHtml(nota)}">${escHtml(nota)}</span>` : ''}
       </span>
       ${r.stato === 'bozza' ? '<span class="nav-badge beta">bozza</span>' : ''}
-      ${r.elimina ? `<button type="button" class="rev-del" title="Elimina questa tappa"
+      ${r.elimina ? `<button type="button" class="rev-del" title="Elimina questa tappa" aria-label="Elimina questa tappa"
         onclick="event.stopPropagation();comandoAlbero('${escHtml(r.elimina)}','${escHtml(tool)}')">✕</button>` : ''}
     </div>
     ${stati.length ? `<div class="rev-stati">${stati.map(x =>

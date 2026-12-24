@@ -105,8 +105,8 @@ export function initTheme(opts: InitThemeOptions = {}): () => void {
 }
 
 /**
- * Applica in UN SOLO punto le 5 proprietà estetiche di suite
- * ORTOGONALI al tema (palette, font, dimensione testo, animazioni, ombre):
+ * Applica in UN SOLO punto le 6 proprietà estetiche di suite
+ * ORTOGONALI al tema (palette, font, dimensione testo, animazioni, ombre, densità):
  * ognuna arriva già validata dal bus (`isValidHubToTool`), qui solo si
  * scrive l'attributo `data-*`/custom property corrispondente. No-op se `m`
  * non è uno dei tipi gestiti (`hub:set-theme` resta a parte: quello
@@ -123,6 +123,7 @@ export function applySuiteAesthetics(m: HubToTool): void {
       if (typeof m.scale === 'number') document.documentElement.style.setProperty('--ui-scale', String(m.scale))
     } else if (m.type === 'hub:set-motion') document.documentElement.dataset.motion = m.motion
     else if (m.type === 'hub:set-shadow') document.documentElement.dataset.shadow = m.shadow
+    else if (m.type === 'hub:set-density') document.documentElement.dataset.density = m.density
   } catch { /* no DOM */ }
 }
 

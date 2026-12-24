@@ -16,6 +16,8 @@ import { elencoPrezzariSalvati, righePrezzarioSalvato } from '../../shared/prezz
 import { impacchettaImportato, pianoCopia } from '../../shared/prezzari/per-assistente'
 import { CHIAVE_PROFILO, leggiProfilo, statoProfilo } from '../../shared/studio/profilo'
 import { NON_LEGGIBILE_DA_QUI, avvisoVersioni, proposteInAttesa, salvataggio } from '../../shared/lavoro/stato-assistente'
+import { CHIAVE_REGOLE, leggiScelte } from '../../shared/revisore/taratura-studio'
+import { CHIAVE_REGOLE_STUDIO, leggiRegoleStudio } from '../../shared/bim/libreria-regole'
 import { hubState } from './bus.js'
 import { APP_REGISTRY } from '../data/registry'
 import { launchApp, loadedFrames } from './frames.js'
@@ -35,7 +37,7 @@ export async function initIa() {
   try { stato = await n.ia('stato'); attivo = !!stato.attivo; } catch { attivo = false; }
   if (typeof n.onIaProposte === 'function') n.onIaProposte(() => { consegnaProposte(); });
   // il profilo del tecnico si scrive in Lavoro: cambiato, l'assistente deve sapere quali campi ci sono
-  window.addEventListener('storage', (e) => { if (e.key === CHIAVE_PROFILO) scriviFoto(); });
+  window.addEventListener('storage', (e) => { if ([CHIAVE_PROFILO, CHIAVE_REGOLE, CHIAVE_REGOLE_STUDIO].includes(e.key)) scriviFoto(); });
   if (attivo) { consegnaProposte(); copiaPrezzari(); }
 }
 
@@ -47,7 +49,7 @@ function scriviFoto() {
   if (!attivo || !nativo() || !ultimaFoto) return;
   clearTimeout(attesaFoto);
   attesaFoto = setTimeout(() => {
-    nativo().ia('aperto', { percorso: percorsoCorrente() || null, nome: hubState.name || '', lavoro: ultimaFoto, documenti: documentiDelProgetto(), guidati: ultimiGuidati, profilo: statoProfilo(leggiProfilo(), ultimaFoto?.dati?.progettista), daSalvare: projectDirty }).catch(() => {});
+    nativo().ia('aperto', { percorso: percorsoCorrente() || null, nome: hubState.name || '', lavoro: ultimaFoto, documenti: documentiDelProgetto(), guidati: ultimiGuidati, profilo: statoProfilo(leggiProfilo(), ultimaFoto?.dati?.progettista), daSalvare: projectDirty, studio: { controlli: leggiScelte(), regoleBim: leggiRegoleStudio() } }).catch(() => {});
   }, 1000);
 }
 /* Salvato, o con modifiche in sospeso: anche questo l'assistente lo sa. */

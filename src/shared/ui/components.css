@@ -128,7 +128,7 @@
 .ehb-btn.is-ready { border-color: color-mix(in srgb, var(--accent) 50%, transparent); color: var(--accent-text); }
 .ehb-btn__count {
   display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px;
-  padding: 0 4px; border-radius: var(--radius-pill); font-size: 10px; line-height: 16px;
+  padding: 0 4px; border-radius: var(--radius-pill); font-size: 11px; line-height: 16px;
   background: var(--accent-soft); color: var(--accent-text);
 }
 /* .ehb-btn/.ehb-icon-btn usano display:inline-flex, che vince sul default UA
@@ -289,7 +289,7 @@
 .ehb-hdr__brand .ehb-logo { --logo-size: 34px; }
 .ehb-hdr__brand-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .ehb-hdr__brand-name { font: 700 14px/1.2 var(--sans); letter-spacing: -.01em; color: var(--text); white-space: nowrap; }
-.ehb-hdr__brand-sub { font: 400 10px/1.2 var(--sans); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ehb-hdr__brand-sub { font: 400 11px/1.2 var(--sans); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ehb-hdr__spacer { flex: 1 1 auto; }
 .ehb-hdr__actions { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; }
 
@@ -397,7 +397,7 @@
   flex: none; font: 600 var(--fs-xs)/1 var(--mono, monospace); color: var(--faint);
   background: var(--panel2); border-radius: var(--radius-pill); padding: 2px 7px;
 }
-.ehb-guide__section-caret { flex: none; font-size: 10px; color: var(--faint); transition: var(--tr); }
+.ehb-guide__section-caret { flex: none; font-size: 11px; color: var(--faint); transition: var(--tr); }
 .ehb-guide__section-group.is-collapsed .ehb-guide__section-caret { transform: rotate(-90deg); }
 .ehb-guide__section-group.is-collapsed .ehb-guide__section-items { display: none; }
 .ehb-guide__section-items { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; }
@@ -440,7 +440,8 @@
 
 /* ── Toast ───────────────────────────────────────────────────────────────── */
 .ehb-toast {
-  position: fixed; bottom: var(--sp-5); left: 50%; transform: translateX(-50%);
+  /* sopra la calce della pagina: il totale resta leggibile */
+  position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%); max-width: min(560px, 92vw);
   font: 500 var(--fs-base)/1.3 var(--sans);
   color: var(--text);
   background: var(--panel3);
@@ -506,7 +507,7 @@
 
 /* ── I campi delle misure (shared/compositore/misure-tabella.ts) ──────────────
    Nel foglio della griglia (più sotto) prendono l'aspetto di celle. */
-.ehb-mis-titolo { font-size: var(--fs-2xs, 10px); text-transform: uppercase; letter-spacing: .06em; color: var(--muted, var(--text3)); }
+.ehb-mis-titolo { font-size: var(--fs-2xs); text-transform: uppercase; letter-spacing: .06em; color: var(--muted, var(--text3)); }
 .ehb-mis-in {
   width: 100%; min-width: 0; text-align: right; padding: 2px 5px;
   font-family: var(--mono); font-size: var(--fs-xs);
@@ -518,7 +519,7 @@
 .ehb-mis-in.is-formula { font-style: italic; text-decoration: underline dotted; }
 .ehb-mis-in.is-richiamo { background: color-mix(in srgb, var(--accent) 12%, transparent); font-weight: 600; }
 .ehb-mis-in[readonly] { opacity: .75; }
-.ehb-mis-vv { font-size: var(--fs-2xs, 9.5px); color: var(--accent-text); white-space: nowrap; }
+.ehb-mis-vv { font-size: var(--fs-2xs); color: var(--accent-text); white-space: nowrap; }
 /* colonne: la designazione prende lo spazio, i fattori restano stretti */
 
 /* ── La barra delle voci ──────────────────────────────────────────────────
@@ -532,7 +533,7 @@
 .ehb-barra__g + .ehb-barra__g { padding-left: 8px; border-left: 1px solid var(--line); }
 /* i comandi della barra sono tanti e la barra è una: pulsanti compatti, perché
    su uno schermo da portatile non vada su tre righe */
-.ehb-barra .ehb-btn--sm { padding: 4px 9px; font-size: var(--fs-xs); }
+.ehb-barra .ehb-btn--sm { padding: 4px 9px; font-size: 12px; }
 .ehb-barra__g { gap: 4px; }
 /* LA BARRA: DUE RIGHE, E I COMANDI SU UNA SOLA. L'azione principale (in accento)
    tiene sempre il nome. Sopra come si guarda (cerca,
@@ -579,7 +580,7 @@
   }
 .ehb-seg { display: inline-flex; align-items: center; gap: 4px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel2); }
 .ehb-seg__lab { font-size: var(--fs-xs); letter-spacing: .08em; color: var(--muted); padding: 0 6px; }
-.ehb-seg__b { font: inherit; font-size: var(--fs-xs); color: var(--muted); background: none; border: 0; border-radius: 999px; padding: 4px 10px; cursor: pointer; }
+.ehb-seg__b { font: inherit; font-size: 12px; min-height: 24px; color: var(--muted); background: none; border: 0; border-radius: 999px; padding: 4px 10px; cursor: pointer; }
 .ehb-seg__b.is-on { background: var(--accent); color: var(--on-accent); }
 
 /* ── La griglia delle voci ────────────────────────────────────────────────
@@ -619,21 +620,21 @@
    attaccato al suo «€» (non un riquadro fisso con il numero spinto a destra) */
 .ehb-gr td:not(.ehb-gr-c--scrive) .ehb-gr-campo:not(.ehb-gr-campo--um) { width: auto; min-width: 4ch; max-width: 12ch; field-sizing: content; }
 .ehb-gr .ehb-gr-campo--pct { width: 64px; }
-.ehb-gr .ehb-gr-campo--um { width: 48px; text-align: center; font-size: 10px; }
+.ehb-gr .ehb-gr-campo--um { width: 48px; text-align: center; font-size: 11px; }
 .ehb-gr .ehb-gr-um, .ehb-gr .ehb-gr-da { font-family: var(--sans); font-size: var(--fs-xs); color: var(--muted); }
 /* «(da 3 misure)» va sotto il numero: sulla stessa riga allargava la colonna
    della quantità e la designazione restava troncata a metà */
-.ehb-gr .ehb-gr-da { display: block; font-size: var(--fs-2xs, 10px); line-height: 1.2; }
+.ehb-gr .ehb-gr-da { display: block; font-size: var(--fs-2xs); line-height: 1.2; }
 /* i comandi accanto a un campo (▸ dettaglia, ＋ sotto-computo, il ritorno al
    prezzo di contratto) vanno SOTTO il campo: accanto allargavano la colonna fino
    a spingere quantità, prezzo e importo fuori dalla pagina */
 .ehb-gr .ehb-gr-dopo { display: block; margin-top: 2px; }
-.ehb-gr .ehb-gr-dopo .ehb-btn { padding: 1px 6px; font-size: var(--fs-2xs, 10px); min-width: 0; }
+.ehb-gr .ehb-gr-dopo .ehb-btn { padding: 1px 6px; font-size: var(--fs-2xs); min-width: 0; }
 /* i comandi di riga uno sopra l'altro: due pulsanti affiancati costavano una colonna */
 .ehb-gr .ehb-gr-misurata { color: var(--text); }
 .ehb-gr .ehb-gr-muto { color: var(--muted); }
 .ehb-gr .ehb-gr-cod { display: block; }
-.ehb-gr .ehb-gr-etic { display: inline-block; margin-top: 2px; padding: 0 3px; border: 1px solid currentColor; border-radius: 4px; font-size: 9px; font-weight: 700; color: var(--warn, var(--accent)); }
+.ehb-gr .ehb-gr-etic { display: inline-block; margin-top: 2px; padding: 0 3px; border: 1px solid currentColor; border-radius: 4px; font-size: 11px; font-weight: 700; color: var(--warn, var(--accent)); }
 .ehb-gr .ehb-gr-des { color: var(--text); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .ehb-gr .ehb-gr-des.is-vuota { color: var(--muted); font-style: italic; }
 .ehb-gr .ehb-gr-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 3px; }
@@ -736,7 +737,7 @@
 /* ── Il menu del tasto destro (components/menu.ts) ─────────────────────────
    Uno solo per la suite: pagina dei tool e sidebar dell'hub. */
 .ehb-menu { position: fixed; z-index: 1000; min-width: 220px; max-width: min(360px, calc(100vw - 8px)); max-height: calc(100vh - 8px); overflow: auto; padding: 4px; background: var(--panel); border: 1px solid var(--line2); border-radius: var(--radius-sm); box-shadow: var(--shadow-md); display: flex; flex-direction: column; }
-.ehb-menu__t { padding: 6px 10px 4px; font-size: var(--fs-2xs, 10px); font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ehb-menu__t { padding: 6px 10px 4px; font-size: var(--fs-2xs); font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ehb-menu__v { text-align: left; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); padding: 6px 10px; border-radius: var(--radius-sm); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ehb-menu__v:hover, .ehb-menu__v:focus-visible { background: var(--panel2); outline: none; }
 .ehb-menu__v.is-pericolo { color: var(--bad, var(--danger)); }
@@ -786,7 +787,7 @@
 .ehb-gr tr.ehb-gr-mis:hover > td { background: color-mix(in srgb, var(--accent) 4%, transparent); }
 .ehb-gr tr.ehb-gr-mis:focus-within > td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .ehb-gr tr.ehb-gr-mis td.ehb-gr-mis-qt { padding-right: 8px; color: var(--muted); }
-.ehb-gr tr.ehb-gr-mis.is-neg td.ehb-gr-mis-qt, .ehb-gr tr.ehb-gr-mis.is-neg input.ehb-mis-in:not(.ehb-mis-in--desc) { color: var(--bad, var(--danger)); }
+.ehb-gr tr.ehb-gr-mis.is-neg td.ehb-gr-mis-qt, .ehb-gr tr.ehb-gr-mis.is-neg input.ehb-mis-in:not(.ehb-mis-in--desc) { color: var(--muted); font-style: italic; } /* detrazione: il segno meno e il corsivo, non il rosso degli errori */
 .ehb-gr tr.ehb-gr-mis .ehb-mis-vv { margin-left: 18px; margin-right: 4px; font-size: 11px; color: var(--muted); white-space: nowrap; }
 .ehb-gr tr.ehb-gr-mis td.ehb-gr-c--designazione { white-space: nowrap; }
 .ehb-gr tr.ehb-gr-mis .ehb-mis-vv + input.ehb-mis-in--desc { width: auto; padding-left: 4px; }
@@ -794,7 +795,7 @@
 .ehb-gr tr.ehb-gr-mis td.ehb-gr-c--designazione { position: relative; }
 .ehb-gr .ehb-gr-mis-cmd { position: absolute; right: 2px; top: 1px; display: inline-flex; gap: 2px; padding-left: 6px; background: var(--panel); visibility: hidden; }
 .ehb-gr tr.ehb-gr-mis:hover .ehb-gr-mis-cmd, .ehb-gr tr.ehb-gr-mis:focus-within .ehb-gr-mis-cmd { visibility: visible; }
-.ehb-gr .ehb-gr-mis-cmd .ehb-icon-btn { width: 22px; height: 22px; min-width: 0; padding: 0; font-size: 12px; }
+.ehb-gr .ehb-gr-mis-cmd .ehb-icon-btn { width: 24px; height: 24px; min-width: 0; padding: 0; font-size: 13px; }
 .ehb-gr .ehb-gr-mis-cmd .ehb-icon-btn.is-pericolo:hover { color: var(--bad, var(--danger)); }
 .ehb-gr .ehb-gr-mis-drag { cursor: grab; color: var(--faint); padding: 0 4px; visibility: hidden; }
 .ehb-gr tr.ehb-gr-mis:hover .ehb-gr-mis-drag { visibility: visible; }
@@ -804,11 +805,10 @@
 .ehb-gr > tbody > tr.ehb-gr-sommano > td.ehb-gr-num { font-weight: 600; color: var(--text); }
 .ehb-gr td.ehb-gr-som-des { white-space: nowrap; }
 .ehb-gr .ehb-gr-som-az { display: inline-flex; gap: 4px; }
-.ehb-gr .ehb-gr-som-lab { float: right; padding-right: 6px; font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--muted); line-height: 22px; }
+.ehb-gr .ehb-gr-som-lab { float: right; padding-right: 6px; font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--muted); line-height: 24px; }
 .ehb-gr .ehb-gr-som-n { font-weight: 400; letter-spacing: 0; }
 .ehb-gr .ehb-gr-som-b { border: 0; background: none; padding: 2px 6px; border-radius: 4px; font: inherit; font-size: 12px; color: var(--accent-text, var(--accent)); cursor: pointer; }
 .ehb-gr .ehb-gr-som-b:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
-.ehb-gr .ehb-gr-som-b.is-neg { color: var(--bad, var(--danger)); }
 /* Colonne fisse, come in un foglio: i numeri hanno la loro larghezza, la
    designazione prende tutto il resto e va a capo (non spinge più i numeri
    fuori dalla pagina). */
@@ -817,7 +817,7 @@
    lato invece di stringere la designazione a poche lettere: i numeri restano dove sono */
 .ehb-gr { min-width: 700px; }
 .ehb-gr > thead th, .ehb-gr > tbody > tr > td { padding-left: 4px; padding-right: 4px; }
-.ehb-gr > thead th.ehb-gr-h--sel { width: 40px; }
+.ehb-gr > thead th.ehb-gr-h--sel { width: 56px; }
 .ehb-gr > thead th.ehb-gr-h--codice { width: var(--gr-w-codice, var(--gr-d-codice, 104px)); }
 .ehb-gr > thead th.ehb-gr-h--designazione { width: auto; }
 .ehb-gr > thead th.ehb-gr-h--confronto { width: var(--gr-w-confronto, 84px); }
@@ -845,30 +845,31 @@ body.is-ridimensiona iframe { pointer-events: none; }
 .ehb-gr td.ehb-gr-c--codice { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 .ehb-gr td.ehb-gr-c--designazione { min-width: 0; }
 .ehb-gr .ehb-gr-meta { min-width: 0; }
-.ehb-gr .ehb-gr-som-tasti { padding: 2px 6px; font-size: 12px; color: var(--faint); cursor: help; }
+.ehb-gr .ehb-gr-som-tasti { display: inline-flex; align-items: center; min-height: 24px; padding: 2px 6px; font-size: 12px; color: var(--faint); cursor: help; }
 .ehb-gr .ehb-gr-som-tasti:hover { color: var(--muted); }
 
 /* ── Foglio compatto e leggibile ───────────────────────────────────────────
-   Più righe nello schermo (corpo 12 px, righe basse) e misure che si
+   Corpo 13 px con la densità normale, 12 px e righe più basse con la compatta (in fondo al
+   blocco); si sceglie in Aspetto. Le misure si
    distinguono a colpo d'occhio: il blocco delle misure sta su una fascia
    del colore della fase con la barra a sinistra, le righe si alternano
    (come in un foglio di calcolo), i separatori sono pieni e il testo è a
    pieno contrasto. Le celle numeriche hanno il loro filetto verticale. */
-.ehb-gr { font-size: 12px; }
-.ehb-gr > thead th { font-size: 10.5px; padding-top: 6px; padding-bottom: 6px; }
-.ehb-gr td.ehb-gr-num, .ehb-gr td.ehb-gr-c--codice, .ehb-gr td input:not([type="checkbox"]) { font-size: 12px; }
-.ehb-gr > tbody > tr > td { height: 26px; padding-top: 4px; padding-bottom: 4px; }
+.ehb-gr { font-size: 13px; }
+.ehb-gr > thead th { font-size: 11px; padding-top: 6px; padding-bottom: 6px; }
+.ehb-gr td.ehb-gr-num, .ehb-gr td.ehb-gr-c--codice, .ehb-gr td input:not([type="checkbox"]) { font-size: 13px; }
+.ehb-gr > tbody > tr > td { height: 28px; padding-top: 4px; padding-bottom: 4px; }
 .ehb-gr .ehb-gr-des { line-height: 1.35; }
 
 .ehb-gr > tbody > tr.ehb-gr-mis > td {
-  height: 22px; padding-top: 0; padding-bottom: 0;
+  height: 25px; padding-top: 0; padding-bottom: 0;
   background: color-mix(in srgb, var(--accent) 5%, var(--panel));
   border-bottom: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
 }
 .ehb-gr > tbody > tr.ehb-gr-mis:nth-child(even) > td { background: color-mix(in srgb, var(--accent) 11%, var(--panel)); }
 .ehb-gr > tbody > tr.ehb-gr-mis > td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .ehb-gr > tbody > tr.ehb-gr-mis > td.ehb-gr-num { border-left: 1px solid color-mix(in srgb, var(--text) 10%, transparent); }
-.ehb-gr tr.ehb-gr-mis input.ehb-mis-in { height: 20px; font-size: 12px; }
+.ehb-gr tr.ehb-gr-mis input.ehb-mis-in { height: 24px; font-size: 13px; }
 .ehb-gr tr.ehb-gr-mis input.ehb-mis-in--desc { color: var(--text); font-style: normal; }
 .ehb-gr tr.ehb-gr-mis input.ehb-mis-in::placeholder { color: var(--muted); }
 .ehb-gr tr.ehb-gr-mis td.ehb-gr-mis-qt { color: var(--text); font-weight: 600; }
@@ -878,14 +879,23 @@ body.is-ridimensiona iframe { pointer-events: none; }
 
 /* SOMMANO: chiude la fascia, ben staccato dalla voce dopo */
 .ehb-gr > tbody > tr.ehb-gr-sommano > td {
-  height: 24px; padding-top: 2px; padding-bottom: 3px;
+  height: 28px; padding-top: 2px; padding-bottom: 2px;
   background: color-mix(in srgb, var(--accent) 5%, var(--panel));
   border-top: 1px solid color-mix(in srgb, var(--text) 30%, transparent);
   border-bottom: 2px solid color-mix(in srgb, var(--text) 28%, transparent);
 }
 .ehb-gr > tbody > tr.ehb-gr-sommano > td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
-.ehb-gr .ehb-gr-som-lab { font-size: 10.5px; color: var(--text); }
-.ehb-gr .ehb-gr-som-b { font-size: 11.5px; }
+.ehb-gr .ehb-gr-som-lab { font-size: 11px; color: var(--text); }
+.ehb-gr .ehb-gr-som-b { font-size: 12px; min-height: 24px; }
+
+/* la densità compatta: più righe nello schermo, com'era prima */
+[data-density="compact"] .ehb-gr, [data-density="compact"] .ehb-gr td.ehb-gr-num, [data-density="compact"] .ehb-gr td.ehb-gr-c--codice,
+[data-density="compact"] .ehb-gr td input:not([type="checkbox"]), [data-density="compact"] .ehb-gr tr.ehb-gr-mis input.ehb-mis-in { font-size: 12px; }
+[data-density="compact"] .ehb-gr > tbody > tr > td { height: 26px; padding-top: 3px; padding-bottom: 3px; }
+[data-density="compact"] .ehb-gr > tbody > tr.ehb-gr-mis > td { height: 22px; padding-top: 0; padding-bottom: 0; }
+[data-density="compact"] .ehb-gr tr.ehb-gr-mis input.ehb-mis-in { height: 20px; }
+[data-density="compact"] .ehb-gr > tbody > tr.ehb-gr-sommano > td { height: 24px; }
+[data-density="compact"] .ehb-gr .ehb-gr-som-b { min-height: 20px; }
 
 /* ── I dati generali del lavoro (src/shared/dati-generali-pagina.ts) ──────
    La stessa pagina in Lavoro e in Documenti: riquadri a colonne, campi che si
@@ -914,3 +924,34 @@ body.is-ridimensiona iframe { pointer-events: none; }
 .dg-pratica--fase > .dg-righe { align-items: center; }
 .dg-pratica__fase { flex: 1 1 auto; font-size: var(--fs-sm); }
 .dg-scelta { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--text); }
+
+/* il riepilogo dei controlli prima di consegnare o di emettere (shared/revisore/riepilogo.ts) */
+.ehb-riepilogo { margin: 10px 0; padding: 8px 12px; border: 1px solid var(--line2); border-left: 3px solid var(--warn); border-radius: var(--radius-sm); font-size: var(--fs-sm); }
+.ehb-riepilogo p { margin: 0; }
+.ehb-riepilogo ul { max-height: 300px; margin: 6px 0; padding: 0; overflow: auto; list-style: none; }
+.ehb-riepilogo li { padding: 2px 0; }
+
+/* ── La griglia: designazione larga, codice fermo, voce sempre a vista, colonne nascoste ── */
+.ehb-gr-nascoste { margin-left: 8px; min-height: 24px; padding: 2px 8px; border: 1px solid var(--line2); border-radius: 999px; background: var(--panel2); color: var(--muted); font: inherit; font-weight: 500; letter-spacing: 0; text-transform: none; cursor: pointer; }
+.ehb-gr-nascoste:hover { color: var(--text); background: var(--panel3); }
+/* scorrendo di lato, il codice resta: fondo pieno, perché le altre colonne gli passano sotto */
+.ehb-gr.is-scorsa th.ehb-gr-h--codice, .ehb-gr.is-scorsa > tbody > tr > td.ehb-gr-c--codice { position: sticky; left: 0; box-shadow: 1px 0 0 var(--line2); }
+.ehb-gr.is-scorsa th.ehb-gr-h--codice { z-index: 3; }
+.ehb-gr.is-scorsa > tbody > tr > td.ehb-gr-c--codice { z-index: 1; background: var(--panel); }
+/* la voce che si sta misurando, quando la sua testa è scorsa via (voce-fissa.ts) */
+.ehb-gr-fissa { position: absolute; top: 100%; left: 0; z-index: 3; display: flex; align-items: center; gap: 12px; height: 28px; box-sizing: border-box; padding: 0 10px; background: var(--panel2); border-bottom: 1px solid var(--line2); box-shadow: var(--shadow-1); font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--text); text-align: left; cursor: pointer; }
+.ehb-gr-fissa b { flex: none; font-weight: 700; color: var(--accent-text); }
+.ehb-gr-fissa span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ehb-gr .ehb-gr-h--sel .ehb-gr-selbox { width: 18px; height: 18px; margin: 3px; }
+/* il clic vale su tutta la cella dell'intestazione: la casella resta piccola, l'area no */
+.ehb-gr .ehb-gr-h--sel .ehb-gr-selbox::before { content: ''; display: block; width: 24px; height: 24px; margin: -3px; }
+.ehb-gr .ehb-gr-dm { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; }
+.ehb-gr .ehb-gr-dm > .ehb-gr-des { flex: 0 1 auto; max-width: 100%; }
+.ehb-gr .ehb-gr-dm > .ehb-gr-meta { margin-top: 0; }
+.ehb-gr > tbody > tr.ehb-gr-sommano > td { vertical-align: middle; }
+/* righe di misura: la cella vuota del codice va alla designazione; il rientro la tiene sotto la sua colonna */
+.ehb-gr > tbody > tr > td.is-larga { padding-left: calc(var(--gr-w-codice, var(--gr-d-codice, 112px)) + 4px); }
+.ehb-gr > tbody > tr.ehb-gr-sommano > td.is-larga { line-height: 24px; }
+.ehb-gr .ehb-gr-som-lab { margin-top: 2px; }
+/* un'unità lunga («a corpo») va sotto il campo: accanto finiva sopra il prezzo */
+.ehb-gr .ehb-gr-um.is-sotto { display: block; padding-right: 6px; }

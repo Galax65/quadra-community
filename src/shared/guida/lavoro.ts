@@ -24,7 +24,7 @@ export const LAVORO_GUIDE: GuideSection = {
         <li><b>Lavoro privato</b> › «＋ Avvia un lavoro privato…»: oggetto, committente e altri intestatari, comune, il tuo incarico. Niente computo: è facoltativo.</li>
         <li><b>Opera pubblica</b> › «＋ Avvia un'opera pubblica…»: oggetto, stazione appaltante, comune, incarico.</li>
         <li><b>Oppure parti da…</b>: «＋ Nuovo computo…» dal prezzario; «⇪ Computo di contratto da XPWE…» per dirigere un progetto approvato da altri; «Contabilità senza computo…» per un piccolo lavoro a misura (l'elenco prezzi cresce dal SAL); «＋ Costi della sicurezza…» per il solo coordinamento; «Dati del lavoro →» e «Tecnico →» (chi firma, salvato su questo computer).</li>
-        <li><b>Riprendi</b>: «⇪ Apri un lavoro…» (un file <code>.quadra</code>), i <b>lavori recenti</b> (app desktop: un clic e si riprende; se sono tanti scorrono nel loro riquadro) e «◇ Apri l'esempio», un computo dimostrativo per provare il programma senza toccare niente di tuo.</li>
+        <li><b>Riprendi</b>: «⇪ Apri un lavoro…» (un file <code>.quadra</code>), i <b>lavori recenti</b> (app desktop: un clic e si riprende; se sono tanti scorrono nel loro riquadro) e «◇ Apri l'esempio», un computo dimostrativo per provare il programma senza toccare niente di tuo: cinque passi dicono dove guardare, e si saltano quando vuoi.</li>
       </ul>
       <p>Avviato il lavoro, finché non c'è un computo la pagina iniziale è la sua: quello che si può aggiungere.</p>`,
     },
@@ -38,6 +38,8 @@ export const LAVORO_GUIDE: GuideSection = {
         <li><b>«≡ Prezzi»</b> apre e chiude la colonna a destra (acceso quando è aperta; la ✕ sul pannello la chiude). C'è in computo, contratto, perizia, SAL, stato finale e CRE, e nelle analisi prezzi. Le pagine di dati (Dati generali, Contratto…) occupano tutta la larghezza e non ce l'hanno.</li>
         <li><b>Il tasto destro</b> funziona ovunque: sulle tappe dell'albero, sulla pagina, sulle voci, sulle righe di misura, sull'elenco prezzi.</li>
         <li><b>Larghezze a misura</b>: la barra laterale, l'elenco prezzi e ogni colonna della griglia (tranne la designazione, che prende il resto) si stringono o si allargano trascinandone il bordo; la larghezza si ricorda, e il doppio clic sul bordo torna a quella di partenza. I codici lunghi vanno a capo, non si tagliano.</li>
+        <li><b>Colonne che non servono</b>: tasto destro sull'intestazione della griglia, o «⋯ Altro › ▥ Colonne…». Si nascondono solo a schermo: i conti e le stampe non cambiano.</li>
+        <li><b>Fra le misure</b> di una voce lunga, codice e descrizione restano in cima alla griglia.</li>
         <li><b>Due computi affiancati</b>, come in PriMus: <i>File → Nuova finestra</i> (⌘⇧N) apre un secondo Quadra, <i>File → Affianca le finestre</i> (⌘⌥A) le mette una accanto all'altra a metà schermo. Una voce (o le voci selezionate) si <b>trascina</b> dal computo di una finestra a quello dell'altra: arriva con articolo e misure dove la lasci (una linea dice dove); se il codice è già nell'elenco vale il suo prezzo, in perizia un articolo nuovo è un NP. Nella stessa finestra, nell'ordine manuale, trascinare sposta la voce.</li>
         <li><b>Dal pannello prezzi al computo</b>: le righe dell'elenco prezzi, del prezzario e dell'altro progetto si trascinano nel computo: la voce nasce dove la lasci, con una riga di misura aperta (come col ＋). Il ▸ davanti alla descrizione la apre per intero, con la descrizione estesa del prezzario.</li>
         <li><b>Il colore</b> dice la fase: verde il progetto, porpora contratto e contabilità.</li>
@@ -60,7 +62,7 @@ export const LAVORO_GUIDE: GuideSection = {
       <ul>
         <li><b>Il mio incarico</b>, in cima ai Dati del lavoro: che cosa fa lo studio in questo lavoro (tutto, solo il progetto, solo la direzione dei lavori, solo la sicurezza, o ruolo per ruolo). Contratto, contabilità e cantiere si vedono solo a chi dirige o collauda; «Mostra anche le fasi degli altri» fa vedere tutto. Cambiarlo non cancella niente.</li>
         <li><b>Dati generali</b>: il <b>codice del progetto</b> (apre il nome dei file e sta nel piè delle stampe), oggetto, luogo, CUP e CIG, committente, RUP e atti a monte (approvazione, aggiudicazione), progettista, direttore dei lavori, coordinatore della sicurezza, impresa e rappresentante, prezzario di riferimento.</li>
-        <li><b>Contratto, tempi e pagamenti</b>: numero e data del contratto, importo offerto «come da contratto»; consegna, inizio (se diverso), giorni utili, sospensioni con il loro motivo, proroghe, ultimazione; anticipazione, ritenuta, penale, IVA, arrotondamento del certificato; revisione dei prezzi (gli indici pubblicati mese per mese si incollano o si importano da un CSV o da un Excel: ne escono l'indice del mese di aggiudicazione e quello di ogni SAL, la media se il SAL copre più mesi; accanto, le somme del quadro economico per la revisione, con l'avviso all'80%); conto finale e DURC.</li>
+        <li><b>Contratto, tempi e pagamenti</b>: numero e data del contratto, importo offerto «come da contratto»; consegna, inizio (se diverso), giorni utili, sospensioni con il loro motivo, proroghe, ultimazione; anticipazione, ritenuta, penale, IVA, arrotondamento del certificato; revisione dei prezzi (gli indici pubblicati mese per mese si incollano o si importano da un CSV o da un Excel: ne escono l'indice del mese di aggiudicazione e quello di ogni SAL, la media se il SAL copre più mesi; con le TOL del progetto e i loro pesi l'indice sintetico lo calcola Quadra; accanto, le somme del quadro economico per la revisione, con l'avviso all'80%); conto finale e DURC.</li>
       </ul>
       <p>Niente è obbligatorio: un dato che manca resta sull'atto come spazio <i>da completare</i>, e l'atto dice dove si scrive.</p>`,
     },
@@ -70,7 +72,12 @@ export const LAVORO_GUIDE: GuideSection = {
       bodyHtml: `<ul>
         <li><b>I prezzari</b> non sono nel programma: si importano dall'elenco prezzi, scheda <b>Prezzario</b> → «⇩ Importa un prezzario…» (XML o .xlsx regionale, XPWE, listino di un fornitore, CSV del Cratere) e restano nell'archivio, per tutti i lavori. «≣ Prezzari del programma…» li apre a tutta pagina.</li>
         <li><b>Senza prezzo pubblicato</b>: le voci che il prezzario elenca senza prezzo restano, segnate. Mettendone una nel computo Quadra propone come darle un prezzo. Un prezzario importato con una versione vecchia va importato di nuovo per vederle.</li>
+        <li><b>I controlli mentre lavori</b>: nel piede c'è quanti punti restano da correggere e da guardare, in tutto il lavoro. Un clic apre l'elenco a destra, al posto dei prezzi, e ogni riga porta alla cella. Nella griglia un segno sta accanto alla voce o alla misura. «Correggi…» c'è solo quando il valore giusto si conosce, e chiede conferma; «Va bene così…» chiude l'avviso con una nota, finché i dati non cambiano; «Che cosa vuol dire?» spiega la regola. Prima di consegnare o di emettere un SAL li rivedi in breve: non fermano, decidi tu.</li>
+        <li><b>Fra le parti del lavoro</b> i controlli guardano anche il cronoprogramma (revisione superata, fasi rimaste senza computo, durata oltre il tempo utile), i costi della sicurezza del PSC, l'importo di contratto, e i SAL: eseguito oltre il contratto, quantità che diminuiscono, voci non previste, date fuori sequenza, certificato diverso dallo stato finale.</li>
+        <li><b>«⇄ Confronta con un'altra revisione…»</b>, in «⋯ Altro»: che cosa è cambiato, voce per voce, con l'effetto in euro, dalla differenza più grande. Si può stampare.</li>
+        <li><b>La verifica interna</b>: «⎙ Stampa la verifica…», nella scheda «Controlli» o fra le stampe di una revisione, dà un foglio con esiti, note e data per gli atti dello studio. È un controllo interno, e non sostituisce la verifica prevista dal Codice.</li>
         <li><b>Il confronto col prezzario</b>: nei dati del lavoro, scheda «Controlli», gli articoli «prezzario» diversi dal prezzario di riferimento (prezzo, unità, codice). «Apri l'articolo» lo corregge; «Verificato…» tiene la differenza con una nota.</li>
+        <li><b>La validità del prezzario</b> (opera pubblica): un prezzario regionale vale fino al 31 dicembre, e fino al 30 giugno dell'anno dopo per i progetti approvati entro quel giorno (All. I.14 art. 4). Quadra avvisa leggendo la data in «Progetto approvato con», o quella di oggi se non c'è; una proroga della Regione si scrive accanto.</li>
         <li><b>La ricerca</b> trova anche le parole simili e le abbreviazioni: «cordolo in cls» trova «cordonata in calcestruzzo». Le trovate stanno in due gruppi: prima <b>«Nel titolo»</b>, in ordine di codice, poi <b>«Nella descrizione estesa o con parole simili»</b>; le parole cercate sono evidenziate.</li>
         <li><b>L'elenco prezzi del lavoro</b> contiene solo gli articoli usati. Schede <i>Progetto</i>, <i>Prezzario</i>, <i>Altro progetto</i>: «＋» o doppio clic porta la voce nella pagina aperta.</li>
         <li><b>L'origine</b> di ogni articolo, nell'elenco prezzi: <i>prezzario</i> (dall'archivio dei prezzari), <i>importato</i> (da un file XPWE, senza analisi), <i>scritto a mano</i>, <i>analisi</i> (composto con un'analisi prezzi), <i>NP</i> (nuovo prezzo).</li>
@@ -239,8 +246,11 @@ export const LAVORO_GUIDE: GuideSection = {
       id: 'salvare',
       title: 'Salvare e non perdere niente',
       bodyHtml: `<ul>
-        <li>Il lavoro si salva in un file <code>.quadra</code> («Salva progetto», «Salva con nome…»): dentro c'è tutto, compreso l'elenco prezzi con le sole voci usate.</li>
+        <li>Il lavoro si salva in un file <code>.quadra</code> («Salva», «Con nome», in alto a sinistra): dentro c'è tutto, compreso l'elenco prezzi con le sole voci usate.</li>
         <li>Mentre ci sono modifiche non salvate, ogni minuto Quadra scrive una <b>copia di recupero</b>: se il programma si chiude male, al riavvio chiede se ripristinarla.</li>
+        <li><b>Versioni precedenti</b> (app desktop, <b>Impostazioni → Versioni precedenti…</b>): a ogni «Salva» Quadra tiene una copia del lavoro. Restano le 10 più recenti, una al giorno per 30 giorni, una al mese. L'elenco dice data e importo; <b>«Guarda»</b> apre in sola lettura, <b>«Ripristina come copia»</b> la scrive in un file nuovo accanto al lavoro. Il file di adesso non si tocca, e una copia si ritrova anche se il file è stato cancellato.</li>
+        <li>La cartella delle copie si sceglie lì. Se non risponde, la copia va su questo computer e Quadra lo dice.</li>
+        <li><b>Quando apri un file</b> Quadra guarda che sia intero e che questa versione lo capisca. Se l'ha salvato una versione più recente, lo dice prima di aprirlo.</li>
         <li>Libreria delle voci, analisi, modelli di struttura, dati dello studio e prezzari importati sono dello <b>studio</b>, non del lavoro: si portano su un altro computer da <b>Impostazioni → Backup dati</b>.</li>
       </ul>`,
     },
@@ -249,6 +259,7 @@ export const LAVORO_GUIDE: GuideSection = {
       title: 'I tasti',
       bodyHtml: `<ul>
         <li><b>F1</b> apre la guida, su questa sezione · <b>B</b> mostra o nasconde la barra laterale · <b>T</b> tema chiaro o scuro.</li>
+        <li><b>⌘K</b> (Ctrl+K su Windows) cerca un comando, una pagina o un documento per nome · <b>⌘S</b> salva.</li>
         <li><b>Esc</b> chiude quello che è aperto sopra la pagina: l'anteprima di stampa, una finestra, un menu, la guida.</li>
         <li>Nella griglia: <b>Esc</b> deseleziona le voci, <b>Canc</b> le elimina, <b>Alt+↑↓</b> le sposta, <b>⌘/Ctrl+A</b> le prende tutte, <b>⌘/Ctrl+C</b> e <b>⌘/Ctrl+V</b> copiano le voci con le misure.</li>
         <li>Nelle misure: <b>Invio</b> o <b>Tab</b> campo accanto, <b>⇧Invio</b> indietro, <b>↑ ↓</b> stessa colonna, <b>Esc</b> annulla la cella; si scrivono anche formule, come <code>2x3,5</code> o <code>12+250+65</code>.</li>

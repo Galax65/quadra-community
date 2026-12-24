@@ -1,5 +1,5 @@
 name: Proposta di miglioramento
-description: Un'idea per un tool esistente, o un tool nuovo
+description: Un'idea per una funzione che c'è, o per una nuova
 labels: ["enhancement"]
 body:
   - type: textarea
@@ -17,11 +17,20 @@ body:
       label: Cosa proponi
     validations:
       required: true
-  - type: input
-    id: tool
+  - type: dropdown
+    id: area
     attributes:
-      label: Quale tool riguarda
-      placeholder: Lavoro — computo · Lavoro — contabilità · stampe · prezzari · XPWE · Amministrazione · un tool nuovo
+      label: Area
+      multiple: true
+      options:
+        - Lavoro (computo, contratto, SAL, perizie, stampe)
+        - Revisore (controlli, confronto fra revisioni)
+        - Assistente (server MCP, proposte)
+        - BIM (IFC, Archicad, vista 3D)
+        - Dati (prezzari, XPWE, salvataggi, versioni precedenti, backup)
+        - Altro
+    validations:
+      required: true
   - type: markdown
     attributes:
       value: |

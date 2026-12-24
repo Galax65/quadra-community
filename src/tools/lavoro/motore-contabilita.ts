@@ -30,6 +30,7 @@ import { importoQta } from '../../shared/importo'
 import { comuneBreve, elencoNomi, intestatari, provinciaBreve } from '../../shared/dati-generali'
 import { calcolaQE, normalizzaQE } from '../../shared/quadro-economico'
 import { indiciDeiSal, indiceBaseDi } from '../../shared/lavoro/indici-revisione'
+import { descrizioneTol, fonteIndici } from '../../shared/lavoro/tol'
 import type { QuadriPerizia } from '../contabilita/engine/perizia-atto'
 
 export interface ContabilitaMotore {
@@ -83,7 +84,7 @@ export function contabilitaMotore(l: Lavoro): ContabilitaMotore | null {
   const ic = importiContratto(c)
   const ordinati = [...l.avanzamenti].filter((a) => a.tipo !== 'cre').sort((x, y) => x.ordine - y.ordine)
   // la revisione dei prezzi: l'ISpx di ogni SAL (scritto, o dalla tabella degli indici)
-  const ispx = indiciDeiSal(l.avanzamenti, dc.indiciMensili, dc.dataConsegna)
+  const ispx = indiciDeiSal(l.avanzamenti, fonteIndici(dc).indiciMensili, dc.dataConsegna)
   const cre = l.avanzamenti.find((a) => a.tipo === 'cre')
   const ultimoN = ordinati.length ? ordinati[ordinati.length - 1].n : 0
 
@@ -206,7 +207,7 @@ export function contabilitaMotore(l: Lavoro): ContabilitaMotore | null {
     ...(dc.anticipazionePct != null ? { anticipazionePct: dc.anticipazionePct } : {}),
     ...(dc.arrotondamentoCertificato ? { arrotondamentoCertificato: dc.arrotondamentoCertificato } : {}),
     ...(dc.articoloCapitolato ? { articoloCapitolato: dc.articoloCapitolato } : {}),
-    ...(dc.revisioneAttiva ? { revisione: { attiva: true, indiceBase: indiceBaseDi(dc)?.valore ?? null, ...(dc.indiceDescrizione ? { descrizioneIndice: dc.indiceDescrizione } : {}) } } : {}),
+    ...(dc.revisioneAttiva ? { revisione: { attiva: true, indiceBase: indiceBaseDi(fonteIndici(dc))?.valore ?? null, ...(dc.indiceDescrizione || dc.tol?.length ? { descrizioneIndice: dc.indiceDescrizione || descrizioneTol(dc.tol!) } : {}) } } : {}),
     ...(dc.contoFinale ? { contoFinale: { ...dc.contoFinale } } : {}),
     ...(dc.durcRegolare != null || dc.durcData ? { durc: { regolare: !!dc.durcRegolare, ...(dc.durcData ? { data: dc.durcData } : {}) } } : {}),
     ...(dc.semplificata ? { contabilitaSemplificata: true } : {}),

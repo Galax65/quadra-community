@@ -62,7 +62,8 @@ const PARTI: Record<string, { chiave: CampoContabilitaDocumenti; etichetta: stri
     { chiave: 'ufficioRup', etichetta: 'Ufficio del RUP', segnaposto: 'Responsabile del Servizio Tecnico', largo: true, soloPubblico: true },
     { chiave: 'pecCommittente', etichetta: 'PEC', segnaposto: 'protocollo@pec…' },
     { chiave: 'comuniAvviso', etichetta: 'Comuni per l\'avviso ai creditori', segnaposto: 'vuoto = il comune dei lavori', largo: true, soloPubblico: true },
-    { chiave: 'approvazioneProgetto', etichetta: 'Progetto approvato con', segnaposto: 'delibera della Giunta n. … del …', largo: true, soloPubblico: true },
+    { chiave: 'approvazioneProgetto', etichetta: 'Progetto approvato con', segnaposto: 'delibera della Giunta n. … del gg/mm/aaaa', largo: true, soloPubblico: true },
+    { chiave: 'prorogaPrezzario', etichetta: 'Prezzario prorogato fino al (solo se la Regione l\'ha prorogato)', segnaposto: 'decreto n. …, fino al gg/mm/aaaa', largo: true, soloPubblico: true },
     { chiave: 'aggiudicazione', etichetta: 'Aggiudicazione', segnaposto: 'determinazione n. … del …', largo: true, soloPubblico: true },
   ],
   Impresa: [

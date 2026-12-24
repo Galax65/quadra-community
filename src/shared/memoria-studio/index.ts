@@ -16,3 +16,5 @@ export {
   importa,
 } from './memoria'
 export type { MemoriaStudio, ParteMemoria, Store, Fusione } from './memoria'
+export { allinea, improntaElemento } from './allinea'
+export type { Base, Conflitto, Esito } from './allinea'

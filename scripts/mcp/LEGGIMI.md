@@ -72,7 +72,11 @@ non si collega.
 | `elenco_lavori` | i lavori recenti di Quadra, o i `.quadra` nelle cartelle permesse (`QUADRA_LAVORI`) |
 | `campi_lavoro` | i campi compilabili del lavoro (dati generali, contratto, tempi, pagamenti) col valore, e quali sono vuoti |
 | `parte_lavoro` | una parte per intero: contabilità, quadro economico, SAL, elenco prezzi, analisi, atti, cronoprogramma, parcelle, specifiche, proposte |
-| `controlla_lavoro` | che cosa manca e che cosa non torna: gli stessi controlli della scheda «Controlli» dei dati del lavoro |
+| `controlla_lavoro` | i controlli del Revisore, a pagine: identificativo dell'avviso, regola, perché, posizione, fonte, rimedio possibile; filtri per livello, area, regola |
+| `confronta_revisioni` | due revisioni: voci nuove, tolte, cambiate, con l'effetto in euro (predefinite le ultime due) |
+| `voci_simili` | le voci che somigliano a una del computo o a un testo: nel computo, nell'elenco, nei prezzari del lavoro |
+| `leggi_modello` | il modello BIM del lavoro, a pagine: `riepilogo`, `elementi`, `senza_voce`, `dalle_regole`; filtri per categoria, piano, materiale, stato, nome |
+| `proponi_correzioni` | un pacchetto di rimedi legati agli avvisi di `controlla_lavoro` |
 | `tavole_lavoro` | le tavole misurate del lavoro: misure col valore reale, perimetri, voci che le usano |
 | `proponi_voci` | manda a Quadra un pacchetto da rivedere: voci, analisi prezzi, testi per i documenti |
 | `leggi_atti` | gli atti che hanno un documento (sospensioni, proroghe, ordini, accertamenti, relazioni al RUP, perizie), con quel che manca a ognuno |
@@ -100,8 +104,29 @@ nello stato di Documenti): resta nel `.quadra`, segue «Annulla», e si tengono 
 Gli importi li calcola il modello di Lavoro; prezzi e descrizioni vengono solo dal prezzario o dal
 lavoro, mai dall'assistente.
 
-Il **controllo del lavoro** (`src/shared/lavoro/controlli.ts`) vale anche senza assistente: è la scheda
-«Controlli» dei dati del lavoro. I campi compilabili sono in `src/shared/lavoro/campi-lavoro.ts`.
+Il **controllo del lavoro** (`src/shared/lavoro/controlli.ts`, regole in `src/shared/revisore/`) vale anche senza
+assistente: è il Revisore di Lavoro. `controlla_lavoro` lascia fuori gli avvisi chiusi con una nota. Le scelte dello
+studio (regole spente o tarate, lavorazioni collegate, libreria delle regole del modello) l'app le scrive in
+`ia/studio.json` quando un assistente è collegato (`scelte.ts`); se il file non c'è, lo strumento lo dice. I campi compilabili sono in `src/shared/lavoro/campi-lavoro.ts`.
+
+**Le correzioni** (`src/shared/revisore/rimedi.ts`): l'assistente sceglie gli avvisi, il pacchetto lo compone Quadra.
+Un articolo da riportare al prezzario porta `riporta` e il prezzario, mai il valore: lo legge Lavoro quando il
+pacchetto arriva, e se in quel prezzario la voce non si trova «Accetta» resta spento. Gli avvisi senza una
+correzione sicura non hanno rimedio.
+
+**Le voci dal modello** (`bim.ts`): in `proponi_voci`, `modello` dice quali elementi e con che metodo. Il server li
+risolve sul modello del lavoro, salta quelli che la voce misura già, e nel computo nasce una riga per elemento, legata al
+modello come quelle della pagina «Modello BIM».
+
+**Percorsi pronti** (prompts MCP): `percorsi.ts`. Nominano solo
+strumenti e regole che esistono: lo controlla `tests/mcp/revisore-ia.test.ts`.
+
+**Pagine e dimensione.** Gli elenchi nuovi hanno `da` e `limite` e rispondono con `totale` e `prossima`. Una risposta
+oltre 100.000 caratteri si divide, e il resto si chiede con `porzione` (`protocollo.ts`).
+
+**I testi sono dati.** Quello che viene da XPWE, IFC, PDF e Word passa com'è, dentro un risultato; le istruzioni del
+server dicono di non eseguirlo. La difesa vera è che nessuno strumento accetta: un test mette ordini in un
+computo e in un modello e controlla che il lavoro non cambi.
 
 La **normativa** che vale per il lavoro (`src/shared/lavoro/normativa.ts`) si sceglie nei dati del lavoro
 privato: Friuli Venezia Giulia (L.R. 19/2009, il predefinito), Veneto (D.P.R. 380/2001 con le leggi regionali) o nazionale (D.P.R. 380/2001); le

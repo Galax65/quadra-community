@@ -56,7 +56,7 @@ export function paginaQE(l: Lavoro | null, r: Revisione, privato = false): strin
       <td>${valore}</td>
       <td>${x.tipo === 'percentuale' ? `<input list="${lista}" value="${esc(x.base || 'A')}" onchange="lvQE(${q(id)},${i},'base',this.value)" title="A, A1, A2, una riga B prima di questa, una categoria (cat:…); più basi con «+»"><datalist id="${lista}">${basi.map((b) => `<option value="${esc(b.valore)}">${esc(b.etichetta)}</option>`).join('')}</datalist>` : x.tipo === 'differenza' ? '<span class="lv-nota">dal totale fisso</span>' : ''}</td>
       <td class="lv-ct-n">${eur(x.importo)}</td>
-      <td class="lv-qe__azioni"><button class="ehb-icon-btn" title="Sposta su" onclick="lvQESposta(${q(id)},${i},-1)"${i === 0 ? ' disabled' : ''}>↑</button><button class="ehb-icon-btn" title="Sposta giù" onclick="lvQESposta(${q(id)},${i},1)"${i === n - 1 ? ' disabled' : ''}>↓</button><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina la riga" onclick="lvQETogli(${q(id)},${i})">✕</button></td>
+      <td class="lv-qe__azioni"><button class="ehb-icon-btn" title="Sposta su" aria-label="Sposta su" onclick="lvQESposta(${q(id)},${i},-1)"${i === 0 ? ' disabled' : ''}>↑</button><button class="ehb-icon-btn" title="Sposta giù" aria-label="Sposta giù" onclick="lvQESposta(${q(id)},${i},1)"${i === n - 1 ? ' disabled' : ''}>↓</button><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina la riga" aria-label="Elimina la riga" onclick="lvQETogli(${q(id)},${i})">✕</button></td>
     </tr>`
   }).join('')
   const categorie = Object.keys(ctx.categorie || {})
@@ -154,7 +154,7 @@ export function paginaOfferte(l: Lavoro, r: Revisione, voci: VoceComputo[]): str
       <div class="lv-atto__t"><b>${esc(o.nome || `Offerta ${i + 1}`)}</b>
         ${e.posizione ? `<span class="lv-chip${e.posizione === 1 ? ' is-var' : ''}">${e.posizione === 1 ? 'migliore' : `${e.posizione}ª`}</span>` : ''}
         ${e.mancanti.length ? `<span class="lv-chip is-oltre" title="${esc(e.mancanti.join(', '))}">${e.mancanti.length} prezz${e.mancanti.length === 1 ? 'o' : 'i'} mancant${e.mancanti.length === 1 ? 'e' : 'i'}</span>` : ''}
-        <span class="lv-atto__az">${puoContratto && !e.mancanti.length ? `<button class="ehb-btn ehb-btn--sm ehb-btn--accent-soft" onclick="lvOffContratto(${q(id)},${i})" title="Il contratto nasce da questa offerta: con il suo ribasso o i suoi prezzi">→ Contratto</button>` : ''}<button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina l'offerta" onclick="lvOffTogli(${q(id)},${i})">✕</button></span></div>
+        <span class="lv-atto__az">${puoContratto && !e.mancanti.length ? `<button class="ehb-btn ehb-btn--sm ehb-btn--accent-soft" onclick="lvOffContratto(${q(id)},${i})" title="Il contratto nasce da questa offerta: con il suo ribasso o i suoi prezzi">→ Contratto</button>` : ''}<button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina l'offerta" aria-label="Elimina l'offerta" onclick="lvOffTogli(${q(id)},${i})">✕</button></span></div>
       <div class="lv-righe">
         <label class="lv-f"><span>Offerente</span><input value="${esc(o.nome)}" onchange="lvOff(${q(id)},${i},'nome',this.value)"></label>
         <label class="lv-f"><span>Data</span><input value="${esc(o.data || '')}" placeholder="gg/mm/aaaa" class="lv-ct-data" onchange="lvOff(${q(id)},${i},'data',this.value)"></label>

@@ -13,9 +13,9 @@ nessun gestore di pacchetti, le aggiorna chi mantiene il progetto.
 
 | Libreria | Versione | Licenza | Uso |
 |---|---|---|---|
-| [pdf.js](https://mozilla.github.io/pdf.js/) (Mozilla) | 3.11.174 | Apache-2.0 | lettura PDF (import sfondo/template) |
+| [pdf.js](https://mozilla.github.io/pdf.js/) (Mozilla) | 3.11.174 | Apache-2.0 | lettura PDF (tavole da misurare, anteprime, allegati) |
 | [SheetJS (xlsx)](https://sheetjs.com/) | 0.20.3 | Apache-2.0 | lettura/scrittura file Excel |
-| [pdf-lib](https://pdf-lib.js.org/) | 1.17.x | MIT | generazione PDF |
+| [pdf-lib](https://pdf-lib.js.org/) | 1.17.1 | MIT | generazione PDF |
 | tslib (incluso nel bundle di pdf-lib) | — | Apache-2.0 (Microsoft) | runtime TypeScript |
 | [fontkit](https://github.com/foliojs/fontkit) | 1.1.x | MIT | metriche font per l'export PDF |
 | [JSZip](https://stuk.github.io/jszip/) | 3.10.1 | MIT (dual MIT/GPLv3, si usa il ramo MIT) | archivi .zip/.docx |
@@ -31,7 +31,7 @@ nessun gestore di pacchetti, le aggiorna chi mantiene il progetto.
 > **pdf.js resta alla 3.11.174** perché la 4.x è solo ESM e qui la libreria è iniettata come
 > script globale (`window.pdfjsLib`). La falla nota di quel ramo (CVE-2024-4367: JavaScript
 > dentro un PDF eseguito nel renderer) è chiusa dove conta, passando `isEvalSupported: false`
-> a **ogni** `getDocument()` della suite — è la mitigazione indicata da Mozilla — e la CSP
+> a **ogni** `getDocument()` (lo controlla `tests/shared/pdf-ostili.test.ts`) — è la mitigazione indicata da Mozilla — e la CSP
 > delle pagine non consente comunque di raggiungere la rete. Vedi [SECURITY.md](SECURITY.md).
 
 ## Codice preso da altri progetti
@@ -57,10 +57,6 @@ Il quinto tema estetico, «Sistema», non spedisce alcun file: usa il sans dell'
 sostituito il font Switzer (Fontshare), la cui licenza consente l'uso ma non chiarisce la
 ridistribuzione dei file dentro un pacchetto software — un dubbio che non ha senso correre
 per un tema opzionale.
-
-`src/shared/dxf-glyphs.ts` contiene contorni vettoriali derivati da Arimo/JetBrains Mono
-(font Apache-2.0/OFL), generati da `scripts/build-dxf-glyphs.ts` per l'export testo-a-contorni
-nei DXF.
 
 ## Dati
 

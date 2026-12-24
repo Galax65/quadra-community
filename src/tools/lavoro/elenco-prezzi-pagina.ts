@@ -114,7 +114,7 @@ export function paginaElencoPrezzi(l: Lavoro, r: Revisione, st: StatoElenco): st
         ? `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvApri('pagina:analisi:${esc(a.analisi)}')" title="Apri l'analisi che compone questo prezzo">Analisi</button>`
         : `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvElAnalisi(${q(r.id)},${q(a.id)})" title="Componi questo prezzo con un'analisi: nasce con codice, descrizione e unità dell'articolo; il prezzo in elenco cambia solo quando lo decidi tu">＋ Analisi</button>`,
       scrive && perizia && a.origine !== 'np' ? `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvElNP(${q(r.id)},${q(a.id)})" title="Rendilo un nuovo prezzo (NP): poi il prezzo si può concordare">NP</button>` : '',
-      scrive && a.usi === 0 ? `<button class="ehb-icon-btn ehb-icon-btn--danger" onclick="lvElTogli(${q(r.id)},${q(a.id)})" title="Elimina l'articolo dall'elenco: nessuna voce lo usa">✕</button>` : '',
+      scrive && a.usi === 0 ? `<button class="ehb-icon-btn ehb-icon-btn--danger" onclick="lvElTogli(${q(r.id)},${q(a.id)})" title="Elimina l'articolo dall'elenco: nessuna voce lo usa" aria-label="Elimina l'articolo dall'elenco">✕</button>` : '',
     ].join('')
     return `<tr data-cerca="${esc(testoRicerca(a))}" ondblclick="lvElDoppioClic(event,${q(r.id)},${q(a.id)})"${st.q && !corrispondeRicerca(testoRicerca(a), st.q) ? ' hidden' : ''} class="${a.usi ? '' : 'is-inutile'}">
       <td class="lv-ct-n">${a.n}</td>

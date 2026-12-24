@@ -1,0 +1,50 @@
+[
+  {
+    "id": "scavo-trasporto",
+    "se": ["scav", "sbancament", "splateament"],
+    "non": ["rinterr", "carotaggi"],
+    "um": ["m3"],
+    "cerca": ["trasport", "conferiment", "discaric", "smaltiment", "allontanament"],
+    "domanda": "C'è uno scavo, ma nessuna voce parla di trasporto o conferimento del terreno. Resta tutto in cantiere?"
+  },
+  {
+    "id": "calcestruzzo-casseri",
+    "se": ["calcestruzz", "cls", "conglomerato cementizi"],
+    "non": ["demoliz", "rimoz", "tagli", "carotaggi", "magr", "massett", "pulizia", "prefabbricat", "ciclopic", "riempiment"],
+    "um": ["m3"],
+    "cerca": ["casser", "cassaform", "casseform", "casserat"],
+    "domanda": "C'è un getto di calcestruzzo, ma nessuna voce parla di casseri. Si getta contro terra, o i casseri sono compresi?"
+  },
+  {
+    "id": "calcestruzzo-armatura",
+    "se": ["calcestruzz", "cls", "conglomerato cementizi"],
+    "non": ["demoliz", "rimoz", "tagli", "carotaggi", "magr", "massett", "pulizia", "prefabbricat", "ciclopic", "riempiment", "non armat"],
+    "um": ["m3"],
+    "cerca": ["armatur", "acciaio per cement", "acciaio in barr", "acciaio b450", "barre", "rete elettrosaldat", "tondin", "fibrorinforzat", "b450"],
+    "domanda": "C'è un getto di calcestruzzo, ma nessuna voce parla di armatura. È un getto non armato, o l'acciaio è compreso?"
+  },
+  {
+    "id": "demolizione-smaltimento",
+    "se": ["demoliz", "rimozion", "smontagg", "disfaciment"],
+    "non": [],
+    "um": [],
+    "cerca": ["smaltiment", "conferiment", "discaric", "trasport", "allontanament", "oneri di recuper"],
+    "domanda": "C'è una demolizione, ma nessuna voce parla di trasporto o smaltimento dei materiali. Dove vanno?"
+  },
+  {
+    "id": "intonaco-tinteggiatura",
+    "se": ["intonac"],
+    "non": ["demoliz", "rimoz", "scrost", "spicconat", "raschia", "colorat"],
+    "um": ["m2"],
+    "cerca": ["tinteggiat", "pittur", "verniciat", "idropittur", "rivestiment"],
+    "domanda": "C'è un intonaco, ma nessuna voce parla di tinteggiatura o rivestimento. Resta a vista?"
+  },
+  {
+    "id": "facciata-ponteggio",
+    "se": ["facciat", "cappotto", "manto di copertur", "grondai", "canale di grond", "intonaco estern", "intonaco per estern"],
+    "non": [],
+    "um": [],
+    "cerca": ["ponteggi", "trabattell", "piattaform", "impalcatur", "ponte su ruot", "autoscal"],
+    "domanda": "Ci sono lavori in facciata o in copertura, ma nessuna voce parla di ponteggi o piattaforme. Come si raggiungono?"
+  }
+]

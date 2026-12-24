@@ -30,11 +30,12 @@ export function escHtml(s) { return String(s).replace(/[&<>]/g, c => ({ '&': '&a
    il workflow), con un timeout di sicurezza come fallback. */
 export let _hubToastT = null;
 export function hubToast(msg, opts = {}) {
-  const { ms = 8000, variant = '' } = opts;
+  const { ms = 8000, variant = opts.warn ? 'warn' : '' } = opts;
   const el = document.getElementById('hub-toast');
   if (!el) return;
   el.textContent = msg;
   el.classList.toggle('bad', variant === 'bad');
+  el.classList.toggle('warn', variant === 'warn');
   el.classList.add('show');
   const dismiss = () => {
     el.classList.remove('show');

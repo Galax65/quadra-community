@@ -4,6 +4,7 @@
  */
 import { nomeConSigla, nomeSenzaSigla, type Fase, datiContabilita, chiudi, impostaContabilita, fasiProgetto, contratto, descrivi, eliminaRevisione, motivoNonSiElimina, importiContratto, importiPerizia, numeroProposto, nuovoComputo, revisione, riapri, riapriAvanzamento, rinumera, sigla } from '../../shared/lavoro'
 import { openModal } from '../../shared/ui/components/modal'
+import { riepilogoPrima } from './comandi-revisore'
 import { campo, finestra, opzFasi, scelta } from './finestre'
 import { aggiornaPrezzari, computoDaFile } from './comandi-pannello'
 import { lvPrezziDaPrezzario } from './comandi-prezzi'
@@ -82,12 +83,14 @@ export async function lvDescrivi(): Promise<void> {
 
 export async function lvConsegna(): Promise<void> {
   const r = rev(); if (!r) return
+  const rp = riepilogoPrima(r.id, r.tipo === 'computo' ? 'Puoi consegnare lo stesso.' : 'Puoi andare avanti lo stesso.')
   if (r.tipo === 'perizia') {
     const i = importiPerizia(L, r.id)
     const v = await finestra(`Approvazione della perizia ${sigla(r.numero)}`, `
       <p class="lv-nota">La perizia si <b>chiude</b> e diventa il contratto vigente: i SAL successivi ne portano prezzi e numero. Contratto vigente € ${fmt(i.lordo.prima)} → con la perizia <b>€ ${fmt(i.lordo.dopo)}</b> (${i.lordo.differenza >= 0 ? '+' : '−'} € ${fmt(Math.abs(i.lordo.differenza))})${i.ribassoPct ? `; al netto del ribasso ${fmt(i.ribassoPct, 4)}%: € ${fmt(i.prima)} → € ${fmt(i.dopo)}` : ''}.</p>
       ${i.controlli.filter((c) => c.superato).map((c) => `<p class="lv-nota"><b>${c.titolo}: superato</b> (${fmt(c.valorePct)}% sul contratto originario, limite ${fmt(c.limitePct, 0)}%, ${c.norma}): ${c.nota}.</p>`).join('')}
-      ${campo('data', 'Data di approvazione', oggi())}`, 'Approva')
+      ${rp.html}
+      ${campo('data', 'Data di approvazione', oggi())}`, 'Approva', rp.guarda)
     if (!v) return
     aggiorna((l) => chiudi(l, r.id, v.data || oggi()), `Perizia ${sigla(r.numero)} approvata: i SAL successivi ne portano i prezzi`)
     return
@@ -96,10 +99,12 @@ export async function lvConsegna(): Promise<void> {
   const ic = contr ? importiContratto(r) : null
   const v = await finestra(contr ? `Contratto ${sigla(r.numero)} in vigore` : `Consegna degli elaborati — ${sigla(r.numero)}`, contr ? `
     <p class="lv-nota">Il contratto entra <b>in vigore</b>: da qui si apre il SAL. Importo contrattuale <b>€ ${fmt(ic!.contrattuale)}</b> (base d'asta € ${fmt(ic!.baseAsta)}${ic!.ribassoPct != null ? `, ribasso ${fmt(ic!.ribassoPct, 4)}%` : ''}, sicurezza € ${fmt(ic!.sicurezza)}).</p>
+    ${rp.html}
     ${campo('data', 'Data', oggi())}` : `
     <p class="lv-nota">Si consegna il <b>progetto</b> (gli elaborati), non i lavori: la consegna dei lavori all'impresa si scrive nei tempi, in «Contratto, tempi e pagamenti». La revisione si <b>chiude</b>: da qui si legge e si stampa, non si modifica più. Per cambiarla si fa una revisione nuova; si può anche riaprire, finché niente ci poggia sopra (un contratto stipulato, per esempio).</p>
+    ${rp.html}
     ${campo('data', 'Data di consegna degli elaborati', oggi())}
-  `, contr ? 'In vigore' : 'Consegna')
+  `, contr ? 'In vigore' : 'Consegna', rp.guarda)
   if (!v) return
   aggiorna((l) => chiudi(l, r.id, v.data || oggi()), contr ? `Contratto ${sigla(r.numero)} in vigore: ora si apre il SAL n. 1` : `${sigla(r.numero)} consegnata: ora è in sola lettura`)
   if (!contr && L.revisioni.find((x) => x.id === r.id)?.stato === 'chiusa') await proponiConsegnaDocumenti(r.fase)

@@ -7,6 +7,7 @@ import { elencoPrezzariSalvati, ripristinaPrezzario, tuttiIPrezzari } from '../.
 import { copiaPrezzari } from './ia.js'
 import { dlHub } from './progetto.js'
 import { escHtml } from './shell.js'
+import { studioCambiato } from './studio.js'
 import { closeSettings } from './tema.js'
 
 /* Aspetto: menu grafico separato (palette, font, dimensione testo, densità, ombre,
@@ -102,6 +103,7 @@ export async function backupImporta(input) {
   for (const p of prezzari) { try { if (await ripristinaPrezzario(p)) przNuovi++; } catch { /* uno rotto non ferma gli altri */ } }
   nuovi += przNuovi;
   if (przNuovi) copiaPrezzari();
+  studioCambiato(); // e agli altri computer dello studio, se c'è la cartella
   await renderBackup();
   alert(nuovi
     ? `Importato: ${nuovi} elementi nuovi${przNuovi ? ` (di cui ${przNuovi} prezzar${przNuovi === 1 ? 'io' : 'i'})` : ''}.\nRiapri i tool per vederli.`

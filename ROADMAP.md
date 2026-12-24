@@ -19,10 +19,12 @@ Dove sta andando Quadra. Le novità già rilasciate sono in [CHANGELOG.md](CHANG
 - **Quadro economico** con somme a disposizione a righe libere, percentuali e IVA per categoria.
 - **Documenti** (edizione completa): elaborati di ogni fase del lavoro pubblico e privato, PSC, fascicolo, piano di manutenzione, capitolato speciale a biblioteca, relazioni CAM e di sostenibilità, verbali del DL e atti del CSE; modelli in Word con i controlli contenuto, lavoro in più persone, «Esporta tutto» per fase.
 - **Assistente IA, facoltativo e locale** (server MCP dentro l'app): si collega con un clic a Claude per il computer, LM Studio, Cursor o Windsurf (gli altri a mano), legge tutto il lavoro, i prezzari, le tavole e i documenti, usa i controlli di Quadra e **propone**: voci, analisi anche dai preventivi, misure dalle tavole, dati, QE, elenco prezzi, cronoprogramma, SAL, atti, registri; nella completa anche i testi di Documenti e le pratiche. Si accetta o si scarta in Quadra; senza assistente non cambia nulla. Guida in [Docs/11-Assistente-IA.md](Docs/11-Assistente-IA.md).
-- **Normativa edilizia per ambito** nel lavoro privato: L.R. FVG 19/2009 o D.P.R. 380/2001.
+- **Il Revisore** *(dalla 2.6.0)*: un motore solo per i controlli, con regole dall'identificativo stabile, spiegazione e nota di chiusura; indicatore e segni nella griglia, riepilogo prima di consegnare, confronto fra due revisioni; regole accese, spente e tarate dallo studio.
+- **Dati al sicuro** *(dalla 2.6.0)*: storico dei salvataggi con «Versioni precedenti…», controllo del file all'apertura, avviso se viene da una versione più recente.
+- **Normativa edilizia per ambito** nel lavoro privato: L.R. FVG 19/2009, Veneto o D.P.R. 380/2001.
 - **Due edizioni da un codice solo**: completa e community (computo e contabilità).
 - **Backup dei dati dello studio** su un altro computer: libreria voci con le analisi, modelli di struttura, dati dello studio (intestazione e logo) e prezzari importati, in un file che si reimporta unendo senza cancellare (*Impostazioni → Backup dati*). I lavori viaggiano nei loro file `.quadra`.
-- La prova end-to-end dell'app vera gira in automatico anche su **Windows** a ogni pubblicazione; il **manuale d'uso** in PDF è allegato a ogni release.
+- La prova end-to-end dell'app vera è pronta per girare in automatico anche su **Windows**; il **manuale d'uso** in PDF è allegato a ogni release.
 
 ## Prove sul campo (da fare)
 
@@ -31,7 +33,16 @@ Dove sta andando Quadra. Le novità già rilasciate sono in [CHANGELOG.md](CHANG
 - [ ] **Prova dell'installatore su Windows** su un PC vero: installazione, apertura e salvataggio dei progetti, stampe PDF.
 - [ ] **Backup e ripristino provati su un secondo computer** (il backup c'è e ha la sua prova automatica: manca la prova sul campo).
 - [ ] **PDF/A**: validare le stampe con veraPDF.
-- [ ] **Documentazione allineata**: guida interna, guida utente, README e schermate uguali all'interfaccia.
+- [ ] **Documentazione allineata**: i testi (README, guide, architettura) e le immagini (schermate, manuale in PDF, schede tutorial) sono allineati al 24 dicembre 2026; resta da rifare la schermata del confronto fra preventivi.
+
+## Prossime tappe
+
+- [x] **Normativa**: registro delle norme citate con la data di verifica, validità dei prezzari.
+- [x] **Assistente**: lettura del modello BIM, percorsi pronti, le stesse regole del Revisore scelte dallo studio.
+- [x] **Aiuto alla compilazione** senza IA, poi **interfaccia**: testi e pulsanti più grandi, «Salva» che non sembra un errore.
+- [x] **Cartella dello studio**: dati condivisi, backup automatico, archivio del lavoro; protezioni di Electron più strette.
+- [ ] **La cartella dello studio provata su un NAS vero e su Windows**, con due computer che lavorano insieme.
+- [ ] **Comandi fuori dall'HTML**, per togliere `unsafe-inline` dalla CSP.
 
 ## Ancora da fare
 
@@ -47,16 +58,16 @@ Il centro dello sviluppo da qui in avanti è il **computo dal modello** e l'**as
 ### IFC e Archicad, nei due sensi
 - [x] **Lettura**: Quadra apre l'IFC (IFC4 / IFC2x3) esportato dal software di modellazione, o legge Archicad aperto: elementi con GUID, tipo, piano, classificazione, materiali e strati, quantità e proprietà. Ogni riga di misura ricorda l'elemento (e lo strato) da cui proviene; anche misure composte (perimetro × altezza) e correttivi.
 - [x] **Assegnazione a mano**: si scelgono elementi o materiali e si assegna una voce di elenco prezzi; «propaga ai simili» la dà agli elementi uguali.
-- [ ] **Assegnazione proposta**: regole e AI propongono la voce di prezzario per elemento o materiale; il tecnico conferma. *L'assistente oggi non legge il modello BIM.*
+- [ ] **Assegnazione proposta**: regole e AI propongono la voce di prezzario per elemento o materiale; il tecnico conferma. *Con l'assistente: legge gli elementi senza voce e propone voci misurate dal modello.*
 - [x] **Scrittura verso il modello**: una copia dell'IFC con il Pset «Quadra» (codice della voce, stato dell'assegnazione) su ogni elemento; in Archicad le stesse proprietà. Da lì le assegnazioni si riprendono in un computo nuovo.
 - [x] **Aggiorna dal modello**: le righe legate rileggono le quantità per GUID; un elemento sparito non cancella la riga ma la segnala.
-- [ ] **Confronto tra versioni del modello**: due IFC confrontati per GUID → elementi aggiunti, variati, eliminati, in un elenco da rivedere, senza perdere le scelte manuali (voci aggiunte a mano, nuovi prezzi, categorie, scelte di gara).
+- [x] **Confronto tra versioni del modello**: a ogni lettura nuova Quadra la confronta per GUID con quella di prima → elementi nuovi, cambiati, spariti; il computo non cambia da solo.
 - [ ] Prezzari e regole di assegnazione condivisi tra computo dal modello e computo tradizionale.
 
 ### Associazione semiautomatica delle voci
 - [x] Da una descrizione libera («massetto in sabbia e cemento 5 cm») proporre le voci di prezzario più adatte, con il perché — *con l'assistente* (cerca nel prezzario e propone; il perché accompagna ogni proposta).
 - [x] Da un elenco di lavorazioni (foglio di calcolo, capitolato, relazione) proporre la voce per ogni riga: si accetta, se ne sceglie un'altra o si crea un nuovo prezzo — *con l'assistente* (voci proposte riga per riga; dove il prezzario non basta, l'analisi del nuovo prezzo).
-- [ ] Controlli di coerenza: unità di misura incompatibili, voci duplicate, lavorazioni senza le voci collegate. *Quadra oggi controlla articoli senza prezzo, quantità zero, misure delle tavole perse, analisi da riapplicare, QE, testi legati ad articoli spariti; i tre controlli qui sopra mancano.*
+- [x] Controlli di coerenza: unità di misura incompatibili, voci duplicate, lavorazioni senza le voci collegate (nel Revisore; la tabella delle lavorazioni collegate si può modificare).
 
 ### Computo dai disegni
 - [x] **Misure su PDF**: la tavola nel programma, la scala per pagina (rapporto o taratura su una quota nota), lunghezze, aree e conteggi disegnati a mano; ogni misura diventa una riga di misura legata alla tavola e alla sua posizione, e si aggiorna quando la misura o la scala cambiano.
@@ -67,11 +78,9 @@ Il centro dello sviluppo da qui in avanti è il **computo dal modello** e l'**as
 
 ### Dati di progetto
 - [ ] Lettura di relazioni e capitolato: proposta della struttura (categorie, WBS) e delle lavorazioni da computare. *In parte con l'assistente: le lavorazioni sì (voci proposte con la categoria), la struttura di categorie e WBS no.*
-- [ ] Confronto computo / capitolato: lavorazioni descritte e non computate, o computate e non descritte. *In parte con l'assistente, che legge l'uno e l'altro e propone voci o testi; manca un controllo di Quadra.*
 
 ### Fotografie e cantiere
-- [ ] Fotografie datate e geolocalizzate collegate a voci, misure e SAL; documentazione fotografica del SAL in PDF.
-- [ ] Proposta di avanzamento delle lavorazioni (anche a corpo) dalle fotografie, da confermare da parte del direttore dei lavori.
+- [ ] Fotografie datate e geolocalizzate collegate a voci, misure e SAL; documentazione fotografica del SAL in PDF.- [ ] Proposta di avanzamento delle lavorazioni (anche a corpo) dalle fotografie, da confermare da parte del direttore dei lavori.
 - [ ] Fotografie a supporto di riserve, verbali e giornale dei lavori.
 
 ### Principi

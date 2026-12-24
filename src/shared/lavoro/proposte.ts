@@ -24,6 +24,7 @@ import { calcolaRigaMisurazione } from '../compositore/misurazioni'
 import { valutaFormula } from '../xpwe/xpwe'
 import { richiamoCircolare } from './richiami'
 import { calcolaAnalisi, testoPreventivo, type AnalisiPrezzi, type AnalisiRiga, type PreventivoMateriale } from '../compositore/analisi-prezzi'
+import { type RifBim, metodo, righeDaModello } from '../bim/modello'
 import { nomeBreve, righeDaMisure, valoreMisura, type MisuraPdf, type Tavola } from '../tavole/tavole'
 import { aggiungiRigaAnalisi, analisiDi, applicaAnalisi, modificaAnalisi, nuovaAnalisi, tipoDaVoce } from './analisi'
 import { type Articolo, type Lavoro, type Prezzario, type Revisione, quantitaVoce, aggiungiVoce, impostaQE, modificaVoce, registraPrezzario, revisione, voceDaArticolo } from './modello'
@@ -58,6 +59,13 @@ export interface RigaCorretta {
  */
 export interface MisuraTavola { tavola: string; misura: string; k?: number; nota?: string }
 
+/**
+ * Le quantità di elementi (o strati) del MODELLO BIM del lavoro: una riga per riferimento, legata al
+ * modello come quelle della pagina «Modello BIM» («Aggiorna dal modello» la rilegge). La proposta dice
+ * quali elementi e con che metodo; i valori li legge Quadra, mai l'assistente.
+ */
+export interface MisuraModello { metodo: string; rifs: RifBim[]; k?: number; nota?: string }
+
 export interface PropostaVoce {
   id: string
   /** Il codice: di un prezzario o dell'elenco prezzi del lavoro. Vuoto = una lavorazione da prezzare (NP). */
@@ -75,6 +83,8 @@ export interface PropostaVoce {
   misure?: MisuraProposta[]
   /** Le misure dalle tavole del lavoro: vengono prima di quelle scritte. */
   tavole?: MisuraTavola[]
+  /** Le misure dal modello BIM del lavoro. */
+  modello?: MisuraModello
   /** Il percorso di categoria («Super · Categoria · Sub»). */
   categoria?: string
   /** Il codice WBS. */
@@ -149,8 +159,11 @@ export interface PropostaTesto {
   nota?: string
 }
 
+/** La proposta che rimedia a un controllo dice quale: la regola del registro, e l'avviso (la sua chiave). */
+export interface DaControllo { regola?: string; avviso?: string }
+
 /** Un valore per un campo del lavoro (campi-lavoro.ts): «dati.cup», «contabilita.dataConsegna». */
-export interface PropostaCampo {
+export interface PropostaCampo extends DaControllo {
   id: string
   campo: string
   valore: string | number | boolean
@@ -267,7 +280,7 @@ export interface PropostaPratica {
 }
 
 /** Un articolo dell'elenco prezzi che c'è già, corretto. «analisi» è il codice di un'analisi del lavoro. */
-export interface PropostaArticolo {
+export interface PropostaArticolo extends DaControllo {
   id: string
   /** Il codice dell'articolo nella revisione (o il suo id). */
   articolo: string
@@ -279,6 +292,11 @@ export interface PropostaArticolo {
   soggettoRibasso?: boolean
   analisi?: string
   incMdo?: number
+  /** Riportare il prezzo o la descrizione breve a quelli del prezzario da cui l'articolo viene: il valore lo legge Quadra lì. */
+  riporta?: 'prezzo' | 'descrizione'
+  prezzario?: string
+  /** Messa da chi legge i prezzari (Lavoro all'arrivo, il server per i conti), mai letta dal pacchetto. */
+  trovata?: RigaPerProposta | null
   /** Togliere l'articolo dall'elenco: solo se nessuna voce lo usa. */
   togli?: boolean
   nota?: string
@@ -346,7 +364,7 @@ export interface PropostaRiserva {
 }
 
 /** Una voce che c'è già, cambiata: la quantità, le misure (scritte o dalle tavole), la categoria; o tolta. */
-export interface PropostaModifica {
+export interface PropostaModifica extends DaControllo {
   id: string
   /** L'id della voce nella revisione (voci_computo lo dà). */
   voce: string
@@ -602,6 +620,24 @@ function leggiMisure(p: Record<string, unknown>): { misure?: MisuraProposta[]; t
   return { ...(misure.length ? { misure } : {}), ...(tavole.length ? { tavole } : {}) }
 }
 
+const MAX_RIFERIMENTI = 5000
+function leggiModello(v: unknown, dove: string): MisuraModello | undefined {
+  if (!v || typeof v !== 'object') return undefined
+  const o = v as Record<string, unknown>, me = str(o['metodo'], 100, 'metodo')
+  if (!me || !metodo(me)) throw new Error(`${dove}: metodo di misura del modello sconosciuto: «${me ?? ''}»`)
+  const rifs = lista(o['rifs'], MAX_RIFERIMENTI, 'elementi del modello').flatMap((r): RifBim[] => {
+    const guid = str(r['guid'], 100, 'guid'), strato = str(r['strato'], 300, 'strato')
+    return guid ? [{ guid, ...(strato ? { strato } : {}) }] : []
+  })
+  if (!rifs.length) throw new Error(`${dove}: nessun elemento del modello`)
+  const k = num(o['k']), nota = str(o['nota'], 200, 'nota')
+  return { metodo: me, rifs, ...(k != null && k !== 0 && k !== 1 ? { k } : {}), ...(nota ? { nota } : {}) }
+}
+const daControllo = (p: Record<string, unknown>): DaControllo => {
+  const regola = str(p['regola'], 100, 'regola'), avviso = str(p['avviso'], 500, 'avviso')
+  return { ...(regola ? { regola } : {}), ...(avviso ? { avviso } : {}) }
+}
+
 /** Una riga d'analisi, nuova o (con «riga») una di quelle che ci sono. */
 function leggiRigaAnalisi(r: Record<string, unknown>, dove: string): PropostaRigaModificata {
   const riga = num(r['riga']), quantita = num(r['quantita'])
@@ -649,7 +685,7 @@ function leggiCantiere(o: Record<string, unknown>, id: string): Pick<PacchettoPr
     if (!out.togli && out.quantita == null && !out.misure && !out.righe && !out.tavole && !out.categoria && !out.codice && !out.analisi) throw new Error(`Modifica ${i + 1}: non cambia niente (codice, analisi, quantità, misure, righe, tavole, categoria o togli)`)
     const nota = str(p['nota'], 1000, 'nota'); if (nota) out.nota = nota
     const impronta = str(p['impronta'], 40, 'impronta'); if (impronta) out.impronta = impronta
-    return out
+    return Object.assign(out, daControllo(p))
   })
   const misureSal = lista(o['misureSal'], 500, 'misureSal').map((p, i): PropostaMisuraSal => {
     const avanzamento = str(p['avanzamento'], 100, 'avanzamento'), voce = str(p['voce'], 100, 'voce')
@@ -722,13 +758,18 @@ function leggiCantiere(o: Record<string, unknown>, id: string): Pick<PacchettoPr
     const pr = pos(p['prezzo']); if (pr != null) out.prezzo = Math.round(pr * 100) / 100
     const im = pos(p['incMdo']); if (im != null) { if (im > 100) throw new Error(`Articolo ${i + 1}: l'incidenza della manodopera va da 0 a 100`); out.incMdo = im }
     for (const k of ['sicurezza', 'soggettoRibasso'] as const) if (typeof p[k] === 'boolean') out[k] = p[k] as boolean
+    if (p['riporta'] === 'prezzo' || p['riporta'] === 'descrizione') {
+      out.riporta = p['riporta']
+      const da = str(p['prezzario'], 200, 'prezzario'); if (da) out.prezzario = da
+      if (out.prezzo != null || out.analisi || out.descrizione) throw new Error(`Articolo ${i + 1}: riportato al prezzario, prezzo e descrizione li legge Quadra`)
+    }
     if (p['togli'] === true) {
       if (Object.keys(out).length > 2 + (out.nota ? 1 : 0)) throw new Error(`Articolo ${i + 1}: un articolo da togliere non si cambia anche`)
       out.togli = true
     }
     if (out.prezzo != null && out.analisi) throw new Error(`Articolo ${i + 1}: il prezzo o lo dà l'analisi o si scrive, non tutti e due`)
     if (Object.keys(out).length <= 2 + (out.nota ? 1 : 0)) throw new Error(`Articolo ${i + 1}: non cambia niente`)
-    return out
+    return Object.assign(out, daControllo(p))
   })
   const analisiModifiche = lista(o['analisiModifiche'], 100, 'analisiModifiche').map((p, i): PropostaModificaAnalisi => {
     const dove = `Modifica dell'analisi ${i + 1}`
@@ -859,7 +900,8 @@ export function leggiPacchetto(x: unknown): PacchettoProposte {
     const um = str(p['um'], 20, 'um'); if (um) out.um = um
     if (tavole) out.tavole = tavole
     if (misure) out.misure = misure
-    else if (quantita != null && !tavole) out.quantita = quantita
+    const modello = leggiModello(p['modello'], `Proposta ${i + 1}`); if (modello) out.modello = modello
+    if (!misure && quantita != null && !tavole && !modello) out.quantita = quantita
     const categoria = str(p['categoria'], 300, 'categoria'); if (categoria) out.categoria = categoria
     const wbs = str(p['wbs'], 100, 'wbs'); if (wbs) out.wbs = wbs
     if (typeof p['sicurezza'] === 'boolean') out.sicurezza = p['sicurezza']
@@ -886,7 +928,7 @@ export function leggiPacchetto(x: unknown): PacchettoProposte {
     if (!c) throw new Error(`Campo ${i + 1}: «${campo}» non è un campo del lavoro (campi_lavoro li elenca)`)
     const valore = valoreValido(c, p['valore'])
     if (valore == null) throw new Error(`Campo ${i + 1} (${c.etichetta}): manca il valore`)
-    const out: PropostaCampo = { id: str(p['id'], 100, 'id') ?? `${id}-c${i + 1}`, campo, valore }
+    const out: PropostaCampo = { id: str(p['id'], 100, 'id') ?? `${id}-c${i + 1}`, campo, valore, ...daControllo(p) }
     const nota = str(p['nota'], 1000, 'nota'); if (nota) out.nota = nota
     return out
   })
@@ -1058,7 +1100,7 @@ export function correggiProposta(l: Lavoro, pacchetto: string, voceId: string, q
     proposte: (l.proposte ?? []).map((p) => (p.id !== pacchetto ? p : {
       ...p, voci: p.voci.map((v) => {
         if (v.id !== voceId) return v
-        const { misure: _m, quantita: _q, tavole: _t, ...resto } = v
+        const { misure: _m, quantita: _q, tavole: _t, modello: _b, ...resto } = v
         return { ...resto, ...conCorrezione(v, 'quantità'), ...(quantita == null ? {} : { quantita }) }
       }),
     })),
@@ -1101,6 +1143,12 @@ export function misureTavolaMancanti(l: Lavoro, v: PropostaVoce): MisuraTavola[]
   return (v.tavole ?? []).filter((m) => { const t = trovaMisuraTavola(l, m); return !t || valoreMisura(t.tavola, t.misura) == null })
 }
 
+/** Gli elementi del modello che una proposta misura e che adesso non si leggono (spariti, o senza quella quantità). */
+export function elementiMancanti(l: Lavoro, v: Pick<PropostaVoce, 'modello'>): RifBim[] {
+  const m = v.modello; if (!m) return []
+  return l.bim ? righeDaModello(l.bim, m.rifs, m.metodo).senzaValore : m.rifs
+}
+
 /** La quantità della voce che una proposta richiama: nella revisione data, o nell'ultima che ce l'ha. */
 export function quantitaRichiamata(l: Lavoro, voce: string, r?: Revisione | null): number | null {
   for (const x of r ? [r] : [...l.revisioni].reverse()) { const v = x.voci.find((y) => y.id === voce); if (v) return quantitaVoce(v) }
@@ -1124,6 +1172,7 @@ export function misureDaProposta(v: PropostaVoce, l?: Lavoro, r?: Revisione | nu
       if (t) out.push(...righeDaMisure(t.tavola, [t.misura], { k: m.k, nota: m.nota }).righe)
     }
   }
+  if (l?.bim && v.modello) out.push(...righeDaModello(l.bim, v.modello.rifs, v.modello.metodo, { k: v.modello.k, nota: v.modello.nota }).righe)
   for (const m of v.misure ?? []) {
     const r1: MisurazioneRiga = { quantita: 0, ...(m.descrizione ? { descrizione: m.descrizione } : {}), n: m.n ?? null, l1: m.l1 ?? null, l2: m.l2 ?? null, h: m.h ?? null, ...(m.formule ? { formule: { ...m.formule } } : {}) }
     if (m.vediVoce) { r1.vediVoce = m.vediVoce; r1.l1 = l ? quantitaRichiamata(l, m.vediVoce, r) : null }
@@ -1272,6 +1321,9 @@ export function accettaProposta(l: Lavoro, revId: string, pacchetto: string, v: 
     const n = voceDaArticolo(x, revId, art, v.categoria ? { categoria: v.categoria } : {})
     lavoro = n.lavoro; voce = n.id; codice = art.codice
   }
+  // il modello riletto dopo la proposta: una voce con meno elementi di quelli detti non entra in silenzio
+  const persi = o.quantita == null ? elementiMancanti(l, v).length : 0
+  if (persi) throw new Error(l.bim ? `Il modello è cambiato dopo la proposta: ${persi === 1 ? 'un elemento non si misura' : `${persi} elementi non si misurano`} più` : 'Il lavoro non ha più il modello BIM da cui misurare')
   const misure = misureDaProposta(v, l, r)
   controllaRichiami(r, v.misure ?? [])
   const q = o.quantita ?? v.quantita

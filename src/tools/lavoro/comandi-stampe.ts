@@ -42,6 +42,7 @@ import { opzioniXpwe, versoXpwe } from './xpwe'
 import { finestra, scelta } from './finestre'
 import { contabilitaMotore, quadriPeriziaDi } from './motore-contabilita'
 import { titoloAvanzamento } from './schermata'
+import { lvVerificaStampa } from './comandi-verifica'
 import { L, av, impostaL, oggi, pubblica, rev, revDiAv, toast } from './stato'
 
 /* ── Stampe ───────────────────────────────────────────────────────────── */
@@ -415,6 +416,7 @@ export async function salvaEditabile(html: string, nome: string, formato: 'docx'
 
 export async function stampaDocumento(tipo: string): Promise<void> {
   if (tipo === 'analisi-prezzi') { const h = analisiPrezziHtml(rev()); if (h) stampaHtml('Analisi dei prezzi', conCopertinaHtml(h, 'Analisi dei prezzi')); else toast('Il lavoro non ha analisi dei prezzi'); return }
+  if (tipo === 'verifica-interna') { await lvVerificaStampa(); return }
   if (FILE_REVISIONE[tipo] && rev()) { await salvaFileRevisione(tipo); return }
   if (tipo === 'registro-bianco') { await stampaRegistroBianco(); return }
   if (tipo === 'dati-contratto') { const m = motoreOAvviso(); if (m) stampaHtml('Dati del contratto', datiContrattoHTML(m.appalto, m.partite)); return }
@@ -526,6 +528,7 @@ export async function lvStampa(): Promise<void> {
   // le analisi dei prezzi, un elaborato a sé, accanto all'elenco prezzi
   if (!a && analisiDaStampare(L, r).length) { const i = elenco.findIndex(([k]) => k === 'elenco-prezzi'); elenco.splice(i + 1, 0, ['analisi-prezzi', 'Analisi dei prezzi']) }
   if (!a && !r) return
+  if (!a) elenco.push(['verifica-interna', 'Verifica interna del progetto, per gli atti dello studio'])
   const titolo = a ? titoloAvanzamento(a) : sigla(r!.numero)
   const v = await finestra(`Stampa — ${titolo}`, `
     <p class="lv-nota">Le stampe di questa tappa. Si guardano in anteprima, dove si sceglie anche l'aspetto del foglio e da dove si stampano o si esportano (PDF e, per gli atti, Word e OpenDocument).${(a && a.stato === 'bozza') || (r?.tipo === 'perizia' && r.stato === 'aperta') ? ' La tappa non è ancora chiusa: le stampe escono marcate come <b>bozza</b>.' : ''}</p>

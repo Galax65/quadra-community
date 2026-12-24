@@ -19,6 +19,7 @@ import { nomeFileProgetto } from '../codice-progetto'
 import { daCompletare } from '../studio/da-completare'
 import { IMPIANTO_STANDARD, eImpiantoStandard, type StileStampa } from '../doc/stile-stampa'
 import { descrizioneDi, haDescrizionePropria, leggiPreferenzeStampa, salvaPreferenzeStampa, type DescrizioneStampa, type PreferenzeStampa } from '../stampe/preferenze'
+import { conNomeUguale, conSchema, leggiSchemi, schemaInUso, scriviSchemi } from '../stampe/schemi'
 import { apriMenuContestuale, type RigaMenu } from './components/menu'
 import { openModal } from './components/modal'
 
@@ -221,7 +222,7 @@ export function anteprimaPdf(bytes: Uint8Array | ArrayBuffer | Blob, o: Anteprim
 
 interface PdfJsPagina { getViewport(o: { scale: number }): { width: number; height: number }; render(o: { canvasContext: CanvasRenderingContext2D; viewport: unknown }): { promise: Promise<void> } }
 interface PdfJsDoc { numPages: number; getPage(n: number): Promise<PdfJsPagina>; destroy(): Promise<void> }
-interface PdfJs { getDocument(o: { data: Uint8Array }): { promise: Promise<PdfJsDoc> } }
+interface PdfJs { getDocument(o: { data: Uint8Array; isEvalSupported: false }): { promise: Promise<PdfJsDoc> } }
 
 async function mostraPdf(wrap: HTMLElement, frame: HTMLIFrameElement, blob: Blob): Promise<void> {
   const vecchia = wrap.querySelector('.ehb-anteprima__pagine')
@@ -230,7 +231,7 @@ async function mostraPdf(wrap: HTMLElement, frame: HTMLIFrameElement, blob: Blob
     await loadPdfJs()
     const lib = (globalThis as unknown as { pdfjsLib?: PdfJs }).pdfjsLib
     if (!lib) throw new Error('pdf.js assente')
-    const doc = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise
+    const doc = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise
     if (!wrap.isConnected) { void doc.destroy(); return }
     // la nota in testata dice le pagine del documento com'è ORA (cambia col foglio e col contenuto)
     const nota = wrap.querySelector('.ehb-anteprima__t small')
@@ -345,7 +346,7 @@ function montaAnteprima(url: string, o: AnteprimaPdfOpts, riempi: (frame: HTMLIF
       <span class="ehb-anteprima__sp"></span>
       <div class="ehb-anteprima__zoom" role="group" aria-label="Ingrandimento">
         <button class="ehb-icon-btn" data-az="zoom-meno" title="Riduci (⌘−)" aria-label="Riduci">−</button>
-        <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" data-az="zoom-adatta" title="Larga quanto la finestra (⌘0)">100%</button>
+        <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" data-az="zoom-adatta" title="Larga quanto la finestra (⌘0)" aria-label="Larga quanto la finestra">100%</button>
         <button class="ehb-icon-btn" data-az="zoom-piu" title="Ingrandisci (⌘+)" aria-label="Ingrandisci">+</button>
       </div>
       ${o.rifai ? `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost${_aspettoAperto ? ' is-on' : ''}" data-az="aspetto" title="Foglio, margini, carattere e corpo: si cambiano qui e il documento si rifà" aria-expanded="${_aspettoAperto}">${o.contenuto ? 'Aa Opzioni' : 'Aa Aspetto'}</button>` : ''}
@@ -387,6 +388,11 @@ function montaAnteprima(url: string, o: AnteprimaPdfOpts, riempi: (frame: HTMLIF
       const el = ev.target as HTMLInputElement | HTMLSelectElement
       const pref = el.getAttribute('data-pref')
       if (pref) { cambiaPreferenza(pref, el.value, o.stampa); void rigenera(wrap, frame, rifai, o.contenuto, o.stampa); return }
+      if (el.hasAttribute('data-schema')) {
+        const x = leggiSchemi().find((y) => y.id === el.value)
+        if (x) { salvaPreferenzeStampa(x.preferenze); void rigenera(wrap, frame, rifai, o.contenuto, o.stampa) }
+        return
+      }
       const campo = el.getAttribute('data-stile')
       if (!campo) return
       cambiaStile(campo, el.value)
@@ -433,6 +439,7 @@ function montaAnteprima(url: string, o: AnteprimaPdfOpts, riempi: (frame: HTMLIF
       b?.classList.toggle('is-on', _aspettoAperto); b?.setAttribute('aria-expanded', String(_aspettoAperto))
       return
     }
+    if (az === 'salva-schema' && o.rifai) { const rifai = o.rifai; void salvaSchema().then((ok) => (ok ? rigenera(wrap, frame, rifai, o.contenuto, o.stampa) : undefined)); return }
     if (az === 'standard' && o.rifai) {
       const p = leggiPreferenzeStampa()
       salvaPreferenzeStampa({ ...p, stile: { ...IMPIANTO_STANDARD, margini: { ...IMPIANTO_STANDARD.margini } } })
@@ -490,7 +497,7 @@ export function pannelloAspettoHTML(st: StileStampa): string {
   const num = (campo: string, val: number, min: number, max: number, passo = 1): string =>
     `<input type="number" data-stile="${campo}" value="${val}" min="${min}" max="${max}" step="${passo}">`
   const std = eImpiantoStandard(st)
-  return `
+  return `${pannelloSchemiHTML()}
     <div class="ehb-aspetto__h">Aspetto della stampa${std ? '<span class="ehb-pastiglia">standard</span>' : ''}</div>
     <p class="ehb-aspetto__nota">Vale per tutte le stampe, di progetto e di contabilità. Non cambia gli importi né il contenuto degli atti.</p>
     <label class="ehb-aspetto__f"><span>Foglio</span>${sel('formato', st.formato || d.formato, [['A4', 'A4'], ['A3', 'A3'], ['Letter', 'Letter'], ['Legal', 'Legal']])}</label>
@@ -508,6 +515,24 @@ export function pannelloAspettoHTML(st: StileStampa): string {
     <label class="ehb-aspetto__f"><span>Piè di pagina</span>${sel('piede', st.piede === false ? 'no' : 'si', [['si', 'sì'], ['no', 'no']])}</label>
     <p class="ehb-aspetto__nota">Nei PDF il carattere è sempre il lineare incorporato: è quello che rende il file PDF/A e uguale su ogni computer. Graziato e monospazio valgono per gli atti in pagina.</p>
     <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" data-az="standard"${std ? ' disabled' : ''} title="A4 verticale, margini 15 mm e 20 a sinistra, lineare 10 pt, testata e piè">↺ Impianto standard</button>`
+}
+
+/** Gli schemi dello studio (stampe/schemi.ts): tutte le scelte del pannello, con un nome. */
+function pannelloSchemiHTML(): string {
+  const ss = leggiSchemi(), uso = schemaInUso(ss, leggiPreferenzeStampa())
+  return `<div class="ehb-aspetto__h">Schema</div>
+    ${ss.length ? `<label class="ehb-aspetto__f"><span>Dello studio</span><select data-schema><option value="">${uso ? '—' : 'nessuno'}</option>${ss.map((x) => `<option value="${escA(x.id)}"${x === uso ? ' selected' : ''}>${escA(x.nome)}</option>`).join('')}</select></label>` : ''}
+    <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" data-az="salva-schema" title="Foglio, testata e contenuto con un nome, per esempio quello del committente: si ritrovano qui, su tutti i computer dello studio">Salva come schema…</button>`
+}
+async function salvaSchema(): Promise<boolean> {
+  const p = leggiPreferenzeStampa(), body = document.createElement('div')
+  body.innerHTML = `<p>Le scelte di questo pannello, con un nome: per esempio quello del committente.</p><input class="ehb-input" aria-label="Nome dello schema" maxlength="60" value="${escA(schemaInUso(leggiSchemi(), p)?.nome ?? '')}">`
+  const nome = (): string => (body.querySelector('input') as HTMLInputElement).value.trim()
+  const ok = await openModal({ title: 'Salva lo schema di stampa', body, actions: [{ label: 'Annulla', variant: 'ghost', value: false }, { label: 'Salva', variant: 'accent', value: true }] })
+  if (ok !== true || !nome()) return false
+  const c = conNomeUguale(leggiSchemi(), nome())
+  if (c && (await openModal({ title: 'C\'è già', message: `Lo schema «${c.nome}» c'è già: lo sostituisco con le scelte di adesso?`, actions: [{ label: 'Annulla', variant: 'ghost', value: false }, { label: 'Sostituisci', variant: 'accent', value: true }] })) !== true) return false
+  return scriviSchemi(conSchema(leggiSchemi(), nome(), p, `s${Date.now().toString(36)}`))
 }
 
 /**

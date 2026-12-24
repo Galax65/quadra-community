@@ -12,6 +12,7 @@
    dentro i corpi funzione, mai al top-level, quindi i live-binding ESM sono già
    risolti quando parte il primo handler.
    ═══════════════════════════════════════════════════════ */
+import { apriComandi, initComandi } from './ui/comandi.js'
 import { initAnalytics } from '../shared/analytics'
 import { UNSIGNED_NOTICE } from '../shared/edition'
 import { bindGuideShortcut } from '../shared/ui/components/index'
@@ -24,11 +25,14 @@ import { applyDensity, applyFont, applyMotion, applyShadow, applyTextSize, nudge
 import { ascoltaAzienda, enabledApps, initAuth } from './ui/auth.js'
 import { backupEsporta, backupImporta, closeBackup, openBackup } from './ui/backup.js'
 import { closeIa, iaCollega, iaCopiaConfigurazione, iaManuale, iaScollega, initIa, openIa } from './ui/ia.js'
+import { closeRegole, openRegole } from './ui/regole.js'
+import { closeStudio, initStudio, openStudio } from './ui/studio.js'
+import { closeStorico, initStorico, openStorico } from './ui/storico.js'
 import { closeSession, goHome, initFolder, launchApp, lavoroDisponibile, reloadApp } from './ui/frames.js'
-import { apriAtto, apriDatiLavoro, apriRamo, apriRevisione, comandoAlbero, espandiRami, renderRevisioni, toggleSezioneLavoro, toggleDocLavoro, apriNodoLavoro, apriDocumentoLavoro, menuNodoLavoro, menuSezioneLavoro, menuDocLavoro, trascinaSezione, sopraSezione, fuoriSezione, lasciaSezione, fineTrascina } from './ui/revisioni-nav.js'
+import { apriAtto, apriTecnico, apriDatiLavoro, apriRamo, apriRevisione, comandoAlbero, espandiRami, renderRevisioni, toggleSezioneLavoro, toggleDocLavoro, apriNodoLavoro, apriDocumentoLavoro, menuNodoLavoro, menuSezioneLavoro, menuDocLavoro, trascinaSezione, sopraSezione, fuoriSezione, lasciaSezione, fineTrascina } from './ui/revisioni-nav.js'
 import { closeAppearance, closeCredits, closeGuide, closeLegal, initHubExtras, openAppearance, openCredits, openGuide, openLegal, startHubTour } from './ui/guida.js'
 import { apriLavoro, filterList, renderList, renderWelcomeCards } from './ui/navigazione.js'
-import { newProgettoQuadra, onEhubFile, openProgettoQuadra, saveProgettoQuadra, saveProgettoQuadraAs, avviaRecupero, apriFileDelSistema } from './ui/progetto.js'
+import { newProgettoQuadra, onEhubFile, openProgettoQuadra, renderStatoFile, saveProgettoQuadra, saveProgettoQuadraAs, avviaRecupero, apriFileDelSistema } from './ui/progetto.js'
 import { hubToast, toggleSidebar } from './ui/shell.js'
 import { applyContextTheme, closeFontMenu, closePaletteMenu, closeSettings, setContextTool, setPalette, setTheme, toggleSettings, toggleTheme } from './ui/tema.js'
 initAnalytics()
@@ -59,7 +63,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initHubExtras();   // include il footer edizione via refreshProfileUI()
   // .exe desktop NON firmato (solo Electron): avviso minimal d'uso all'avvio.
   // Nella web build servita sulla VM il bridge non c'è → nessun toast.
-  if (window.ehubNative) setTimeout(() => hubToast(UNSIGNED_NOTICE, { variant: 'bad' }), 700);
+  if (window.ehubNative) setTimeout(() => hubToast(UNSIGNED_NOTICE), 700);
 
   // Risolvi subito i tool: bridge Electron (desktop) o fetch relativo (edizione web).
   // Poi si apre direttamente Lavoro, con l'albero: niente schermata di scelta.
@@ -91,6 +95,10 @@ document.addEventListener('DOMContentLoaded', () => {
   ascoltaAzienda();
   // l'assistente IA, se l'utente ne ha collegato uno (solo app desktop)
   initIa();
+  initStorico();
+  initStudio();
+  initComandi();
+  renderStatoFile();
 
   /* La sidebar si chiude col suo pulsante o col tasto B, e basta. Prima un
      clic su un punto «morto» la collassava: con l'albero dentro, i punti morti
@@ -111,6 +119,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // funzioni top-level non sono globali). Comportamento invariato.
 Object.assign(window, {
   openBackup, closeBackup, backupEsporta, backupImporta,
+  openStudio, closeStudio, openStorico, closeStorico, openRegole, closeRegole,
   openIa, closeIa, iaCollega, iaScollega, iaManuale, iaCopiaConfigurazione,
   launchApp, filterList, goHome, reloadApp, closeSession,
   setTheme, setPalette, toggleTheme, toggleSidebar,
@@ -118,7 +127,7 @@ Object.assign(window, {
   openGuide, closeGuide, startHubTour, openLegal, closeLegal, openCredits, closeCredits,
   openAppearance, closeAppearance,
   saveProgettoQuadra, saveProgettoQuadraAs, openProgettoQuadra, onEhubFile, newProgettoQuadra,
-  apriAtto, apriDatiLavoro, apriRamo, apriRevisione, comandoAlbero, espandiRami, renderRevisioni, apriLavoro,
+  apriAtto, apriComandi, apriDatiLavoro, apriTecnico, apriRamo, apriRevisione, comandoAlbero, espandiRami, renderRevisioni, apriLavoro,
   toggleSezioneLavoro, toggleDocLavoro, apriNodoLavoro, apriDocumentoLavoro, menuNodoLavoro, menuSezioneLavoro, menuDocLavoro,
   trascinaSezione, sopraSezione, fuoriSezione, lasciaSezione, fineTrascina,
 });

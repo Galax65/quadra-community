@@ -28,7 +28,7 @@ import { type PacchettoProposte, aggiungiPacchetto, leggiPacchetto, togliPropost
  */
 export const CAMPI_CONTABILITA_DOCUMENTI = [
   'impresaSede', 'impresaCF', 'impresaPec', 'direttoreCantiere', 'rappresentante', 'rappresentanteQualita', 'rappresentanteNascita',
-  'ufficioRup', 'pecCommittente', 'comuniAvviso', 'approvazioneProgetto', 'aggiudicazione',
+  'ufficioRup', 'pecCommittente', 'comuniAvviso', 'approvazioneProgetto', 'prorogaPrezzario', 'aggiudicazione',
   'infortuni', 'occupazioniDanni', 'cessioniCredito', 'avvisiCreditori',
 ] as const satisfies readonly (keyof DatiContabilita)[]
 export type CampoContabilitaDocumenti = (typeof CAMPI_CONTABILITA_DOCUMENTI)[number]

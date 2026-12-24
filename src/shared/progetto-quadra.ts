@@ -15,19 +15,24 @@ export const QUADRA_PROJECT_VERSION = 1
 /** appId del registry → stato pieno serializzabile del tool. */
 export type StatiDeiTool = Record<string, unknown>
 
+/** Quale Quadra ha scritto il file. Le due edizioni hanno numeri propri: si confrontano solo a parità di edizione. */
+export interface AppDelFile { edizione: 'completa' | 'community'; versione: string }
+
 export interface ProgettoQuadra {
   kind: typeof QUADRA_PROJECT_KIND
   v: number
   ts: number
   /** Etichetta opzionale mostrata all'utente. */
   name?: string
+  /** Manca nei file scritti fino alla 3.11.0. */
+  app?: AppDelFile
   /* Nel file c'è anche `cartellaDocumenti`, la cartella scelta per i documenti: la legge e la
      conserva main.js (cartelle-documenti.js), qui non passa. */
   tools: StatiDeiTool
 }
 
 /** Costruisce il contenitore del progetto Quadra dagli stati raccolti dai tool. */
-export function bundleProgettoQuadra(tools: StatiDeiTool, opts: { now?: number; name?: string } = {}): ProgettoQuadra {
+export function bundleProgettoQuadra(tools: StatiDeiTool, opts: { now?: number; name?: string; app?: AppDelFile } = {}): ProgettoQuadra {
   const cleaned: StatiDeiTool = {}
   for (const [appId, state] of Object.entries(tools || {})) {
     if (state != null) cleaned[appId] = state
@@ -39,6 +44,7 @@ export function bundleProgettoQuadra(tools: StatiDeiTool, opts: { now?: number; 
     tools: cleaned,
   }
   if (opts.name) bundle.name = opts.name
+  if (opts.app) bundle.app = opts.app
   return bundle
 }
 
@@ -67,11 +73,13 @@ export function parseProgettoQuadra(input: string | unknown): ProgettoQuadra {
   for (const [appId, state] of Object.entries(o.tools as Record<string, unknown>)) {
     if (state != null) tools[appId] = state
   }
+  const a = o.app as Partial<AppDelFile> | undefined
   return {
     kind: QUADRA_PROJECT_KIND,
     v: typeof o.v === 'number' ? o.v : QUADRA_PROJECT_VERSION,
     ts: typeof o.ts === 'number' ? o.ts : Date.now(),
     ...(typeof o.name === 'string' ? { name: o.name } : {}),
+    ...(a && typeof a === 'object' && typeof a.versione === 'string' && (a.edizione === 'completa' || a.edizione === 'community') ? { app: { edizione: a.edizione, versione: a.versione } } : {}),
     tools,
   }
 }

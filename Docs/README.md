@@ -21,22 +21,20 @@ se qualcun altro ci mette mano), parti da qui.
 | [08 — Studio: computo dal modello (Archicad e IFC)](08-Studio-IFC-Archicad.md) | Studio preliminare: collegamento diretto con Archicad (sulla traccia di Dedalo) e IFC, assegnazione delle voci nei due sensi, metodi di misura, gruppi di voci, elementi computati e non | Prima di cominciare il computo dal modello (dopo la 1.0) |
 | [11 — L'assistente IA (server MCP)](11-Assistente-IA.md) | Per chi usa Quadra con un assistente IA: che cosa fa e che cosa no, la configurazione iniziale (con un clic o a mano), dove si rivedono le proposte, gli strumenti, il metodo con esempi, i problemi comuni | Prima di collegare un assistente, o quando l'assistente non vede Quadra |
 | [Schede tutorial (PDF)](tutorial/README.md) | Brevi guide passo passo con le foto dell'app, una per operazione (computo, XPWE, progetto, SAL, perizia, BIM, assistente IA…), e come si rifanno (npm run tutorial) | Per imparare un'operazione per la prima volta, o per mostrarla a un collega |
-| [Ripartenza — dove eravamo rimasti](Ripartenza.md) | Stato del lavoro, cosa resta da fare e come si compila e si avvia (anche su Mac Intel) | A inizio sessione, prima di riprendere il lavoro o di preparare un pacchetto |
 <!-- AUTO:docs:index:END -->
 
 ## TL;DR in 30 secondi
 
-Quadra è una **suite di strumenti** per illuminotecnica e impiantistica. Ogni strumento
-è un **singolo file HTML** autonomo a nome stabile (es. `Amministrazione.html`), generato dal build a
-partire da `src/tools/`. Un file "hub" (`Quadra.html`) fa da menu/lanciatore:
-scopre gli altri tool e li apre dentro di sé.
+Quadra è un programma per il **computo metrico e la contabilità dei lavori**, pubblici e privati. È fatto di pochi strumenti: ognuno è un **singolo file
+HTML** autonomo a nome stabile (es. `Lavoro.html`), generato dal build a partire da `src/tools/`. Un
+file "hub" (`Quadra.html`) li apre dentro di sé e tiene il file del lavoro (`.quadra`).
 
-Tutto questo è **impacchettato in un'app desktop** (Electron) per macOS e Windows, così
+Tutto questo è **impacchettato in un'app desktop** (Electron) per macOS, Windows e Linux, così
 gira come un programma normale, anche **offline**. La stessa base gira anche come build web
 statica.
 
 ```
-Doppio click su Quadra  →  si apre il hub  →  scegli un tool  →  ci lavori
+Doppio clic su Quadra  →  si apre Lavoro  →  avvii o riapri un lavoro
 ```
 
 - **Aggiungere un tool** = creare un sorgente in `src/tools/` + una riga nel registry. Vedi doc 04.

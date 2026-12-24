@@ -86,7 +86,7 @@
   --line3: #3c4654;   /* bordo enfatizzato */
   --text: #e7ecf2;    /* testo primario; su --bg ≈ 15:1 ✓AAA */
   --muted: #93a0b1;   /* secondario; su --panel ≈ 6.4:1 ✓AA */
-  --faint: #5c6675;   /* placeholder/decoro */
+  --faint: #838c98;   /* placeholder/decoro */
   --ok: #3ad29f;
   --warn: #e7a13a;
   --bad: #ef6f6f;
@@ -120,10 +120,10 @@
   --line3: #8a96a8;
   --text: #0e141d;
   --muted: #46505f;   /* ≥4.5:1 su --panel */
-  --faint: #6a7585;   /* decorativo/placeholder */
-  --ok: #0a7d5c;
-  --warn: #9a6510;
-  --bad: #c23b3b;
+  --faint: #515b69;   /* decorativo/placeholder */
+  --ok: #0b5846;
+  --warn: #664715;
+  --bad: #872e31;
   --ok-soft: color-mix(in srgb, var(--ok) 14%, transparent);
   --warn-soft: color-mix(in srgb, var(--warn) 14%, transparent);
   --bad-soft: color-mix(in srgb, var(--bad) 14%, transparent);
@@ -148,7 +148,7 @@
   --line2: #3a3a40;
   --text: #f0f0f2;
   --muted: #9d9da3;   /* ≥4.5:1 su --panel */
-  --faint: #62626a;
+  --faint: #929298;
   --ok: #3ddc84;
   --warn: #fbbf24;
   --bad: #f87171;
@@ -173,10 +173,10 @@
   --line2: #b2b2ab;
   --text: #18181b;
   --muted: #4a4a48;   /* ≥4.5:1 su --panel */
-  --faint: #71716d;
-  --ok: #15803d;
-  --warn: #a16207;
-  --bad: #b91c1c;
+  --faint: #5c5c59;
+  --ok: #165f32;
+  --warn: #754a0d;
+  --bad: #9f1b1c;
   --ok-soft: color-mix(in srgb, var(--ok) 14%, transparent);
   --warn-soft: color-mix(in srgb, var(--warn) 14%, transparent);
   --bad-soft: color-mix(in srgb, var(--bad) 14%, transparent);
@@ -199,7 +199,7 @@
   --line2: #43392b;
   --text: #f1e9d8;
   --muted: #a99c83;   /* ≥4.5:1 su --panel */
-  --faint: #6e6450;
+  --faint: #9c9380;
   --ok: #5cb85c;
   --warn: #e0a83a;
   --bad: #e07a5f;
@@ -224,10 +224,10 @@
   --line2: #bcab8a;
   --text: #2b2417;
   --muted: #5c5036;   /* ≥4.5:1 su --panel */
-  --faint: #857a5e;
-  --ok: #3f7d3f;
-  --warn: #9a6a17;
-  --bad: #a8432b;
+  --faint: #645a44;
+  --ok: #386032;
+  --warn: #715017;
+  --bad: #8f3d27;
   --ok-soft: color-mix(in srgb, var(--ok) 14%, transparent);
   --warn-soft: color-mix(in srgb, var(--warn) 14%, transparent);
   --bad-soft: color-mix(in srgb, var(--bad) 14%, transparent);
@@ -250,7 +250,7 @@
   --line2: #2a423f;
   --text: #dfeae9;
   --muted: #8aa6a4;   /* ≥4.5:1 su --panel */
-  --faint: #536c69;
+  --faint: #849896;
   --ok: #34d399;
   --warn: #eab308;
   --bad: #f87171;
@@ -275,10 +275,10 @@
   --line2: #9fb5b0;
   --text: #0c1c1a;
   --muted: #3e5450;   /* ≥4.5:1 su --panel */
-  --faint: #637a76;
-  --ok: #047857;
-  --warn: #a16207;
-  --bad: #dc2626;
+  --faint: #495e5a;
+  --ok: #065e46;
+  --warn: #704b0d;
+  --bad: #992322;
   --ok-soft: color-mix(in srgb, var(--ok) 14%, transparent);
   --warn-soft: color-mix(in srgb, var(--warn) 14%, transparent);
   --bad-soft: color-mix(in srgb, var(--bad) 14%, transparent);
@@ -327,8 +327,8 @@
   --text: #0a0a0a;
   --muted: #3a3a3a;   /* ≥4.5:1 su --panel */
   --faint: #5e5e5e;
-  --ok: #15803d;
-  --warn: #92580a;
+  --ok: #136f36;
+  --warn: #8b540a;
   --bad: #b91c1c;
   --ok-soft: color-mix(in srgb, var(--ok) 14%, transparent);
   --warn-soft: color-mix(in srgb, var(--warn) 14%, transparent);
@@ -447,8 +447,9 @@
   --sans: var(--mono);
 
   /* Scala tipografica (ampia, editoriale). */
-  --fs-xs: 11px;
-  --fs-sm: 12.5px;
+  --fs-2xs: 11px;
+  --fs-xs: 11.5px;
+  --fs-sm: 13px;
   --fs-base: 14px;
   --fs-md: 15.5px;
   --fs-lg: 18px;

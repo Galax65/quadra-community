@@ -115,7 +115,12 @@ export function lvRendiNP(voceId: string): void {
 /** Le voci dei prezzari di riferimento già lette (null: non si legge); si rileggono se cambia lo scaffale. */
 const _lette = new Map<string, readonly RigaRiferimento[] | null>()
 let _leggo = false, _scaffaleLetto = false
-export const dimenticaScaffale = (): void => { _lette.clear(); _scaffaleLetto = false }
+let _versione = 0
+let _quandoLetto: () => void = () => undefined
+/** Cambia quando i prezzari si rileggono: l'esame di prima non vale più. */
+export const versioneScaffale = (): number => _versione
+export function quandoLettoScaffale(f: () => void): void { _quandoLetto = f }
+export const dimenticaScaffale = (): void => { _lette.clear(); _scaffaleLetto = false; _versione++; _quandoLetto() }
 /** Lo scaffale per i controlli, o 'carica' mentre legge i prezzari del lavoro: finito, ridisegna la pagina. */
 export function scaffaleControlli(): ScaffaleControlli | 'carica' {
   const disponibili = pz.prezzari.map((p) => ({ id: p.id, nome: p.nome, ...(p.regione ? { regione: p.regione } : {}), ...(p.anno ? { anno: p.anno } : {}) }))
@@ -127,8 +132,8 @@ export function scaffaleControlli(): ScaffaleControlli | 'carica' {
       if (!pz.prezzari.length) await aggiornaPrezzari()
       _scaffaleLetto = true
       for (const p of daLeggere) { try { _lette.set(p.id, await caricaPrezzario(p.id)) } catch { _lette.set(p.id, null) } }
-      _leggo = false
-      if (corrente === '§controlli') render()
+      _leggo = false; _versione++
+      if (corrente === '§controlli') render(); else _quandoLetto()
     })()
   }
   return 'carica'

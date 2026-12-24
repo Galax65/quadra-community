@@ -5,30 +5,29 @@
 // contextBridge (`window.ehubNative`). L'hub la usa per scoprire e caricare i
 // tool dalla cartella risorse dell'app (dove vivono gli .html + vendor/), al
 // posto della File System Access API (che non esiste sotto file://).
-// In un pacchetto asar __dirname è dentro l'asar e 'fs' lo legge comunque.
+// Gira nella sandbox: niente 'fs' né 'path', ogni file lo legge main.js, che
+// ascolta solo la pagina di Quadra (sicurezza.js).
 // ──────────────────────────────────────────────────────────────────────────
 const { contextBridge, ipcRenderer } = require('electron')
-const fs = require('fs')
-const path = require('path')
 
-const RES_DIR = __dirname
+const risorse = (nome) => {
+  const r = ipcRenderer.sendSync('ehub:risorse', nome === undefined ? {} : { nome: String(nome) })
+  if (!r || r.error) throw new Error((r && r.error) || 'risorsa non leggibile')
+  return r
+}
 
 contextBridge.exposeInMainWorld('ehubNative', {
   /** Nome della cartella risorse (per la UI). */
   folderName() {
-    return path.basename(RES_DIR) || 'Quadra'
+    return risorse().cartella
   },
   /** Nomi dei file .html direttamente nella cartella risorse. */
   listHtml() {
-    return fs
-      .readdirSync(RES_DIR, { withFileTypes: true })
-      .filter((d) => d.isFile() && d.name.toLowerCase().endsWith('.html'))
-      .map((d) => d.name)
+    return risorse().html
   },
-  /** Testo di un file della cartella risorse (solo file diretti: niente path traversal). */
+  /** Il testo di una pagina .html della cartella risorse. */
   readText(name) {
-    const safe = path.basename(String(name))
-    return fs.readFileSync(path.join(RES_DIR, safe), 'utf8')
+    return risorse(name).testo
   },
   /**
    * Salva un progetto Quadra. La PRIMA volta chiede la cartella di destinazione
@@ -53,6 +52,28 @@ contextBridge.exposeInMainWorld('ehubNative', {
   /** La copia di recupero del lavoro non salvato: azione 'scrivi' | 'leggi' | 'cancella'. */
   recupero(azione, content) {
     return ipcRenderer.invoke('ehub:recupero', { azione, content })
+  },
+  /**
+   * Lo storico dei salvataggi (main.js, storico.js). azione: 'elenco' ({ percorso }) → { versioni:
+   * [{ file, ts, riassunto? }], lavori, cartella, scelta, manca }; 'apertura' ({ percorso }): copia il
+   * file com'è, prima di aprirlo; 'leggi' ({ file }) → { content }; 'annota' ({ file, riassunto });
+   * 'ripristina' ({ percorso, file }) → { path }, un file nuovo; 'scegli-cartella',
+   * 'cartella-predefinita', 'apri-cartella'.
+   */
+  storico(azione, argomenti) {
+    return ipcRenderer.invoke('ehub:storico', { azione, ...(argomenti || {}) })
+  },
+  /**
+   * I dati dello studio (main.js, cartella-studio.js). azione: 'stato' → { cartella, scelta, manca, backup };
+   * 'prepara' → { id }; 'leggi' ({ parte }) → { dati, firma } | { manca } | { illeggibile }; 'scrivi'
+   * ({ parte, dati, firma, daParte? }) → { firma } | { cambiato } | { occupato }; 'da-parte'; 'backup' ({ testo });
+   * 'prezzari-mancanti', 'backup-prezzario'; 'leggi-backup' ({ file }); 'scegli-cartella',
+   * 'cartella-predefinita', 'scegli-backup', 'backup-predefinito', 'apri-cartella', 'apri-backup'.
+   */
+  /** L'archivio del lavoro in uno zip (ehub:archivio): { percorso, file, no } | { canceled } | { error } */
+  archivio: (percorso) => ipcRenderer.invoke('ehub:archivio', { path: percorso }),
+  studio(azione, argomenti) {
+    return ipcRenderer.invoke('ehub:studio', { ...(argomenti || {}), azione })
   },
   /** «Apri»: la finestra del sistema. Ritorna { path, content, firma } | { canceled } | { error }. */
   apriProgetto() {
@@ -86,6 +107,14 @@ contextBridge.exposeInMainWorld('ehubNative', {
   /** I lavori aperti o salvati di recente: [{ percorso, nome, cartella, modificato }]. */
   recenti() {
     return ipcRenderer.invoke('ehub:recenti')
+  },
+  /**
+   * I lavori dello studio, per cercarci voci e analisi (lavori-studio.js). azione: 'elenco' →
+   * [{ percorso, nome, modificato }]; 'leggi' (percorso, fra quelli dell'elenco) → { content } | { error }.
+   * Solo lettura: niente finisce fra i recenti.
+   */
+  lavoriStudio(azione, percorso) {
+    return ipcRenderer.invoke('ehub:lavori-studio', { azione, percorso })
   },
   /**
    * La cartella dei modelli dello studio (vedi main.js). azione: 'elenco' →

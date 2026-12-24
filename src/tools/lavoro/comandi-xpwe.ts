@@ -2,6 +2,8 @@
  * COMANDI — i dati del lavoro, l'import XPWE di computi, perizie e contabilità.
  * (Diviso da main.ts: vedi l'intestazione di main.ts.)
  */
+import { startTour } from '../../shared/ui/components/tour'
+import { PASSI_ESEMPIO } from './passi-esempio'
 import { CAMPI_DATI_GENERALI, normalizzaDatiGenerali } from '../../shared/dati-generali'
 import { type MisuraDatata, confrontaConXpwe, contratto, giornoDi, importaAnalisi, importaMisureSal, importaPerizia, impostaDati, modificabile, nuovoComputo, nuovoSal, numeroProposto, proponiGruppi, salDaXpwe, sigla, statoFinaleDaXpwe, vigente } from '../../shared/lavoro'
 import { sendToHub } from '../../shared/bus'
@@ -334,11 +336,13 @@ export function lvApriLavoro(percorso?: string): void {
 }
 
 /** Il computo d'esempio, in questo lavoro ancora vuoto: per provare il programma senza rischi. */
-export function lvApriEsempio(): void {
-  if (L.revisioni.length || L.avanzamenti.length) { toast('L\'esempio si apre in un lavoro vuoto: «Nuovo» in basso a sinistra'); return }
+/** Il computo dimostrativo. `guida`: dal pulsante, coi cinque passi (si saltano quando si vuole). */
+export function lvApriEsempio(guida = false): void {
+  if (L.revisioni.length || L.avanzamenti.length) { toast('L\'esempio si apre in un lavoro vuoto: «Nuovo» in alto a sinistra'); return }
   let id = ''
   aggiorna((l) => { const r = nuovoComputo(l, { fase: 'esecutivo', numero: numeroProposto(l), data: oggi(), nome: 'Esempio' }); id = r.id; return r.lavoro })
   if (!id) return
   apri(id)
   importaComputoXpwe('Computo dimostrativo', ESEMPIO_XPWE)
+  if (guida) window.setTimeout(() => startTour(PASSI_ESEMPIO), 400)
 }

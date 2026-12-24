@@ -8,7 +8,7 @@
  * si trasforma in un richiamo vero, solo se l'utente lo chiede. Modulo PURO.
  */
 import type { MisurazioneRiga } from '../compositore/misurazioni'
-import type { Controllo } from './controlli'
+import type { Trovato } from './controlli'
 import { modificaVoce, quantitaVoce, revisione, sigla, type Lavoro, type Revisione, type Voce } from './modello'
 
 const codiceDi = (r: Revisione, v: Voce): string => r.articoli.find((a) => a.id === v.articolo)?.codice.trim() ?? ''
@@ -38,7 +38,8 @@ export function richiamoCircolare(r: Revisione, da: string, a: string): boolean 
   return false
 }
 
-const SCRITTA = /\s*\(vedi voce (.+?)\)(?=\s|$)/i
+/** «(vedi voce CODICE)» scritto a mano nella descrizione di una riga. */
+export const SCRITTA = /\s*\(vedi voce (.+?)\)(?=\s|$)/i
 
 export interface ScrittaVediVoce {
   voce: string
@@ -79,12 +80,12 @@ export function scrittaInRichiamo(l: Lavoro, revId: string, voceId: string, riga
 }
 
 /** I controlli sulle scritte rimaste, nelle revisioni aperte. */
-export function controlliRichiami(l: Lavoro): Controllo[] {
-  const out: Controllo[] = []
+export function controlliRichiami(l: Lavoro): Trovato[] {
+  const out: Trovato[] = []
   for (const r of l.revisioni) if (r.stato === 'aperta') for (const s of scritteVediVoce(r)) {
     const dove = `${sigla(r.numero)}, ${codiceDi(r, r.voci.find((v) => v.id === s.voce)!) || 'voce senza codice'}, riga ${s.riga + 1}`
-    if (!s.presenti) out.push({ livello: 'avviso', area: 'computo', dove: r.id, testo: `${dove}: è scritto «vedi voce ${s.codice}», ma nessuna voce ha più quel codice.` })
-    else if (s.a) out.push({ livello: 'nota', area: 'computo', dove: r.id, richiamo: { voce: s.voce, riga: s.riga }, testo: `${dove}: «vedi voce ${s.codice}» è solo una scritta, con un numero fermo. Trasformata in richiamo, codice e quantità seguono quella voce.` })
+    if (!s.presenti) out.push({ regola: 'computo.vedi-voce-perso', livello: 'avviso', area: 'computo', dove: r.id, posti: [{ voce: s.voce, riga: s.riga }], che: `${s.voce} ${s.riga}`, testo: `${dove}: è scritto «vedi voce ${s.codice}», ma nessuna voce ha più quel codice.` })
+    else if (s.a) out.push({ regola: 'computo.vedi-voce-scritto', livello: 'nota', area: 'computo', dove: r.id, posti: [{ voce: s.voce, riga: s.riga }], richiamo: { voce: s.voce, riga: s.riga }, testo: `${dove}: «vedi voce ${s.codice}» è solo una scritta, con un numero fermo. Trasformata in richiamo, codice e quantità seguono quella voce.` })
   }
   return out
 }

@@ -1,12 +1,13 @@
 /**
  * IL PANNELLO PREZZI — tappa 3 di Docs/07-Un-lavoro-un-modulo.md.
  *
- * Uno solo, a destra, per ogni tappa del lavoro. Tre schede, sempre le stesse:
+ * Uno solo, a destra, per ogni tappa del lavoro. Le schede:
  *  - PROGETTO (o CONTRATTO, quando la tappa è il contratto o una perizia):
  *    l'elenco prezzi della revisione aperta, con quante voci usano ogni articolo;
  *  - PREZZARIO: i prezzari del programma (quelli importati e quelli installati),
  *    da cui si cerca e si pesca;
- *  - ALTRO PROGETTO: gli articoli di un altro lavoro, aperto da file.
+ *  - ALTRO PROGETTO: gli articoli di un altro lavoro, aperto da file, o cercati in quelli dello studio;
+ *  - PER LA VOCE: articoli simili, voci usate insieme e misure già fatte (prezzi-studio.ts).
  * Una voce entra nella tappa aperta con «＋» o con un doppio clic; se la tappa
  * è chiusa, il pannello si legge e lo dice.
  *
@@ -17,12 +18,14 @@ import { nomeSolo, elencoArticoli, quantitaVoce, sigla, type Lavoro, type Revisi
 import type { PrezzarioDisponibile } from '../../shared/prezzari/archivio'
 import type { PriceRow } from '../computo/engine/types'
 import { intervalliEvidenza } from '../../shared/prezzari/cerca-simile'
+import type { TrovatoStudio } from '../../shared/aiuto/lavori-studio'
+import { lavoriStudioHtml, schedaPerVoce, type LavoriStudio, type PerVoce } from './prezzi-studio'
 import { fmt } from './schermata'
 
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
 const q = (s: string): string => `'${String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
 
-export type SchedaPrezzi = 'progetto' | 'prezzario' | 'altro'
+export type SchedaPrezzi = 'progetto' | 'prezzario' | 'altro' | 'voce'
 
 export interface Pannello {
   aperto: boolean
@@ -56,6 +59,11 @@ export interface Pannello {
   assegnaBim?: true
   /** Misure da PDF: ＋ crea la voce con una riga per ogni misura scelta sulla tavola (comandi-tavole.ts). */
   assegnaPdf?: true
+  /** «Per la voce»: che cosa si sa della voce su cui si è (comandi-aiuto.ts). */
+  perVoce?: PerVoce
+  /** Gli altri lavori dello studio, e quelli che la ricerca ha trovato. */
+  studio?: LavoriStudio | 'chiesto'
+  studioTrovati?: TrovatoStudio[]
   /** Le righe aperte, con la descrizione intera (chiave: codice|descrizione). */
   estese?: Set<string>
 }
@@ -94,22 +102,23 @@ function evidenziato(testo: string, query: string): string {
  * Una riga del pannello. trascina: la chiave per trascinarla nel computo (trascina.ts);
  * aperta: la descrizione per intero (e l'estesa, se dice di più), come in PriMus.
  */
-const riga = (o: { codice: string; descrizione: string; estesa?: string; cerca?: string; um: string; prezzo: number | null; nonPubblicato?: boolean; usi?: number; np?: boolean; sic?: boolean; aggiungi?: string; modifica?: string; trascina?: string; aperte?: Set<string> }): string => {
+export const riga = (o: { codice: string; descrizione: string; estesa?: string; cerca?: string; um: string; prezzo: number | null; nonPubblicato?: boolean; usi?: number; np?: boolean; sic?: boolean; aggiungi?: string; /** Che cosa fa, se non è una voce nuova. */ titoloAggiungi?: string; segnoAggiungi?: string; /** Etichetta accanto al codice («analisi»). */ etichetta?: string; /** Da dove viene, sotto la descrizione. */ sotto?: string; modifica?: string; trascina?: string; aperte?: Set<string> }): string => {
   const estesa = o.estesa && o.estesa.trim() !== (o.descrizione || '').trim() ? o.estesa : ''
   const aperta = !!o.aperte?.has(chiaveEstesa(o.codice, o.descrizione))
   return `
   <div class="lv-pz-riga${o.aggiungi ? ' is-prendibile' : ''}${aperta ? ' is-aperta' : ''}"${o.aggiungi ? ` ondblclick="${esc(o.aggiungi)}"` : ''}${aperta ? '' : ` title="${esc(o.estesa || o.descrizione)}"`}
     data-codice="${esc(o.codice)}" data-descrizione="${esc(o.descrizione)}" oncontextmenu="lvPzMenu(event,this)"${o.trascina ? ` draggable="true" data-pz-trascina="${esc(o.trascina)}"` : ''}>
     <div class="lv-pz-riga__su">
-      <span class="lv-pz-cod">${esc(o.codice || '—').replace(/([./_-])/g, '$1<wbr>')}${o.np ? ' <span class="lv-pz-tag">NP</span>' : ''}${o.sic ? ' <span class="lv-pz-tag is-sic">sic.</span>' : ''}</span>
+      <span class="lv-pz-cod">${esc(o.codice || '—').replace(/([./_-])/g, '$1<wbr>')}${o.np ? ' <span class="lv-pz-tag">NP</span>' : ''}${o.etichetta ? ` <span class="lv-pz-tag is-sic">${esc(o.etichetta)}</span>` : ''}${o.sic ? ' <span class="lv-pz-tag is-sic">sic.</span>' : ''}</span>
       <span class="lv-pz-um">${esc(o.um)}</span>
       <span class="lv-pz-prezzo"${o.nonPubblicato ? ' title="La voce c\'è, ma il prezzario non ne pubblica il prezzo"' : ''}>${o.nonPubblicato ? 'prezzo non pubblicato' : o.prezzo != null ? '€ ' + fmt(o.prezzo) : '—'}</span>
       ${o.usi != null ? `<span class="lv-pz-usi" title="Voci che lo usano">×${o.usi}</span>` : ''}
-      ${o.modifica ? `<button class="ehb-icon-btn lv-pz-cmd" onclick="${esc(o.modifica)}" title="Modifica l'articolo">✎</button>` : ''}
-      ${o.aggiungi ? `<button class="ehb-btn ehb-btn--sm ehb-btn--accent-soft lv-pz-cmd" onclick="${esc(o.aggiungi)}" title="Una voce nuova di questo articolo (anche doppio clic)">＋</button>` : ''}
+      ${o.modifica ? `<button class="ehb-icon-btn lv-pz-cmd" onclick="${esc(o.modifica)}" title="Modifica l'articolo" aria-label="Modifica l'articolo">✎</button>` : ''}
+      ${o.aggiungi ? `<button class="ehb-btn ehb-btn--sm ehb-btn--accent-soft lv-pz-cmd" onclick="${esc(o.aggiungi)}" title="${esc(o.titoloAggiungi ?? 'Una voce nuova di questo articolo (anche doppio clic)')}">${o.segnoAggiungi ?? '＋'}</button>` : ''}
     </div>
     <div class="lv-pz-desc">${estesa || (o.descrizione || '').length > 80 ? `<button class="lv-piega lv-pz-piega" onclick="lvPzEstesa(this)" aria-expanded="${aperta}" title="${aperta ? 'Riduci la descrizione' : 'La descrizione per intero'}">${aperta ? '▾' : '▸'}</button>` : ''}${o.descrizione ? evidenziato(o.descrizione, o.cerca ?? '') : '(senza descrizione)'}</div>
     ${aperta && estesa ? `<div class="lv-pz-estesa">${evidenziato(estesa, o.cerca ?? '')}</div>` : ''}
+    ${o.sotto ? `<div class="lv-pz-da">${esc(o.sotto)}</div>` : ''}
   </div>`
 }
 
@@ -174,7 +183,7 @@ function schedaAltro(r: Revisione | null, p: Pannello, o: OpzioniPannello): stri
   if (!p.altro) {
     return `<p class="lv-pz-nota">Da un altro lavoro (il suo file .quadra) o da un'altra revisione di questo: si prendono gli articoli col loro prezzo, oppure le <b>voci intere con le misure</b>.</p>
       <div class="lv-pz-piede"><button class="ehb-btn ehb-btn--sm" onclick="lvPzApriAltro()">Apri un altro lavoro…</button>
-      <button class="ehb-btn ehb-btn--sm" onclick="lvPzQuestoLavoro()" title="Un'altra revisione di questo lavoro: per esempio il computo esecutivo, per riprenderne voci in una perizia">Da questo lavoro</button></div>`
+      <button class="ehb-btn ehb-btn--sm" onclick="lvPzQuestoLavoro()" title="Un'altra revisione di questo lavoro: per esempio il computo esecutivo, per riprenderne voci in una perizia">Da questo lavoro</button></div>${lavoriStudioHtml(p, scrive)}`
   }
   const revs = p.altro.lavoro.revisioni
   const src = revs.find((x) => x.id === p.altro!.rev) ?? revs[revs.length - 1]
@@ -223,20 +232,23 @@ export interface OpzioniPannello { scrive?: boolean; inSal?: boolean; /** SAL di
 /** Il pannello intero: testata, schede, ricerca, elenco. */
 export function pannelloPrezziHtml(r: Revisione | null, p: Pannello, o: OpzioniPannello = {}): string {
   if (!p.aperto) return ''
-  const schede: [SchedaPrezzi, string][] = [['progetto', nomePrimaScheda(r)], ['prezzario', 'Prezzario'], ['altro', 'Altro progetto']]
-  const corpo = p.scheda === 'prezzario' ? schedaPrezzario(r, p, o) : p.scheda === 'altro' ? schedaAltro(r, p, o) : schedaProgetto(r, p, o)
+  // «Per la voce» vale dove le voci si scrivono: non nel SAL, né sulle pagine di analisi, modello e tavole
+  const vocale = !!r && !o.inSal && !o.perAnalisi && o.perBim == null && o.perPdf == null
+  if (p.scheda === 'voce' && !vocale) p = { ...p, scheda: 'progetto' }
+  const schede: [SchedaPrezzi, string][] = [['progetto', nomePrimaScheda(r)], ['prezzario', 'Prezzario'], ['altro', 'Altro progetto'], ...(vocale ? [['voce', 'Voce'] as [SchedaPrezzi, string]] : [])]
+  const corpo = p.scheda === 'voce' && vocale ? schedaPerVoce(p, r!.stato === 'aperta' && r!.tipo !== 'contratto') : p.scheda === 'prezzario' ? schedaPrezzario(r, p, o) : p.scheda === 'altro' ? schedaAltro(r, p, o) : schedaProgetto(r, p, o)
   const scrive = o.scrive ?? (!!r && r.stato === 'aperta')
   return `<aside class="lv-prezzi" id="lv-prezzi" aria-label="Elenco prezzi">${manigliaHtml('--pz-w', { lato: 'sinistra', min: 220, max: 720 })}
     <div class="lv-pz-hd">
       <div class="lv-pz-t">Elenco prezzi<span>${o.perBim ? '＋: la voce nasce con le misure dal modello' : o.perPdf ? '＋: la voce nasce con le misure dalla tavola' : o.perAnalisi ? '＋: la voce entra come riga dell\'analisi' : o.inSal ? (scrive ? '＋: la voce entra nel libretto' : 'il SAL è emesso: si consulta') : scrive ? 'doppio clic o ＋: la voce entra nella tappa aperta' : 'in sola lettura'}</span></div>
-      <button class="ehb-icon-btn" onclick="lvPzChiudi()" title="Chiudi il pannello (si riapre da «≡ Prezzi» nella barra)">✕</button>
+      <button class="ehb-icon-btn" onclick="lvPzChiudi()" title="Chiudi il pannello (si riapre da «≡ Prezzi» nella barra)" aria-label="Chiudi il pannello">✕</button>
     </div>
     ${o.perBim ? `<div class="lv-pz-sost" role="status"><span>⬚ <b>Modello BIM</b> · ${o.perBim} ${o.perBim === 1 ? 'scelto' : 'scelti'}: ＋ (o doppio clic) sull'articolo crea la voce, con una riga di misura per elemento. Si possono assegnare più voci di fila.</span><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvBimAssegnaFine()">Fine</button></div>` : ''}
     ${o.perPdf ? `<div class="lv-pz-sost" role="status"><span>⟋ <b>Misure da PDF</b> · ${o.perPdf} ${o.perPdf === 1 ? 'misura scelta' : 'misure scelte'}: ＋ (o doppio clic) sull'articolo crea la voce, con una riga di misura per misura. Si possono assegnare più voci di fila.</span><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvTavAssegnaFine()">Fine</button></div>` : ''}
     ${p.sostituisci?.length ? `<div class="lv-pz-sost" role="status"><span>⇄ <b>Cambia articolo</b> a ${p.sostituisci.length === 1 ? '1 voce' : `${p.sostituisci.length} voci`}: ＋ (o doppio clic) sull'articolo nuovo lo sostituisce. Le misure restano.</span><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvPzSostAnnulla()">Annulla</button></div>` : ''}
-    <div class="lv-pz-schede" role="tablist">${schede.map(([id, t]) => `<button role="tab" class="lv-pz-scheda${p.scheda === id ? ' is-on' : ''}" aria-selected="${p.scheda === id}" onclick="lvPzScheda('${id}')">${esc(t)}</button>`).join('')}</div>
+    <div class="lv-pz-schede" role="tablist">${schede.map(([id, t]) => `<button role="tab" class="lv-pz-scheda${p.scheda === id ? ' is-on' : ''}" aria-selected="${p.scheda === id}" onclick="lvPzScheda('${id}')"${id === 'voce' ? ' title="Per la voce su cui sei: simili nel prezzario, usate con lei in altri lavori, misure"' : ''}>${esc(t)}</button>`).join('')}</div>
     ${selettore(p)}
-    <input type="search" class="lv-pz-q" id="lv-pz-q" value="${esc(p.q)}" placeholder="⌕ codice o parole" oninput="lvPzCerca(this.value)" autocomplete="off">
+    ${p.scheda === 'voce' && vocale ? '' : '<input type="search" class="lv-pz-q" id="lv-pz-q" value="' + esc(p.q) + '" placeholder="⌕ codice o parole" aria-label="Cerca nei prezzi" oninput="lvPzCerca(this.value)" autocomplete="off">'}
     <div class="lv-pz-body" id="lv-pz-body">${corpo}</div>
   </aside>`
 }

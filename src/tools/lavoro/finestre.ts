@@ -8,12 +8,13 @@ import { esc } from './stato'
 
 /* ── Finestre ─────────────────────────────────────────────────────────── */
 
-/** Un modulo nella finestra condivisa: campi in HTML, risolve coi valori o null. */
-export async function finestra(titolo: string, campiHtml: string, conferma = 'Conferma'): Promise<Record<string, string> | null> {
+/** Un modulo nella finestra condivisa: campi in HTML, risolve coi valori o null. `guarda`: «Guarda i controlli», che chiude senza fare. */
+export async function finestra(titolo: string, campiHtml: string, conferma = 'Conferma', guarda?: () => void): Promise<Record<string, string> | null> {
   const body = document.createElement('div')
   body.className = 'lv-form'
   body.innerHTML = campiHtml
-  const esito = await openModal({ title: titolo, body, actions: [{ label: 'Annulla', variant: 'ghost', value: false }, { label: conferma, variant: 'accent', value: true }] })
+  const esito = await openModal({ title: titolo, body, actions: [{ label: 'Annulla', variant: 'ghost', value: false }, ...(guarda ? [{ label: 'Guarda i controlli', variant: 'ghost' as const, value: 'guarda' }] : []), { label: conferma, variant: 'accent', value: true }] })
+  if (esito === 'guarda') guarda?.()
   if (esito !== true) return null
   const out: Record<string, string> = {}
   body.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('[name]').forEach((el) => {

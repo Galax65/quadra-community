@@ -124,7 +124,7 @@ describe('la stessa pagina per ogni tappa', () => {
   it('la pagina iniziale apre un lavoro, l\'esempio e i recenti', () => {
     const senza = paginaVuota(nuovoLavoro({}))
     expect(senza).toContain('lvApriLavoro()')
-    expect(senza).toContain('lvApriEsempio()')
+    expect(senza).toContain('lvApriEsempio(true)')
     expect(senza).not.toContain('Lavori recenti')
     const h = paginaVuota(nuovoLavoro({}), [{ percorso: "/Lavori/Scuola d'infanzia.quadra", nome: "Scuola d'infanzia", cartella: '/Lavori', modificato: Date.now() }])
     expect(h).toContain('Lavori recenti')

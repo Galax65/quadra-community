@@ -47,6 +47,8 @@ export const TEST_AREAS: Record<string, string> = {
   docs: 'Documentazione: blocchi AUTO in sync, indice, link, path citati',
   computo: 'Computo — parser prezzari, ricerca, computo, export verso altri programmi',
   contabilita: 'Contabilità — contabilità lavori pubblici (SAL, certificati, verbali)',
+  revisore: 'Revisore — registro delle regole, avvisi chiusi con una nota, importi degli esempi fissati al centesimo',
+  aiuto: 'Aiuto alla compilazione — partenza guidata, ricerca nei computi dello studio, prossimo passo',
   lavoro: 'Lavoro — lo strumento unico: ogni tappa (computo, contratto, SAL, perizia) nella stessa schermata',
   documenti: 'Documenti — catalogo degli elaborati per fase, richieste a Lavoro, albero e atti precompilati',
   hub: 'Hub: registry, resolve/search, visibilità, contratto bus',
@@ -155,13 +157,6 @@ const TUTTI: DocEntry[] = [
     title: 'Schede tutorial (PDF)',
     purpose: "Brevi guide passo passo con le foto dell'app, una per operazione (computo, XPWE, progetto, SAL, perizia, BIM, assistente IA…), e come si rifanno (npm run tutorial)",
     when: "Per imparare un'operazione per la prima volta, o per mostrarla a un collega",
-    stato: 'vivo',
-  },
-  {
-    file: 'Ripartenza.md',
-    title: 'Ripartenza — dove eravamo rimasti',
-    purpose: 'Stato del lavoro, cosa resta da fare e come si compila e si avvia (anche su Mac Intel)',
-    when: 'A inizio sessione, prima di riprendere il lavoro o di preparare un pacchetto',
     stato: 'vivo',
   },
 ]

@@ -17,6 +17,8 @@ src/
 ├── hub/        ← il lanciatore (registry, ricerca, resolve dei file)
 │   └── data/registry.ts   ← APP_REGISTRY: fonte unica dell'elenco dei tool
 ├── shared/     ← layer condiviso: bus.ts, progetto-quadra.ts, theme.ts, lavoro/ (modello), ui/ (design system)
+│   ├── revisore/ ← registro delle regole dei controlli (id stabili, spiegazioni, avvisi chiusi con una nota)
+│   ├── bim/      ← il modello BIM: lettura IFC, Archicad, confronto fra due letture
 │   └── xpwe/   ← lettura/scrittura XPWE (formato di interscambio), usata da Lavoro
 └── tools/
     ├── lavoro/          (lo strumento unico: computo, contratto, SAL, perizia)
@@ -24,7 +26,10 @@ src/
     ├── computo/engine/      (motore puro: parser prezzari, ricerca, export — solo motore, niente UI)
     └── contabilita/engine/  (motore puro della contabilità lavori pubblici — solo motore, niente UI)
 scripts/        ← build, release, pipeline dati (prezzari), CLI ehub
-tests/          ← Vitest, un'area per tool + hub/shared/integration/docs/web
+├── mcp/        ← il server MCP per l'assistente IA (diventa mcp/quadra-mcp.cjs)
+└── e2e/        ← la prova dell'app vera
+main.js, preload.js, storico.js, blocco.js, recupero.js, cartelle-documenti.js, ia.js ← il guscio Electron
+tests/          ← Vitest, un'area per tool + revisore/mcp/hub/shared/integration/docs/web
 ```
 
 **`src/hub/data/registry.ts`** (`APP_REGISTRY`) è la **fonte unica di verità** per
@@ -141,6 +146,10 @@ In sintesi (checklist di quel doc, quattro-cinque liste che devono restare allin
   [src/shared/studio/modelli.ts](src/shared/studio/modelli.ts), mai con dati veri. L'app desktop la
   copia la prima volta nella cartella dei modelli (`ehub:modelli` in main.js); le stampe di Lavoro
   escono su quella carta.
+- **I controlli stanno nel registro del Revisore** ([src/shared/revisore/](src/shared/revisore/)): id stabile
+  (finisce nelle note dei `.quadra`: non si rinomina), un perché, almeno tre test (scatta, non scatta, caso
+  limite) in `tests/revisore/`. Un controllo segnala e non corregge. Vedi
+  [Docs/01 §9](Docs/01-Panoramica-e-Architettura.md).
 - **"Niente sostituzioni"**: se rimuovi la fonte dati di una funzione (es. un dataset
   proprietario), rimuovi la funzione o il suo pezzo di UI in modo pulito — non
   fabbricare dati finti/hardcoded per farla sembrare ancora funzionante.

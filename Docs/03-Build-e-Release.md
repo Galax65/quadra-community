@@ -150,13 +150,14 @@ da [Docs/README-release.txt](README-release.txt)) e lo zip per il browser.
 > candidate). `npm run bump -- <major|minor|patch|rc|finale>` cambia solo il numero, senza
 > commit né tag.
 
+
 ## 6. Controlli automatici (CI)
 
 Tre pipeline GitHub Actions, con scopi diversi:
 
 | Workflow | Quando parte | Cosa fa |
 |---|---|---|
-| **CI** ([ci.yml](../.github/workflows/ci.yml)) | ogni push su `main`, e ogni PR | `typecheck` → `lint:css` → `test` → `build:web` (verifica che hub e tool compilino dai sorgenti) |
+| **CI** ([ci.yml](../.github/workflows/ci.yml)) | ogni push su `main`, e ogni PR | `typecheck` → `lint:css` → prove del Revisore → `test` → `build:web`; la prova dell'app vera su Windows |
 | **Release** ([release.yml](../.github/workflows/release.yml)) | alla creazione di un tag `vX.Y.Z` (vedi §5) | builda gli installer macOS + Windows e li allega alla GitHub Release |
 | **Trivy** ([trivy.yml](../.github/workflows/trivy.yml)) | mensile + manuale | scansione vulnerabilità/segreti (non blocca) |
 

@@ -19,11 +19,11 @@ function lavoro(): { l: Lavoro; id: string } {
 }
 const pan = (o: Partial<Pannello> = {}): Pannello => ({ ...nuovoPannello(), ...o })
 
-describe('le tre schede, sempre le stesse', () => {
-  it('progetto, prezzario, altro progetto; la prima si chiama contratto quando la tappa lo è', () => {
+describe('le schede, sempre le stesse', () => {
+  it('progetto, prezzario, altro progetto, voce; la prima si chiama contratto quando la tappa lo è', () => {
     const { l, id } = lavoro()
     const h = pannelloPrezziHtml(revisione(l, id), pan())
-    expect([...h.matchAll(/role="tab"[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(['Progetto', 'Prezzario', 'Altro progetto'])
+    expect([...h.matchAll(/role="tab"[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(['Progetto', 'Prezzario', 'Altro progetto', 'Voce'])
     const c = promuoviAContratto(chiudi(l, id, D), id, { data: D })
     expect(nomePrimaScheda(revisione(c.lavoro, c.id))).toBe('Contratto')
   })

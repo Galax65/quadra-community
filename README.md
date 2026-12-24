@@ -13,13 +13,12 @@ settore, **computa dal modello BIM** (file IFC o collegamento diretto con Archic
 [![Licenza MIT](https://img.shields.io/badge/licenza-MIT-blue)](LICENSE)
 [![CI](https://github.com/Galax65/quadra-community/actions/workflows/ci.yml/badge.svg)](https://github.com/Galax65/quadra-community/actions/workflows/ci.yml)
 
-![La pagina iniziale: da dove parte il lavoro — progetto, direzione lavori, lavoro privato, sicurezza, un documento solo](Docs/screenshots/inizio.png)
+![La pagina iniziale di Quadra](Docs/screenshots/inizio.png)
 
-> **Stato: versione 2.** Il programma è completo nelle funzioni di computo, contabilità ed
-> elaborati, e i conti sono coperti da oltre 1500 test automatici. Gli importi sono stati
-> verificati al centesimo rifacendo in Quadra un lavoro pubblico già chiuso (computo, perizia,
-> due SAL, stato finale, CRE), ma nessuna opera è ancora stata condotta per intero in Quadra.
-> Gli elaborati vanno sempre verificati dal tecnico che li firma. Vedi [a che punto siamo](#a-che-punto-siamo).
+> **A che punto è.** Il programma copre computo e contabilità, e i conti sono
+> coperti da oltre 1.900 test automatici. Gli importi sono stati verificati al centesimo
+> rifacendo in Quadra un lavoro pubblico già chiuso (computo, perizia, due SAL, stato finale,
+> CRE), ma nessuna opera è ancora stata condotta per intero in Quadra. Vedi [a che punto siamo](#a-che-punto-siamo).
 
 ---
 
@@ -47,6 +46,9 @@ Dalla pagina [**Releases**](https://github.com/Galax65/quadra-community/releases
 | Windows | `Quadra-Community-Setup-<versione>.exe` |
 | Linux (PC Intel/AMD) | `Quadra-Community-<versione>-x86_64.AppImage` (oppure il `.tar.gz`) |
 | Linux (ARM) | `Quadra-Community-<versione>-arm64.AppImage` |
+
+Se nell'ultima versione manca il file del tuo sistema, prendi quello della precedente dall'elenco delle
+[release](https://github.com/Galax65/quadra-community/releases).
 
 Sul Mac apri il `.dmg` e trascina **Quadra Community** in **Applicazioni**. Su Linux rendi eseguibile
 l'AppImage (`chmod +x Quadra-*.AppImage`) e aprila; su Ubuntu 22.04 e successive può servire
@@ -84,7 +86,7 @@ in formato XPWE e un **modello IFC** di una piccola casa (tutti con dati inventa
    articolo dall'elenco prezzi a destra. Le righe di misura nascono dal modello.
    **◫ Vista 3D** mostra la casa colorata secondo il computo: un clic su un elemento lo spunta.
 
-![Il SAL n. 2 del lavoro dimostrativo: eseguito a tutto il SAL, quantità di contratto, importi lordi e al netto del ribasso](Docs/screenshots/lavoro-sal.png)
+![Il SAL n. 1 del lavoro dimostrativo: eseguito a tutto il SAL, quantità di contratto, importi lordi e al netto del ribasso](Docs/screenshots/lavoro-sal.png)
 
 ---
 
@@ -97,9 +99,10 @@ completa è dentro il programma, per Lavoro: **Guida** nella barra laterale, il
 pulsante **?** nella barra di Lavoro, o **F1**.
 
 **Come si comincia**
-- La pagina iniziale chiede **da dove parte il lavoro**: *Progetto l'opera*, *Dirigo i lavori*,
-  *Lavoro privato*, *Coordino la sicurezza*, *Prima i dati*, o *Riprendi*
-  un lavoro salvato (con i recenti e l'esempio). Sta tutta in una schermata.
+- La pagina iniziale ha quattro riquadri: **Lavoro privato** e **Opera pubblica** (si avvia l'opera
+  e si sceglie il proprio incarico; il computo si aggiunge quando serve), **Oppure parti da…**
+  (un computo, un computo di contratto da XPWE, una contabilità senza computo, i costi della
+  sicurezza) e **Riprendi** un lavoro salvato, con i recenti e l'esempio.
 - **L'incarico**: lo studio può fare tutto il lavoro o una parte sola (solo il progetto, solo la
   direzione dei lavori, solo il coordinamento della sicurezza). Si vedono solo le fasi e gli
   elaborati dei propri ruoli; cambiarlo non cancella niente.
@@ -159,6 +162,18 @@ pulsante **?** nella barra di Lavoro, o **F1**.
   evidenzia il prezzo più basso, calcola gli importi sulle stesse quantità e fa la graduatoria;
   dall'offerta scelta nasce il contratto.
 
+**Il Revisore: il secondo paio d'occhi**
+- **Controlli mentre si lavora**, in locale e senza IA. In fondo alla pagina Quadra dice quante cose
+  ci sono da correggere e da guardare; un segno le indica accanto alla voce, e un clic porta alla
+  cella giusta.
+- Più di 60 regole: unità e misure che non
+  tornano, voci doppie, prezzi diversi dal prezzario, nuovi prezzi che il prezzario ha già,
+  lavorazioni che di solito ne portano un'altra (lo scavo e il trasporto), analisi, quadro
+  economico, cronoprogramma, SAL oltre il contratto.
+- Ogni avviso **spiega perché** e si può chiudere con una nota, che resta nel lavoro; se i dati
+  cambiano, torna. Quadra segnala e basta: non corregge niente da sé.
+- **Prima di consegnare** un riepilogo dice che cosa resta aperto.- **Confronto fra due revisioni**, voce per voce, con l'effetto in euro.- Lo studio **accende, spegne e tara** le regole, e può cambiare la tabella delle lavorazioni collegate.
+
 ![Il computo di un lavoro in Quadra: a sinistra l'albero del lavoro, al centro le voci, a destra l'elenco prezzi](Docs/screenshots/lavoro-computo.png)
 
 **Computo dal modello BIM**
@@ -177,8 +192,8 @@ pulsante **?** nella barra di Lavoro, o **F1**.
   del calcestruzzo × 100 kg/m³ per il ferro, con la nota che lo spiega. Il correttivo va nella
   colonna libera e resta quando il modello cambia.
 - **Aggiorna il computo dal modello**: dopo una modifica al progetto rilegge le quantità, solo
-  nelle colonne che vengono dal modello, e dice che cosa è cambiato e quali elementi non ci
-  sono più. Una voce assegnata si cambia o si toglie dal suo codice nella pagina del modello.
+  nelle colonne che vengono dal modello, e **confronta le due letture**: elementi nuovi, cambiati
+  e spariti. Una voce assegnata si cambia o si toglie dal suo codice nella pagina del modello.
 - Le voci si possono **memorizzare nel modello** (proprietà «Quadra» in Archicad, o una copia
   del file IFC) e riprendere in un altro computo; con le sostituzioni grafiche di Archicad si
   colorano gli elementi computati, quelli da computare e quelli a cui si sta assegnando una voce.
@@ -232,13 +247,22 @@ pulsante **?** nella barra di Lavoro, o **F1**.
   Un computo esportato si rilegge **senza perdite** (struttura, sotto-computi, nuovi prezzi,
   analisi), e le analisi dei file degli altri programmi entrano come analisi del lavoro.
 
+**I dati al sicuro** (app desktop)
+- **Versioni precedenti**: a ogni «Salva» Quadra tiene una copia datata del lavoro (le 10 più recenti,
+  una al giorno per 30 giorni, una al mese). Si guardano in sola lettura e si ripristinano in un file
+  nuovo, senza toccare quello di adesso.
+- **All'apertura** controlla che il file sia intero, e avvisa se viene da una versione più recente.
+- Ogni minuto una **copia di recupero** delle modifiche non salvate; il salvataggio non lascia mai un
+  file a metà. 
+- **«Il mio studio»** (*Impostazioni*): tecnici, logo, modelli, regole e predefiniti in una cartella che si può
+  mettere su un NAS, uguale per tutti i computer, con un **backup automatico** a parte.
+- **«Archivio del lavoro…»**: lavoro e documenti in uno zip, con le impronte dei file.
+
 ![Il confronto voce per voce di tre preventivi caricati da file: in verde il prezzo più basso, in fondo importi, ribasso e graduatoria](Docs/screenshots/offerte-confronto.png)
 
 ![L'anteprima di stampa del computo con le opzioni di foglio e di contenuto](Docs/screenshots/stampa-opzioni.png)
 
 ![Una pagina del registro di contabilità prodotto da Quadra](Docs/screenshots/registro.png)
-
----
 
 **Misure da PDF e da DXF**
 - Si apre una **tavola di progetto in PDF** (meglio vettoriale, esportata dal CAD), si dà la
@@ -257,12 +281,14 @@ pulsante **?** nella barra di Lavoro, o **F1**.
 
 ![Le misure lette da un DXF di prova: le stanze come aree, i muri come lunghezze, le porte contate per blocco](Docs/screenshots/misure-dxf.png)
 
+---
+
 ## A che punto siamo
 
 | | |
 |---|---|
-| ✅ Fatto | Computo, contratto, SAL, perizie, stato finale e CRE nella stessa schermata; opera pubblica o privata; incarico per una parte sola del lavoro; tutte le stampe contabili con i riferimenti dell'art. 12 All. II.14; quadro economico, corrispettivi e cronoprogramma; revisione prezzi (art. 60); preventivi da file e confronto voce per voce; voci in gruppo e copiate con le misure, aggiornamento al prezzario nuovo; computo dal modello BIM (IFC e Archicad 29) con misure composte e correttivi; misure da PDF con scala e taratura e da DXF per layer; computo da Excel; XPWE in lettura e scrittura; PDF/A; guida nel programma; assistente IA facoltativo (server MCP locale: legge il lavoro e propone, si accetta in Quadra); Mac, Windows e Linux. |
-| 🔜 Prossimo | Un'opera reale condotta per intero in Quadra e le correzioni che ne escono; prova dell'installatore su Windows (la prova dell'app vera ci gira già in automatico); backup dei dati provato su un secondo computer; validazione PDF/A; documentazione allineata. |
+| ✅ Fatto | Computo, contratto, SAL, perizie, stato finale e CRE nella stessa schermata; opera pubblica o privata; incarico per una parte sola del lavoro; tutte le stampe contabili con i riferimenti dell'art. 12 All. II.14; quadro economico, corrispettivi e cronoprogramma; revisione prezzi (art. 60); preventivi da file e confronto voce per voce; voci in gruppo e copiate con le misure, aggiornamento al prezzario nuovo; computo dal modello BIM (IFC e Archicad 29) con misure composte e correttivi; **il Revisore** (controlli mentre si lavora, confronto fra revisioni, regole regolabili); validità dei prezzari e registro delle norme citate; **versioni precedenti** e controllo del file all'apertura; misure da PDF con scala e taratura e da DXF per layer; computo da Excel; XPWE in lettura e scrittura; PDF/A; guida nel programma; assistente IA facoltativo (server MCP locale: legge il lavoro e il modello BIM, controlla e propone, si accetta in Quadra); Mac, Windows e Linux. |
+| 🔜 Prossimo | Un'interfaccia più leggibile. Un'opera reale condotta per intero in Quadra e le correzioni che ne escono; prova dell'installatore su Windows (la prova dell'app vera ci gira già in automatico); backup dei dati provato su un secondo computer; validazione PDF/A; schermate e manuale rifatti. |
 | 🌱 Più avanti | Firma del codice, libretto dei ferri, versione iPad. |
 
 Per collegare un assistente IA (facoltativo) c'è
@@ -341,7 +367,7 @@ CDN, niente rete.
 Le release si costruiscono da sole su GitHub Actions a ogni tag `v*`.
 
 <!-- VERSIONS:START — auto-generato da versions.js (`npm run sync:readme`). NON editare a mano. -->
-**Quadra v2.5.0**
+**Quadra v2.6.0**
 <!-- VERSIONS:END -->
 
 ---

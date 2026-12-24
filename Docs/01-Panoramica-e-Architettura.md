@@ -10,7 +10,7 @@ In Quadra:
 - ogni **attrezzo** è un file `.html` (gira nel browser/in una finestra, senza installare nulla);
 - la **cassetta** è `Quadra.html`, che mostra il menu e apre gli attrezzi;
 - il tutto è chiuso dentro un'**app desktop** (Electron) così sembra e si comporta come un
-  normale programma per Mac/Windows, e funziona **senza internet**.
+  normale programma per Mac, Windows e Linux, e funziona **senza internet**.
 
 ## 2. Gli strumenti attuali
 
@@ -36,29 +36,38 @@ quadra/
 ├── src/                      ← I SORGENTI (si lavora qui)
 │   ├── hub/                  ←   il lanciatore
 │   ├── tools/<tool>/         ←   un tool per cartella (vedi tabella sotto)
-│   └── shared/               ←   codice comune a tutti (bus, tema, XPWE, stampe PDF, documenti…)
+│   └── shared/               ←   codice comune a tutti (bus, tema, modello del lavoro, Revisore, BIM, XPWE, stampe…)
 │
 ├── *.html                    ← artefatti di build a nome stabile, aperti dall'hub
 ├── main.js                   ← Electron: crea la finestra, i menu
 ├── preload.js                ← Electron: "ponte" che fa funzionare il hub (vedi §6)
 ├── package.json              ← config del progetto + ricette di build
 ├── versions.js               ← fonte unica del numero di versione (la legge l'hub)
+├── storico.js                ← Electron: le copie datate a ogni «Salva» e il ripristino
+├── cartella-studio.js        ← Electron: i file della cartella dello studio e il backup dei suoi dati
+├── archivio-lavoro.js        ← Electron: lo zip del lavoro coi documenti, l'elenco dei file
+├── sicurezza.js              ← Electron: chi può parlare col guscio, finestre, permessi, rete
+├── recupero.js, blocco.js    ← Electron: copia di recupero; un solo scrittore per lavoro
+├── cartelle-documenti.js     ← Electron: la cartella dei documenti del lavoro
+├── ia.js                     ← Electron: collega un assistente, fotografia del lavoro, proposte
 │
 ├── scripts/                  ← build, release, sincronizzazione dei doc
+│   ├── mcp/                  ←   il server MCP, che diventa mcp/quadra-mcp.cjs (vedi §11)
+│   └── e2e/                  ←   la prova dell'app vera
 ├── tests/                    ← test dei motori, dei contratti e della documentazione
 │
-├── prezzari/                 ← prezzari interni di Price
-│   ├── *.json.gz             ←   dataset normalizzati (committati)
+├── prezzari/                 ← prezzari compilati dallo studio (non nel repo)
+│   ├── *.json.gz             ←   dataset normalizzati (gitignored)
 │   └── _bundle/              ←   wrapper .js generati (gitignored, rigenerati al build)
 │
 ├── vendor/                   ← librerie scaricate in locale (per funzionare OFFLINE)
 │   ├── xlsx.full.min.js      ←   lettura Excel (Lavoro)
+│   ├── visore-ifc.min.js / web-ifc-wasm.js  ←  vista 3D del modello BIM
 │   ├── jszip.min.js          ←   zip (Lavoro)
 │   ├── pdf.min.js / pdf.worker.min.js  ←  lettura PDF (Lavoro)
 │   ├── fonts.css             ←   i font del progetto
 │   └── fonts/*.woff2         ←   i file dei font (Inter, JetBrains Mono)
 │
-├── api/                      ← funzioni serverless dell'edizione 'server'
 ├── assets/icon.png           ← icona dell'app
 ├── .github/workflows/        ← CI: typecheck, lint, test, build
 └── Docs/                     ← questa documentazione
@@ -109,15 +118,15 @@ descrive un tool e punta a un **nome file stabile**:
 
 ```ts
 {
-  id:      "delta-pages",                  // identificatore unico
-  name:    "Computo",                      // nome mostrato
-  tagline: "Prezzari e computo metrico",
-  file:    "Delta.html",                   // ← nome file STABILE (senza versione)
-  srcDir:  "delta",                        // ← cartella sorgente in src/tools/ (OBBLIGATORIA)
-  logoType:"delta",                        // icona
-  tags:    ["copertine","elaborati","frontespizio","template","pdf","tavole","delta"],
-  status:  "stable",                       // 'stable' | 'beta'
-  category:"documenti-commessa",           // tematica (raggruppamento nell'hub)
+  id:      "esempio",                      // identificatore unico
+  name:    "Esempio",                      // nome mostrato
+  tagline: "Che cosa fa, in una riga",
+  file:    "Esempio.html",                 // ← nome file STABILE (senza versione)
+  srcDir:  "esempio",                      // ← cartella sorgente in src/tools/ (OBBLIGATORIA)
+  logoType:"esempio",                      // icona
+  tags:    ["parole","per","la","ricerca"],
+  status:  "beta",                         // 'stable' | 'beta'
+  category:"lavoro",                       // tematica (raggruppamento nell'hub)
 }
 ```
 
@@ -141,21 +150,21 @@ quando una pagina è aperta come file locale (`file://`), che è esattamente com
 carica il hub. Senza un rimedio, il pulsante "Apri cartella" non farebbe nulla e **nessun
 tool si aprirebbe**.
 
-**La soluzione.** [preload.js](../preload.js) **ricrea** quella funzione del browser, ma
-appoggiandola al filesystem vero tramite Node (`fs`), puntandola alla cartella dell'app.
+**La soluzione.** [preload.js](../preload.js) **offre** all'hub un accesso equivalente
+(`window.ehubNative`), appoggiato al filesystem vero tramite Node (`fs`), puntato alla cartella dell'app.
 Così il hub funziona **senza modifiche al suo codice**, come se fosse in un browser normale.
 In più la apre da sola all'avvio, così non devi cliccare "Apri cartella" ogni volta.
 
 ```
-hub chiama showDirectoryPicker()  →  preload risponde con la cartella dell'app
-hub legge i file                  →  preload li legge da disco con fs
+hub chiede la cartella            →  preload risponde con quella dell'app
+hub legge i file                  →  preload li chiede a main.js
 hub inietta il tool nell'iframe   →  funziona ✅
 ```
 
-> ⚠️ **Conseguenza tecnica:** per far funzionare questo ponte, in [main.js](../main.js) la
-> finestra usa `contextIsolation: false` e `sandbox: false`. È accettabile perché qui
-> **carichiamo solo contenuti nostri, locali e fidati** (nessuna pagina web esterna). Se un
-> giorno l'app dovesse caricare contenuti da internet, questa scelta andrebbe rivista.
+> ⚠️ **Conseguenza tecnica:** in [main.js](../main.js) la finestra usa `contextIsolation: true` e
+> `nodeIntegration: false`: le pagine vedono solo quello che il preload espone. Con
+> `sandbox: true` il preload non legge file: li chiede a `main.js`, che ascolta solo la pagina di Quadra
+> (`sicurezza.js`); vedi [SECURITY.md](../SECURITY.md).
 
 ## 7. Come i tool "parlano" tra loro (bus di messaggi)
 
@@ -178,6 +187,9 @@ qui sotto ne è generata, quindi non può divergere:
 | `hub:set-text-size` | `size`, `scale?` | Dimensione testo di suite (ORTOGONALE alle altre): propagata sempre a tutti i tool. |
 | `hub:set-motion` | `motion` | Riduci animazioni (ORTOGONALE alle altre): propagato sempre a tutti i tool. |
 | `hub:set-shadow` | `shadow` | Intensità ombre (ORTOGONALE alle altre): propagata sempre a tutti i tool. |
+| `hub:set-density` | `density` | Densità (ORTOGONALE alle altre): propagata sempre a tutti i tool. |
+| `hub:elenca-comandi` | — | La ricerca dei comandi (⌘K) chiede al tool aperto che cosa si può fare adesso (risposta: `app:comandi`). |
+| `hub:esegui-comando` | `id` | Un comando scelto dalla ricerca: l'id è quello mandato con `app:comandi`. |
 | `hub:project-state` | `source`, `project` | Risposta a `app:request-state`: lo stato pubblicato da un altro tool. |
 | `hub:collect-state` | — | "Progetto Quadra": l'hub chiede al tool il suo stato pieno serializzabile. |
 | `hub:restore-state` | `appId?`, `state` | "Progetto Quadra": l'hub chiede al tool di ripristinare uno stato salvato. |
@@ -191,6 +203,7 @@ qui sotto ne è generata, quindi non può divergere:
 | `hub:risposta` | `da`, `id`, `dati?`, `errore?` | La risposta del tool `da` a una richiesta con `id` (Lavoro → Documenti: il PDF di una stampa per un'emissione). |
 | `hub:progetto` | `percorso`, `solaLettura?` | Dove sta il file del lavoro aperto (app desktop), o null se non è ancora salvato: Documenti ci mette accanto la cartella delle emissioni. |
 | `hub:esc` | — | Esc premuto con il fuoco sull'hub (sidebar): lo riceve il tool aperto, che chiude prima ciò che ha sopra (anteprima, finestra, menu); se non c'è niente da chiudere risponde `hub:go-home`. |
+| `hub:lavori-studio` | `schede`, `nonLetti`, `disponibile`, `errore?` | Le schede degli altri lavori dello studio (shared/aiuto/lavori-studio.ts), chieste con `app:lavori-studio`. |
 
 **Tool → Hub**
 
@@ -199,14 +212,17 @@ qui sotto ne è generata, quindi non può divergere:
 | `app:ready` | — | Il tool ha finito di caricare: l'hub può togliere l'overlay di caricamento. |
 | `app:theme` | `theme`, `palette?` | Il tool ha cambiato tema da sé: l'hub allinea l'interfaccia intorno all'iframe. |
 | `app:request-state` | `want?` | Il tool chiede lo stato condiviso di un altro tool (`want` = quale). |
-| `app:project-update` | `appId`, `project` | Il tool pubblica il proprio stato corrente, così gli altri possono consumarlo. |
+| `app:project-update` | `appId`, `project`, `cambiato?` | Il tool pubblica il proprio stato corrente, così gli altri possono consumarlo. |
 | `app:full-state` | `appId`, `state` | Risposta a `hub:collect-state`: stato pieno del tool per il progetto Quadra. |
 | `hub:navigate` | `appId`, `pagina?` | Il tool chiede all'hub di aprire un altro tool (i "ponti" fra strumenti); con `pagina`, su quella pagina (per Documenti: «dati», «parti», «fase:pfte»…). |
 | `hub:go-home` | — | Il tool chiede all'hub di tornare alla schermata iniziale. |
 | `app:apri-progetto` | `percorso?` | Il tool chiede all'hub di aprire un lavoro: quel file recente, o (senza percorso) la finestra «Apri». |
 | `app:condividi` | `appId`, `dati` | Il tool condivide la sua fotografia con gli altri (vedi `hub:condiviso`). |
 | `app:prezzari` | — | Il tool ha importato, corretto o tolto un prezzario dell'archivio: l'hub aggiorna la copia per l'assistente IA. |
+| `app:lavori-studio` | — | Il tool vuole le voci e le analisi degli altri lavori dello studio (risposta: `hub:lavori-studio`). |
 | `app:richiesta` | `a`, `richiesta` | Il tool chiede al tool `a` di cambiare i dati di quello (vedi `hub:richiesta`). |
+| `app:comandi` | `appId`, `elenco` | I comandi della pagina aperta, per la ricerca (vedi `hub:elenca-comandi`). |
+| `app:scorciatoia` | `comando` | Una scorciatoia di Quadra premuta dentro il tool: i tasti di un iframe non risalgono all'hub. |
 | `app:risposta` | `a`, `id`, `dati?`, `errore?` | La risposta a una `hub:richiesta` che aveva un `id`: va al tool `a` (vedi `hub:risposta`). |
 
 <!-- AUTO:bus:messages:END -->
@@ -224,6 +240,47 @@ Originariamente i tool caricavano librerie (Excel, 3D, PDF, font) da internet (C
 desktop deve funzionare anche **senza rete**, quindi tutte queste librerie sono state
 **scaricate dentro `vendor/`** e i riferimenti negli HTML puntano lì. Nessuna chiamata a
 internet a runtime. Vedi doc 05 per come aggiornarle.
+
+## 9. Il Revisore: un motore solo per i controlli
+
+I controlli stanno in [src/shared/revisore/](../src/shared/revisore/), moduli puri senza DOM.
+
+- **Il registro** (`src/shared/revisore/regole.ts`, `src/shared/revisore/regole-lavoro.ts`): ogni regola ha un
+  identificativo stabile (`computo.voci-doppie`), un livello, un perché e, se serve, le soglie. Chi la
+  scrive nei test o la chiude con una nota si riferisce a quell'id: non si cambia.
+- **L'esame** (`esaminaLavoro` in `src/shared/lavoro/controlli.ts`) dà gli avvisi aperti e quelli chiusi,
+  ognuno con il punto del lavoro da cui nasce. Lo usano la griglia, il pannello, il riepilogo prima di
+  consegnare e il server MCP.
+- **Gli avvisi chiusi** (`src/shared/revisore/chiusi.ts`) stanno nel `.quadra`, con la nota e l'impronta dei dati:
+  se i dati cambiano, l'avviso torna.
+- **Le scelte dello studio** (`src/shared/revisore/taratura-studio.ts`) stanno su questo computer: regole spente,
+  soglie, tabella delle lavorazioni collegate (`src/shared/revisore/lavorazioni-collegate.json`).
+
+Una regola nuova vuole almeno tre test (scatta, non scatta, caso limite) in `tests/revisore/`, e non
+corregge mai niente da sé.
+
+## 10. I salvataggi e lo storico
+
+`main.js` scrive il `.quadra` in modo atomico, poi `storico.js` ne tiene una copia datata: le 10
+più recenti, una al giorno per 30 giorni, una al mese. Le copie stanno nella cartella dati di Quadra o
+in quella scelta. Il ripristino scrive un file nuovo, mai sopra il lavoro. Se la copia non riesce, il
+salvataggio vale lo stesso e Quadra lo dice. All'apertura `src/shared/lavoro/controllo-file.ts` guarda
+che il file sia intero e di un formato conosciuto; dal campo facoltativo `app` riconosce un file
+salvato da una versione più recente.
+
+**I dati dello studio.** Gli strumenti li leggono dal `localStorage`; `src/shared/memoria-studio/memoria.ts`
+(`PARTI`) dice quali sono. Nell'app desktop `src/hub/ui/studio.js` li tiene uguali ai file della cartella dello
+studio: confronta a tre vie, elemento per elemento, con le impronte dell'ultimo allineamento
+(`memoria-studio/allinea.ts`). In un conflitto vale la cartella, e l'altra versione va prima in «Da parte». Un file
+che manca non è una cancellazione; uno che non si legge non si tocca. Il primo allineamento comincia da un backup.
+Le preferenze personali (tema, densità, colonne) non sono fra le `PARTI`.
+
+## 11. Il server MCP
+
+Un programma a parte (`scripts/mcp/`), che l'assistente IA avvia sul computer. Legge la fotografia del
+lavoro che l'app gli lascia nella cartella dati e risponde con gli stessi motori di Quadra; le proposte
+tornano per la stessa strada, e le applica Lavoro quando l'utente le accetta. Vedi
+[scripts/mcp/LEGGIMI.md](../scripts/mcp/LEGGIMI.md) e [11 — L'assistente IA](11-Assistente-IA.md).
 
 ---
 

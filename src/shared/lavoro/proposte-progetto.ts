@@ -32,6 +32,13 @@ export function applicaArticolo(l: Lavoro, revId: string, p: PropostaArticolo): 
   if (!a) throw new Error(`L'articolo «${p.articolo}» non è nell'elenco prezzi della revisione`)
   if (p.togli) return togliArticolo(l, revId, a.id)
   const patch: Partial<Omit<Articolo, 'id'>> = {}
+  if (p.riporta) {
+    const t = p.trovata
+    if (!t || t.codice.trim().toLowerCase() !== a.codice.trim().toLowerCase()) throw new Error(`${a.codice} non si trova nel prezzario da cui riportarlo`)
+    if (p.riporta === 'descrizione') { if (!t.desc_short) throw new Error(`Nel prezzario ${a.codice} non ha una descrizione breve`); patch.descrizione = t.desc_short }
+    else if (t.prezzo == null) throw new Error(`Nel prezzario ${a.codice} non ha un prezzo`)
+    else patch.prezzo = t.prezzo
+  }
   if (p.descrizione) patch.descrizione = p.descrizione
   if (p.estesa) patch.estesa = p.estesa
   if (p.um) patch.um = p.um
@@ -286,6 +293,8 @@ export function descriviArticolo(l: Lavoro, revId: string | null, p: PropostaArt
   const r = revId ? l.revisioni.find((x) => x.id === revId) : null
   const a = r ? trovaArticolo(r, p.articolo) : undefined
   const cambia: string[] = p.togli ? ['tolto dall\'elenco prezzi (nessuna voce lo usa)'] : []
+  if (p.riporta === 'prezzo') cambia.push(`prezzo ${eur(a?.prezzo)} → ${p.trovata ? `${eur(p.trovata.prezzo)}, quello del prezzario` : 'quello del prezzario'}`)
+  if (p.riporta === 'descrizione') cambia.push(p.trovata ? `descrizione del prezzario: «${p.trovata.desc_short}»` : 'descrizione del prezzario')
   if (p.prezzo != null) cambia.push(`prezzo ${eur(a?.prezzo)} → ${eur(p.prezzo)}`)
   if (p.analisi) {
     const an = trovaAnalisi(l, p.analisi)

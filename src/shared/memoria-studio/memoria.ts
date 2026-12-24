@@ -81,6 +81,15 @@ export const PARTI: ParteMemoria[] = [
     tool: 'Computo',
   },
   {
+    id: 'regole-controlli',
+    nome: 'Regole dei controlli',
+    cosa: 'Le regole spente, le soglie cambiate e la tabella delle lavorazioni collegate dello studio.',
+    chiave: 'quadra:regole-controlli',
+    fusione: 'oggetto',
+    tool: 'Computo',
+    unico: true,
+  },
+  {
     id: 'azienda',
     nome: 'Dati dello studio',
     cosa: 'Nome, indirizzo, partita IVA e logo che compaiono nelle intestazioni dei documenti.',
@@ -88,6 +97,31 @@ export const PARTI: ParteMemoria[] = [
     fusione: 'oggetto',
     tool: 'Amministrazione',
     unico: true,
+  },
+  {
+    id: 'tecnici',
+    nome: 'Tecnici dello studio',
+    cosa: 'Chi firma: nome, iscrizione, recapiti. Su ogni computer si sceglie chi lavora lì.',
+    chiave: 'quadra:tecnici',
+    fusione: 'lista-unica',
+    tool: 'Amministrazione',
+  },
+  {
+    id: 'predefiniti',
+    nome: 'Predefiniti dei lavori nuovi',
+    cosa: 'Prezzario, normativa, incarico, numerazione delle commesse e nomi delle cartelle.',
+    chiave: 'quadra:predefiniti',
+    fusione: 'oggetto',
+    tool: 'Amministrazione',
+    unico: true,
+  },
+  {
+    id: 'schemi-stampa',
+    nome: 'Schemi di stampa',
+    cosa: 'Foglio, testata e contenuto delle stampe, salvati con un nome: uno per committente, se serve.',
+    chiave: 'quadra:schemi-stampa',
+    fusione: 'lista-unica',
+    tool: 'Computo',
   },
 ]
 
