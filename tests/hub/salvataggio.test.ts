@@ -6,7 +6,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 let P: any, F: any, B: any
@@ -56,6 +56,8 @@ beforeEach(async () => {
   stato = { n: 8 }
 })
 afterEach(() => { document.querySelectorAll('.ehb-modal-backdrop').forEach((x) => x.remove()); P.resetProjectSession(); delete (window as any).ehubNative; vi.useRealTimers() })
+// l'ultimo avviso aggancia il clic con un attimo di ritardo: la pagina finta deve esserci ancora
+afterAll(() => new Promise((r) => setTimeout(r, 500)))
 /** Segna il lavoro da salvare (l'hub ignora le modifiche subito dopo un'apertura). */
 async function sporca(): Promise<void> {
   const ora = Date.now(), spia = vi.spyOn(Date, 'now').mockReturnValue(ora + 10_000)
@@ -197,6 +199,43 @@ describe('mai un file incompleto', () => {
   it('ricaricando uno strumento il suo stato resta', async () => {
     expect(await P.tieniStatoPerRicarica('lavoro')).toBe(true)
     expect(P.pendingRestore.lavoro).toEqual({ n: 8 })
+  })
+})
+
+describe('le parti di uno strumento che qui non c\'è restano nel file', () => {
+  const PARTE = { versione: 1, parcelle: [{ id: 'p1', totale: 63652.89, nota: 'è «sua»' }] }
+  const conParte = (tools: unknown): string => JSON.stringify({ kind: 'quadra-project', v: 1, ts: 1, name: 'Scuola', tools })
+  const apri = async (testo: string, file = '/nas/Misto.quadra'): Promise<unknown> => {
+    P.markProjectSaved(); guscio.leggiProgetto = vi.fn(async (p: string) => ({ path: p, content: testo, firma: 'm1' }))
+    return P.apriRecente(file)
+  }
+  const salvato = (n = -1): any => JSON.parse(guscio.saveProjectTo.mock.calls.at(n)[1]).tools
+
+  it('si apre, si salva due volte: la parte è identica, e il lavoro aggiornato', async () => {
+    await apri(conParte({ lavoro: { versione: 1, n: 3 }, 'strumento-nuovo': PARTE }))
+    stato = { n: 4 }
+    expect(await P.saveProgettoQuadra()).toBe(true); expect(await P.saveProgettoQuadra()).toBe(true)
+    for (const i of [0, 1]) expect(salvato(i)).toEqual({ lavoro: { n: 4 }, 'strumento-nuovo': PARTE })
+  })
+  it('sta anche nella copia di recupero', async () => {
+    await apri(conParte({ lavoro: { versione: 1, n: 3 }, 'strumento-nuovo': PARTE }))
+    await sporca(); guscio.recupero.mockClear()
+    expect(await P.copiaDiRecupero()).toBe(true)
+    expect(JSON.stringify(guscio.recupero.mock.calls)).toContain('strumento-nuovo')
+  })
+  it('non passa al lavoro aperto dopo, né a uno nuovo', async () => {
+    await apri(conParte({ lavoro: { versione: 1, n: 3 }, 'strumento-nuovo': PARTE }))
+    await apri(progetto(5), '/nas/Altro.quadra')
+    await P.saveProgettoQuadra(); expect(Object.keys(salvato())).toEqual(['lavoro'])
+    await apri(conParte({ lavoro: { versione: 1, n: 3 }, 'strumento-nuovo': PARTE }))
+    P.resetProjectSession(); F.loadedFrames.lavoro = strumento()
+    expect(Object.keys((await P.collectFullState()).states)).toEqual(['lavoro'])
+  })
+  it('un file con solo quella parte non si apre, lo dice, e il lavoro aperto resta', async () => {
+    const prima = stato
+    await apri(conParte({ 'strumento-nuovo': PARTE }), '/nas/Solo.quadra')
+    expect(document.body.textContent).toMatch(/strumento che qui non c'è: strumento-nuovo/)
+    expect(stato).toBe(prima)
   })
 })
 

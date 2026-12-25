@@ -11,7 +11,7 @@ import { currentId, launchApp, loadedFrames } from './frames.js'
 import { openAppearance, openCredits, openGuide, openLegal } from './guida.js'
 import { archivioLavoro, newProgettoQuadra, openProgettoQuadra, saveProgettoQuadra, saveProgettoQuadraAs } from './progetto.js'
 import { openRegole } from './regole.js'
-import { nodiPerRicerca } from './revisioni-nav.js'
+import { documentiInVista, nodiPerRicerca } from './revisioni-nav.js'
 import { toggleSidebar } from './shell.js'
 import { openStorico } from './storico.js'
 import { openStudio } from './studio.js'
@@ -32,7 +32,7 @@ const diQuadra = () => [
   { etichetta: 'Aspetto', dove: 'Impostazioni', cerca: 'palette colori font carattere dimensione testo densità compatta animazioni ombre', fai: openAppearance },
   { etichetta: 'Tema chiaro o scuro', dove: 'Impostazioni', tasti: 'T', fai: () => toggleTheme() },
   { etichetta: 'Apri o chiudi la barra laterale', dove: 'Impostazioni', tasti: 'B', fai: toggleSidebar },
-  ...enabledApps().filter(a => a.id !== currentId).map(a => ({ etichetta: `Vai a ${a.name}`, dove: 'Strumenti', cerca: a.tagline || '', fai: () => launchApp(a.id) })),
+  ...enabledApps().filter(a => a.id !== currentId && (a.id !== 'documenti' || documentiInVista())).map(a => ({ etichetta: `Vai a ${a.name}`, dove: 'Strumenti', cerca: a.tagline || '', fai: () => launchApp(a.id) })),
   { etichetta: 'Guida', dove: 'Aiuto', tasti: 'F1', cerca: 'manuale istruzioni', fai: openGuide },
   { etichetta: 'Note legali', dove: 'Aiuto', fai: openLegal },
   { etichetta: 'Crediti', dove: 'Aiuto', fai: openCredits },

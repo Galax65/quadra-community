@@ -146,6 +146,10 @@ In sintesi (checklist di quel doc, quattro-cinque liste che devono restare allin
   [src/shared/studio/modelli.ts](src/shared/studio/modelli.ts), mai con dati veri. L'app desktop la
   copia la prima volta nella cartella dei modelli (`ehub:modelli` in main.js); le stampe di Lavoro
   escono su quella carta.
+- **Ogni cosa si fa da sola o coordinata.** Un file può usare solo alcune parti
+  ([src/shared/lavoro/parti.ts](src/shared/lavoro/parti.ts), campo facoltativo `parti`: assente = tutte): una
+  parcella, un computo, un documento. Una pagina nuova chiede `haParte(l, …)` prima di proporre qualcosa di
+  un'altra parte; spegnere una parte la nasconde e non tocca i dati.
 - **I controlli stanno nel registro del Revisore** ([src/shared/revisore/](src/shared/revisore/)): id stabile
   (finisce nelle note dei `.quadra`: non si rinomina), un perché, almeno tre test (scatta, non scatta, caso
   limite) in `tests/revisore/`. Un controllo segnala e non corregge. Vedi

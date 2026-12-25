@@ -21,32 +21,15 @@
  * PURO: niente DOM.
  */
 import { nomeConSigla } from './nome-revisione'
-import { type Corrispettivi, type EsitoCorr, type FonteValore, type OperaCorr, calcolaCorrispettivi } from '../corrispettivi/calcolo'
+import type { Corrispettivi, EsitoCorr, FonteValore, OperaCorr } from '../corrispettivi/calcolo'
+import { type NuovaParcella, type Parcella, type ValoreOpera, copiaParcella, creaParcella, definisciIn, esitoDi, impostaIn, riapriIn, risolvi } from '../corrispettivi/parcelle'
 import { type QuadroEconomico, type RigaQE, inserisciRighe, normalizzaQE } from '../quadro-economico'
-import { type Lavoro, type Revisione, NOME_FASE, importiRevisione, nuovoId, } from './modello'
+import { type Lavoro, type Revisione, NOME_FASE, importiRevisione, impostaQE, nuovoId, revisione } from './modello'
 import { categorieQE, importiVoci } from './qe-lavoro'
 
 const r2 = (n: number): number => Math.round(n * 100) / 100
 
-export type MotivoParcella = 'gara' | 'aggiudicata' | 'progetto' | 'perizia' | 'altro'
-
-export const MOTIVI_PARCELLA: { id: MotivoParcella; etichetta: string; nota: string }[] = [
-  { id: 'gara', etichetta: 'Incarico — a base di gara', nota: 'stimata dal RUP su un calcolo sommario dei lavori: i valori si scrivono a mano' },
-  { id: 'aggiudicata', etichetta: 'Incarico — aggiudicato', nota: 'quella a base di gara con il ribasso offerto (lo sconto)' },
-  { id: 'progetto', etichetta: 'Ricalcolo sul progetto', nota: 'sul computo di una fase, quando il progetto cambia sensibilmente' },
-  { id: 'perizia', etichetta: 'Perizia di variante', nota: 'sulla differenza fra la perizia e il contratto (o la perizia prima)' },
-  { id: 'altro', etichetta: 'Altro', nota: 'una prestazione a parte: collaudo, una relazione, un incarico aggiuntivo' },
-]
-export const nomeMotivo = (m: MotivoParcella): string => MOTIVI_PARCELLA.find((x) => x.id === m)?.etichetta ?? m
-
-export interface Parcella extends Corrispettivi {
-  id: string
-  nome: string
-  motivo: MotivoParcella
-  data?: string
-  /** Definita: i valori delle opere congelati (anche quelli per prestazione), e la data. Si riapre a mano. */
-  definita?: { il: string; valori: Record<string, number>; valoriPer?: Record<string, Record<string, number>> }
-}
+export { MOTIVI_PARCELLA, nomeMotivo, type MotivoParcella, type Parcella } from '../corrispettivi/parcelle'
 
 /** Le parcelle del lavoro, nell'ordine in cui sono state fatte. */
 export const parcelleDi = (l: Lavoro): Parcella[] => l.parcelle ?? []
@@ -110,7 +93,7 @@ export function raffrontoVariante(rev: Revisione, base: Revisione, categorie?: s
 }
 
 /** Il valore di un'opera dalla sua fonte, con la spiegazione per chi lo legge. */
-export function valoreOpera(l: Lavoro, o: OperaCorr): { valore: number; spiega: string; avviso?: string; valoriPer?: Record<string, number> } {
+export function valoreOpera(l: Lavoro, o: OperaCorr): ValoreOpera {
   const f: FonteValore = o.fonte ?? { da: 'mano' }
   if (f.da === 'mano') return { valore: o.valore ?? 0, spiega: 'scritto a mano' }
   const r = l.revisioni.find((x) => x.id === f.rev)
@@ -132,76 +115,29 @@ export function valoreOpera(l: Lavoro, o: OperaCorr): { valore: number; spiega: 
 }
 
 /** I corrispettivi della parcella con il valore di ogni opera risolto (congelato, se è definita). */
-export function corrispettiviRisolti(l: Lavoro, p: Parcella): Corrispettivi & { spiega: Record<string, string> } {
-  const spiega: Record<string, string> = {}
-  const opere = p.opere.map((o) => {
-    if (p.definita && p.definita.valori[o.id] != null) {
-      spiega[o.id] = `${o.fonte && o.fonte.da !== 'mano' ? valoreOpera(l, o).spiega : 'scritto a mano'} · definito il ${p.definita.il}`
-      const vp = p.definita.valoriPer?.[o.id]
-      return { ...o, valore: p.definita.valori[o.id], ...(vp ? { valoriPer: vp } : {}) }
-    }
-    const v = valoreOpera(l, o)
-    spiega[o.id] = v.spiega
-    return { ...o, valore: v.valore, ...(v.valoriPer ? { valoriPer: v.valoriPer } : {}) }
-  })
-  return { ...p, opere, spiega }
-}
+export const corrispettiviRisolti = (l: Lavoro, p: Parcella): Corrispettivi & { spiega: Record<string, string> } => risolvi(p, (o) => valoreOpera(l, o))
 
 /** Il calcolo di una parcella, con gli avvisi delle fonti. */
-export function esitoParcella(l: Lavoro, p: Parcella): EsitoCorr {
-  const c = corrispettiviRisolti(l, p)
-  const e = calcolaCorrispettivi(c)
-  if (!p.definita) {
-    for (const o of p.opere) {
-      const a = valoreOpera(l, o).avviso
-      if (a) { e.avvisi.unshift(`${o.idOpera}: ${a}`); const x = e.opere.find((y) => y.id === o.id); if (x) x.avviso = a }
-    }
-  }
-  return e
-}
+export const esitoParcella = (l: Lavoro, p: Parcella): EsitoCorr => esitoDi(p, (o) => valoreOpera(l, o))
 
 /** Una parcella nuova: per il motivo, la fonte più probabile della prima opera. Oppure la copia di un'altra. */
-export function nuovaParcella(l: Lavoro, o: { motivo: MotivoParcella; nome?: string; data?: string; da?: string }): { lavoro: Lavoro; id: string } {
+export function nuovaParcella(l: Lavoro, o: NuovaParcella & { da?: string }): { lavoro: Lavoro; id: string } {
   const id = nuovoId('parc')
   const revs = revisioniPerParcelle(l)
   const ultimaComputo = [...revs].reverse().find((r) => r.tipo === 'computo')
   const ultimaPerizia = [...revs].reverse().find((r) => r.tipo === 'perizia')
-  let base: Corrispettivi
-  if (o.da) {
-    const src = parcella(l, o.da)
-    const { id: _i, nome: _n, motivo: _m, data: _d, definita, ...resto } = src
-    base = JSON.parse(JSON.stringify(resto)) as Corrispettivi
-    // la copia di una parcella definita parte dai suoi valori, scritti
-    if (definita) base.opere = base.opere.map((x) => (definita.valori[x.id] != null && (!x.fonte || x.fonte.da === 'mano') ? { ...x, valore: definita.valori[x.id] } : x))
-  } else {
-    const fonte: FonteValore = o.motivo === 'perizia' && ultimaPerizia ? { da: 'differenza', rev: ultimaPerizia.id }
-      : (o.motivo === 'progetto' || o.motivo === 'altro') && ultimaComputo ? { da: 'computo', rev: ultimaComputo.id }
-      : { da: 'mano' }
-    base = { opere: [{ id: 'op1', idOpera: 'E.20', valore: null, fonte }], prestazioni: [], cassaPct: 4, ivaPct: 22 }
-  }
-  const nome = o.nome?.trim() || nomeMotivo(o.motivo)
-  const p: Parcella = { ...base, id, nome, motivo: o.motivo, ...(o.data ? { data: o.data } : {}) }
+  const fonte: FonteValore = o.motivo === 'perizia' && ultimaPerizia ? { da: 'differenza', rev: ultimaPerizia.id }
+    : (o.motivo === 'progetto' || o.motivo === 'altro') && ultimaComputo ? { da: 'computo', rev: ultimaComputo.id }
+    : { da: 'mano' }
+  const p = o.da ? copiaParcella(id, parcella(l, o.da), o) : creaParcella(id, o, fonte)
   return { lavoro: { ...l, parcelle: [...parcelleDi(l), p] }, id }
 }
 
 /** Cambia una parcella. Una definita si cambia solo nel nome, nel motivo e nella data. */
-export function impostaParcella(l: Lavoro, id: string, patch: Partial<Omit<Parcella, 'id' | 'definita'>>): Lavoro {
-  const p = parcella(l, id)
-  if (p.definita && Object.keys(patch).some((k) => !['nome', 'motivo', 'data'].includes(k))) throw new Error('La parcella è definita: riaprila per cambiarla')
-  return { ...l, parcelle: parcelleDi(l).map((x) => (x.id === id ? { ...x, ...patch } : x)) }
-}
-
+export const impostaParcella = (l: Lavoro, id: string, patch: Partial<Omit<Parcella, 'id' | 'definita'>>): Lavoro => ({ ...l, parcelle: impostaIn(parcelleDi(l), id, patch) })
 /** Definisce una parcella: i valori delle opere di oggi restano quelli. */
-export function definisciParcella(l: Lavoro, id: string, data: string): Lavoro {
-  const p = parcella(l, id)
-  const vv = p.opere.map((o) => [o.id, valoreOpera(l, o)] as const)
-  const valori = Object.fromEntries(vv.map(([k, v]) => [k, v.valore]))
-  const valoriPer = Object.fromEntries(vv.filter(([, v]) => v.valoriPer).map(([k, v]) => [k, v.valoriPer!]))
-  return { ...l, parcelle: parcelleDi(l).map((x) => (x.id === id ? { ...x, definita: { il: data, valori, ...(Object.keys(valoriPer).length ? { valoriPer } : {}) } } : x)) }
-}
-export function riapriParcella(l: Lavoro, id: string): Lavoro {
-  return { ...l, parcelle: parcelleDi(l).map((x) => { if (x.id !== id) return x; const { definita: _d, ...resto } = x; return resto }) }
-}
+export const definisciParcella = (l: Lavoro, id: string, data: string): Lavoro => ({ ...l, parcelle: definisciIn(parcelleDi(l), id, data, (o) => valoreOpera(l, o)) })
+export const riapriParcella = (l: Lavoro, id: string): Lavoro => ({ ...l, parcelle: riapriIn(parcelleDi(l), id) })
 
 /** Toglie una parcella: le righe del QE che ne venivano tengono il loro importo, senza più il legame. */
 export function togliParcella(l: Lavoro, id: string): Lavoro {
@@ -232,6 +168,19 @@ export function righeParcellaQE(qe: QuadroEconomico, p: Parcella, totale: number
     { codice: 'X3', descrizione: `IVA sulle spese tecniche e contributi — ${p.nome}`, tipo: 'percentuale', valore: p.ivaPct ?? 22, base: 'X1+X2' },
   ]
   return inserisciRighe(qe.righeB, nuove)
+}
+
+/** Le spese tecniche della parcella nel quadro economico di una revisione; lo stesso lavoro se c'erano già. */
+export function portaParcellaNelQE(l: Lavoro, id: string, revId: string): Lavoro {
+  const qe = normalizzaQE(revisione(l, revId).qe)
+  const righeB = righeParcellaQE(qe, parcella(l, id), esitoParcella(l, parcella(l, id)).totale)
+  return righeB ? impostaQE(l, revId, { ...qe, righeB }) : l
+}
+
+/** Una parcella arrivata da un altro strumento (richieste.ts): prende il posto della sua, o si aggiunge. */
+export function mettiParcella(l: Lavoro, p: Parcella): Lavoro {
+  const pp = parcelleDi(l)
+  return { ...l, parcelle: pp.some((x) => x.id === p.id) ? pp.map((x) => (x.id === p.id ? p : x)) : [...pp, p] }
 }
 
 /** La riga presa da una parcella, riportata all'importo che la parcella dà oggi. */

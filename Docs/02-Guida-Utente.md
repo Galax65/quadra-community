@@ -20,9 +20,12 @@ Mac, Windows e Linux, senza account e senza internet.
 - **Windows:** doppio click sull'icona Quadra (dopo aver lanciato l'installer una volta).
 - **Linux:** il file `.AppImage` (reso eseguibile) o l'archivio `.tar.gz`.
 
-Non c'è login: Quadra si apre **direttamente su Lavoro**, sulla **pagina iniziale**. Non si
-sceglie uno strumento ma **da dove parte il lavoro**, in quattro riquadri che stanno in una
-schermata:
+Non c'è login: Quadra si apre **direttamente su Lavoro**, sulla **pagina iniziale**. In cima
+si sceglie **che cosa serve in questo file**, e Quadra mostra solo quello: solo corrispettivi, solo computo, computo e contabilità, o il lavoro
+completo. Le altre parti si aggiungono quando servono, con «＋ Aggiungi a questo file…» nella
+barra laterale: trovano i dati che ci sono già. Spegnere una parte la nasconde, non cancella niente.
+
+Sotto si sceglie **da dove parte il lavoro**:
 
 | Riquadro | Per | Primo passo |
 |---|---|---|
@@ -77,7 +80,7 @@ toglie. Si scrivono anche formule: `2x3,5`, `12+250+65`.
 
 <!-- AUTO:tools:list:START -->
 <!-- ⚙️ generato da `npm run sync:docs` (fonte: src/hub/data/registry.ts) — NON editare a mano -->
-Strumenti: **2** (Quadra v2.6.0).
+Strumenti: **2** (Quadra v2.7.0).
 
 - **Lavoro** — Dal progetto alla contabilità, in una schermata sola _(beta)_
 - **Amministrazione** — Centro di controllo dell'hub _(stabile)_

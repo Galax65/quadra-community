@@ -24,6 +24,7 @@
 import type { Chiusi } from '../revisore/chiusi'
 import type { Cronoprogramma } from './cronoprogramma'
 import type { Parcella } from './parcelle'
+import type { Parte } from './parti'
 import type { PacchettoProposte } from './proposte'
 import type { EsitoPacchetto } from './esito-proposte'
 import type { Specifica } from './specifiche'
@@ -228,6 +229,10 @@ export interface Lavoro {
   analisi: AnalisiPrezzi[]
   revisioni: Revisione[]
   avanzamenti: Avanzamento[]
+  /** Le parti usate in questo file (parti.ts); assente = tutte. */
+  parti?: Parte[]
+  /** Il file è fatto per UN documento (la sua voce nel catalogo): la barra mostra lui. Vale finché l'unica parte è Documenti. */
+  documento?: string
   /** Contatore della posizione nella catena (cresce sempre). */
   prossimoOrdine: number
   /** Contratto come atto, tempi, pagamenti (contabilita.ts). */

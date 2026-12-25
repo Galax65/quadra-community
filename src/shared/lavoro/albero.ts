@@ -19,6 +19,7 @@ import { haRuolo, ruoliAttivi } from './incarico'
 import { catena, sigla, type Lavoro, type Revisione, type Avanzamento } from './modello'
 import { tempiLavoro, datiContabilita } from './contabilita'
 import { attiDi } from './atti'
+import { haParte } from './parti'
 import { analisiDi } from './analisi'
 import { calcolaAnalisi } from '../compositore/analisi-prezzi'
 import { cronoLavoro } from './cronoprogramma'
@@ -26,7 +27,7 @@ import { esitoParcella, parcelleDi } from './parcelle'
 import { riepilogoPsc } from './psc'
 import { qeRevisione } from './qe-lavoro'
 
-export type IdSezione = 'dati' | 'analisi' | 'prezzi' | 'computo' | 'contratto' | 'contabilita' | 'cantiere'
+export type IdSezione = 'dati' | 'analisi' | 'prezzi' | 'computo' | 'contratto' | 'contabilita' | 'cantiere' | 'corrispettivi'
 
 /** Un documento di una tappa: si apre nella finestra unica delle stampe. */
 export interface DocumentoNodo { tipo: string; titolo: string }
@@ -223,7 +224,9 @@ export function alberoLavoro(l: Lavoro): SezioneAlbero[] {
   // nell'albero: sono la voce fissa in cima alla sidebar, la stessa da ogni strumento.
   // Contratto, contabilità e cantiere sono di chi dirige o collauda i lavori (incarico.ts):
   // chi fa solo il progetto o la sicurezza ha il computo, il cronoprogramma, il riepilogo per il PSC
-  const contabile = haRuolo(ruoliAttivi(l), 'dl', 'collaudatore')
+  // …e se questo file la usa (parti.ts); senza computo restano, da soli, i corrispettivi
+  const contabile = haRuolo(ruoliAttivi(l), 'dl', 'collaudatore') && haParte(l, 'contabilita')
+  if (!haParte(l, 'computo')) return haParte(l, 'corrispettivi') ? [{ id: 'corrispettivi', titolo: 'CORRISPETTIVI', nodi: [nodoCorrispettivi(l)] }] : []
   return [
     // le analisi del lavoro, una pagina ciascuna; poi i nuovi prezzi della revisione, nel pannello
     { id: 'analisi', titolo: 'ANALISI PREZZI', nodi: [

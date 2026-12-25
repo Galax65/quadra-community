@@ -2,10 +2,12 @@
  * PROVA END-TO-END DI QUADRA — l'app vera (main.js, preload, hub, Lavoro),
  * pilotata come la userebbe una persona: pulsanti, finestre, file.
  *
- * Due fasi, lanciate da scripts/e2e/esegui.mjs con la stessa cartella dati:
+ * Le fasi, lanciate da scripts/e2e/esegui.mjs; le prime due con la stessa cartella dati:
  *  - E2E_FASE=lavoro   il percorso completo, poi la copia di recupero e un
  *                      «crash» (uscita senza salvare);
  *  - E2E_FASE=ripresa  il riavvio: deve chiedere di ripristinare, e ripristinare.
+ *  - E2E_FASE=parti    «Che cosa ti serve in questo file»: un corrispettivo, un computo, un
+ *                      documento da soli, poi le altre parti aggiunte allo stesso file.
  * Ogni passo stampa una riga «E2E {json}»: nome, esito, dettagli, tempi.
  */
 const { app, powerSaveBlocker, session } = require('electron')
@@ -132,6 +134,7 @@ async function esegui(win) {
     } catch (err) { riporta({ passo: nome, ok: false, ms: Date.now() - t0, dettaglio: String(err && err.message || err) }) }
   }
   if (FASE === 'ripresa') return ripresa(win, passo)
+  if (FASE === 'parti') return parti(win, passo, foto)
 
   const computo = fs.readFileSync(path.join(ROOT, 'esempi/Computo-dimostrativo.xpwe'), 'utf8')
 
@@ -274,6 +277,22 @@ async function esegui(win) {
     return { ok: conPosto && conNumero && scorre && ha<=H*0.43 && hc>=H*0.2 && pagina<=1 && computo>0 && testa<2 && dopo===prima-1 && Math.abs(st-300)<2 && alt===200,
       dettaglio: posti.join(' | ')+' — voce n. '+numero+(conNumero?'':' SENZA numero')+', finestra '+H+', proposte '+ha+', computo '+hc+' px; pagina oltre '+pagina+', computo scorso '+computo+', testa '+testa.toFixed(1)+', righe '+prima+'→'+dopo+', scorrimento '+st+', altezza '+alt }`)
   await foto('proposte-tante')
+  // finestra bassa (schermi piccoli, Windows con le scritte ingrandite): il computo tiene la sua parte,
+  // sia con l'altezza di partenza sia col riquadro delle proposte trascinato al massimo
+  const misura = win.getSize()
+  const basse = []
+  for (const altezza of [900, 768, 700, 640]) {
+    win.setSize(1280, altezza); await attendi(400)
+    basse.push(await js(`
+      const a=D.getElementById('lv-pr-area'), c=D.getElementById('lv-body'), H=W.innerHeight, r=[];
+      for(const h of ['', '2000px']){ a.style.height=h; await w(120); r.push({ H, proposte:a.offsetHeight, computo:c.clientHeight, oltre:D.scrollingElement.scrollHeight-H }) }
+      a.style.height=''; return r`))
+  }
+  win.setSize(...misura); await attendi(400)
+  const misure = basse.flat()
+  riporta({ passo: 'tante proposte: anche in una finestra bassa il computo tiene la sua parte',
+    ok: misure.length === 8 && misure.every((m) => m.computo >= m.H * 0.2 && m.proposte >= 48 && m.oltre <= 1),
+    dettaglio: misure.map((m) => `${m.H}: proposte ${m.proposte}, computo ${m.computo}`).join(' | ') })
   await js(`W.lvPrScarta('e2e-tante'); await w(300);`)
 
   // «Aggiorna prezzi…»: si guarda il confronto e si annulla (che cosa scrive lo dicono i test di voci-gruppo)
@@ -1273,5 +1292,91 @@ async function ripresa(win, passo) {
     // l'albero del lavoro sta nella barra laterale dell'hub: lì devono tornare computi, contratto e SAL
     const t=document.body.innerText; const sporco=!!document.querySelector('.js-save-project.dirty');
     return { ok: /SAL 1/.test(t) && /Contratto/.test(t) && sporco, dettaglio: 'lavoro ripristinato'+(sporco?', segnato da salvare':' MA non segnato da salvare') }`)
+  app.exit(esiti.every((e) => e.ok) ? 0 : 1)
+}
+
+/** Un file per ogni necessità: da solo, e poi coordinato col resto (shared/lavoro/parti.ts). */
+async function parti(win, passo0, foto) {
+  const P = `
+    const finche=async(t,n=60)=>{ for(let i=0;i<n;i++){ let r=null; try{ r=await t() }catch{ r=null } if(r) return r; await w(100) } return null };
+    const L=()=>W.lvStato().lavoro, barra=()=>document.getElementById('sidebar').innerText;
+    const sez=()=>[...document.querySelectorAll('.lv-sez')].map(x=>x.dataset.sez).join();
+    const strumenti=()=>[...document.querySelectorAll('.rev-strumenti button')].map(x=>x.textContent.trim()).join();
+    const cambia=(el,v)=>{ el.value=v; el.dispatchEvent(new (el.ownerDocument.defaultView.Event)('change',{bubbles:true})) };
+    const cifra=()=>(/Corrispettivo[^\\d]*([\\d.]+,\\d\\d)/.exec(testo())||[])[1];
+    const spunta=(nome,on)=>{ const e=modale().querySelector('[name="'+nome+'"]'); if(e.checked!==on) e.click() };
+    const parti=()=>{ document.querySelector('.parti-file').click(); return finche(()=>modale()) };
+    const Do=()=>{ const f=[...document.querySelectorAll('iframe')].find(x=>x.dataset.app==='documenti'); return f&&f.contentDocument.body.innerText };
+    const riapri=async(file)=>{ window.confirm=()=>true; window.postMessage({type:'app:apri-progetto',percorso:file},'*'); await w(2500) };
+  `
+  const passo = (nome, code) => passo0(nome, P + code)
+  const cartella = path.join(DATI, 'file'); fs.mkdirSync(cartella, { recursive: true })
+  const { dialog } = require('electron')
+  let nome = ''
+  dialog.showSaveDialog = async () => ({ canceled: false, filePath: path.join(cartella, nome) })
+  const salva = async (n) => { nome = n; await passo(`parti: si salva ${n}`, `const r=await window.saveProgettoQuadraAs(); await w(1500); return { ok:r!==false }`); return JSON.parse(fs.readFileSync(path.join(cartella, n), 'utf8')) }
+  const nuovo = async () => {
+    await win.webContents.executeJavaScript('window.onbeforeunload=null;window.confirm=()=>true;void window.newProgettoQuadra();new Promise((r)=>setTimeout(()=>{const b=[...document.querySelectorAll("button")].find((x)=>x.textContent.trim()==="Scarta");r();if(b)b.click()},400))').catch(() => undefined)
+    await attendi(4000)
+  }
+
+  await passo('parti: la pagina iniziale parte dal lavoro completo', `
+    const on=D.querySelector('.lv-scelta.is-on'), box=D.querySelector('.lv-vuoto__box'), n=D.querySelectorAll('.lv-scelta').length;
+    const fuori=[...D.querySelectorAll('.lv-strada')].filter(x=>x.scrollHeight>x.clientHeight+2||x.getBoundingClientRect().bottom>W.innerHeight).length;
+    return { ok: /Lavoro completo/.test(on.textContent) && !document.querySelector('.parti-file') && !fuori, dettaglio: n+' scelte, '+fuori+' riquadri tagliati, finestra '+W.innerWidth+'×'+W.innerHeight }`)
+  await foto('parti-inizio')
+  await passo('parti: solo corrispettivi', `
+    await premi(/^Solo corrispettivi/); W.lvCoNuova('gara'); await finche(()=>L().parcelle?.length===1);
+    cambia(D.querySelector('input[placeholder="valore €"]'),'850.000,00'); await w(200); W.lvCoTipiche('esecutivo'); await w(700); window.__c=cifra();
+    const colonne=/Valore da|Nel QE/i.test(testo());
+    return { ok: !!window.__c && !colonne && sez()==='corrispettivi' && !/Documenti/.test(strumenti()), dettaglio: window.__c+' · '+sez()+(colonne?' · colonne del computo':'') }`)
+  await foto('parti-corrispettivi')
+  const uno = await salva('Parcella.quadra')
+  riporta({ passo: 'parti: nel file c\'è la scelta, e nessuna cartella accanto', ok: uno.tools.lavoro.parti.join() === 'corrispettivi' && fs.readdirSync(cartella).filter((x) => !x.startsWith('.')).length === 1, dettaglio: fs.readdirSync(cartella).join() })
+  await passo('parti: si riapre sui corrispettivi, stesso totale', `
+    const c=cifra(); W.lvApri('dati'); await w(300); await riapri(${JSON.stringify(path.join(cartella, 'Parcella.quadra'))}); await finche(()=>cifra());
+    return { ok: cifra()===c && W.lvStato().corrente==='§corrispettivi', dettaglio: cifra()+' '+W.lvStato().corrente }`)
+  await passo('parti: ＋ aggiungo il computo allo stesso file', `
+    const c=cifra(); await parti(); spunta('computo',true); await premi(/^Applica$/);
+    return { ok: sez()==='analisi,prezzi,computo' && cifra()===c && /Corrispettivi professionali/.test(barra()), dettaglio: sez()+' · '+cifra() }`)
+  await nuovo()
+  const computo = fs.readFileSync(path.join(ROOT, 'esempi/Computo-dimostrativo.xpwe'), 'utf8')
+  await passo('parti: solo computo, senza contratto né contabilità', `
+    await premi(/^Solo computo/); const p=testo();
+    W.lvNuovoComputo(); await finche(()=>modale()); await premi(/^Crea$/); apri(${JSON.stringify(computo)}, 'c.xpwe'); W.lvImportaXpwe(); await w(1500);
+    for(let i=0;i<4&&modale();i++){ const b=[...modale().querySelectorAll('button')].filter(b=>b.className.includes('accent')).pop(); if(!b) break; b.click(); await w(800) }
+    return { ok: sez()==='analisi,prezzi,computo' && !/Contabilità senza computo/.test(p) && L().revisioni[0].voci.length>5 && !/→ Contratto/.test(testo()), dettaglio: sez()+' · '+L().revisioni[0].voci.length+' voci' }`)
+  await foto('parti-computo')
+  await passo('parti: spengo il computo: lo dice, i dati restano, e torna uguale', `
+    const prima=JSON.stringify(L().revisioni); await parti(); spunta('computo',false); await premi(/^Applica$/); const avviso=modale()?.innerText||''; await premi(/^Nascondi$/);
+    const nascoste=document.querySelector('.parti-nascoste')?.textContent||'', s=sez(); await parti(); spunta('computo',true); await premi(/^Applica$/);
+    return { ok: /1 computo/.test(avviso) && /Computo/.test(nascoste) && s==='corrispettivi' && JSON.stringify(L().revisioni)===prima && sez().includes('computo'), dettaglio: nascoste.trim() }`)
+  const solo = await salva('Computo.quadra')
+  riporta({ passo: 'parti: il computo salvato ha la sua scelta', ok: solo.tools.lavoro.parti.join() === 'computo,corrispettivi', dettaglio: solo.tools.lavoro.parti.join() })
+  if (CON_DOCUMENTI) {
+    await passo('Documenti: un PSC in un lavoro già cominciato non toglie niente', `
+      const ruoli=JSON.stringify(L().contabilita?.incarico||null); W.lvUnDocumento(); await finche(()=>modale()); campo('doc','esecutivo.psc'); const opera=!!modale().querySelector('[name=opera]'); await premi(/Apri il documento/);
+      await finche(()=>/coordinamento/i.test(Do()||'')); await w(800);
+      return { ok: !opera && L().revisioni.length===1 && (!L().parti || L().parti.includes('documenti')) && JSON.stringify(L().contabilita?.incarico||null)===ruoli && /Documenti/.test(strumenti()), dettaglio: strumenti()+' · incarico '+ruoli }`)
+    await foto('parti-psc-coordinato')
+    await nuovo()
+    await passo('Documenti: un PSC da solo, senza computo', `
+      await premi(/^Un documento solo/); await finche(()=>modale()); campo('doc','esecutivo.psc'); await premi(/Apri il documento/);
+      await finche(()=>/coordinamento/i.test(Do()||'')); await w(1000);
+      const sz=[...document.querySelectorAll('.lv-sez__t')].length; return { ok: L().parti.join()==='documenti' && !L().revisioni.length && sz===3, dettaglio: L().parti.join()+' · barra: '+[...document.querySelectorAll('.lv-sez__t')].map(x=>x.textContent.trim()).join(' | ')+' · '+[...document.querySelectorAll('.lv-nodo .rev-name')].map(x=>x.textContent.trim()).join(' | ') }`)
+    await foto('parti-psc-solo')
+    await passo('Documenti: il computo aggiunto dopo si unisce al PSC, con tutte le sue fasi', `
+      window.launchApp('lavoro'); W.lvApri('nuovo-computo'); await finche(()=>modale()); await premi(/^Crea$/); await w(600);
+      return { ok: L().revisioni.length===1 && L().parti.includes('computo') && !L().documento && sez().includes('computo') && strumenti()==='Lavoro,Documenti', dettaglio: L().parti.join()+' · '+strumenti() }`)
+    await nuovo()
+    await passo('Documenti: solo CSP, la notifica si può preparare; il CSE è un altro incarico', `
+      const Dw=()=>[...document.querySelectorAll('iframe')].find(x=>x.dataset.app==='documenti')?.contentWindow, titoli=()=>[...document.querySelectorAll('.lv-sez__t')].map(x=>x.textContent.trim()).join(' | '), nodi=()=>[...document.querySelectorAll('.lv-nodo .rev-name')].map(x=>x.textContent.trim()).join(' | ');
+      void W.lvIniziaSicurezza(); await finche(()=>modale()); await premi(/^Crea$/); await w(600); const ruoli=L().contabilita.incarico.ruoli.join();
+      window.launchApp('documenti'); await finche(()=>Dw()?.dcApri&&/progettazione/i.test(titoli())); Dw().dcApri('fase:esecutivo');
+      const posso=await finche(()=>/Posso prepararli per il committente/.test(Do()||'')), prima=titoli(); Dw().dcIncluso('sicurezza.notifica',true);
+      const c=await finche(()=>/Notifica preliminare/.test(nodi()));
+      return { ok: ruoli==='csp' && !!posso && !!c && !/in esecuzione/i.test(prima+titoli()), dettaglio: ruoli+' · '+titoli()+' · '+nodi() }`)
+    await foto('parti-csp')
+  }
   app.exit(esiti.every((e) => e.ok) ? 0 : 1)
 }

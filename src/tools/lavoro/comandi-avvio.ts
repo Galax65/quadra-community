@@ -10,13 +10,16 @@
  */
 import {
   type AmbitoNormativo, type Lavoro, type TitoloAbilitativo, AMBITI_NORMATIVI, PROFILI, TITOLI_ABILITATIVI, aggiungiFaseProgetto, aggiungiPratica,
-  ambitoAttivo, ambitoDi, impostaContabilita, impostaDati, incaricoDi, profiloDi, titoliPer, titoloNellAmbitoEsiste,
+  ambitoAttivo, ambitoDi, haParte, impostaContabilita, impostaDati, incaricoDi, profiloDi, titoliPer, titoloNellAmbitoEsiste,
 } from '../../shared/lavoro'
 import { commessaUsata, leggiPredefiniti, proponiCommessa, scriviPredefiniti } from '../../shared/studio/predefiniti'
 import { CON_DOCUMENTI, lvDocumenti } from './ponte-documenti'
 import { campo, finestra, scelta, spunta } from './finestre'
 import { lvApriDati } from './comandi-xpwe'
 import { L, aggiorna, toast } from './stato'
+
+/** C'è Documenti, e questo file lo usa. */
+const conDocumenti = (): boolean => CON_DOCUMENTI && haParte(L, 'documenti')
 
 const SANATORIE = TITOLI_ABILITATIVI.filter((t) => t.sanatoria)
 const PRATICHE = TITOLI_ABILITATIVI.filter((t) => !t.sanatoria && t.id !== 'libera')
@@ -63,7 +66,7 @@ function scriviComuni(l: Lavoro, v: Record<string, string>, privato: boolean): L
  * tappe spuntate, nell'ordine in cui sono scritte (poi si spostano a piacere).
  */
 export async function lvAvviaPrivato(): Promise<void> {
-  const percorso = CON_DOCUMENTI ? `
+  const percorso = conDocumenti() ? `
     <h4 class="lv-form__h">Il percorso, per cominciare</h4>
     <p class="lv-nota">Spunta le tappe che fai, nell'ordine di adesso: dopo si spostano, si tolgono e se ne aggiungono altre (Documenti › Il percorso del lavoro, o trascinando le sezioni nell'albero). Il computo è facoltativo in ognuna.</p>
     ${spunta('sanatoria', 'Una sanatoria di quello che c\'è già', false)}${scelta('tipoSanatoria', 'Titolo della sanatoria', opz(SANATORIE), 'pdc-sanatoria')}
@@ -81,7 +84,7 @@ export async function lvAvviaPrivato(): Promise<void> {
   }
   aggiorna((l) => {
     let x = impostaContabilita(scriviComuni(l, v, true), { ambitoNormativo: ambito })
-    if (!CON_DOCUMENTI) return x
+    if (!conDocumenti()) return x
     // il percorso parte vuoto: solo le tappe spuntate, in quest'ordine
     x = impostaContabilita(x, { percorso: [] })
     if (v.sanatoria) x = aggiungiPratica(x, v.tipoSanatoria as TitoloAbilitativo).lavoro
@@ -91,7 +94,7 @@ export async function lvAvviaPrivato(): Promise<void> {
     return x
   }, `Lavoro privato avviato: ${v.oggetto.trim()}`)
   segnaCommessa(v)
-  if (CON_DOCUMENTI) lvDocumenti('percorso'); else lvApriDati()
+  if (conDocumenti()) lvDocumenti('percorso'); else lvApriDati()
 }
 
 /**
@@ -99,7 +102,7 @@ export async function lvAvviaPrivato(): Promise<void> {
  * sceglie da quale cominciare, e Documenti si apre lì.
  */
 export async function lvAvviaPubblico(): Promise<void> {
-  const da = CON_DOCUMENTI ? scelta('da', 'Si comincia da', [
+  const da = conDocumenti() ? scelta('da', 'Si comincia da', [
     ['fase:pfte', 'Progetto di fattibilità tecnica ed economica (PFTE)'],
     ['fase:esecutivo', 'Progetto esecutivo'],
     ['fase:affidamento', 'Affidamento e contratto'],
@@ -112,5 +115,5 @@ export async function lvAvviaPubblico(): Promise<void> {
   if (!v.oggetto.trim()) { toast('Scrivi l\'oggetto dei lavori: è il nome del lavoro'); return }
   aggiorna((l) => scriviComuni(l, v, false), `Opera pubblica avviata: ${v.oggetto.trim()}`)
   segnaCommessa(v)
-  if (CON_DOCUMENTI) lvDocumenti(v.da || 'mappa'); else lvApriDati()
+  if (conDocumenti()) lvDocumenti(v.da || 'mappa'); else lvApriDati()
 }

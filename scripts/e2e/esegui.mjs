@@ -1,6 +1,6 @@
 /**
  * La prova end-to-end: prepara una cartella dati vuota e un computo grande,
- * lancia Quadra due volte (il lavoro con un «crash» finale, poi il riavvio)
+ * lancia Quadra (il lavoro con un «crash» finale, il riavvio, le parti del file)
  * e scrive il rapporto. Esce con 1 se un passo non va.
  *   npm run test:e2e            (compila prima la build web)
  *   E2E_VOCI=500 npm run test:e2e   (computo di carico più piccolo)
@@ -9,7 +9,7 @@
  * Gira anche in CI su Windows (.github/workflows/ci.yml, job «e2e-windows»).
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -21,18 +21,24 @@ const dati = mkdtempSync(join(tmpdir(), 'quadra-e2e-'))
 const grande = join(dati, 'grande.xpwe')
 const voci = process.env.E2E_VOCI || '2000'
 
+// E2E_FASI=parti: solo quella fase, mezzo minuto («ripresa» vuole prima «lavoro»)
+const FASI = (process.env.E2E_FASI || 'lavoro,ripresa,parti').split(',')
+
 // su Windows npx è un .cmd: si lancia dalla shell
-spawnSync('npx', ['vite-node', 'scripts/e2e/grande.ts', '--', grande, voci], { cwd: ROOT, stdio: 'inherit', shell: process.platform === 'win32' })
+if (FASI.includes('lavoro')) spawnSync('npx', ['vite-node', 'scripts/e2e/grande.ts', '--', grande, voci], { cwd: ROOT, stdio: 'inherit', shell: process.platform === 'win32' })
 
 const esiti = []
 let codice = 0
-for (const fase of ['lavoro', 'ripresa']) {
+for (const fase of FASI) {
+  // le parti partono da un programma mai usato: una cartella dati loro
+  const qui = fase === 'parti' ? join(dati, 'parti') : dati
+  mkdirSync(qui, { recursive: true })
   const r = spawnSync(electron, [join(ROOT, 'scripts/e2e/percorso.cjs')], {
     cwd: ROOT, encoding: 'utf8', timeout: 600000,
-    env: { ...process.env, E2E_FASE: fase, E2E_DATI: dati, E2E_GRANDE: grande, ELECTRON_ENABLE_LOGGING: '0' },
+    env: { ...process.env, E2E_FASE: fase, E2E_DATI: qui, E2E_GRANDE: grande, ELECTRON_ENABLE_LOGGING: '0' },
   })
   // gli esiti dal file che la fase scrive passo per passo (restano anche se la fase viene chiusa); se no dallo stdout
-  const file = join(dati, `esiti-${fase}.jsonl`)
+  const file = join(qui, `esiti-${fase}.jsonl`)
   const righe = existsSync(file)
     ? readFileSync(file, 'utf8').split('\n').filter(Boolean)
     : (r.stdout || '').split('\n').filter((riga) => riga.startsWith('E2E ')).map((riga) => riga.slice(4))

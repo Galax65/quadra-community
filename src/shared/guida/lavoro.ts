@@ -20,6 +20,14 @@ export const LAVORO_GUIDE: GuideSection = {
       id: 'inizio',
       title: 'Come si comincia',
       bodyHtml: `<p class="ehb-guide__lead">Il programma appena aperto (e un lavoro nuovo) mostra la <b>pagina iniziale</b>. Un lavoro non comincia dal computo: comincia dall'<b>opera</b> e da quello che fai tu. Il computo si aggiunge dopo, se e dove serve.</p>
+      <h4>Che cosa ti serve in questo file?</h4>
+      <p>In cima scegli che cosa usi in questo file: Quadra mostra solo quello. Un file può essere <b>una parcella per una gara</b>, un <b>computo</b>, un computo con la contabilità, o il lavoro completo.</p>
+      <ul>
+        <li><b>Aggiungere dopo</b>: «＋ Aggiungi a questo file…», nella barra laterale sotto «Dati del lavoro». Quello che hai già scritto si collega alle parti nuove: gli stessi dati, senza riscriverli.</li>
+        <li><b>Togliere</b>, dalla stessa finestra: una parte spenta si nasconde e basta. Se ha dei dati Quadra lo dice, e la barra ricorda che ci sono.</li>
+        <li>I file di prima si aprono con tutto, come sempre. Opera pubblica o privata e il tuo incarico restano nei Dati del lavoro.</li>
+      </ul>
+      <h4>Da dove si parte</h4>
       <ul>
         <li><b>Lavoro privato</b> › «＋ Avvia un lavoro privato…»: oggetto, committente e altri intestatari, comune, il tuo incarico. Niente computo: è facoltativo.</li>
         <li><b>Opera pubblica</b> › «＋ Avvia un'opera pubblica…»: oggetto, stazione appaltante, comune, incarico.</li>
@@ -271,7 +279,7 @@ export const LAVORO_GUIDE: GuideSection = {
       bodyHtml: `<details><summary>Ho scritto un dato e in una stampa non c'è.</summary><div>Ogni atto usa solo i dati che lo riguardano, e alcuni (RUP, CUP, CIG, riserve, DURC) solo nell'opera pubblica. Se un dato che serve manca, l'atto scrive «da completare» o «non indicato» e dice dove si scrive.</div></details>
       <details><summary>Perché il SAL finale non ha il certificato di pagamento?</summary><div>Perché il saldo dei lavori, ritenute comprese, si liquida con il CRE (o il collaudo), non con una rata.</div></details>
       <details><summary>I documenti del lavoro vanno compilati tutti?</summary><div>No. Sono facoltativi: Quadra li prepara solo se li chiedi, e nessuno blocca il resto del lavoro.</div></details>
-      <details><summary>Faccio solo il coordinatore della sicurezza: mi serve tutto il resto?</summary><div>No. Dalla pagina iniziale, «Coordino la sicurezza»: l'incarico diventa CSP e CSE e restano il computo dei costi della sicurezza, il cronoprogramma, il PSC, il fascicolo e i verbali del CSE.</div></details>
+      <details><summary>Faccio solo il coordinatore della sicurezza: mi serve tutto il resto?</summary><div>No. CSP e CSE sono due incarichi separati, e si scelgono nei Dati del lavoro. <b>CSP</b>: dalla pagina iniziale, «＋ Costi della sicurezza…»; deve fare PSC, fascicolo e stima dei costi; può preparare la notifica preliminare, che spetta al committente. <b>CSE</b>: deve verificare i POS, coordinare le imprese, segnalare, sospendere, e adeguare PSC e fascicolo ai lavori; se il CSP non è previsto, fa anche il PSC e il fascicolo, e si aggiunge il secondo incarico. Chi li ha tutti e due li sceglie insieme.</div></details>
       <details><summary>Posso continuare in Quadra un lavoro iniziato con un altro programma?</summary><div>Sì: si importano il computo, la perizia e la contabilità in XPWE, ognuno nella sua tappa, e si confrontano i totali con «⇄ Confronta con un XPWE…».</div></details>`,
     },
   ],

@@ -19,6 +19,7 @@
 import { TITOLO_RAMO, perCapitoliAlbero, siglaRevisione, unisciAlberi } from '../../shared/revisioni';
 import { escHtml } from './shell.js';
 import { APP_REGISTRY } from '../data/registry';
+import { statoDocumenti } from './ia.js';
 import { apriMenuContestuale } from '../../shared/ui/components/menu';
 
 let albero = [];
@@ -90,11 +91,28 @@ const sezioniPerTool = {};
    l'albero, uguale da ogni strumento. Apre in Lavoro la pagina unica (dati
    generali, tecnico, contratto tempi e pagamenti); sotto, l'oggetto e i tempi. */
 const PAGINE_DATI = ['§dati', '§tecnico', '§contabilita'];
+/* Le parti usate in questo file (shared/lavoro/parti.ts): le pubblica Lavoro; null = tutte, o file vuoto. */
+let parti = null;
 let testaLavoro = { oggetto: '', tempi: '' };
 
 /** Lavoro ha pubblicato il suo stato: l'oggetto e i tempi per la voce fissa. */
 export function setTestaLavoro(p) {
+  parti = p && p.parti && typeof p.parti === 'object' ? p.parti : null;
   testaLavoro = { oggetto: typeof p?.oggetto === 'string' ? p.oggetto : '', tempi: typeof p?.tempi === 'string' ? p.tempi : '' };
+}
+
+const conDocumenti = () => APP_REGISTRY.some(a => a.id === 'documenti');
+/** Documenti si offre? Se il file lo usa, se è aperto adesso, o se ci sono proposte da rivedere. */
+export function documentiInVista() {
+  return !(parti && Array.isArray(parti.scelte)) || parti.scelte.includes('documenti') || toolVisibile === 'documenti' || statoDocumenti().proposte;
+}
+/** «＋ Aggiungi a questo file…»: Lavoro apre la finestra; se Documenti ha dei dati lo sa solo l'hub. */
+export function apriPartiFile() { comandoAlbero(conDocumenti() && statoDocumenti().dati ? 'parti:documenti' : 'parti', 'lavoro'); }
+function partiHTML() {
+  if (!parti) return '';
+  const nascoste = [...(parti.nascoste || []), ...(conDocumenti() && Array.isArray(parti.scelte) && !parti.scelte.includes('documenti') && statoDocumenti().dati ? ['Documenti'] : [])];
+  return `<button type="button" class="ehb-btn ehb-btn--ghost ehb-btn--sm parti-file" onclick="apriPartiFile()" title="Le parti che usi in questo file: computo, contabilità, ${conDocumenti() ? 'documenti, ' : ''}corrispettivi. Spegnerle le nasconde, non cancella niente">${parti.tutte ? 'Parti di questo file…' : '＋ Aggiungi a questo file…'}</button>
+    ${nascoste.length ? `<div class="parti-nascoste">Nascoste, con dati: ${escHtml(nascoste.join(', '))}</div>` : ''}`;
 }
 
 /** Apre i dati del lavoro, da qualunque strumento si sia. */
@@ -108,7 +126,7 @@ export function nodiPerRicerca() {
   const out = [];
   for (const tool of STRUMENTI_ALBERO) {
     const x = sezioniPerTool[tool];
-    if (!x || !x.sezioni) continue;
+    if (!x || !x.sezioni || (tool === 'documenti' && !documentiInVista())) continue;
     const vai = (fase) => () => alTool(tool, { type: 'hub:vai-a', fase });
     for (const s of x.sezioni) {
       for (const n of s.nodi) out.push({
@@ -130,7 +148,7 @@ function renderDatiLavoro() {
   host.innerHTML = `<button type="button" class="dati-lavoro${attiva ? ' active' : ''}" onclick="apriDatiLavoro()" title="Dati generali, tecnico, contratto tempi e pagamenti: una pagina sola, per Lavoro e per Documenti">
       <span class="dati-lavoro__i" aria-hidden="true">⚙</span>
       <span class="dati-lavoro__t"><b>Dati del lavoro</b><span>${escHtml(nota)}</span></span>
-    </button>`;
+    </button>${partiHTML()}`;
 }
 
 /** Gli strumenti che hanno un albero, nell'ordine del selettore in testa alla sidebar. */
@@ -171,12 +189,12 @@ function renderSezioni(list, label, count) {
      Documenti si raggiungeva solo dai collegamenti dentro le pagine di Lavoro. */
   const titolo = label.querySelector('span');
   if (titolo) {
-    const strumenti = STRUMENTI_ALBERO.map(id => APP_REGISTRY.find(a => a.id === id)).filter(Boolean);
+    const strumenti = STRUMENTI_ALBERO.map(id => APP_REGISTRY.find(a => a.id === id)).filter(a => a && (a.id === 'documenti' ? documentiInVista() : a.id === toolLavoro || !(sezioniPerTool.lavoro && sezioniPerTool.lavoro.sezioni) || sezioniPerTool.lavoro.sezioni.length > 0));
     titolo.className = strumenti.length > 1 ? 'ehb-seg rev-strumenti' : '';
     titolo.innerHTML = strumenti.length > 1
       ? strumenti.map(a => `<button type="button" class="ehb-seg__b${a.id === toolLavoro ? ' is-on' : ''}" aria-pressed="${a.id === toolLavoro}"
           onclick="launchApp('${escHtml(a.id)}')" title="Apri ${escHtml(a.name)}">${escHtml(a.name)}</button>`).join('')
-      : escHtml((APP_REGISTRY.find(a => a.id === toolLavoro) || {}).name || 'Lavoro');
+      : escHtml((strumenti[0] || APP_REGISTRY.find(a => a.id === toolLavoro) || {}).name || 'Lavoro');
   }
   // Lavoro conta le sue tappe; uno strumento senza tappe (Documenti) i suoi nodi
   const diTappe = sezioni.filter(s => ['computo', 'contratto', 'contabilita'].includes(s.id));

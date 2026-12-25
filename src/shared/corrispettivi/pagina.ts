@@ -1,27 +1,45 @@
 /**
- * LA PAGINA DEI CORRISPETTIVI PROFESSIONALI — sezione COMPUTO della sidebar.
- * Dall'alto, a tutta larghezza, nell'ordine in cui si lavora:
- *  1. le PARCELLE del lavoro (a base di gara, aggiudicata, ricalcolata, di
- *     perizia: shared/lavoro/parcelle.ts), e quella aperta con il suo nome;
+ * LA PAGINA DEI CORRISPETTIVI PROFESSIONALI, una per due posti: Lavoro (sezione COMPUTO della
+ * sidebar) e lo strumento Corrispettivi. Dall'alto, nell'ordine in cui si lavora:
+ *  1. le PARCELLE (a base di gara, aggiudicata, ricalcolata, di perizia), e quella aperta;
  *  2. il CORRISPETTIVO: scritto a mano (quello del RUP o di gara: allora il
  *     calcolo resta chiuso, per confronto) o calcolato; sconto, cassa, IVA;
- *  3. le OPERE, una per categoria (Tavola Z-1), con da dove viene il valore;
+ *  3. le OPERE, una per categoria (Tavola Z-1), con il loro valore;
  *  4. le PRESTAZIONI (Tavola Z-2) in una tabella con UNA COLONNA PER OPERA,
  *     come nei programmi di parcelle: in ogni casella la spunta e l'importo;
  *  5. il RIEPILOGO del D.M. 17/06/2016.
- * Da qui il totale va nel quadro economico di una revisione scelta: copiato, con
- * la parcella ricordata nella riga.
  *
- * Il calcolo è in src/shared/corrispettivi/calcolo.ts; qui solo HTML. Ogni campo
- * salva da solo (comandi lvCo… in comandi-corrispettivi.ts). Modulo PURO.
+ * Quello che c'è solo con un computo (da quale revisione viene un valore, il quadro economico) arriva in
+ * `AmbienteParcelle.lavoro`: senza, quelle colonne non ci sono. Il calcolo è in calcolo.ts; qui solo
+ * HTML. Ogni campo salva da solo (comandi lvCo… in comandi.ts). Modulo PURO.
  */
-import { testataHtml, titoloRiquadro } from '../../shared/griglia'
-import { renderDocPage } from '../../shared/doc/doc'
-import { type Corrispettivi, type EsitoCorr, NOME_FASE_CORR, operaZ1, ripartizione } from '../../shared/corrispettivi/calcolo'
-import { NOME_CATEGORIA, TAVOLA_Z1, TAVOLA_Z2 } from '../../shared/corrispettivi/tavole'
-import { type Lavoro, type Parcella, MOTIVI_PARCELLA, categoriePrincipali, esitoParcella, nomeMotivo, nomeRevisione, parcelleDi, revisioniPerParcelle, valoreOpera } from '../../shared/lavoro'
-import { eur, fmt } from './schermata'
+import { type Pastiglia, testataHtml, titoloRiquadro } from '../griglia'
+import { renderDocPage } from '../doc/doc'
+import { type Corrispettivi, type EsitoCorr, NOME_FASE_CORR, operaZ1, ripartizione } from './calcolo'
+import { NOME_CATEGORIA, TAVOLA_Z1, TAVOLA_Z2 } from './tavole'
+import { type Parcella, type Valuta, MOTIVI_PARCELLA, esitoDi, nomeMotivo } from './parcelle'
 
+/** Chi tiene le parcelle, e che cosa sa: i dati per la stampa, da dove viene un valore. */
+export interface AmbienteParcelle {
+  parcelle: Parcella[]
+  dati: { oggetto?: unknown; committente?: unknown; comune?: unknown }
+  valuta: Valuta
+  /** Solo dentro un lavoro: le revisioni da cui prendere i valori, e il quadro economico (HTML già pronto). */
+  lavoro?: {
+    /** La scelta della fonte di un'opera, con le sue categorie. */
+    fonte: (i: number, o: Corrispettivi['opere'][number]) => string
+    /** I quadri economici che hanno una riga presa dalla parcella. */
+    nelQE: (id: string) => string[]
+    /** «Porta nel quadro economico di…», o niente se non c'è una revisione. */
+    portaNelQE: () => string
+  }
+  pastiglie?: Pastiglia[]
+  /** Un riquadro in cima alla pagina (una parcella da sola: per chi è). */
+  prima?: string
+}
+
+export const eur = (n: number): string => '€ ' + fmt(n)
+export const fmt = (n: number, dec = 2): string => (Number.isFinite(n) ? n : 0).toLocaleString('it-IT', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: 'always' } as unknown as Intl.NumberFormatOptions)
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
 /** Solo la codifica JS: l'attributo intero passa poi da esc() una volta sola. */
 const q = (s: string): string => `'${String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
@@ -52,50 +70,24 @@ function sceltaOpera(i: number, scelto: string): string {
 /** Quali gruppi di prestazioni sono aperti: quelli con prestazioni scelte (auto), tutti, nessuno. */
 export type VistaPrestazioni = 'auto' | 'tutte' | 'nessuna'
 
-/** La fonte del valore come la scelta della tendina: «mano», «computo:id», «differenza:id». */
-const fonteScelta = (o: Corrispettivi['opere'][number]): string => (!o.fonte || o.fonte.da === 'mano' ? 'mano' : `${o.fonte.da}:${o.fonte.rev}`)
-
-function sceltaFonte(l: Lavoro, i: number, o: Corrispettivi['opere'][number]): string {
-  const revs = revisioniPerParcelle(l)
-  const perizie = revs.filter((r) => r.tipo === 'perizia')
-  const sc = fonteScelta(o)
-  const opt = (v: string, t: string): string => `<option value="${esc(v)}"${v === sc ? ' selected' : ''}>${esc(t)}</option>`
-  return `<select class="ehb-input" title="Da dove viene il valore dell'opera" onchange="${esc(`lvCoFonte(${i},this.value)`)}">
-    ${opt('mano', 'scritto a mano')}
-    ${revs.length ? `<optgroup label="Totale o categorie di una revisione">${revs.map((r) => opt(`computo:${r.id}`, nomeRevisione(r))).join('')}</optgroup>` : ''}
-    ${perizie.length ? `<optgroup label="Variante: perizia − la revisione prima">${perizie.map((r) => opt(`differenza:${r.id}`, `${nomeRevisione(r)} − la revisione prima`)).join('')}</optgroup>` : ''}
-  </select>`
-}
-
-/** Le categorie della revisione scelta: nessuna spuntata = tutta la revisione. */
-function sceltaCategorie(l: Lavoro, i: number, o: Corrispettivi['opere'][number]): string {
-  if (!o.fonte || o.fonte.da === 'mano') return ''
-  const rev = o.fonte.rev
-  const r = l.revisioni.find((x) => x.id === rev); if (!r) return ''
-  const cat = Object.keys(categoriePrincipali(r)); if (!cat.length) return ''
-  const scelte = new Set(o.fonte.categorie ?? [])
-  return `<details class="lv-co__cat"><summary>${scelte.size ? `solo: ${esc([...scelte].join(', '))}` : 'tutte le categorie della revisione'}</summary><div class="lv-co__cat-el">${cat.map((c) =>
-    `<label class="lv-co__spunta"><input type="checkbox"${scelte.has(c) ? ' checked' : ''} onchange="${esc(`lvCoCategoria(${i},${q(c)},this.checked)`)}"><span>${esc(c)}</span></label>`).join('')}</div></details>`
-}
-
-function tabellaOpere(l: Lavoro, p: Parcella, e: EsitoCorr): string {
+function tabellaOpere(a: AmbienteParcelle, p: Parcella, e: EsitoCorr): string {
   const righe = p.opere.map((o, i) => {
     const x = e.opere[i]
-    const mano = !o.fonte || o.fonte.da === 'mano'
-    const spiega = mano ? '' : (p.definita ? `definito il ${p.definita.il}` : valoreOpera(l, o).spiega)
+    const mano = !a.lavoro || !o.fonte || o.fonte.da === 'mano'
+    const spiega = mano ? '' : (p.definita ? `definito il ${p.definita.il}` : a.valuta(o).spiega)
     const valore = mano
       ? `<input class="ehb-input lv-co__num" value="${num(o.valore)}" placeholder="valore €" inputmode="decimal" title="Il valore dell'opera, in euro" onchange="${esc(`lvCoOpera(${i},'valore',this.value)`)}">`
       : `<div class="lv-co__v">${eur(x.v)}</div>${spiega ? `<div class="lv-nota">${esc(spiega)}</div>` : ''}`
     return `<tr${x.avviso ? ' class="is-warn"' : ''}>
       <td>${sceltaOpera(i, o.idOpera)}${x.avviso ? `<div class="lv-nota lv-qe__avviso">${esc(x.avviso)}</div>` : ''}</td>
-      <td>${sceltaFonte(l, i, o)}${sceltaCategorie(l, i, o)}</td>
-      <td>${valore}</td>
+      ${a.lavoro ? `<td>${a.lavoro.fonte(i, o)}</td>
+      ` : ''}<td>${valore}</td>
       <td><input class="ehb-input lv-co__num lv-co__num--corto" value="${num(o.gManuale)}" placeholder="${esc(num(x.g))}" inputmode="decimal" title="Vuoto = il G della Tavola Z-1" onchange="${esc(`lvCoOpera(${i},'gManuale',this.value)`)}"></td>
       <td class="lv-ct-n">${fmt(x.p * 100, 4)}%</td>
       <td><button class="ehb-icon-btn ehb-icon-btn--danger" title="Togli l'opera" onclick="${esc(`lvCoOperaTogli(${i})`)}"${p.opere.length === 1 ? ' disabled' : ''}>✕</button></td>
     </tr>`
   }).join('')
-  return `<table class="lv-ct-tab lv-co__opere"><thead><tr><th>Opera (Tavola Z-1)</th><th>Valore da</th><th>Valore V</th><th>G</th><th class="lv-ct-n">P</th><th></th></tr></thead><tbody>${righe}</tbody></table>
+  return `<table class="lv-ct-tab lv-co__opere${a.lavoro ? '' : ' lv-co__opere--sole'}"><thead><tr><th>Opera (Tavola Z-1)</th>${a.lavoro ? '<th>Valore da</th>' : ''}<th>Valore V</th><th>G</th><th class="lv-ct-n">P</th><th></th></tr></thead><tbody>${righe}</tbody></table>
     <div class="lv-qe__comandi"><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoOperaNuova()" title="Un'altra categoria d'opera della stessa parcella (strutture, impianti…), con il suo valore">＋ Opera</button></div>`
 }
 
@@ -104,7 +96,7 @@ function tabellaOpere(l: Lavoro, p: Parcella, e: EsitoCorr): string {
  * (E.20, S.03, IA.01…) con la spunta e l'importo, e il totale della riga. La
  * spunta in testa alla riga accende o spegne la prestazione per tutte le opere.
  */
-function prestazioni(p: Parcella, e: EsitoCorr, vista: VistaPrestazioni): string {
+function prestazioni(p: Parcella, e: EsitoCorr, vista: VistaPrestazioni, daRevisioni: boolean): string {
   const scelte = new Map(p.prestazioni.map((x) => [x.codice, x]))
   const opere = e.opere
   const imp = new Map<string, number>()
@@ -129,7 +121,7 @@ function prestazioni(p: Parcella, e: EsitoCorr, vista: VistaPrestazioni): string
         return `<td class="lv-ct-n lv-co__cella"${vProprio}><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox"${accesa ? ' checked' : ''} onchange="${esc(`lvCoCella(${q(z.codice)},${q(o.id)},this.checked)`)}"><span>${accesa ? eur(imp.get(k) ?? 0) : (qTav != null ? `Q ${num(qTav)}` : 'Q a mano')}</span></label></td>`
       }).join('')
       const tot = opere.reduce((t, o) => t + (imp.get(`${z.codice}|${o.id}`) ?? 0), 0)
-      const varianti = z.codice === 'QcI.07' ? 'V = somma dei valori assoluti in più e in meno del quadro di raffronto (scegli per l\'opera la variante di una perizia).'
+      const varianti = z.codice === 'QcI.07' ? `V = somma dei valori assoluti in più e in meno del quadro di raffronto (${daRevisioni ? 'scegli per l\'opera la variante di una perizia' : 'scrivila come valore dell\'opera'}).`
         : z.codice === 'QcI.08' ? 'V = importo lordo delle opere di nuova progettazione: le voci a nuovo prezzo della perizia. Si aggiunge a QcI.07.' : ''
       return `<tr${s ? ' class="is-ok"' : ''}>
         <td><input type="checkbox"${s ? ' checked' : ''} title="Per tutte le opere" onchange="${esc(`lvCoPrest(${q(z.codice)},this.checked)`)}"></td>
@@ -165,14 +157,11 @@ export function righeRiepilogo(e: EsitoCorr, c: Corrispettivi): [string, string,
   ]
 }
 
-/** Le revisioni il cui quadro economico ha una riga presa dalla parcella. */
-const nelQE = (l: Lavoro, id: string): string[] => revisioniPerParcelle(l).filter((r) => r.qe?.righeB?.some((x) => x.parcella === id)).map(nomeRevisione)
-
-function elencoParcelle(l: Lavoro, aperta: string | null): string {
-  const pp = parcelleDi(l)
+function elencoParcelle(a: AmbienteParcelle, aperta: string | null): string {
+  const pp = a.parcelle
   const righe = pp.map((p) => {
-    const e = esitoParcella(l, p)
-    const qe = nelQE(l, p.id)
+    const e = esitoDi(p, a.valuta)
+    const qe = a.lavoro?.nelQE(p.id) ?? []
     return `<tr${p.id === aperta ? ' class="is-ok"' : ''}>
       <td><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="${esc(`lvCoApri(${q(p.id)})`)}" title="Apri la parcella">${p.id === aperta ? '▸ ' : ''}${esc(p.nome)}</button></td>
       <td>${esc(nomeMotivo(p.motivo))}</td>
@@ -180,25 +169,22 @@ function elencoParcelle(l: Lavoro, aperta: string | null): string {
       <td class="lv-ct-n">${e.manuale != null ? '<span class="lv-nota">a mano</span>' : eur(e.totaleOpere)}</td>
       <td class="lv-ct-n"><b>${eur(e.totale)}</b></td>
       <td>${p.definita ? `definita il ${esc(p.definita.il)}` : '<span class="lv-nota">in bozza</span>'}</td>
-      <td>${qe.length ? esc(qe.join(', ')) : '<span class="lv-nota">—</span>'}</td>
-      <td class="lv-qe__azioni"><button class="ehb-icon-btn" title="Una parcella nuova copiata da questa (per il ricalcolo o la perizia)" onclick="${esc(`lvCoCopia(${q(p.id)})`)}">⧉</button><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina la parcella (le righe del QE tengono il loro importo)" onclick="${esc(`lvCoTogli(${q(p.id)})`)}">✕</button></td>
+${a.lavoro ? `      <td>${qe.length ? esc(qe.join(', ')) : '<span class="lv-nota">—</span>'}</td>
+` : ''}      <td class="lv-qe__azioni"><button class="ehb-icon-btn" title="Una parcella nuova copiata da questa (per il ricalcolo o la perizia)" onclick="${esc(`lvCoCopia(${q(p.id)})`)}">⧉</button><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina la parcella${a.lavoro ? ' (le righe del QE tengono il loro importo)' : ''}" onclick="${esc(`lvCoTogli(${q(p.id)})`)}">✕</button></td>
     </tr>`
   }).join('')
-  const nuova = `<select class="ehb-input lv-co__nuova" onchange="${esc('lvCoNuova(this.value);this.selectedIndex=0')}"><option value="">＋ Parcella nuova…</option>${MOTIVI_PARCELLA.map((m) => `<option value="${esc(m.id)}" title="${esc(m.nota)}">${esc(m.etichetta)}</option>`).join('')}</select>`
+  const nuova = `<select class="ehb-input lv-co__nuova" onchange="${esc('lvCoNuova(this.value);this.selectedIndex=0')}"><option value="">＋ Parcella nuova…</option>${MOTIVI_PARCELLA.map((m) => `<option value="${esc(m.id)}" title="${esc(m.nota)}">${esc(m.etichetta)}</option>`).join('')}</select><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoDaFile()" title="Copia le parcelle di un altro file .quadra, con gli stessi importi">⇩ Parcella da un file…</button>`
   return `<section class="dg-sez">
-    ${titoloRiquadro('Parcelle del lavoro', nuova)}
-    <p class="dg-nota">I corrispettivi si calcolano più volte lungo l'iter: a base di gara (dal calcolo sommario del RUP), aggiudicati, ricalcolati sul progetto, per una perizia di variante. Ogni quadro economico prende le sue.</p>
-    ${pp.length ? `<table class="lv-ct-tab lv-co__elenco"><thead><tr><th>Parcella</th><th>Motivo</th><th>Data</th><th class="lv-ct-n">Opere</th><th class="lv-ct-n">Corrispettivo</th><th>Stato</th><th>Nel QE di</th><th></th></tr></thead><tbody>${righe}</tbody></table>` : '<p class="lv-nota">Nessuna parcella: comincia da quella dell\'incarico.</p>'}
+    ${titoloRiquadro(a.lavoro ? 'Parcelle del lavoro' : 'Parcelle', nuova)}
+    <p class="dg-nota">I corrispettivi si calcolano più volte lungo l'iter: a base di gara (dal calcolo sommario del RUP), aggiudicati, ricalcolati sul progetto, per una perizia di variante.${a.lavoro ? ' Ogni quadro economico prende le sue.' : ''}</p>
+    ${pp.length ? `<table class="lv-ct-tab lv-co__elenco"><thead><tr><th>Parcella</th><th>Motivo</th><th>Data</th><th class="lv-ct-n">Opere</th><th class="lv-ct-n">Corrispettivo</th><th>Stato</th>${a.lavoro ? '<th>Nel QE di</th>' : ''}<th></th></tr></thead><tbody>${righe}</tbody></table>` : '<p class="lv-nota">Nessuna parcella: comincia da quella dell\'incarico.</p>'}
   </section>`
 }
 
 /** 1. La parcella aperta: nome, motivo, data, stato, e da qui il quadro economico. */
-function testaParcella(l: Lavoro, p: Parcella, e: EsitoCorr): string {
-  const revs = revisioniPerParcelle(l)
+function testaParcella(a: AmbienteParcelle, p: Parcella, e: EsitoCorr): string {
   const motivo = `<select class="ehb-input" onchange="${esc(`lvCoSet('motivo',this.value)`)}">${MOTIVI_PARCELLA.map((m) => `<option value="${esc(m.id)}"${m.id === p.motivo ? ' selected' : ''}>${esc(m.etichetta)}</option>`).join('')}</select>`
-  const qe = revs.length && (p.prestazioni.length || e.manuale != null)
-    ? `<select class="ehb-input lv-co__nuova" title="Spese tecniche = il corrispettivo di questa parcella, con cassa e IVA: l'importo si copia e la riga ricorda la parcella" onchange="${esc('lvCoQE(this.value);this.selectedIndex=0')}"><option value="">→ Porta nel quadro economico di…</option>${revs.map((r) => `<option value="${esc(r.id)}">${esc(nomeRevisione(r))}</option>`).join('')}</select>`
-    : ''
+  const qe = a.lavoro && (p.prestazioni.length || e.manuale != null) ? a.lavoro.portaNelQE() : ''
   return `<section class="dg-sez lv-co__testa">
     <h2>${esc(p.nome)} <span class="lv-co__totale">${eur(e.totale)}</span> <span class="lv-nota">oltre cassa e IVA</span></h2>
     <div class="dg-righe">
@@ -209,8 +195,8 @@ function testaParcella(l: Lavoro, p: Parcella, e: EsitoCorr): string {
     <p class="dg-nota">${esc(MOTIVI_PARCELLA.find((m) => m.id === p.motivo)?.nota || '')}.</p>
     <div class="lv-qe__comandi">
       ${p.definita
-        ? `<span class="lv-nota">Definita il ${esc(p.definita.il)}: i valori restano quelli anche se il computo cambia.</span> <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoRiapri()">Riapri</button>`
-        : '<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoDefinisci()" title="Congela i valori: se il computo cambia, la parcella resta com\'è">Definisci</button>'}
+        ? `<span class="lv-nota">Definita il ${esc(p.definita.il)}: i valori restano quelli${a.lavoro ? ' anche se il computo cambia' : ', finché non la riapri'}.</span> <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoRiapri()">Riapri</button>`
+        : `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoDefinisci()" title="Congela i valori: ${a.lavoro ? 'se il computo cambia, la parcella resta com\'è' : 'per cambiarli bisogna riaprirla'}">Definisci</button>`}
       ${qe}
     </div>
   </section>`
@@ -231,23 +217,23 @@ function sezioneImporto(p: Parcella, e: EsitoCorr): string {
 }
 const r2c = (n: number): number => Math.round(n * 100) / 100
 
-export function paginaCorrispettivi(l: Lavoro, p: Parcella | null, vista: VistaPrestazioni = 'auto'): string {
-  const e = p ? esitoParcella(l, p) : null
+export function paginaParcelle(a: AmbienteParcelle, p: Parcella | null, vista: VistaPrestazioni = 'auto'): string {
+  const e = p ? esitoDi(p, a.valuta) : null
   const testata = testataHtml({
     titolo: 'Corrispettivi professionali',
     sottotitolo: `All. I.13 D.Lgs. 36/2023 · D.M. 17/06/2016${p ? ` · ${p.nome}` : ''} · si salva da solo`,
-    pastiglie: [{ testo: 'computo', tono: 'fase' }],
+    ...(a.pastiglie ? { pastiglie: a.pastiglie } : {}),
     ...(p && (p.prestazioni.length || e?.manuale != null) ? { stampa: { onclick: 'lvCoStampa()', titolo: 'Il calcolo della parcella, da stampare o allegare' } } : {}),
   })
   if (!p || !e) {
-    return `<section class="lv-page lv-dati">${testata}<div class="lv-body lv-dati__corpo lv-dati__corpo--largo lv-co">${elencoParcelle(l, null)}</div></section>`
+    return `<section class="lv-page lv-dati">${testata}<div class="lv-body lv-dati__corpo lv-dati__corpo--largo lv-co">${a.prima ?? ''}${elencoParcelle(a, null)}</div></section>`
   }
   const riep = righeRiepilogo(e, p)
   const calcolo = `
       <section class="dg-sez">
         <h2>Opere</h2>
-        <p class="dg-nota">Una riga per categoria d'opera (edilizia, strutture, impianti…): il valore si scrive a mano o si prende da una revisione scelta, tutta o solo alcune categorie, o dalla variante di una perizia.</p>
-        ${tabellaOpere(l, p, e)}
+        <p class="dg-nota">Una riga per categoria d'opera (edilizia, strutture, impianti…): ${a.lavoro ? 'il valore si scrive a mano o si prende da una revisione scelta, tutta o solo alcune categorie, o dalla variante di una perizia' : 'accanto, il suo valore in euro'}.</p>
+        ${tabellaOpere(a, p, e)}
         <div class="dg-righe lv-co__condizioni">
           ${spunta('appaltoIntegrato', !!p.appaltoIntegrato, 'Appalto integrato: QbII.05 al PFTE, QbII.08 non si applica, QbIII.03-.04-.05-.07 metà al PFTE')}
           ${spunta('bim', !!p.bim, 'Progettazione in BIM: +10% sul compenso, prima delle spese')}
@@ -257,13 +243,13 @@ export function paginaCorrispettivi(l: Lavoro, p: Parcella | null, vista: VistaP
       <section class="dg-sez">
         ${titoloRiquadro('Prestazioni', '<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoTipiche(\'pfte\')">＋ PFTE</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoTipiche(\'esecutivo\')">＋ Esecutivo</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoTipiche(\'dl\')">＋ Direzione lavori</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoTipiche(\'cse\')">＋ Coordinamento sicurezza</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoTipiche(\'variante\')" title="QcI.07 e QcI.08, per la parcella della perizia">＋ Variante</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoVista(\'tutte\')">Apri tutto</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoVista(\'nessuna\')">Chiudi tutto</button>')}
         <p class="dg-nota">Una colonna per opera: la spunta nella casella accende la prestazione per quell'opera, quella in testa alla riga per tutte. Il Q è quello della Tavola Z-2 per la categoria dell'opera; le prestazioni a scaglioni lo chiedono a mano.</p>
-        ${prestazioni(p, e, vista)}
+        ${prestazioni(p, e, vista, !!a.lavoro)}
       </section>`
   return `<section class="lv-page lv-dati">
     ${testata}
     <div class="lv-body lv-dati__corpo lv-dati__corpo--largo lv-co">
-      ${elencoParcelle(l, p.id)}
-      ${testaParcella(l, p, e)}
+      ${a.prima ?? ''}${elencoParcelle(a, p.id)}
+      ${testaParcella(a, p, e)}
       <fieldset class="lv-co__corpo"${p.definita ? ' disabled' : ''}>
         ${sezioneImporto(p, e)}
         ${e.manuale != null
@@ -283,9 +269,9 @@ export function paginaCorrispettivi(l: Lavoro, p: Parcella | null, vista: VistaP
 const CSS_STAMPA = '.co-fase td{background:color-mix(in srgb,var(--accent) 8%,transparent);font-weight:600}'
 
 /** La stampa: opere, prestazioni con V, G, Q, P e compenso, e il prospetto finale. */
-export function corrispettiviHTML(l: Lavoro, c: Parcella, e: EsitoCorr, oggi: string): string {
-  const dg = l.dati
-  const spiega = (id: string): string => { const o = c.opere.find((x) => x.id === id); return o?.fonte && o.fonte.da !== 'mano' ? valoreOpera(l, o).spiega : 'a mano' }
+export function stampaParcella(a: AmbienteParcelle, c: Parcella, e: EsitoCorr, oggi: string): string {
+  const dg = a.dati
+  const spiega = (id: string): string => { const o = c.opere.find((x) => x.id === id); return o?.fonte && o.fonte.da !== 'mano' ? a.valuta(o).spiega : 'a mano' }
   const opere = e.opere.map((o) => `<tr><td class="code">${esc(o.idOpera)}</td><td>${esc(o.descrizione)}<span class="sub">valore: ${esc(spiega(o.id))}</span></td><td class="num">${eur(o.v)}</td><td class="num">${num(o.g)}</td><td class="num">${fmt(o.p * 100, 4)}%</td></tr>`).join('')
   const righe = e.righe.map((r) => `<tr><td class="code">${esc(r.codice)}</td><td>${esc(r.descrizione)}${r.avviso ? `<span class="sub">${esc(r.avviso)}</span>` : ''}</td><td class="code">${esc(r.idOpera)}</td><td class="num">${eur(r.v)}</td><td class="num">${num(r.q)}</td><td class="num">${eur(r.compenso)}</td><td>${esc(r.fasi.map((f) => NOME_FASE_CORR[f.fase]).join(' / ') || 'esclusa')}</td></tr>`).join('')
   const dettaglio = e.manuale == null || e.righe.length

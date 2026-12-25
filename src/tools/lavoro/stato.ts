@@ -6,7 +6,7 @@
  * di main.ts, collegati all'avvio (collegaDisegno).
  * (Diviso da main.ts: vedi l'intestazione di main.ts.)
  */
-import { type Avanzamento, type Lavoro, type Revisione, nuovoLavoro, revisione } from '../../shared/lavoro'
+import { accendiCioCheNasce, type Avanzamento, type Lavoro, type Revisione, nuovoLavoro, revisione } from '../../shared/lavoro'
 import { nuovoPannello } from './prezzi'
 import { type Vista } from './schermata'
 
@@ -48,7 +48,7 @@ export function revDiAv(a: Avanzamento): Revisione { return revisione(L, a.legge
 export function aggiorna(f: (l: Lavoro) => Lavoro, messaggio?: string): boolean {
   try {
     const prima = L
-    L = f(L)
+    L = accendiCioCheNasce(prima, f(prima))
     if (L !== prima) { _cambiato = true; _indietro.push(prima); if (_indietro.length > PASSI_ANNULLA) _indietro.shift(); _avanti.length = 0 }
     // si è lasciato un campo (Tab, clic altrove): si ridisegna DOPO che il fuoco
     // è arrivato dove va, così si ritrova quel campo e si continua a scrivere

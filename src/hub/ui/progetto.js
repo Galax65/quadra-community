@@ -187,9 +187,15 @@ export function dlHub(content, name, type) {
 const tieneStato = (id) => !APP_REGISTRY.some(a => a.id === id && a.adminOnly); // Amministrazione non ha niente nel file
 let _raccolta = null;
 let _ultimiStati = {};
+/* LE PARTI CHE QUESTA QUADRA NON HA: un file fatto dove c'è uno strumento in più (un'altra edizione, un
+   pacchetto non installato) tiene anche i suoi dati. Qui nessuno li mostra né li tocca: restano da parte
+   e tornano nel file a ogni salvataggio e nella copia di recupero, così chi ha lo strumento li ritrova. */
+let _altreParti = {};
+const NOMI_PARTI = { documenti: 'Documenti' };
+const nomiParti = (ids) => ids.map(id => NOMI_PARTI[id] || id).join(', ');
 export function collectFullState(timeoutMs = 8000) {
   if (_raccolta) return _raccolta;
-  const states = {};
+  const states = { ..._altreParti };
   for (const id in pendingRestore) states[id] = pendingRestore[id];
   const expected = Object.keys(loadedFrames).filter(id => tieneStato(id) && !(id in states));
   if (!expected.length) return Promise.resolve({ states, mancano: [] });
@@ -432,7 +438,7 @@ export function resetProjectSession() {
   setHubState(ensureProjectId(setProjectIdentity({ ...hubState, tools: {} }, null, null), genProjectId));
   persistHubState();
   for (const k in pendingRestore) delete pendingRestore[k];
-  _firma = null; _ultimiStati = {}; _salvatoAlle = null;
+  _firma = null; _ultimiStati = {}; _altreParti = {}; _salvatoAlle = null;
   azzeraAlbero(); azzeraCondivisi(); // l'albero e le fotografie sono del progetto: uno nuovo parte senza
   markProjectSaved();
   lasciaLavoro(); // il blocco del lavoro di prima si toglie
@@ -612,7 +618,11 @@ export function onEhubFile(input) {
 export async function applyProgettoQuadra(bundle, o = {}) {
   const tools = bundle.tools || {};
   const ids = Object.keys(tools).filter(id => APP_REGISTRY.some(a => a.id === id));
-  if (!ids.length) { hubToast('Il file non contiene un lavoro di Quadra', { warn: true }); return false; }
+  const altre = Object.keys(tools).filter(id => !APP_REGISTRY.some(a => a.id === id));
+  if (!ids.length) {
+    hubToast(altre.length ? `Questo file è di uno strumento che qui non c'è: ${nomiParti(altre)}` : 'Il file non contiene un lavoro di Quadra', { warn: true });
+    return false;
+  }
   // GUARDIA IMPORT a livello Quadra — aprire un progetto con modifiche non salvate chiede
   // conferma esplicita (salva prima / scarta / annulla), così non si perde lavoro né si mescolano
   // istanze. Disponibile solo con conferme native del browser/Electron.
@@ -636,6 +646,7 @@ export async function applyProgettoQuadra(bundle, o = {}) {
   setHubState(ensureProjectId(setProjectIdentity({ ...hubState, tools: {} }, null, bundle.name || null), genProjectId));
   persistHubState();
   _firma = null; _ultimiStati = {};
+  _altreParti = Object.fromEntries(altre.map(id => [id, tools[id]]));
   for (const k in pendingRestore) delete pendingRestore[k]; // quello di prima, mai aperto, non è di questo lavoro
   azzeraAlbero(); azzeraCondivisi(); // rami e fotografie li ripubblicano gli strumenti, al ripristino
   // Appena caricato = allineato al file: non "non salvato". Sopprime gli update
@@ -657,7 +668,7 @@ export async function applyProgettoQuadra(bundle, o = {}) {
   }
   // rilettura (sola lettura, il collega ha salvato): si resta dove si è
   if (o.ricarica) return true;
-  hubToast('Progetto caricato');
+  hubToast(altre.length ? `Progetto caricato. Contiene anche dati che questa Quadra non mostra (${nomiParti(altre)}): restano nel file` : 'Progetto caricato');
   /* Il lavoro è uno: si caricano tutti gli strumenti che ne tengono una parte,
      così ognuno ripubblica i suoi rami e l'albero è intero da subito (prima si
      apriva solo il primo, e l'altro metà del lavoro restava fuori dall'albero

@@ -17,6 +17,7 @@ import { campoLavoro, campiPer, ePrivato, leggiData, valoreCampo } from './campi
 import { analisiDi, usiAnalisi } from './analisi'
 import { composizioniPerse } from './analisi-congelate'
 import { contratto, importiRevisione, quantitaVoce, sigla, type Lavoro, type Revisione } from './modello'
+import { haParte } from './parti'
 import { contaProposte } from './proposte'
 import { ambitoDi, descrittoreAmbito, titoloNellAmbitoEsiste } from './normativa'
 import { nomePratica, praticheDi } from './pratiche'
@@ -85,6 +86,8 @@ function campiRichiesti(l: Lavoro): { campo: string; perche: string; livello: Li
     { campo: 'dati.committente', perche: 'sta in testa a ogni stampa', livello: 'errore' },
     { campo: 'dati.comune', perche: 'il luogo dei lavori', livello: 'avviso' },
   ]
+  // la contabilità non si usa in questo file (parti.ts): i dati che chiederebbe restano facoltativi, gli errori no
+  const usata = haParte(l, 'contabilita')
   if (l.revisioni.length) out.push({ campo: 'dati.progettista', perche: 'firma il computo', livello: 'avviso' })
   if (!privato) {
     out.push({ campo: 'dati.cup', perche: 'obbligatorio negli atti di un\'opera pubblica', livello: 'avviso' })
@@ -93,8 +96,8 @@ function campiRichiesti(l: Lavoro): { campo: string; perche: string; livello: Li
   if (c) {
     out.push({ campo: 'dati.impresa', perche: 'c\'è il contratto', livello: 'errore' })
     out.push({ campo: 'dati.direttoreLavori', perche: 'c\'è il contratto', livello: 'errore' })
-    if (!privato) out.push({ campo: 'dati.cig', perche: 'c\'è il contratto', livello: 'avviso' })
-    if (c.stato === 'chiusa') {
+    if (!privato && usata) out.push({ campo: 'dati.cig', perche: 'c\'è il contratto', livello: 'avviso' })
+    if (c.stato === 'chiusa' && usata) {
       out.push({ campo: 'contabilita.dataStipula', perche: 'il contratto è stipulato', livello: 'avviso' })
       if (!privato) out.push({ campo: 'contabilita.numeroContratto', perche: 'gli atti citano il contratto', livello: 'avviso' })
     }

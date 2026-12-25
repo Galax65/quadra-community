@@ -1,0 +1,763 @@
+<section class="lv-page lv-dati">
+    <div class="ehb-testata" data-pagina="Corrispettivi professionali"><div class="ehb-testata__tit"><span class="ehb-testata__t">Corrispettivi professionali</span><span class="ehb-testata__s">All. I.13 D.Lgs. 36/2023 · D.M. 17/06/2016 · Parcella definita · si salva da solo</span><span class="ehb-pastiglia is-fase">computo</span></div><div class="ehb-testata__act"><button type="button" class="ehb-btn ehb-btn--sm ehb-btn--accent-soft ehb-testata__stampa" onclick="lvCoStampa()" title="Il calcolo della parcella, da stampare o allegare">⎙ Stampa…</button><button type="button" class="ehb-btn ehb-btn--sm ehb-testata__altro" onclick="" title="Questa pagina non ha altri comandi" disabled>⋯ Altro</button><button type="button" class="ehb-icon-btn ehb-testata__aiuto" onclick="ehbAiuto(this)" aria-label="Aiuto" title="La guida (F1)">?</button></div></div>
+    <div class="lv-body lv-dati__corpo lv-dati__corpo--largo lv-co">
+      <section class="dg-sez">
+    <div class="ehb-riq-t"><h2>Parcelle del lavoro</h2><span class="ehb-riq-t__az"><select class="ehb-input lv-co__nuova" onchange="lvCoNuova(this.value);this.selectedIndex=0"><option value="">＋ Parcella nuova…</option><option value="gara" title="stimata dal RUP su un calcolo sommario dei lavori: i valori si scrivono a mano">Incarico — a base di gara</option><option value="aggiudicata" title="quella a base di gara con il ribasso offerto (lo sconto)">Incarico — aggiudicato</option><option value="progetto" title="sul computo di una fase, quando il progetto cambia sensibilmente">Ricalcolo sul progetto</option><option value="perizia" title="sulla differenza fra la perizia e il contratto (o la perizia prima)">Perizia di variante</option><option value="altro" title="una prestazione a parte: collaudo, una relazione, un incarico aggiuntivo">Altro</option></select><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoDaFile()" title="Copia le parcelle di un altro file .quadra, con gli stessi importi">⇩ Parcella da un file…</button></span></div>
+    <p class="dg-nota">I corrispettivi si calcolano più volte lungo l'iter: a base di gara (dal calcolo sommario del RUP), aggiudicati, ricalcolati sul progetto, per una perizia di variante. Ogni quadro economico prende le sue.</p>
+    <table class="lv-ct-tab lv-co__elenco"><thead><tr><th>Parcella</th><th>Motivo</th><th>Data</th><th class="lv-ct-n">Opere</th><th class="lv-ct-n">Corrispettivo</th><th>Stato</th><th>Nel QE di</th><th></th></tr></thead><tbody><tr>
+      <td><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoApri(&#39;semplice&#39;)" title="Apri la parcella">Parcella semplice</button></td>
+      <td>Incarico — a base di gara</td>
+      <td>2026-12-24</td>
+      <td class="lv-ct-n">€ 850.000,00</td>
+      <td class="lv-ct-n"><b>€ 63.652,89</b></td>
+      <td><span class="lv-nota">in bozza</span></td>
+      <td><span class="lv-nota">—</span></td>
+      <td class="lv-qe__azioni"><button class="ehb-icon-btn" title="Una parcella nuova copiata da questa (per il ricalcolo o la perizia)" onclick="lvCoCopia(&#39;semplice&#39;)">⧉</button><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina la parcella (le righe del QE tengono il loro importo)" onclick="lvCoTogli(&#39;semplice&#39;)">✕</button></td>
+    </tr><tr>
+      <td><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoApri(&#39;piu-opere&#39;)" title="Apri la parcella">Parcella piu-opere</button></td>
+      <td>Incarico — a base di gara</td>
+      <td>2026-12-24</td>
+      <td class="lv-ct-n">€ 1.790.122,33</td>
+      <td class="lv-ct-n"><b>€ 192.946,10</b></td>
+      <td><span class="lv-nota">in bozza</span></td>
+      <td><span class="lv-nota">—</span></td>
+      <td class="lv-qe__azioni"><button class="ehb-icon-btn" title="Una parcella nuova copiata da questa (per il ricalcolo o la perizia)" onclick="lvCoCopia(&#39;piu-opere&#39;)">⧉</button><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina la parcella (le righe del QE tengono il loro importo)" onclick="lvCoTogli(&#39;piu-opere&#39;)">✕</button></td>
+    </tr><tr>
+      <td><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoApri(&#39;integrato-bim&#39;)" title="Apri la parcella">Parcella integrato-bim</button></td>
+      <td>Incarico — a base di gara</td>
+      <td>2026-12-24</td>
+      <td class="lv-ct-n">€ 850.000,00</td>
+      <td class="lv-ct-n"><b>€ 70.018,20</b></td>
+      <td><span class="lv-nota">in bozza</span></td>
+      <td><span class="lv-nota">—</span></td>
+      <td class="lv-qe__azioni"><button class="ehb-icon-btn" title="Una parcella nuova copiata da questa (per il ricalcolo o la perizia)" onclick="lvCoCopia(&#39;integrato-bim&#39;)">⧉</button><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina la parcella (le righe del QE tengono il loro importo)" onclick="lvCoTogli(&#39;integrato-bim&#39;)">✕</button></td>
+    </tr><tr>
+      <td><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoApri(&#39;piccola&#39;)" title="Apri la parcella">Parcella piccola</button></td>
+      <td>Incarico — a base di gara</td>
+      <td>2026-12-24</td>
+      <td class="lv-ct-n">€ 12.000,00</td>
+      <td class="lv-ct-n"><b>€ 805,97</b></td>
+      <td><span class="lv-nota">in bozza</span></td>
+      <td><span class="lv-nota">—</span></td>
+      <td class="lv-qe__azioni"><button class="ehb-icon-btn" title="Una parcella nuova copiata da questa (per il ricalcolo o la perizia)" onclick="lvCoCopia(&#39;piccola&#39;)">⧉</button><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina la parcella (le righe del QE tengono il loro importo)" onclick="lvCoTogli(&#39;piccola&#39;)">✕</button></td>
+    </tr><tr>
+      <td><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoApri(&#39;a-mano&#39;)" title="Apri la parcella">Parcella a-mano</button></td>
+      <td>Incarico — a base di gara</td>
+      <td>2026-12-24</td>
+      <td class="lv-ct-n"><span class="lv-nota">a mano</span></td>
+      <td class="lv-ct-n"><b>€ 37.800,49</b></td>
+      <td><span class="lv-nota">in bozza</span></td>
+      <td><span class="lv-nota">—</span></td>
+      <td class="lv-qe__azioni"><button class="ehb-icon-btn" title="Una parcella nuova copiata da questa (per il ricalcolo o la perizia)" onclick="lvCoCopia(&#39;a-mano&#39;)">⧉</button><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina la parcella (le righe del QE tengono il loro importo)" onclick="lvCoTogli(&#39;a-mano&#39;)">✕</button></td>
+    </tr><tr class="is-ok">
+      <td><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoApri(&#39;definita&#39;)" title="Apri la parcella">▸ Parcella definita</button></td>
+      <td>Incarico — a base di gara</td>
+      <td>2026-12-24</td>
+      <td class="lv-ct-n">€ 777.777,77</td>
+      <td class="lv-ct-n"><b>€ 59.478,78</b></td>
+      <td>definita il 2026-12-01</td>
+      <td><span class="lv-nota">—</span></td>
+      <td class="lv-qe__azioni"><button class="ehb-icon-btn" title="Una parcella nuova copiata da questa (per il ricalcolo o la perizia)" onclick="lvCoCopia(&#39;definita&#39;)">⧉</button><button class="ehb-icon-btn ehb-icon-btn--danger" title="Elimina la parcella (le righe del QE tengono il loro importo)" onclick="lvCoTogli(&#39;definita&#39;)">✕</button></td>
+    </tr></tbody></table>
+  </section>
+      <section class="dg-sez lv-co__testa">
+    <h2>Parcella definita <span class="lv-co__totale">€ 59.478,78</span> <span class="lv-nota">oltre cassa e IVA</span></h2>
+    <div class="dg-righe">
+      <label class="dg-f" style="flex:0 0 280px"><span>Nome</span><input class="ehb-input" data-k="co:nome" value="Parcella definita" onchange="lvCoSet(&#39;nome&#39;,this.value)" ></label>
+      <label class="dg-f" style="flex:0 0 260px"><span>Motivo</span><select class="ehb-input" onchange="lvCoSet(&#39;motivo&#39;,this.value)"><option value="gara" selected>Incarico — a base di gara</option><option value="aggiudicata">Incarico — aggiudicato</option><option value="progetto">Ricalcolo sul progetto</option><option value="perizia">Perizia di variante</option><option value="altro">Altro</option></select></label>
+      <label class="dg-f" style="flex:0 0 130px"><span>Data</span><input class="ehb-input" data-k="co:data" value="2026-12-24" onchange="lvCoSet(&#39;data&#39;,this.value)" placeholder="gg/mm/aaaa"></label>
+    </div>
+    <p class="dg-nota">stimata dal RUP su un calcolo sommario dei lavori: i valori si scrivono a mano.</p>
+    <div class="lv-qe__comandi">
+      <span class="lv-nota">Definita il 2026-12-01: i valori restano quelli anche se il computo cambia.</span> <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoRiapri()">Riapri</button>
+      
+    </div>
+  </section>
+      <fieldset class="lv-co__corpo" disabled>
+        <section class="dg-sez">
+    <h2>Corrispettivo</h2>
+    <p class="dg-nota">Se l'importo è già dato (stimato dal RUP a base di gara, o pattuito), scrivilo qui: vale lui, e il calcolo delle prestazioni sotto resta chiuso, solo per confronto. Vuoto = il corrispettivo è quello calcolato.</p>
+    <div class="dg-righe">
+      <label class="dg-f" style="flex:0 0 240px"><span>Corrispettivo scritto a mano €</span><input class="ehb-input" data-k="co:importoManuale" value="" onchange="lvCoSet(&#39;importoManuale&#39;,this.value)" placeholder="calcolato: 59.478,78" inputmode="decimal" title="Al netto di cassa e IVA, prima dello sconto"></label>
+      <label class="dg-f" style="flex:0 0 140px"><span>Sconto / ribasso %</span><input class="ehb-input" data-k="co:scontoPct" value="" onchange="lvCoSet(&#39;scontoPct&#39;,this.value)" inputmode="decimal" title="Il ribasso offerto in gara, o uno sconto"></label>
+      <label class="dg-f" style="flex:0 0 150px"><span>Cassa previdenziale %</span><input class="ehb-input" data-k="co:cassaPct" value="4" onchange="lvCoSet(&#39;cassaPct&#39;,this.value)" inputmode="decimal"></label>
+      <label class="dg-f" style="flex:0 0 90px"><span>IVA %</span><input class="ehb-input" data-k="co:ivaPct" value="22" onchange="lvCoSet(&#39;ivaPct&#39;,this.value)" inputmode="decimal"></label>
+    </div>
+  </section>
+        
+      <section class="dg-sez">
+        <h2>Opere</h2>
+        <p class="dg-nota">Una riga per categoria d'opera (edilizia, strutture, impianti…): il valore si scrive a mano o si prende da una revisione scelta, tutta o solo alcune categorie, o dalla variante di una perizia.</p>
+        <table class="lv-ct-tab lv-co__opere"><thead><tr><th>Opera (Tavola Z-1)</th><th>Valore da</th><th>Valore V</th><th>G</th><th class="lv-ct-n">P</th><th></th></tr></thead><tbody><tr>
+      <td><select class="ehb-input" title="Interventi di manutenzione straordinaria, ristrutturazione, riqualificazione, su edifici e manufatti esistenti" onchange="lvCoOpera(0,&#39;idOpera&#39;,this.value)">[E.20]</select></td>
+      <td><select class="ehb-input" title="Da dove viene il valore dell'opera" onchange="lvCoFonte(0,this.value)">
+    <option value="mano" selected>scritto a mano</option>
+    
+    
+  </select></td>
+      <td><input class="ehb-input lv-co__num" value="850000" placeholder="valore €" inputmode="decimal" title="Il valore dell'opera, in euro" onchange="lvCoOpera(0,&#39;valore&#39;,this.value)"></td>
+      <td><input class="ehb-input lv-co__num lv-co__num--corto" value="" placeholder="0,95" inputmode="decimal" title="Vuoto = il G della Tavola Z-1" onchange="lvCoOpera(0,&#39;gManuale&#39;,this.value)"></td>
+      <td class="lv-ct-n">7,4021%</td>
+      <td><button class="ehb-icon-btn ehb-icon-btn--danger" title="Togli l'opera" onclick="lvCoOperaTogli(0)" disabled>✕</button></td>
+    </tr></tbody></table>
+    <div class="lv-qe__comandi"><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoOperaNuova()" title="Un'altra categoria d'opera della stessa parcella (strutture, impianti…), con il suo valore">＋ Opera</button></div>
+        <div class="dg-righe lv-co__condizioni">
+          <label class="dg-f dg-f--spunta"><input type="checkbox" onchange="lvCoSet(&#39;appaltoIntegrato&#39;,this.checked?&#39;1&#39;:&#39;&#39;)"><span>Appalto integrato: QbII.05 al PFTE, QbII.08 non si applica, QbIII.03-.04-.05-.07 metà al PFTE</span></label>
+          <label class="dg-f dg-f--spunta"><input type="checkbox" onchange="lvCoSet(&#39;bim&#39;,this.checked?&#39;1&#39;:&#39;&#39;)"><span>Progettazione in BIM: +10% sul compenso, prima delle spese</span></label>
+          <label class="dg-f" style="flex:0 0 200px"><span>Spese e oneri accessori %</span><input class="ehb-input" data-k="co:spesePct" value="" onchange="lvCoSet(&#39;spesePct&#39;,this.value)" placeholder="25,00" inputmode="decimal" title="Vuoto = quelle proposte per l'importo delle opere: 25% fino a 1 milione, 10% da 25 milioni, interpolate in mezzo"></label>
+        </div>
+      </section>
+      <section class="dg-sez">
+        <div class="ehb-riq-t"><h2>Prestazioni</h2><span class="ehb-riq-t__az"><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoTipiche('pfte')">＋ PFTE</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoTipiche('esecutivo')">＋ Esecutivo</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoTipiche('dl')">＋ Direzione lavori</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoTipiche('cse')">＋ Coordinamento sicurezza</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoTipiche('variante')" title="QcI.07 e QcI.08, per la parcella della perizia">＋ Variante</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoVista('tutte')">Apri tutto</button><button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvCoVista('nessuna')">Chiudi tutto</button></span></div>
+        <p class="dg-nota">Una colonna per opera: la spunta nella casella accende la prestazione per quell'opera, quella in testa alla riga per tutte. Il Q è quello della Tavola Z-2 per la categoria dell'opera; le prestazioni a scaglioni lo chiedono a mano.</p>
+        <details class="lv-co__fase" open><summary>b.I — Progetto preliminare (va al PFTE) <span class="lv-nota">· 4 scelte · € 9.844,76</span></summary>
+      <div class="lv-co__scorri"><table class="lv-ct-tab lv-co__prest"><thead><tr><th></th><th>Codice</th><th>Prestazione</th><th title="Q scritto a mano: vince sulla tavola, per tutte le opere">Q a mano</th><th class="lv-ct-n" title="Interventi di manutenzione straordinaria, ristrutturazione, riqualificazione, su edifici e manufatti esistenti">E.20<div class="lv-nota">€ 777.777,77</div></th><th class="lv-ct-n">Totale</th></tr></thead><tbody><tr class="is-ok">
+        <td><input type="checkbox" checked title="Per tutte le opere" onchange="lvCoPrest(&#39;QbI.01&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbI.01</td>
+        <td>Relazioni, planimetrie, elaborati grafici</td>
+        <td><input class="ehb-input lv-co__num lv-co__num--corto" value="" placeholder="tavola" inputmode="decimal" onchange="lvCoQ(&#39;QbI.01&#39;,this.value)"></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" checked onchange="lvCoCella(&#39;QbI.01&#39;,&#39;op1&#39;,this.checked)"><span>€ 4.922,38</span></label></td>
+        <td class="lv-ct-n"><b>€ 4.922,38</b></td>
+      </tr><tr class="is-ok">
+        <td><input type="checkbox" checked title="Per tutte le opere" onchange="lvCoPrest(&#39;QbI.02&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbI.02</td>
+        <td>Calcolo sommario spesa, quadro economico di progetto</td>
+        <td><input class="ehb-input lv-co__num lv-co__num--corto" value="" placeholder="tavola" inputmode="decimal" onchange="lvCoQ(&#39;QbI.02&#39;,this.value)"></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" checked onchange="lvCoCella(&#39;QbI.02&#39;,&#39;op1&#39;,this.checked)"><span>€ 546,93</span></label></td>
+        <td class="lv-ct-n"><b>€ 546,93</b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbI.03&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbI.03</td>
+        <td>Piano particellare preliminare delle aree o rilievo di massima degli immobili</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbI.03&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,02</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbI.04&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbI.04</td>
+        <td>Piano economico e finanziario di massima (3)</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbI.04&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,03</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr class="is-ok">
+        <td><input type="checkbox" checked title="Per tutte le opere" onchange="lvCoPrest(&#39;QbI.05&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbI.05</td>
+        <td>Capitolato speciale descrittivo e prestazionale, schema di contratto (4)</td>
+        <td><input class="ehb-input lv-co__num lv-co__num--corto" value="" placeholder="tavola" inputmode="decimal" onchange="lvCoQ(&#39;QbI.05&#39;,this.value)"></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" checked onchange="lvCoCella(&#39;QbI.05&#39;,&#39;op1&#39;,this.checked)"><span>€ 3.828,52</span></label></td>
+        <td class="lv-ct-n"><b>€ 3.828,52</b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbI.06&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbI.06</td>
+        <td>Relazione geotecnica</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbI.06&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,03</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbI.07&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbI.07</td>
+        <td>Relazione idrologica</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbI.07&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,015</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbI.08&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbI.08</td>
+        <td>Relazione idraulica</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbI.08&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,015</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbI.09&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbI.09</td>
+        <td>Relazione sismica e sulle strutture</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbI.09&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,015</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbI.10&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbI.10</td>
+        <td>Relazione archeologica</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbI.10&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,015</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbI.11&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbI.11</td>
+        <td>Relazione geologica (5)<details class="lv-co__scaglioni"><summary>Q a scaglioni</summary><div class="lv-nota">Fino a 250000: E 0.039, S 0.039, IA 0.039, V 0.068, D 0.053, P 0.053 · Sull’eccedenza fino a 500000: E 0.01, S 0.01, IA 0.01, V 0.058, D 0.048, P 0.048 · Sull’eccedenza fino a 1000000: E 0.013, S 0.013, IA 0.013, V 0.047, D 0.044, P 0.044 · Sull’eccedenza fino a 2500000: E 0.018, S 0.018, IA 0.018, V 0.034, D 0.042, P 0.042 · Sull’eccedenza fino a 10000000: E 0.022, S 0.022, IA 0.022, V 0.019, D 0.027, P 0.027 · Sull’eccedenza: E 0.021, S 0.021, IA 0.021, V 0.018, D 0.025, P 0.025</div></details></td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbI.11&#39;,&#39;op1&#39;,this.checked)"><span>Q a mano</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbI.12&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbI.12</td>
+        <td>Progettazione integrale e coordinata - Integrazione delle prestazioni specialistiche</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbI.12&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,02</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbI.13&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbI.13</td>
+        <td>Studio di inserimento urbanistico</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbI.13&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,03</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbI.14&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbI.14</td>
+        <td>Relazione tecnica sullo stato di consistenza degli immobili da ristrutturare (6)</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbI.14&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,03</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbI.15&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbI.15</td>
+        <td>Prime indicazioni di progettazione antincendio (d.m. 6/02/1982)</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbI.15&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,005</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr class="is-ok">
+        <td><input type="checkbox" checked title="Per tutte le opere" onchange="lvCoPrest(&#39;QbI.16&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbI.16</td>
+        <td>Prime indicazioni e prescrizioni per la stesura dei Piani di Sicurezza</td>
+        <td><input class="ehb-input lv-co__num lv-co__num--corto" value="" placeholder="tavola" inputmode="decimal" onchange="lvCoQ(&#39;QbI.16&#39;,this.value)"></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" checked onchange="lvCoCella(&#39;QbI.16&#39;,&#39;op1&#39;,this.checked)"><span>€ 546,93</span></label></td>
+        <td class="lv-ct-n"><b>€ 546,93</b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbI.17&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbI.17</td>
+        <td>Studi di prefattibilità ambientale<details class="lv-co__scaglioni"><summary>Q a scaglioni</summary><div class="lv-nota">Fino a 5000000: E 0.03, S 0.035, IA 0.03, V 0.035, D 0.035, T 0.03, P 0.035 · Sull’eccedenza fino a 20000000: E 0.015, S 0.02, IA 0.015, V 0.02, D 0.02, T 0.015, P 0.02 · Sull’eccedenza: E 0.005, S 0.008, IA 0.005, V 0.008, D 0.008, T 0.005, P 0.008</div></details></td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbI.17&#39;,&#39;op1&#39;,this.checked)"><span>Q a mano</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbI.18&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbI.18</td>
+        <td>Piano di monitoraggio ambientale<details class="lv-co__scaglioni"><summary>Q a scaglioni</summary><div class="lv-nota">Fino a 5000000: E 0.018, S 0.02, IA 0.018, V 0.02, D 0.02, T 0.018, P 0.02 · Sull’eccedenza fino a 20000000: E 0.008, S 0.01, IA 0.008, V 0.01, D 0.01, T 0.008, P 0.01 · Sull’eccedenza: E 0.004, S 0.005, IA 0.004, V 0.005, D 0.005, T 0.004, P 0.005</div></details></td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbI.18&#39;,&#39;op1&#39;,this.checked)"><span>Q a mano</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbI.19&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbI.19</td>
+        <td>Supporto al RUP: supervisione e coordinamento della progettazione preliminare</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbI.19&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,01</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbI.20&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbI.20</td>
+        <td>Supporto al RUP: verifica della progettazione preliminare</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbI.20&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,06</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbI.21&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbI.21</td>
+        <td>Prime indicazioni piano di manutenzione</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbI.21&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,01</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr></tbody></table></div></details><details class="lv-co__fase" open><summary>b.II — Progetto definitivo (va al PFTE, salvo QbII.05) <span class="lv-nota">· 3 scelte · € 16.954,87</span></summary>
+      <div class="lv-co__scorri"><table class="lv-ct-tab lv-co__prest"><thead><tr><th></th><th>Codice</th><th>Prestazione</th><th title="Q scritto a mano: vince sulla tavola, per tutte le opere">Q a mano</th><th class="lv-ct-n" title="Interventi di manutenzione straordinaria, ristrutturazione, riqualificazione, su edifici e manufatti esistenti">E.20<div class="lv-nota">€ 777.777,77</div></th><th class="lv-ct-n">Totale</th></tr></thead><tbody><tr class="is-ok">
+        <td><input type="checkbox" checked title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.01&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.01</td>
+        <td>Relazioni generale e tecniche, Elaborati grafici, Calcolo delle strutture e degli impianti, eventuali Relazione sulla risoluzione delle interferenze e Relazione sulla gestione materie</td>
+        <td><input class="ehb-input lv-co__num lv-co__num--corto" value="" placeholder="tavola" inputmode="decimal" onchange="lvCoQ(&#39;QbII.01&#39;,this.value)"></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" checked onchange="lvCoCella(&#39;QbII.01&#39;,&#39;op1&#39;,this.checked)"><span>€ 12.579,42</span></label></td>
+        <td class="lv-ct-n"><b>€ 12.579,42</b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.02&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.02</td>
+        <td>Rilievi dei manufatti</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbII.02&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,04</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.03&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.03</td>
+        <td>Disciplinare descrittivo e prestazionale</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbII.03&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,01</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.04&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.04</td>
+        <td>Piano particellare d’esproprio</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbII.04&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,04</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr class="is-ok">
+        <td><input type="checkbox" checked title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.05&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.05</td>
+        <td>Elenco prezzi unitari ed eventuali analisi, Computo metrico estimativo, Quadro economico</td>
+        <td><input class="ehb-input lv-co__num lv-co__num--corto" value="" placeholder="tavola" inputmode="decimal" onchange="lvCoQ(&#39;QbII.05&#39;,this.value)"></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" checked onchange="lvCoCella(&#39;QbII.05&#39;,&#39;op1&#39;,this.checked)"><span>€ 3.828,52</span></label></td>
+        <td class="lv-ct-n"><b>€ 3.828,52</b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.06&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.06</td>
+        <td>Studio di inserimento urbanistico</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbII.06&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,03</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.07&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.07</td>
+        <td>Rilievi planoaltimetrici</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbII.07&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,02</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.08&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.08</td>
+        <td>Schema di contratto, capitolato speciale d&#39;appalto (secondo l&#39;All. I.13 art. 2 c. 3 lett. b)</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbII.08&#39;,&#39;op1&#39;,this.checked)"><span>Q a mano</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.09&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.09</td>
+        <td>Relazione geotecnica</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbII.09&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,06</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.10&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.10</td>
+        <td>Relazione idrologica</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbII.10&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,03</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.11&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.11</td>
+        <td>Relazione idraulica</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbII.11&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,03</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.12&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.12</td>
+        <td>Relazione sismica e sulle strutture</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbII.12&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,03</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.13&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.13</td>
+        <td>Relazione geologica (8)<details class="lv-co__scaglioni"><summary>Q a scaglioni</summary><div class="lv-nota">Fino a 250000: E 0.064, S 0.064, IA 0.064, V 0.145, D 0.133, P 0.133 · Sull’eccedenza fino a 500000: E 0.019, S 0.019, IA 0.019, V 0.114, D 0.107, P 0.107 · Sull’eccedenza fino a 1000000: E 0.021, S 0.021, IA 0.021, V 0.07, D 0.096, P 0.096 · Sull’eccedenza fino a 2500000: E 0.029, S 0.029, IA 0.029, V 0.035, D 0.079, P 0.079 · Sull’eccedenza fino a 10000000: E 0.038, S 0.038, IA 0.038, V 0.02, D 0.054, P 0.054 · Sull’eccedenza: E 0.028, S 0.028, IA 0.028, V 0.018, D 0.035, P 0.035</div></details></td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbII.13&#39;,&#39;op1&#39;,this.checked)"><span>Q a mano</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.14&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.14</td>
+        <td>Analisi storico critica e relazione sulle strutture esistenti</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><span class="lv-nota" title="Non prevista per questa categoria d'opera">—</span></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.15&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.15</td>
+        <td>Relazione sulle indagini dei materiali e delle strutture per edifici esistenti</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><span class="lv-nota" title="Non prevista per questa categoria d'opera">—</span></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.16&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.16</td>
+        <td>Verifica sismica delle strutture esistenti e individuazione delle carenze strutturali</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><span class="lv-nota" title="Non prevista per questa categoria d'opera">—</span></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.17&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.17</td>
+        <td>Progettazione integrale e coordinata - Integrazione delle prestazioni specialistiche</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbII.17&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,05</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.18&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.18</td>
+        <td>Elaborati di progettazione antincendio (d.m. 16/02/1982)</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbII.18&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,06</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.19&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.19</td>
+        <td>Relazione paesaggistica (d.lgs. 42/2004)</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbII.19&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,02</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.20&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.20</td>
+        <td>Elaborati e relazioni per requisiti acustici (Legge 447/95-d.p.c.m. 512/97)</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbII.20&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,02</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.21&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.21</td>
+        <td>Relazione energetica (ex Legge 10/91 e s.m.i.)</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbII.21&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,03</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.22&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.22</td>
+        <td>Diagnosi energetica (ex Legge 10/91 e s.m.i.) degli edifici esistenti, esclusi i rilievi e le indagini</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbII.22&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,02</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr class="is-ok">
+        <td><input type="checkbox" checked title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.23&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.23</td>
+        <td>Aggiornamento delle prime indicazioni e prescrizioni per la redazione del PSC</td>
+        <td><input class="ehb-input lv-co__num lv-co__num--corto" value="" placeholder="tavola" inputmode="decimal" onchange="lvCoQ(&#39;QbII.23&#39;,this.value)"></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" checked onchange="lvCoCella(&#39;QbII.23&#39;,&#39;op1&#39;,this.checked)"><span>€ 546,93</span></label></td>
+        <td class="lv-ct-n"><b>€ 546,93</b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.24&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.24</td>
+        <td>Studio di impatto ambientale o di fattibilità ambientale (VIA-VAS- AIA) –<details class="lv-co__scaglioni"><summary>Q a scaglioni</summary><div class="lv-nota">Fino a 5000000: E 0.09, S 0.1, IA 0.09, V 0.1, D 0.1, T 0.09, P 0.1 · Sull’eccedenza fino a 20000000: E 0.045, S 0.06, IA 0.045, V 0.06, D 0.06, T 0.045, P 0.06 · Sull’eccedenza: E 0.015, S 0.025, IA 0.015, V 0.025, D 0.025, T 0.015, P 0.025</div></details></td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbII.24&#39;,&#39;op1&#39;,this.checked)"><span>Q a mano</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.25&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.25</td>
+        <td>Piano di monitoraggio ambientale<details class="lv-co__scaglioni"><summary>Q a scaglioni</summary><div class="lv-nota">Fino a 5000000: E 0.018, S 0.02, IA 0.018, V 0.02, D 0.02, T 0.018, P 0.02 · Sull’eccedenza fino a 20000000: E 0.008, S 0.01, IA 0.008, V 0.01, D 0.01, T 0.008, P 0.01 · Sull’eccedenza: E 0.004, S 0.005, IA 0.004, V 0.005, D 0.005, T 0.004, P 0.005</div></details></td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbII.25&#39;,&#39;op1&#39;,this.checked)"><span>Q a mano</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.26&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.26</td>
+        <td>Supporto al RUP: supervisione e coordinamento della prog. def.</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbII.26&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,01</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbII.27&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbII.27</td>
+        <td>Supporto RUP: verifica della prog. def.</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbII.27&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,13</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr></tbody></table></div></details><details class="lv-co__fase" open><summary>b.III — Progetto esecutivo <span class="lv-nota">· 6 scelte · € 20.783,39</span></summary>
+      <div class="lv-co__scorri"><table class="lv-ct-tab lv-co__prest"><thead><tr><th></th><th>Codice</th><th>Prestazione</th><th title="Q scritto a mano: vince sulla tavola, per tutte le opere">Q a mano</th><th class="lv-ct-n" title="Interventi di manutenzione straordinaria, ristrutturazione, riqualificazione, su edifici e manufatti esistenti">E.20<div class="lv-nota">€ 777.777,77</div></th><th class="lv-ct-n">Totale</th></tr></thead><tbody><tr class="is-ok">
+        <td><input type="checkbox" checked title="Per tutte le opere" onchange="lvCoPrest(&#39;QbIII.01&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbIII.01</td>
+        <td>Relazione generale e specialistiche, Elaborati grafici, Calcoli esecutivi</td>
+        <td><input class="ehb-input lv-co__num lv-co__num--corto" value="" placeholder="tavola" inputmode="decimal" onchange="lvCoQ(&#39;QbIII.01&#39;,this.value)"></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" checked onchange="lvCoCella(&#39;QbIII.01&#39;,&#39;op1&#39;,this.checked)"><span>€ 3.828,52</span></label></td>
+        <td class="lv-ct-n"><b>€ 3.828,52</b></td>
+      </tr><tr class="is-ok">
+        <td><input type="checkbox" checked title="Per tutte le opere" onchange="lvCoPrest(&#39;QbIII.02&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbIII.02</td>
+        <td>Particolari costruttivi e decorativi</td>
+        <td><input class="ehb-input lv-co__num lv-co__num--corto" value="" placeholder="tavola" inputmode="decimal" onchange="lvCoQ(&#39;QbIII.02&#39;,this.value)"></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" checked onchange="lvCoCella(&#39;QbIII.02&#39;,&#39;op1&#39;,this.checked)"><span>€ 7.110,11</span></label></td>
+        <td class="lv-ct-n"><b>€ 7.110,11</b></td>
+      </tr><tr class="is-ok">
+        <td><input type="checkbox" checked title="Per tutte le opere" onchange="lvCoPrest(&#39;QbIII.03&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbIII.03</td>
+        <td>Computo metrico estimativo, Quadro economico, Elenco prezzi e eventuale analisi, Quadro dell&#39;incidenza percentuale della quantità di manodopera</td>
+        <td><input class="ehb-input lv-co__num lv-co__num--corto" value="" placeholder="tavola" inputmode="decimal" onchange="lvCoQ(&#39;QbIII.03&#39;,this.value)"></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" checked onchange="lvCoCella(&#39;QbIII.03&#39;,&#39;op1&#39;,this.checked)"><span>€ 2.187,73</span></label></td>
+        <td class="lv-ct-n"><b>€ 2.187,73</b></td>
+      </tr><tr class="is-ok">
+        <td><input type="checkbox" checked title="Per tutte le opere" onchange="lvCoPrest(&#39;QbIII.04&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbIII.04</td>
+        <td>Schema di contratto, capitolato speciale d&#39;appalto, cronoprogramma</td>
+        <td><input class="ehb-input lv-co__num lv-co__num--corto" value="" placeholder="tavola" inputmode="decimal" onchange="lvCoQ(&#39;QbIII.04&#39;,this.value)"></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" checked onchange="lvCoCella(&#39;QbIII.04&#39;,&#39;op1&#39;,this.checked)"><span>€ 1.093,86</span></label></td>
+        <td class="lv-ct-n"><b>€ 1.093,86</b></td>
+      </tr><tr class="is-ok">
+        <td><input type="checkbox" checked title="Per tutte le opere" onchange="lvCoPrest(&#39;QbIII.05&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbIII.05</td>
+        <td>Piano di manutenzione dell&#39;opera</td>
+        <td><input class="ehb-input lv-co__num lv-co__num--corto" value="" placeholder="tavola" inputmode="decimal" onchange="lvCoQ(&#39;QbIII.05&#39;,this.value)"></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" checked onchange="lvCoCella(&#39;QbIII.05&#39;,&#39;op1&#39;,this.checked)"><span>€ 1.093,86</span></label></td>
+        <td class="lv-ct-n"><b>€ 1.093,86</b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbIII.06&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbIII.06</td>
+        <td>Progettazione integrale e coordinata - Integrazione delle prestazioni specialistiche</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbIII.06&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,03</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr class="is-ok">
+        <td><input type="checkbox" checked title="Per tutte le opere" onchange="lvCoPrest(&#39;QbIII.07&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbIII.07</td>
+        <td>Piano di Sicurezza e Coordinamento</td>
+        <td><input class="ehb-input lv-co__num lv-co__num--corto" value="" placeholder="tavola" inputmode="decimal" onchange="lvCoQ(&#39;QbIII.07&#39;,this.value)"></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" checked onchange="lvCoCella(&#39;QbIII.07&#39;,&#39;op1&#39;,this.checked)"><span>€ 5.469,31</span></label></td>
+        <td class="lv-ct-n"><b>€ 5.469,31</b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbIII.08&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbIII.08</td>
+        <td>Supporto al RUP: per la supervisione e coordinamento della progettazione esecutiva</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbIII.08&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,01</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbIII.09&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbIII.09</td>
+        <td>Supporto al RUP: per la verifica della progettazione esecutiva</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbIII.09&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,13</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbIII.10&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbIII.10</td>
+        <td>Supporto al RUP: per la programmazione e progettazione appalto</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbIII.10&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,04</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QbIII.11&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QbIII.11</td>
+        <td>Supporto al RUP: per la validazione del progetto</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QbIII.11&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,01</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr></tbody></table></div></details><details class="lv-co__fase"><summary>c.I — Esecuzione dei lavori (DL, contabilità, CSE)</summary>
+      <div class="lv-co__scorri"><table class="lv-ct-tab lv-co__prest"><thead><tr><th></th><th>Codice</th><th>Prestazione</th><th title="Q scritto a mano: vince sulla tavola, per tutte le opere">Q a mano</th><th class="lv-ct-n" title="Interventi di manutenzione straordinaria, ristrutturazione, riqualificazione, su edifici e manufatti esistenti">E.20<div class="lv-nota">€ 777.777,77</div></th><th class="lv-ct-n">Totale</th></tr></thead><tbody><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QcI.01&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QcI.01</td>
+        <td>Direzione lavori, assistenza al collaudo, prove di accettazione</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QcI.01&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,32</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QcI.02&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QcI.02</td>
+        <td>Liquidazione (art.194, comma 1, d.P.R. 207/10)-Rendicontazioni e liquidazione tecnico contabile</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QcI.02&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,03</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QcI.03&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QcI.03</td>
+        <td>Controllo aggiornamento elaborati di progetto, aggiornamento dei manuali d&#39;uso e manutenzione</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QcI.03&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,02</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QcI.04&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QcI.04</td>
+        <td>Coordinamento e supervisione dell&#39;ufficio di direzione lavori</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QcI.04&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,02</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QcI.05&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QcI.05</td>
+        <td>Ufficio della direzione lavori, per ogni addetto con qualifica di direttore operativo</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QcI.05&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,1</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QcI.05.01&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QcI.05.01</td>
+        <td>Ufficio della direzione lavori, per ogni addetto con qualifica di direttore operativo “GEOLOGO” (9)<details class="lv-co__scaglioni"><summary>Q a scaglioni</summary><div class="lv-nota">Fino a 250000: E 0.039, S 0.039, IA 0.039, V 0.127, D 0.095, P 0.095 · Sull’eccedenza fino a 500000: E 0.01, S 0.01, IA 0.01, V 0.11, D 0.081, P 0.081 · Sull’eccedenza fino a 1000000: E 0.013, S 0.013, IA 0.013, V 0.077, D 0.071, P 0.071 · Sull’eccedenza fino a 2500000: E 0.018, S 0.018, IA 0.018, V 0.029, D 0.052, P 0.052 · Sull’eccedenza fino a 10000000: E 0.022, S 0.022, IA 0.022, V 0.019, D 0.042, P 0.042 · Sull’eccedenza: E 0.021, S 0.021, IA 0.021, V 0.018, D 0.03, P 0.03</div></details></td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QcI.05.01&#39;,&#39;op1&#39;,this.checked)"><span>Q a mano</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QcI.06&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QcI.06</td>
+        <td>Ufficio della direzione lavori, per ogni addetto con qualifica di ispettore di cantiere</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QcI.06&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,06</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QcI.07&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QcI.07</td>
+        <td>Variante delle quantità del progetto in corso d&#39;opera (10)<div class="lv-nota">V = somma dei valori assoluti in più e in meno del quadro di raffronto (scegli per l'opera la variante di una perizia).</div></td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QcI.07&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,14</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QcI.08&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QcI.08</td>
+        <td>Variante del progetto in corso d&#39;opera (11)<div class="lv-nota">V = importo lordo delle opere di nuova progettazione: le voci a nuovo prezzo della perizia. Si aggiunge a QcI.07.</div></td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QcI.08&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,41</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QcI.09&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QcI.09</td>
+        <td>Contabilità dei lavori a misura<details class="lv-co__scaglioni"><summary>Q a scaglioni</summary><div class="lv-nota">Fino a 500000: E 0.06, S 0.06, IA 0.045, V 0.045, D 0.045, T 0.045, P 0.045 · Sull’eccedenza: E 0.12, S 0.12, IA 0.09, V 0.09, D 0.09, T 0.09, P 0.09</div></details></td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QcI.09&#39;,&#39;op1&#39;,this.checked)"><span>Q a mano</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QcI.10&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QcI.10</td>
+        <td>Contabilità dei lavori a corpo<details class="lv-co__scaglioni"><summary>Q a scaglioni</summary><div class="lv-nota">Fino a 500000: E 0.045, S 0.045, IA 0.035, V 0.035, D 0.035, T 0.035, P 0.035 · Sull’eccedenza: E 0.09, S 0.09, IA 0.07, V 0.07, D 0.07, T 0.07, P 0.07</div></details></td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QcI.10&#39;,&#39;op1&#39;,this.checked)"><span>Q a mano</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QcI.11&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QcI.11</td>
+        <td>Certificato di regolare esecuzione</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QcI.11&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,04</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QcI.12&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QcI.12</td>
+        <td>Coordinamento della sicurezza in esecuzione</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QcI.12&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,25</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QcI.13&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QcI.13</td>
+        <td>Supporto al RUP: per la supervisione e coordinamento della D.L. e della C.S.E.</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QcI.13&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,04</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr></tbody></table></div></details><details class="lv-co__fase"><summary>d.I — Verifiche e collaudi</summary>
+      <div class="lv-co__scorri"><table class="lv-ct-tab lv-co__prest"><thead><tr><th></th><th>Codice</th><th>Prestazione</th><th title="Q scritto a mano: vince sulla tavola, per tutte le opere">Q a mano</th><th class="lv-ct-n" title="Interventi di manutenzione straordinaria, ristrutturazione, riqualificazione, su edifici e manufatti esistenti">E.20<div class="lv-nota">€ 777.777,77</div></th><th class="lv-ct-n">Totale</th></tr></thead><tbody><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QdI.01&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QdI.01</td>
+        <td>Collaudo tecnico amministrativo (12)</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QdI.01&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,08</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QdI.02&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QdI.02</td>
+        <td>Revisione tecnico contabile (Parte II, Titolo X, d.P.R. 207/10)</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QdI.02&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,02</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QdI.03&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QdI.03</td>
+        <td>Collaudo statico (Capitolo 9, d.m. 14/01/2008)</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><span class="lv-nota" title="Non prevista per questa categoria d'opera">—</span></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QdI.04&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QdI.04</td>
+        <td>Collaudo tecnico funzionale degli impianti (d.m. 22/01/2008 n°37)</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><span class="lv-nota" title="Non prevista per questa categoria d'opera">—</span></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QdI.05&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QdI.05</td>
+        <td>Attestato di certificazione energetica (art.6 d.lgs. 311/2006)esclusa diagnosi energetica (13)</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QdI.05&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,03</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr></tbody></table></div></details><details class="lv-co__fase"><summary>e.I — Monitoraggi</summary>
+      <div class="lv-co__scorri"><table class="lv-ct-tab lv-co__prest"><thead><tr><th></th><th>Codice</th><th>Prestazione</th><th title="Q scritto a mano: vince sulla tavola, per tutte le opere">Q a mano</th><th class="lv-ct-n" title="Interventi di manutenzione straordinaria, ristrutturazione, riqualificazione, su edifici e manufatti esistenti">E.20<div class="lv-nota">€ 777.777,77</div></th><th class="lv-ct-n">Totale</th></tr></thead><tbody><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QeI.01&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QeI.01</td>
+        <td>Monitoraggi ambientali, naturalistici, fitoiatrici, faunistici, agronomici, zootecnici (artt. 18,28 Parte III All.1-All. 7 d.Lgs.152/2006)</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><span class="lv-nota" title="Non prevista per questa categoria d'opera">—</span></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QeI.02&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QeI.02</td>
+        <td>Ricerche agricole e/o agro-industriali, nelle bioenergie, all&#39;innovazione e sviluppo dei settori di competenza, la statistica, le ricerche di mercato, le attività relative agli assetti societari, alla cooperazione ed all&#39;aggregazione di reti di impresa nel settore agricolo, agroalimentare, ambientale, energetico e forestale</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><span class="lv-nota" title="Non prevista per questa categoria d'opera">—</span></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr></tbody></table></div></details><details class="lv-co__fase"><summary>a.I — Studi di fattibilità</summary>
+      <div class="lv-co__scorri"><table class="lv-ct-tab lv-co__prest"><thead><tr><th></th><th>Codice</th><th>Prestazione</th><th title="Q scritto a mano: vince sulla tavola, per tutte le opere">Q a mano</th><th class="lv-ct-n" title="Interventi di manutenzione straordinaria, ristrutturazione, riqualificazione, su edifici e manufatti esistenti">E.20<div class="lv-nota">€ 777.777,77</div></th><th class="lv-ct-n">Totale</th></tr></thead><tbody><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QaI.01&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QaI.01</td>
+        <td>Relazione illustrativa</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QaI.01&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,045</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QaI.02&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QaI.02</td>
+        <td>Relazione illustrativa, Elaborati progettuali e tecnico economici</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QaI.02&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,09</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QaI.03&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QaI.03</td>
+        <td>Supporto al RUP: accertamenti e verifiche preliminari</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QaI.03&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,02</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr></tbody></table></div></details><details class="lv-co__fase"><summary>a.II — Stime e valutazioni</summary>
+      <div class="lv-co__scorri"><table class="lv-ct-tab lv-co__prest"><thead><tr><th></th><th>Codice</th><th>Prestazione</th><th title="Q scritto a mano: vince sulla tavola, per tutte le opere">Q a mano</th><th class="lv-ct-n" title="Interventi di manutenzione straordinaria, ristrutturazione, riqualificazione, su edifici e manufatti esistenti">E.20<div class="lv-nota">€ 777.777,77</div></th><th class="lv-ct-n">Totale</th></tr></thead><tbody><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QaII.01&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QaII.01</td>
+        <td>Sintetiche, basate su elementi sintetici e globali, vani, metri cubi, etc. (d.P.R. 327/2001)</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QaII.01&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,04</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QaII.02&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QaII.02</td>
+        <td>Particolareggiate, complete di criteri di valutazione, relazione motivata, descrizioni, computi e tipi (d.P.R. 327/2001)</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QaII.02&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,08</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QaII.03&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QaII.03</td>
+        <td>Analitiche, integrate con specifiche e distinte, sullo stato e valore dei singoli componenti (d.P.R. 327/2001)</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><label class="lv-co__spunta lv-co__spunta--cella"><input type="checkbox" onchange="lvCoCella(&#39;QaII.03&#39;,&#39;op1&#39;,this.checked)"><span>Q 0,16</span></label></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr></tbody></table></div></details><details class="lv-co__fase"><summary>a.III — Rilievi, studi e analisi</summary>
+      <div class="lv-co__scorri"><table class="lv-ct-tab lv-co__prest"><thead><tr><th></th><th>Codice</th><th>Prestazione</th><th title="Q scritto a mano: vince sulla tavola, per tutte le opere">Q a mano</th><th class="lv-ct-n" title="Interventi di manutenzione straordinaria, ristrutturazione, riqualificazione, su edifici e manufatti esistenti">E.20<div class="lv-nota">€ 777.777,77</div></th><th class="lv-ct-n">Totale</th></tr></thead><tbody><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QaIII.01&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QaIII.01</td>
+        <td>Rilievi, studi e classificazioni agronomiche, colturali, delle biomasse e delle attività produttive (d.Lgs 152/2006 – All.VI-VII)</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><span class="lv-nota" title="Non prevista per questa categoria d'opera">—</span></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QaIII.02&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QaIII.02</td>
+        <td>Rilievo botanico e analisi vegetazionali dei popolamenti erbacei ed arborei ed animali (d.Lgs 152/2006 – All.VI-VII)</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><span class="lv-nota" title="Non prevista per questa categoria d'opera">—</span></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QaIII.03&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QaIII.03</td>
+        <td>Elaborazioni, analisi e valutazioni con modelli numerici, software dedicati, (incendi boschivi, diffusione inquinanti, idrologia ed idrogeologia, regimazione delle acque, idraulica, colate di fango e di detriti, esondazioni, aree di pericolo, stabilità dei pendii, filtrazioni, reti ecologiche e dinamiche ecologiche) (d.Lgs 152/2006 – All.VI- VII)</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><span class="lv-nota" title="Non prevista per questa categoria d'opera">—</span></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr></tbody></table></div></details><details class="lv-co__fase"><summary>a.IV — Piani</summary>
+      <div class="lv-co__scorri"><table class="lv-ct-tab lv-co__prest"><thead><tr><th></th><th>Codice</th><th>Prestazione</th><th title="Q scritto a mano: vince sulla tavola, per tutte le opere">Q a mano</th><th class="lv-ct-n" title="Interventi di manutenzione straordinaria, ristrutturazione, riqualificazione, su edifici e manufatti esistenti">E.20<div class="lv-nota">€ 777.777,77</div></th><th class="lv-ct-n">Totale</th></tr></thead><tbody><tr>
+        <td><input type="checkbox" title="Per tutte le opere" onchange="lvCoPrest(&#39;QaIV.01&#39;,this.checked)"></td>
+        <td class="lv-ct-cod">QaIV.01</td>
+        <td>Piani economici, aziendali, business plan e di investimento</td>
+        <td></td>
+        <td class="lv-ct-n lv-co__cella"><span class="lv-nota" title="Non prevista per questa categoria d'opera">—</span></td>
+        <td class="lv-ct-n"><b></b></td>
+      </tr></tbody></table></div></details>
+      </section>
+      </fieldset>
+      <section class="dg-sez">
+        <h2>Riepilogo</h2>
+        
+        <table class="lv-cfr lv-ct-quadro"><tbody><tr><th>Progetto di fattibilità tecnico-economica</th><td>€ 22.971,11</td></tr><tr><th>Progetto esecutivo</th><td>€ 24.611,91</td></tr><tr class="is-ok"><th>E — Compenso (CP = V × G × Q × P)</th><td>€ 47.583,02</td></tr><tr><th>G — Spese e oneri accessori 25% (proposte per l&#39;importo delle opere)</th><td>€ 11.895,76</td></tr><tr class="is-ok"><th>I — Corrispettivo, al netto di cassa e IVA</th><td>€ 59.478,78</td></tr></tbody></table>
+        <p class="dg-nota">Le tavole Z-1 e Z-2 sono quelle del foglio di calcolo delle parcelle dello studio: per un dubbio fa fede il D.M. 17/06/2016. Le regole di ripartizione fra PFTE ed esecutivo e la maggiorazione BIM sono quelle dell'All. I.13.</p>
+      </section>
+    </div>
+  </section>

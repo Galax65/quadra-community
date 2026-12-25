@@ -29,8 +29,8 @@ export interface Incarico {
 export const RUOLI: { id: Ruolo; etichetta: string; breve: string; nota: string }[] = [
   { id: 'progettista', etichetta: 'Progettista', breve: 'progetto', nota: 'PFTE ed esecutivo: computo, quadro economico, relazioni, capitolato, elaborati grafici' },
   { id: 'dl', etichetta: 'Direttore dei lavori', breve: 'direzione lavori', nota: 'contratto, consegna, SAL, perizie, conto finale, giornale e atti di cantiere' },
-  { id: 'csp', etichetta: 'Coordinatore per la progettazione (CSP)', breve: 'CSP', nota: 'PSC, fascicolo dell\'opera, stima dei costi della sicurezza e uomini-giorno' },
-  { id: 'cse', etichetta: 'Coordinatore per l\'esecuzione (CSE)', breve: 'CSE', nota: 'verifica dei POS, riunioni e sopralluoghi, nuove imprese, segnalazioni e sospensioni' },
+  { id: 'csp', etichetta: 'Coordinatore per la progettazione (CSP)', breve: 'CSP', nota: 'deve: PSC, fascicolo dell\'opera, stima dei costi della sicurezza; può: preparare la notifica preliminare per il committente' },
+  { id: 'cse', etichetta: 'Coordinatore per l\'esecuzione (CSE)', breve: 'CSE', nota: 'deve: verifica dei POS, riunioni e sopralluoghi, segnalazioni e sospensioni, PSC e fascicolo adeguati ai lavori; può: preparare la notifica preliminare per il committente' },
   { id: 'collaudatore', etichetta: 'Collaudatore', breve: 'collaudo', nota: 'certificato di regolare esecuzione o di collaudo, sulla contabilità del direttore dei lavori' },
 ]
 const TUTTI: Ruolo[] = RUOLI.map((r) => r.id)
@@ -41,9 +41,10 @@ export const PROFILI: { id: string; titolo: string; ruoli: Ruolo[] }[] = [
   { id: 'progetto-dl', titolo: 'Progetto e direzione dei lavori', ruoli: ['progettista', 'dl'] },
   { id: 'progetto', titolo: 'Solo il progetto', ruoli: ['progettista'] },
   { id: 'dl', titolo: 'Solo la direzione dei lavori', ruoli: ['dl'] },
-  { id: 'sicurezza', titolo: 'Coordinamento della sicurezza (CSP e CSE)', ruoli: ['csp', 'cse'] },
-  { id: 'csp', titolo: 'Solo il CSP: PSC, fascicolo e costi della sicurezza', ruoli: ['csp'] },
-  { id: 'cse', titolo: 'Solo il CSE', ruoli: ['cse'] },
+  // la sicurezza sono due incarichi distinti (D.Lgs. 81/2008 artt. 91 e 92); chi li ha tutti e due li sceglie insieme
+  { id: 'csp', titolo: 'CSP: PSC, fascicolo e costi della sicurezza', ruoli: ['csp'] },
+  { id: 'cse', titolo: 'CSE: verifica dei POS, riunioni, sopralluoghi e segnalazioni', ruoli: ['cse'] },
+  { id: 'sicurezza', titolo: 'CSP e CSE, tutti e due gli incarichi', ruoli: ['csp', 'cse'] },
   { id: 'collaudo', titolo: 'Collaudo o certificato di regolare esecuzione', ruoli: ['collaudatore'] },
 ]
 

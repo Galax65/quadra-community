@@ -113,6 +113,17 @@ tr.lv-voce:hover .lv-voce-az, tr.lv-voce:focus-within .lv-voce-az { visibility: 
 /* Finestra bassa: via le descrizioni (restano nel suggerimento del riquadro). */
 @media (max-height: 760px) { .lv-vuoto__box .lv-strada p { display: none; } .lv-vuoto__box > p { display: none; } }
 @media (max-height: 560px) { .lv-strada__tappe { display: none; } .lv-vuoto__box h1 { display: none; } }
+/* «Che cosa ti serve in questo file?»: la prima scelta, una riga sola (due su finestre strette) */
+.lv-scelte { margin-top: var(--sp-3); text-align: left; flex: 0 0 auto; }
+.lv-scelte h2 { margin: 0 0 6px; font: 650 var(--fs-md, 15px)/1.3 var(--sans); }
+.lv-scelte__b { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.lv-scelta { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--line2); border-radius: var(--radius-sm); background: var(--panel); cursor: pointer; }
+.lv-scelta:hover { background: var(--panel2); }
+.lv-scelta:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lv-scelta.is-on { border-color: var(--accent); background: var(--accent-dim); }
+.lv-scelta b { font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+.lv-scelta span { font-size: var(--fs-xs); line-height: 1.35; color: var(--muted); }
+@media (max-height: 760px) { .lv-scelta span, .lv-scelte h2 { display: none; } }
 .lv-recenti { list-style: none; margin: 0; padding: 0; text-align: left; border: 1px solid var(--line2); border-radius: var(--radius-sm); background: var(--panel); overflow: hidden; }
 .lv-recenti li + li { border-top: 1px solid var(--line); }
 /* una riga cliccabile, non un pulsante del contratto UI: si resetta lo stile nativo */
@@ -463,6 +474,7 @@ tr.lv-voce:hover .lv-voce-az, tr.lv-voce:focus-within .lv-voce-az { visibility: 
 .lv-co__corpo { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
 .lv-co__totale { font-variant-numeric: tabular-nums; color: var(--accent-text); margin-left: 8px; }
 .lv-co__nuova { max-width: 320px; }
+.ehb-riq-t__az > .lv-co__nuova { width: auto; }
 .lv-co__spazio { flex: 1 1 auto; }
 .lv-co__num { width: 140px; text-align: right; font-variant-numeric: tabular-nums; }
 .lv-co__num--corto { width: 80px; }
@@ -587,8 +599,11 @@ tr.lv-voce:hover .lv-voce-az, tr.lv-voce:focus-within .lv-voce-az { visibility: 
 /* Le proposte dell'assistente IA (comandi-proposte.ts): sopra la griglia, da rivedere */
 /* Sopra la griglia scorrono per conto loro e non prendono più di metà finestra: il computo sotto
    resta leggibile. Il bordo in basso si trascina (allora l'altezza sta nello style). */
-.lv-pr-area { flex: none; box-sizing: border-box; max-height: 42vh; min-height: 48px; overflow: auto; resize: vertical; border-bottom: 1px solid var(--line2); }
+.lv-pr-area { flex: 0 1 auto; box-sizing: border-box; max-height: 42vh; min-height: 48px; overflow: auto; resize: vertical; border-bottom: 1px solid var(--line2); }
 .lv-pr-area[style*="height"] { max-height: 70vh; }
+/* In una finestra bassa testata e barre si prendono il loro posto: quello che manca lo cedono le
+   proposte, e al computo resta la sua parte (con la barra di scorrimento orizzontale di Windows). */
+.lv-pr-area + .lv-body { flex: 1 1 0; box-sizing: border-box; min-height: 24vh; }
 .lv-pr-area .lv-pr__testa { position: sticky; top: 0; z-index: 1; background: color-mix(in srgb, var(--accent) 10%, var(--bg)); }
 .lv-pr { margin: 0 0 8px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: var(--r-md, 8px);
   background: color-mix(in srgb, var(--accent) 6%, transparent); font-size: var(--fs-sm); }

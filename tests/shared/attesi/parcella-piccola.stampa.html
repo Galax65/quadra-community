@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="it" data-tool="computo"><head><meta charset="utf-8">
+<title>Corrispettivi — Scuola di prova</title>
+</head>
+<body>
+  <div class="doc-bar">
+    <button class="ghost" onclick="window.close()">Chiudi</button>
+    <button onclick="window.print()">⎙ Stampa / Salva PDF</button>
+  </div>
+  
+  
+  
+  
+  <header class="dochead">
+    <!-- Niente marchio Quadra in testa. Sopra c'è già la carta intestata dello STUDIO — il logo
+         che conta per chi legge il documento — e il marchio tornava comunque nel piè di pagina:
+         erano due volte lo stesso marchio, su un foglio dove ogni segno deve guadagnarsi il
+         posto. Nemmeno il nome del tool resta qui: da solo («Price») non dice nulla, viveva
+         solo come coda del lockup. A dire di cosa si tratta ci pensa il kicker qui sotto
+         («Price · Analisi Prezzi»), e il piè di pagina firma il documento. -->
+    <div class="dochead__main">
+      <div class="dochead__kicker">Comune di Prova · Prova</div>
+      <h1 class="dochead__title">Calcolo dei corrispettivi professionali — Parcella piccola</h1>
+      <p class="dochead__sub">Scuola di prova</p>
+    </div>
+    <div class="dochead__meta"><div><span class="k">Data</span></div><div><span class="v">2026-12-24</span></div><div><span class="k">Parcella</span></div><div><span class="v">Incarico — a base di gara</span></div><div><span class="k">Totale opere</span></div><div><span class="v">€ 12.000,00</span></div></div>
+  </header>
+  <div class="docbody">
+
+    
+    <h2 class="sec-h">Opere</h2>
+    <table class="dtable"><thead><tr><th>ID</th><th>Opera</th><th class="num">V</th><th class="num">G</th><th class="num">P</th></tr></thead><tbody><tr><td class="code">E.05</td><td>Edifici, pertinenze, autorimesse semplici, senza particolari esigenze tecniche. Edifici provvisori di modesta importanza<span class="sub">valore: a mano</span></td><td class="num">€ 12.000,00</td><td class="num">0,65</td><td class="num">20,4110%</td></tr></tbody></table>
+    <h2 class="sec-h">Prestazioni</h2>
+    <table class="dtable"><thead><tr><th>Codice</th><th>Prestazione</th><th>Opera</th><th class="num">V</th><th class="num">Q</th><th class="num">Compenso</th><th>Fase</th></tr></thead><tbody><tr><td class="code">QcI.01</td><td>Direzione lavori, assistenza al collaudo, prove di accettazione</td><td class="code">E.05</td><td class="num">€ 12.000,00</td><td class="num">0,32</td><td class="num">€ 509,46</td><td>Esecuzione dei lavori</td></tr><tr><td class="code">QcI.02</td><td>Liquidazione (art.194, comma 1, d.P.R. 207/10)-Rendicontazioni e liquidazione tecnico contabile</td><td class="code">E.05</td><td class="num">€ 12.000,00</td><td class="num">0,03</td><td class="num">€ 47,76</td><td>Esecuzione dei lavori</td></tr><tr><td class="code">QcI.11</td><td>Certificato di regolare esecuzione</td><td class="code">E.05</td><td class="num">€ 12.000,00</td><td class="num">0,04</td><td class="num">€ 63,68</td><td>Esecuzione dei lavori</td></tr><tr><td class="code">QcI.09</td><td>Contabilità dei lavori a misura</td><td class="code">E.05</td><td class="num">€ 12.000,00</td><td class="num">0,06</td><td class="num">€ 95,52</td><td>Esecuzione dei lavori</td></tr></tbody></table>
+    <h2 class="sec-h">Prospetto</h2>
+    <table class="dtable"><tbody><tr><td>Esecuzione dei lavori</td><td class="num">€ 716,42</td></tr><tr class="tot"><td>E — Compenso (CP = V × G × Q × P)</td><td class="num">€ 716,42</td></tr><tr><td>G — Spese e oneri accessori 12,50%</td><td class="num">€ 89,55</td></tr><tr class="tot"><td>I — Corrispettivo, al netto di cassa e IVA</td><td class="num">€ 805,97</td></tr></tbody></table>
+    <p class="note">CP = V × G × Q × P, con P = 0,03 + 10 / V<sup>0,4</sup> (D.M. 17/06/2016). Ripartizione delle aliquote fra le fasi secondo l'All. I.13 art. 2 del D.Lgs. 36/2023. Importi al netto del contributo previdenziale (4%) e dell'IVA (22%).</p>
+  </div>
+  
+  <footer class="docfoot docfoot--nobrand">
+    
+    <div class="field"><span class="k">Corrispettivo</span><span class="v">€ 805,97</span></div>
+    <span class="df-page">Corrispettivi</span>
+    
+    <div class="df-disc">Calcolo dei corrispettivi per i servizi di ingegneria e architettura (All. I.13 D.Lgs. 36/2023; D.M. 17/06/2016).</div>
+  </footer>
+</body></html>

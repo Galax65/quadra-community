@@ -4,6 +4,7 @@
  * niente; il pulsante porta dove si fa. Modulo PURO: `fai` dice che cosa, chi disegna lo collega.
  */
 import type { Controllo } from '../lavoro/controlli'
+import { haParte } from '../lavoro/parti'
 import { contratto, misurata, quantitaVoce, rigaDi, vigente, type Avanzamento, type Lavoro, type Revisione } from '../lavoro/modello'
 
 export type FaiPasso =
@@ -43,6 +44,8 @@ export function prossimoPasso(l: Lavoro, dove: { r?: Revisione | null; a?: Avanz
   // chiusa: si dice dove si lavora adesso, o che cosa viene dopo
   const aperta = [...l.revisioni].reverse().find((x) => x.stato === 'aperta' && x.tipo !== 'contratto' && x.id !== r.id)
   if (aperta) return { testo: 'Questa revisione è chiusa: si lavora in quella aperta', comando: 'Aprila', fai: { cosa: 'apri', id: aperta.id } }
+  // la contabilità non si usa in questo file: dopo la consegna non c'è altro da proporre
+  if (!haParte(l, 'contabilita')) return null
   const c = contratto(l)
   if (!c) return r.tipo === 'computo' ? { testo: 'Consegnato. Con l\'offerta dell\'impresa diventa contratto', comando: 'Contratto…', fai: { cosa: 'promuovi' } } : null
   const ultimo = [...l.avanzamenti].sort((x, y) => x.ordine - y.ordine).pop()

@@ -6,7 +6,7 @@ import { loadPdfLib } from '../../shared'
 import { oggiISO } from '../../shared/date-it'
 import { normalizzaDatiGenerali, comuneBreve, luogoLavori } from '../../shared/dati-generali'
 import { marcaBozza, renderDocPage } from '../../shared/doc/doc'
-import { esportaEditabile, fondiAtti } from '../../shared/doc/fascicolo'
+import { fondiAtti } from '../../shared/doc/fascicolo'
 import { applicaStileStampa } from '../../shared/doc/stile-stampa'
 import { fascicoloAnalisiHTML } from '../computo/engine/analisi-prezzi-report'
 import { misurePerStampa, type Avanzamento, type Revisione, analisiDaStampare, datiContabilita, diSicurezza, quantitaVoce, registraConsegna, sigla, strutturaDi, contabilitaXpwe, qeRevisione } from '../../shared/lavoro'
@@ -16,7 +16,7 @@ import { elencoPrezziPdf, incidenzaManodoperaPdf, incidenzaSicurezzaPdf, listaLa
 import { type Chiusura, type Copertina, conElaborato } from '../../shared/stampa/registro-pdf'
 import { descrizioneDi, leggiPreferenzeStampa } from '../../shared/stampe/preferenze'
 import { anteprimaHTML, anteprimaPdf, usciteEditabili } from '../../shared/ui/anteprima-pdf'
-import { wordSuCarta } from '../../shared/studio/carta-studio'
+import { salvaEditabile as salvaInFile } from '../../shared/studio/salva-editabile'
 import { toggleGuide } from '../../shared/ui/components/guide'
 import { registerGuide } from '../../shared/ui/guide'
 import { LAVORO_GUIDE } from '../../shared/guida/lavoro'
@@ -404,15 +404,7 @@ export async function registraAtto(tipo: string, label: string, html?: string): 
   pubblica()
 }
 /** Un atto in Word o OpenDocument, da ritoccare. */
-export async function salvaEditabile(html: string, nome: string, formato: 'docx' | 'odt'): Promise<void> {
-  await loadJSZip()
-  const JSZip = (window as unknown as { JSZip: never }).JSZip
-  const dati = await esportaEditabile(html, formato, JSZip)
-  // il Word sulla carta intestata dello studio, se c'è (l'OpenDocument resta sul foglio di Quadra)
-  const suCarta = formato === 'docx' ? await wordSuCarta(dati, { 'elaborato.titolo': nome }).catch(() => null) : null
-  salvaFile(`${nome}.${formato}`, suCarta ? new Blob([suCarta as BlobPart], { type: dati.type }) : dati)
-  toast(`${nome}.${formato}: salvato${suCarta ? ' sulla carta intestata dello studio' : ''}`)
-}
+export async function salvaEditabile(html: string, nome: string, formato: 'docx' | 'odt'): Promise<void> { toast(await salvaInFile(html, nome, formato)) }
 
 export async function stampaDocumento(tipo: string): Promise<void> {
   if (tipo === 'analisi-prezzi') { const h = analisiPrezziHtml(rev()); if (h) stampaHtml('Analisi dei prezzi', conCopertinaHtml(h, 'Analisi dei prezzi')); else toast('Il lavoro non ha analisi dei prezzi'); return }

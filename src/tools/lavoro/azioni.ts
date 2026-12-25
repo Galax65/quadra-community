@@ -5,7 +5,7 @@
  * rimanda il comando scelto («t:<azione>:<id>») a main.ts, che lo esegue.
  * Modulo PURO: riceve il lavoro, restituisce le azioni.
  */
-import { contratto, offertaModificabile, type Lavoro } from '../../shared/lavoro'
+import { contratto, haParte, offertaModificabile, type Lavoro } from '../../shared/lavoro'
 
 export type AzioneTappa = { etichetta: string; comando: string; titolo?: string; pericolo?: boolean } | 'sep'
 
@@ -40,7 +40,7 @@ export function azioniTappa(L: Lavoro, id: string): AzioneTappa[] {
       ...(r.tipo === 'computo' ? [t('qe', '⌸ Quadro economico…'), t('offerte', '⌸ Offerte e gara…'), 'sep' as const] : []),
       ...(r.tipo === 'computo' ? (aperta
         ? [t('partenza', '☑ Partenza guidata…', 'Dal tipo di intervento: le categorie e le lavorazioni tipiche da spuntare, senza quantità né prezzi'), t('voce', '＋ Voce libera…'), t('xpwe', '⇩ Importa un computo XPWE…'), t('varia-prezzi', '％ Varia i prezzi…'), t('prezzi-prezzario', '⟳ Aggiorna i prezzi a un prezzario…', 'Per codice, al prezzario regionale nuovo: si vede prima che cosa cambia'), t('consegna', '✓ Consegna il progetto…', 'Consegna degli elaborati di progetto (non dei lavori): chiude la revisione, da qui si legge e non si modifica')]
-        : [...(!c ? [t('promuovi', '→ Contratto…', 'Questo computo consegnato diventa contratto'), t('nuova-da', '＋ Nuova revisione da questa…'), t('prezzi-prezzario', '⟳ Nuova revisione coi prezzi aggiornati…', 'Una revisione copiata da questa, coi prezzi portati al prezzario nuovo')] : [])]) : []),
+        : [...(!c && haParte(L, 'contabilita') ? [t('promuovi', '→ Contratto…', 'Questo computo consegnato diventa contratto')] : []), ...(!c ? [t('nuova-da', '＋ Nuova revisione da questa…'), t('prezzi-prezzario', '⟳ Nuova revisione coi prezzi aggiornati…', 'Una revisione copiata da questa, coi prezzi portati al prezzario nuovo')] : [])]) : []),
       ...(r.tipo === 'contratto' ? [
         ...(offertaModificabile(L) ? [t('ribasso', '% Ribasso…'), ...(r.contratto?.prezziOfferti ? [] : [t('prezzi-unitari', '€ Prezzi unitari…')])] : []),
         ...(!L.avanzamenti.length ? [t('sal', '＋ SAL n. 1…')] : []),

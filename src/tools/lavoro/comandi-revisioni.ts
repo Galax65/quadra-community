@@ -2,7 +2,7 @@
  * COMANDI — le revisioni: nuovo computo, nuova da questa, descrizione, consegna, riapertura.
  * (Diviso da main.ts: vedi l'intestazione di main.ts.)
  */
-import { nomeConSigla, nomeSenzaSigla, type Fase, datiContabilita, chiudi, impostaContabilita, fasiProgetto, contratto, descrivi, eliminaRevisione, motivoNonSiElimina, importiContratto, importiPerizia, numeroProposto, nuovoComputo, revisione, riapri, riapriAvanzamento, rinumera, sigla } from '../../shared/lavoro'
+import { haParte, incaricoDi, nomeConSigla, nomeSenzaSigla, type Fase, datiContabilita, chiudi, impostaContabilita, fasiProgetto, contratto, descrivi, eliminaRevisione, motivoNonSiElimina, importiContratto, importiPerizia, numeroProposto, nuovoComputo, revisione, riapri, riapriAvanzamento, rinumera, sigla } from '../../shared/lavoro'
 import { openModal } from '../../shared/ui/components/modal'
 import { riepilogoPrima } from './comandi-revisore'
 import { campo, finestra, opzFasi, scelta } from './finestre'
@@ -107,7 +107,7 @@ export async function lvConsegna(): Promise<void> {
   `, contr ? 'In vigore' : 'Consegna', rp.guarda)
   if (!v) return
   aggiorna((l) => chiudi(l, r.id, v.data || oggi()), contr ? `Contratto ${sigla(r.numero)} in vigore: ora si apre il SAL n. 1` : `${sigla(r.numero)} consegnata: ora è in sola lettura`)
-  if (!contr && L.revisioni.find((x) => x.id === r.id)?.stato === 'chiusa') await proponiConsegnaDocumenti(r.fase)
+  if (!contr && haParte(L, 'documenti') && L.revisioni.find((x) => x.id === r.id)?.stato === 'chiusa') await proponiConsegnaDocumenti(r.fase)
 }
 
 export async function lvRiapri(): Promise<void> {
@@ -149,13 +149,14 @@ export async function lvIniziaPrivato(): Promise<void> {
 }
 
 /**
- * Dalla pagina iniziale, «Coordino la sicurezza»: l'incarico è il coordinamento
- * (CSP e CSE, o uno solo dei due), e il computo è quello dei costi della
+ * Dalla pagina iniziale, «Costi della sicurezza»: l'incarico è quello del CSP, che
+ * li stima col PSC (il CSE è un altro incarico: si aggiunge nei Dati del lavoro, se
+ * c'è). Un incarico già dichiarato resta, col CSP in più. Il computo è quello dei costi della
  * sicurezza (apprestamenti, misure, impianti: le voci dell'All. XV p. 4.1.1).
  * Il computo dei lavori del progettista, se c'è, si importa a parte da XPWE.
  */
 export async function lvIniziaSicurezza(): Promise<void> {
-  aggiorna((l) => impostaContabilita(l, { incarico: { ruoli: ['csp', 'cse'] } }))
+  aggiorna((l) => impostaContabilita(l, { incarico: { ruoli: [...new Set([...(incaricoDi(l)?.ruoli ?? []), 'csp' as const])] } }))
   await lvNuovoComputo(undefined, { fase: 'esecutivo' })
 }
 

@@ -19,6 +19,8 @@ import { type TipoAttoLibero, aggiungiAtto, modificaAtto, registraConsegna, togl
 import { type TitoloAbilitativo, titoloValido } from './contabilita'
 import { type FaseProgettoPrivato, type TappaPercorso, FASI_PROGETTO_PRIVATO, aggiungiFaseProgetto, aggiungiPratica, mettiTappa, spostaTappa, togliTappa } from './pratiche'
 import { segnaEsiti } from './esito-proposte'
+import { type Parcella, parcellaValida } from '../corrispettivi/parcelle'
+import { mettiParcella, portaParcellaNelQE, togliParcella } from './parcelle'
 import { type PacchettoProposte, aggiungiPacchetto, leggiPacchetto, togliProposta } from './proposte'
 
 /**
@@ -80,6 +82,10 @@ export type RichiestaLavoro =
   | { cosa: 'percorso'; azione: 'metti'; tappa: TappaPercorso; al: TappaPercorso }
   | { cosa: 'percorso'; azione: 'togli'; tappa: TappaPercorso }
   | { cosa: 'percorso'; azione: 'aggiungi'; tipo: FaseProgettoPrivato | TitoloAbilitativo }
+  /** Le parcelle, da Corrispettivi: una nuova o cambiata (per intero), una tolta, una portata in un quadro economico. */
+  | { cosa: 'parcella'; parcella: Parcella }
+  | { cosa: 'parcella-togli'; id: string }
+  | { cosa: 'parcella-qe'; id: string; revisione: string }
   /** Non cambia il lavoro: chiede a Lavoro di aprire una tappa (e, se c'è, una sua stampa). */
   | { cosa: 'apri'; fase: string; tipo?: string }
   /**
@@ -134,6 +140,9 @@ export function leggiRichiesta(x: unknown): RichiestaLavoro | null {
     case 'atto-nuovo': return ha(TIPI_ATTO_LIBERO, r.tipo) && dataValida(testo(r.data)) ? { cosa: 'atto-nuovo', tipo: r.tipo, data: testo(r.data) } : null
     case 'atto': return id && ha(CAMPI_ATTO_DOCUMENTI, r.campo) ? { cosa: 'atto', id, campo: r.campo, valore: v } : null
     case 'atto-togli': return id ? { cosa: 'atto-togli', id } : null
+    case 'parcella': return parcellaValida(r.parcella) ? { cosa: 'parcella', parcella: r.parcella } : null
+    case 'parcella-togli': return id ? { cosa: 'parcella-togli', id } : null
+    case 'parcella-qe': return id && testo(r.revisione) ? { cosa: 'parcella-qe', id, revisione: testo(r.revisione) } : null
     case 'riapri-computo': return id ? { cosa: 'riapri-computo', id } : null
     case 'consegna': return typeof r.tipo === 'string' && r.tipo && typeof r.label === 'string' && r.label && dataValida(testo(r.data))
       ? { cosa: 'consegna', tipo: r.tipo, label: r.label, data: testo(r.data), ...(typeof r.salNumero === 'number' ? { salNumero: r.salNumero } : {}), ...(typeof r.impronta === 'string' && r.impronta ? { impronta: r.impronta } : {}) }
@@ -217,6 +226,9 @@ export function applicaRichiesta(l: Lavoro, r: RichiestaLavoro): Lavoro {
       return modificaAtto(l, r.id, { [r.campo]: r.valore || undefined })
     }
     case 'atto-togli': return togliAtto(l, r.id)
+    case 'parcella': return mettiParcella(l, r.parcella)
+    case 'parcella-togli': return togliParcella(l, r.id)
+    case 'parcella-qe': return portaParcellaNelQE(l, r.id, r.revisione)
     case 'riapri-computo': {
       if (!l.revisioni.some((x) => x.id === r.id && x.tipo === 'computo')) throw new Error('Computo non trovato')
       return riapri(l, r.id)

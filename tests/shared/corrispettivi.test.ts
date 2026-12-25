@@ -4,7 +4,7 @@ import { TAVOLA_Z1, TAVOLA_Z2 } from '../../src/shared/corrispettivi/tavole'
 import { nuovoLavoro, nuovoComputo, aggiungiArticolo, aggiungiVoce, modificaVoce, impostaQE, qeRevisione, nuovaParcella, impostaParcella, definisciParcella, riapriParcella, togliParcella, esitoParcella, parcella, righeParcellaQE, aggiornaRigaParcella, convertiCorrispettivi, chiudi, raffrontoVariante, type Lavoro } from '../../src/shared/lavoro'
 import { normalizzaQE } from '../../src/shared/quadro-economico'
 import { alberoLavoro } from '../../src/shared/lavoro'
-import { paginaCorrispettivi, corrispettiviHTML } from '../../src/tools/lavoro/corrispettivi-pagina'
+import { paginaCorrispettivi, corrispettiviHTML } from '../../src/shared/lavoro/parcelle-pagina'
 
 /**
  * I CORRISPETTIVI (All. I.13 D.Lgs. 36/2023; D.M. 17/06/2016): CP = V·G·Q·P, le

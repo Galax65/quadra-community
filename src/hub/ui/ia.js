@@ -45,6 +45,11 @@ export async function initIa() {
 let attesaFoto = null, ultimaFoto = null, ultimiDocumenti = null, ultimiGuidati = null;
 /* Documenti non ancora aperto in questa sessione: il suo stato è quello del progetto, in attesa. */
 const documentiDelProgetto = () => ultimiDocumenti || pendingRestore['documenti'] || null;
+/** Che cosa c'è in Documenti, per la barra: ha dei dati? ci sono proposte da rivedere? (Anche se non è aperto.) */
+export function statoDocumenti() {
+  const s = documentiDelProgetto() || {}, n = (x) => (x && typeof x === 'object' ? Object.keys(x).length : 0) > 0;
+  return { dati: ['schede', 'aggiunti', 'capitolati', 'composti', 'emissioni', 'riaperte', 'testi', 'comuni'].some(k => n(s[k])), proposte: n(s.proposte) };
+}
 function scriviFoto() {
   if (!attivo || !nativo() || !ultimaFoto) return;
   clearTimeout(attesaFoto);

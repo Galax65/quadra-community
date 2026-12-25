@@ -1,5 +1,16 @@
 # Novità di Quadra
 
+## 2.7.0 — 25 dicembre 2026
+
+Dalla 3.13 di Quadra.
+
+- **«Che cosa ti serve in questo file?»**, nella pagina iniziale: solo corrispettivi, solo computo, computo e contabilità, o il lavoro completo. Quadra mostra solo quello.
+- **«＋ Aggiungi a questo file…»**, nella barra laterale: le altre parti si accendono quando servono e trovano i dati che ci sono già. Spegnere una parte la nasconde e basta. I file di prima si aprono con tutto.
+- **CSP e CSE, due incarichi separati**: si scelgono da soli o insieme. «＋ Costi della sicurezza…» dichiara il CSP.
+- **Una parcella anche senza computo**, nella pagina Corrispettivi di sempre. **«⇩ Parcella da un file…»** copia le parcelle di un altro `.quadra` con gli stessi importi.
+- **Un file con i dati di uno strumento che non hai** si apre lo stesso: Quadra lo dice, e quei dati restano nel file quando salvi.
+- **Proposte dell'assistente nelle finestre basse**: il computo tiene sempre la sua parte dello schermo.
+
 ## 2.6.0 — 24 dicembre 2026
 
 **Controlli: il Revisore** (dalla 3.12 di Quadra)
