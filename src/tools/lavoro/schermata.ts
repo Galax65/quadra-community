@@ -453,7 +453,7 @@ function rigaSal(a: Avanzamento, r: Revisione, v: Voce, ar: Articolo, vista: Vis
     ? { tipo: 'numero', testo: `${fmt(riga.quotaPct ?? qSotto)} %`, muto: false }
     : v.corpo
     ? (scrive
-      ? { tipo: 'campo', percento: true, valore: riga.quotaPct != null ? String(riga.quotaPct).replace('.', ',') : '', segnaposto: '%', isola: true, comando: `lvSalQuota(${q(v.id)},this.value)`, titolo: 'Lavoro a corpo: quota eseguita a tutto il SAL, in %', id: `lv-q-${v.id}` }
+      ? { tipo: 'campo', percento: true, valore: riga.quotaPct != null ? String(riga.quotaPct) : '', segnaposto: '%', isola: true, comando: `lvSalQuota(${q(v.id)},this.value)`, titolo: 'Lavoro a corpo: quota eseguita a tutto il SAL, in %', id: `lv-q-${v.id}` }
       : { tipo: 'numero', testo: `${fmt(riga.quotaPct ?? 0)} %` })
     : riga.misure.length
       ? { tipo: 'misurata', valore: fmt(eseguito), um: ar.um, misure: riga.misure.length, id: `lv-q-${v.id}` }

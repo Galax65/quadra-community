@@ -24,6 +24,8 @@ if (!DATI) { console.error('E2E_DATI mancante'); process.exit(2) }
 app.setPath('userData', DATI)
 // anche «Documenti» nella cartella della prova: la cartella dei modelli dello studio va lì, non nel Mac vero
 app.setPath('documents', path.join(DATI, 'documenti'))
+// E2E_LINGUA=en-US: la prova come su un computer in un'altra lingua (i numeri si leggono sempre all'italiana)
+if (process.env.E2E_LINGUA) app.commandLine.appendSwitch('lang', process.env.E2E_LINGUA)
 app.commandLine.appendSwitch('disable-renderer-backgrounding')
 app.commandLine.appendSwitch('disable-background-timer-throttling')
 // una finestra coperta da un'altra macOS la dà per nascosta, e pdf.js non disegna finché non si rivede:
@@ -273,12 +275,12 @@ async function esegui(win) {
     const conNumero=D.querySelector('.lv-pr__modifica .lv-pr__descr').textContent.trim().startsWith('n. '+numero+' · ');
     corpo().scrollTop=120; const computo=corpo().scrollTop;
     // il bordo trascinato scrive l'altezza nello style: resta dopo il ridisegno, come lo scorrimento
-    area().style.height='200px'; area().scrollTop=300; await w(100);
+    area().style.height='200px'; area().scrollTop=300; await w(100); const scelta=area().offsetHeight; // in una finestra bassa si stringe, per lasciare posto al computo
     const testa=Math.abs(area().querySelector('.lv-pr__testa').getBoundingClientRect().top-area().getBoundingClientRect().top);
     const prima=D.querySelectorAll('.lv-pr__riga').length;
     [...area().querySelectorAll('button')].filter(b=>b.title.startsWith('Scarta la proposta'))[5].click(); await w(600);
     const dopo=D.querySelectorAll('.lv-pr__riga').length, st=area().scrollTop, alt=area().offsetHeight;
-    return { ok: conPosto && conNumero && scorre && ha<=H*0.43 && hc>=H*0.2 && pagina<=1 && computo>0 && testa<2 && dopo===prima-1 && Math.abs(st-300)<2 && alt===200,
+    return { ok: conPosto && conNumero && scorre && ha<=H*0.43 && hc>=H*0.2 && pagina<=1 && computo>0 && testa<2 && dopo===prima-1 && Math.abs(st-300)<2 && alt===scelta && alt<=200 && alt>=120,
       dettaglio: posti.join(' | ')+' — voce n. '+numero+(conNumero?'':' SENZA numero')+', finestra '+H+', proposte '+ha+', computo '+hc+' px; pagina oltre '+pagina+', computo scorso '+computo+', testa '+testa.toFixed(1)+', righe '+prima+'→'+dopo+', scorrimento '+st+', altezza '+alt }`)
   await foto('proposte-tante')
   // finestra bassa (schermi piccoli, Windows con le scritte ingrandite): il computo tiene la sua parte,
@@ -1761,5 +1763,15 @@ async function parti(win, passo0, foto) {
       return { ok: ruoli==='csp' && !!posso && !!contata && !!c && !/in esecuzione/i.test(prima+titoli()), dettaglio: ruoli+' · '+titoli()+' · '+nodi() }`)
     await foto('parti-csp')
   }
+  await nuovo()
+  await passo('SAL a corpo: la quota con tre decimali resta quella, e si rivede scritta', `
+    W.lvNuovoComputo(); await finche(()=>modale()); await premi(/^Crea$/); apri(${JSON.stringify(computo)}, 'c.xpwe'); W.lvImportaXpwe(); await finche(()=>L().revisioni[0]?.voci.length>5); await w(500);
+    for(let i=0;i<4&&modale();i++){ const b=[...modale().querySelectorAll('button')].filter(b=>b.className.includes('accent')).pop(); if(!b) break; b.click(); await w(800) }
+    void W.lvModificaVoce(L().revisioni[0].voci[0].id); await finche(()=>modale()); modale().querySelector('[name="corpo"]').click(); await premi(/^Salva$/); await w(400);
+    void W.lvConsegna(); await finche(()=>modale()); await premi(/^Consegna$/); await w(400); const poi=[...D.querySelectorAll('.ehb-modal button')].find(b=>/^Più tardi$/.test(b.textContent.trim())); if(poi){ poi.click(); await w(300) }
+    void W.lvPromuovi(); await finche(()=>modale()); campo('ribasso','10'); await premi(/Crea il contratto/); await w(800);
+    const casella=()=>D.querySelector('input.ehb-gr-campo--pct'), visti=[], tenuti=[];
+    for(const v of ['12.5','33.333']){ const c=await finche(casella); cambia(c,v); await w(500); visti.push(casella().value); tenuti.push(JSON.stringify(L()).match(/"quotaPct":([0-9.]+)/)?.[1]) }
+    return { ok: visti.join()==='12.5,33.333' && tenuti.join()==='12.5,33.333', dettaglio: 'si vede '+visti.join(' e ')+' · nel lavoro '+tenuti.join(' e ') }`)
   app.exit(esiti.every((e) => e.ok) ? 0 : 1)
 }

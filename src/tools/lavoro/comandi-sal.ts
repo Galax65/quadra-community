@@ -2,7 +2,7 @@
  * COMANDI — contratto e SAL.
  * (Diviso da main.ts: vedi l'intestazione di main.ts.)
  */
-import { leggiNumeroTesto } from '../../shared/campo-numero'
+import { leggiNumeroCampo, leggiNumeroTesto } from '../../shared/campo-numero'
 import { leggiCampo } from '../../shared/compositore/misure-edit'
 import { nomeConSigla, contoFinale, datiAvanzamento, datiContabilita, emetti, eseguitoSotto, firmaAvanzamento, impostaPrezziUnitari, impostaPrezzoOfferto, impostaRibasso, impostaRibassoNp, impostaSottoComputo, modificaRigaAvanzamento, numeroProposto, nuovaPerizia, nuovoCre, nuovoSal, nuovoSalFinale, promuoviAContratto, revisione, sigla, vigente, vociEccedenti } from '../../shared/lavoro'
 
@@ -190,8 +190,9 @@ export function lvSalQta(voceId: string, testo: string): void {
 }
 export function lvSalQuota(voceId: string, testo: string): void {
   const a = av(); if (!a) return
-  const n = String(testo).trim() ? leggiNumeroTesto(testo) : undefined
-  if (n != null && !Number.isFinite(n)) { toast('Quota non valida'); render(); return }
+  // la casella è un campo numerico: il valore arriva col punto decimale, non all'italiana
+  const n = String(testo).trim() ? leggiNumeroCampo(testo) : undefined
+  if (n === null) { toast('Quota non valida'); render(); return }
   aggiorna((l) => modificaRigaAvanzamento(l, a.id, voceId, { quotaPct: n ?? undefined }))
 }
 /* Il sotto-computo dei lavori a corpo */

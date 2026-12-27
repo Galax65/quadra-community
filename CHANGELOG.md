@@ -1,5 +1,12 @@
 # Novità di Quadra
 
+## 2.8.1 — 27 dicembre 2026
+
+Dalla 3.15.1 di Quadra.
+
+- **I numeri si leggono sempre all'italiana**, come Quadra li mostra. Prima decideva la lingua del computer: con il sistema in inglese «100.000» diventava 100 e «12,345» diventava 12.345, senza avviso, in misure, prezzi, ribassi, SAL, quadro economico e parcelle. Con il sistema in italiano non cambia niente. **Se hai usato Quadra su un computer in un'altra lingua**, ricontrolla gli importi scritti con un solo separatore e tre cifre dopo.
+- **Lavori a corpo nel SAL**: la quota % accetta anche tre decimali (33,333) e resta visibile dopo averla scritta. Prima una quota come 12,5 era registrata, ma la casella tornava vuota.
+
 ## 2.8.0 — 27 dicembre 2026
 
 Dalla 3.15 di Quadra.
