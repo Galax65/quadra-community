@@ -275,13 +275,16 @@ async function esegui(win) {
     const conNumero=D.querySelector('.lv-pr__modifica .lv-pr__descr').textContent.trim().startsWith('n. '+numero+' · ');
     corpo().scrollTop=120; const computo=corpo().scrollTop;
     // il bordo trascinato scrive l'altezza nello style: resta dopo il ridisegno, come lo scorrimento
-    area().style.height='200px'; area().scrollTop=300; await w(100); const scelta=area().offsetHeight; // in una finestra bassa si stringe, per lasciare posto al computo
+    area().style.height='200px'; area().scrollTop=300; await w(100);
     const testa=Math.abs(area().querySelector('.lv-pr__testa').getBoundingClientRect().top-area().getBoundingClientRect().top);
     const prima=D.querySelectorAll('.lv-pr__riga').length;
     [...area().querySelectorAll('button')].filter(b=>b.title.startsWith('Scarta la proposta'))[5].click(); await w(600);
-    const dopo=D.querySelectorAll('.lv-pr__riga').length, st=area().scrollTop, alt=area().offsetHeight;
-    return { ok: conPosto && conNumero && scorre && ha<=H*0.43 && hc>=H*0.2 && pagina<=1 && computo>0 && testa<2 && dopo===prima-1 && Math.abs(st-300)<2 && alt===scelta && alt<=200 && alt>=120,
-      dettaglio: posti.join(' | ')+' — voce n. '+numero+(conNumero?'':' SENZA numero')+', finestra '+H+', proposte '+ha+', computo '+hc+' px; pagina oltre '+pagina+', computo scorso '+computo+', testa '+testa.toFixed(1)+', righe '+prima+'→'+dopo+', scorrimento '+st+', altezza '+alt }`)
+    const dopo=D.querySelectorAll('.lv-pr__riga').length, st=area().scrollTop, alt=area().offsetHeight, sotto=corpo().offsetHeight;
+    // decidendo può comparire la riga «Adesso»: in una finestra bassa quel posto lo cedono le proposte, e solo
+    // se il computo è già al suo minimo (24vh); l'altezza scelta resta scritta
+    const tenuta=area().style.height==='200px' && (alt===200 || (alt<200 && alt>=120 && Math.abs(sotto-H*0.24)<2));
+    return { ok: conPosto && conNumero && scorre && ha<=H*0.43 && hc>=H*0.2 && pagina<=1 && computo>0 && testa<2 && dopo===prima-1 && Math.abs(st-300)<2 && tenuta,
+      dettaglio: posti.join(' | ')+' — voce n. '+numero+(conNumero?'':' SENZA numero')+', finestra '+H+', proposte '+ha+', computo '+hc+' px; pagina oltre '+pagina+', computo scorso '+computo+', testa '+testa.toFixed(1)+', righe '+prima+'→'+dopo+', scorrimento '+st+', altezza '+alt+', computo dopo '+sotto }`)
   await foto('proposte-tante')
   // finestra bassa (schermi piccoli, Windows con le scritte ingrandite): il computo tiene la sua parte,
   // sia con l'altezza di partenza sia col riquadro delle proposte trascinato al massimo
