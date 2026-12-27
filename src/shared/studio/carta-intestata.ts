@@ -32,6 +32,26 @@ export interface JSZipCarta { loadAsync(d: Uint8Array | ArrayBuffer): Promise<Zi
 
 /** Il nome del modello nella cartella dei modelli dello studio. */
 export const NOME_CARTA_INTESTATA = 'Carta intestata.docx'
+/**
+ * LA CARTA DI OGNI TECNICO: «Carta intestata - Nome Cognome.docx» nella stessa cartella. Vale per i
+ * lavori che firma lui; chi non ha la sua usa quella dello studio. Il nome si riconosce anche col
+ * titolo davanti, e senza badare a maiuscole e accenti.
+ */
+const RE_CARTA_TECNICO = /^Carta intestata - (.+)\.docx$/i
+const pianoCarta = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+export const eCarta = (file: string): boolean => file === NOME_CARTA_INTESTATA || RE_CARTA_TECNICO.test(file)
+/** Come si chiama la carta di un tecnico ('' senza nome). */
+export const nomeCartaDi = (p: { nome?: string }): string => {
+  const n = (p.nome ?? '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim()
+  return n ? `Carta intestata - ${n}.docx` : ''
+}
+/** La carta di chi firma, fra i file della cartella: la sua, o quella dello studio. Null: nessuna. */
+export function cartaPer(file: string[], p: { titolo?: string; nome?: string } | null | undefined): { nome: string; sua: boolean } | null {
+  const nome = pianoCarta(p?.nome ?? '')
+  const buoni = nome ? [nome, pianoCarta(`${p?.titolo ?? ''} ${p?.nome ?? ''}`)] : []
+  const sua = file.find((f) => { const m = RE_CARTA_TECNICO.exec(f.normalize('NFC')); return !!m && buoni.includes(pianoCarta(m[1])) })
+  return sua ? { nome: sua, sua: true } : file.includes(NOME_CARTA_INTESTATA) ? { nome: NOME_CARTA_INTESTATA, sua: false } : null
+}
 /** Il segnaposto del corpo: lì entra il testo del documento. */
 export const CONTENUTO = 'contenuto'
 

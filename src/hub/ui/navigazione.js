@@ -5,7 +5,7 @@ import { closeStorico } from './storico.js'
 import { toolGlyphSvgById } from '../../shared/ui/glyphs'
 import { escHtml } from './shell.js'
 import { groupByCategory } from '../data/registry'
-import { apriComandi } from './comandi.js'
+import { vaiATrova } from './trova.js'
 import { enabledApps } from './auth.js'
 import { closeSession, currentId, folder, goHome, launchApp, loadedFrames, reloadApp } from './frames.js'
 import { closeAppearance, closeCredits, closeGuide, closeLegal } from './guida.js'
@@ -218,7 +218,7 @@ document.addEventListener('keydown', e => {
     if (el) { el.focus(); el.scrollIntoView({ block:'nearest' }); }
   }
   else if (e.key === 'Enter' && focusIndex >= 0) launchApp(visibleIds[focusIndex]);
-  else if (e.key === '/') { e.preventDefault(); apriComandi(); }
+  else if (e.key === '/') { e.preventDefault(); vaiATrova(); }
   else if (e.key.toLowerCase() === 't') toggleTheme();
   else if (e.key.toLowerCase() === 'b') toggleSidebar();
   else if (e.key.toLowerCase() === 'r') { e.preventDefault(); reloadApp(); }

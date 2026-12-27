@@ -1,5 +1,5 @@
 /**
- * I COMANDI DELLA PAGINA per la ricerca dell'hub (⌘K), e le scorciatoie che valgono ovunque.
+ * I COMANDI DELLA PAGINA per «Trova» (hub, ⌘K), e le scorciatoie che valgono ovunque.
  *
  * L'elenco non si scrive a mano: sono i pulsanti che la pagina ha adesso nella testata e nella barra
  * (con quelli dietro «⋯ Altro»), con lo stesso nome. Sceglierne uno è premere quel pulsante. Uno

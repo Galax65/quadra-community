@@ -5,12 +5,13 @@
  * usa dice come si legge e come si cambia il lavoro.
  */
 import { comandiParcelle } from '../corrispettivi/comandi'
-import type { FonteValore } from '../corrispettivi/calcolo'
+import type { FonteValore, OperaCorr } from '../corrispettivi/calcolo'
+import { comeOpera } from '../corrispettivi/privata'
 import { eur } from '../corrispettivi/pagina'
 import { parseProgettoQuadra } from '../progetto-quadra'
 import { openModal } from '../ui/components/modal'
 import { type Lavoro, revisione } from './modello'
-import { esitoParcella, nomeRevisione, nuovaParcella, parcelleDi, portaParcellaNelQE, togliParcella, valoreOpera } from './parcelle'
+import { type Parcella, esitoParcella, nomeRevisione, nuovaParcella, parcelleDi, portaParcellaNelQE, revisioniPerParcelle, togliParcella, valoreOpera } from './parcelle'
 import { aggiungiParcelleCopiate, parcelleDelFile } from './parcelle-altrove'
 import { corrispettiviHTML } from './parcelle-pagina'
 
@@ -34,10 +35,13 @@ export function comandiParcelleLavoro(casa: CasaLavoro) {
     nuova: (o, msg) => { let id = ''; casa.cambia((l) => { const r = nuovaParcella(l, o); id = r.id; return r.lavoro }, msg); return id },
     valuta: (o) => valoreOpera(casa.lavoro(), o),
     conRevisioni: () => casa.lavoro().revisioni.length > 0,
+    fonteLavori: () => { const r = [...revisioniPerParcelle(casa.lavoro())].reverse().find((x) => x.tipo === 'computo'); return r ? { da: 'computo', rev: r.id } : { da: 'mano' } },
     stampa: (titolo, p, e) => casa.stampa(titolo, corrispettiviHTML(casa.lavoro(), p, e, casa.oggi())),
     render: casa.render, toast: casa.toast, oggi: casa.oggi,
   })
   const { lvCoApri } = comandi
+
+  const valoreOggi = (c: Parcella, i: number): number | null => { const e = esitoParcella(casa.lavoro(), c); return (e.privato ? e.privato.righe[i]?.base : e.opere[i]?.v) ?? null }
 
   async function lvCoTogli(id: string): Promise<void> {
     const p = parcelleDi(casa.lavoro()).find((x) => x.id === id); if (!p) return
@@ -45,23 +49,30 @@ export function comandiParcelleLavoro(casa: CasaLavoro) {
     if (!ok) return
     casa.cambia((l) => togliParcella(l, id), 'Parcella eliminata')
   }
+  /** L'opera, o la riga a percentuale di un incarico privato, che prende il valore da una fonte. */
+  const conFonte = (i: number): OperaCorr | null => { const c = corrente(), r = c?.privata?.righe[i]; return c?.privata ? (r ? comeOpera(r) : null) : c?.opere[i] ?? null }
+  function salvaFonte(i: number, fonte: FonteValore, valore: number | null): void {
+    const c = corrente(); if (!c) return
+    if (c.privata) salva({ privata: { ...c.privata, righe: c.privata.righe.map((x, j) => (j === i ? { ...x, fonte, base: valore } : x)) } })
+    else salva({ opere: c.opere.map((x, j) => (j === i ? { ...x, fonte, valore } : x)) })
+  }
   /** Da dove viene il valore: «mano», «computo:id», «differenza:id». Passando a mano, il valore di oggi resta scritto. */
   function lvCoFonte(i: number, scelta: string): void {
-    const c = corrente(); const o = c?.opere[i]; if (!c || !o) return
+    const c = corrente(), o = conFonte(i); if (!c || !o) return
     const [da, rev] = String(scelta).split(':')
     let fonte: FonteValore
     if (da === 'computo' && rev) fonte = { da: 'computo', rev }
     else if (da === 'differenza' && rev) fonte = { da: 'differenza', rev }
     else fonte = { da: 'mano' }
-    const valore = fonte.da === 'mano' ? (o.valore ?? esitoParcella(casa.lavoro(), c).opere[i]?.v ?? null) : o.valore
-    salva({ opere: c.opere.map((x, j) => (j === i ? { ...x, fonte, valore } : x)) })
+    const valore = fonte.da === 'mano' ? (o.valore ?? valoreOggi(c, i)) : o.valore ?? null
+    salvaFonte(i, fonte, valore)
   }
   function lvCoCategoria(i: number, nome: string, acceso: boolean): void {
-    const c = corrente(); const o = c?.opere[i]; if (!c || !o || !o.fonte || o.fonte.da === 'mano') return
+    const o = conFonte(i); if (!o?.fonte || o.fonte.da === 'mano') return
     const prima = o.fonte.categorie ?? []
     const categorie = acceso ? [...new Set([...prima, nome])] : prima.filter((x) => x !== nome)
     const fonte: FonteValore = { ...o.fonte, ...(categorie.length ? { categorie } : { categorie: undefined }) }
-    salva({ opere: c.opere.map((x, j) => (j === i ? { ...x, fonte } : x)) })
+    salvaFonte(i, fonte, o.valore ?? null)
   }
   /** Le spese tecniche nel QE della revisione scelta: l'importo copiato, con cassa e IVA. */
   function lvCoQE(revId: string): void {

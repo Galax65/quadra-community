@@ -4,7 +4,7 @@
  */
 import { loadPdfLib } from '../../shared'
 import { leggiNumeroTesto } from '../../shared/campo-numero'
-import { nomeConSigla, type DatiContabilita, type Ruolo, PROFILI, aggiungiFaseProgetto, aggiungiPratica, modificaPratica, nomeTappa, spostaTappa, titoloValido, togliTappa, NOME_FASE_PRIVATO, type TappaPercorso, cambiaRuolo, incaricoDi, aggiungiFattura, aggiungiProroga, aggiungiSospensione, contratto, datiContabilita, impostaContabilita, qeRevisione, modificaFattura, modificaProroga, modificaSospensione, numeroProposto, nuovaContabilitaLibera, nuovoSal, togliFattura, togliProroga, togliSospensione } from '../../shared/lavoro'
+import { nomeConSigla, type DatiContabilita, type Ruolo, PROFILI, aggiungiFaseProgetto, aggiungiPratica, modificaPratica, nomeTappa, spostaTappa, titoloValido, togliTappa, NOME_FASE_PRIVATO, type TappaPercorso, cambiaRuolo, incaricoDi, aggiungiFattura, aggiungiProroga, aggiungiSospensione, contratto, datiContabilita, impostaContabilita, qeRevisione, quadroAMano, modificaFattura, modificaProroga, modificaSospensione, numeroProposto, nuovaContabilitaLibera, nuovoSal, togliFattura, togliProroga, togliSospensione } from '../../shared/lavoro'
 import { anteprimaPdf } from '../../shared/ui/anteprima-pdf'
 import { type Verifica, calcolaSals, registroAttiHTML, registroInBiancoPdf, verificaSal, vistoFatturaHTML } from '../contabilita/engine'
 import { motoreOAvviso, stampaHtml } from './comandi-cantiere'
@@ -133,6 +133,8 @@ export function periodoInParole(mesi: { mese: string; usato: string }[]): string
 export function fondoRevisione(): { accantonate: number; imprevisti: number; totale: number; fonte: string } | null {
   const c = contratto(L); if (!c) return null
   const revQe = [...L.revisioni].filter((r) => r.tipo !== 'perizia' && r.qe && r.ordine <= c.ordine).sort((a, b) => b.ordine - a.ordine)[0]
+  const aMano = revQe ? null : quadroAMano(L)
+  if (aMano) return { ...risorseRevisione(aMano), fonte: 'quadro economico scritto a mano' }
   if (!revQe) return null
   return { ...risorseRevisione(qeRevisione(L, revQe)), fonte: nomeConSigla(revQe, { ripiego: 'computo' }) }
 }
@@ -288,7 +290,7 @@ export function lvPraticaNuova(tipo: string): void {
   if (tipo === 'pfte' || tipo === 'esecutivo') { aggiorna((l) => aggiungiFaseProgetto(l, tipo)); toast(`${NOME_FASE_PRIVATO[tipo]} nel percorso: in fondo, si sposta con ↑ ↓`); return }
   const t = titoloValido(tipo); if (!t || t === 'libera') { render(); return }
   aggiorna((l) => aggiungiPratica(l, t).lavoro)
-  toast('Pratica aggiunta: in Documenti ha il suo elenco di elaborati')
+  toast('Pratica aggiunta: nella tab Pratiche ha il suo elenco di elaborati')
 }
 export function lvPratica(id: string, campo: 'tipo' | 'nome' | 'data' | 'estremi' | 'computo', testo: string): void {
   const t = String(testo).trim()
@@ -301,7 +303,7 @@ export function lvPraticaSposta(tappa: string, d: -1 | 1): void { aggiorna((l) =
 export async function lvPraticaTogli(tappa: string): Promise<void> {
   const t = tappa as TappaPercorso
   const pratica = t.startsWith('pratica:')
-  const ok = await finestra('Togli dal percorso', `<p>Tolgo «${nomeTappa(L, t).replace(/[&<>]/g, '')}» dal percorso? ${pratica ? 'La pratica esce dal lavoro; gli' : 'La fase si spegne; gli'} elaborati che le hai preparato in Documenti restano salvati ma non si vedono più.</p>`, 'Togli')
+  const ok = await finestra('Togli dal percorso', `<p>Tolgo «${nomeTappa(L, t).replace(/[&<>]/g, '')}» dal percorso? ${pratica ? 'La pratica esce dal lavoro; gli' : 'La fase si spegne; gli'} elaborati che le hai preparato restano salvati ma non si vedono più.</p>`, 'Togli')
   if (!ok) return
   aggiorna((l) => togliTappa(l, t))
 }

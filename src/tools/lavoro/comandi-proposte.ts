@@ -139,7 +139,7 @@ function dettaglioTesto(p: PacchettoProposte, t: PropostaTesto, scrive: boolean,
   const args = `'${esc(p.id)}','${esc(t.id)}'`
   const paragrafi = t.testo.split(/\n\s*\n/).map((x) => `<p>${esc(x).replace(/\n/g, '<br>')}</p>`).join('')
   return `<details class="lv-pr__det lv-pr__testo">
-    <summary>${esc(DOCUMENTI_SPECIFICA[t.documento])}: <b>${esc(t.titolo)}</b>${solo ? `<span class="lv-pr__az">${scrive ? `<button class="ehb-btn ehb-btn--sm ehb-btn--accent" onclick="event.preventDefault();lvPrAccettaTesto(${args})" title="Il testo entra nel lavoro: Documenti lo mette nel documento">✓ Accetta</button>` : ''}<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="event.preventDefault();lvPrScartaTesto(${args})" title="Scarta il testo" aria-label="Scarta il testo">✕</button></span>` : ''}</summary>
+    <summary>${esc(DOCUMENTI_SPECIFICA[t.documento])}: <b>${esc(t.titolo)}</b>${solo ? `<span class="lv-pr__az">${scrive ? `<button class="ehb-btn ehb-btn--sm ehb-btn--accent" onclick="event.preventDefault();lvPrAccettaTesto(${args})" title="Il testo entra nel lavoro e nel suo documento">✓ Accetta</button>` : ''}<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="event.preventDefault();lvPrScartaTesto(${args})" title="Scarta il testo" aria-label="Scarta il testo">✕</button></span>` : ''}</summary>
     <div class="lv-pr__corpo">${paragrafi}</div>
     ${t.nota ? `<small class="lv-pr__nota">«${esc(t.nota)}»</small>` : ''}
   </details>`
@@ -661,7 +661,7 @@ export function lvPrAccettaAnalisi(pacchetto: string, id: string): void {
 }
 export const lvPrScartaAnalisi = (pacchetto: string, id: string): void => { scarta((l) => togliAnalisiProposta(l, pacchetto, id), 'Analisi scartata') }
 export function lvPrAccettaTesto(pacchetto: string, id: string): void {
-  if (accetta((l) => accettaTestoProposta(l, pacchetto, id))) toast('Testo accettato: Documenti lo mette nel documento')
+  if (accetta((l) => accettaTestoProposta(l, pacchetto, id))) toast('Testo accettato: è nel suo documento')
 }
 export const lvPrScartaTesto = (pacchetto: string, id: string): void => { scarta((l) => togliTestoProposta(l, pacchetto, id), 'Testo scartato') }
 

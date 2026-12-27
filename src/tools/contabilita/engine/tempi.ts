@@ -40,7 +40,10 @@ export interface Tempi {
   sospensioneAperta: boolean
   proroghe: Proroga[]
   giorniProroga: number
-  /** Termine vigente: contrattuale + sospensioni + proroghe (o quello imposto a mano). */
+  /** Il maggior tempo concesso con le perizie approvate. */
+  perizie: { numero: number; data?: string; giorni: number }[]
+  giorniPerizie: number
+  /** Termine vigente: contrattuale + sospensioni + proroghe + perizie (o quello imposto a mano). */
   termineVigente?: string
   /** Ultimazione effettiva, dal certificato di ultimazione. */
   ultimazione?: string
@@ -80,7 +83,8 @@ export function periodiSospensione(verbali?: Verbale[]): PeriodoSospensione[] {
 /** Quadro completo dei tempi alla data indicata (per difetto: nessuna data di lettura). */
 export function tempi(appalto: Appalto, verbali?: Verbale[], oggiIt?: string): Tempi {
   const consegna = verbaliDi(verbali, 'consegna')[0]?.data
-  const decorrenza = appalto.dataConsegna || consegna || appalto.dataInizio
+  const parziale = appalto.consegnaParziale
+  const decorrenza = parziale ? parziale.ultima : appalto.dataConsegna || consegna || appalto.dataInizio
   const giorniUtili = appalto.giorniUtili ?? null
   const termineContrattuale = appalto.dataUltimazionePrevista
     || (decorrenza && giorniUtili ? addDaysIt(decorrenza, giorniUtili) || undefined : undefined)
@@ -95,8 +99,12 @@ export function tempi(appalto: Appalto, verbali?: Verbale[], oggiIt?: string): T
     .filter((p) => p.giorni > 0)
   const giorniProroga = proroghe.reduce((n, p) => n + p.giorni, 0)
 
+  const perizie = (appalto.perizie || []).filter((p) => p.approvata !== false && (p.giorniAggiuntivi ?? 0) > 0)
+    .map((p) => { const data = p.dataApprovazione || p.data; return { numero: p.numero, ...(data ? { data } : {}), giorni: p.giorniAggiuntivi! } })
+  const giorniPerizie = perizie.reduce((n, p) => n + p.giorni, 0)
+
   const termineVigente = appalto.nuovaDataUltimazione
-    || (termineContrattuale ? addDaysIt(termineContrattuale, giorniSospensione + giorniProroga) || undefined : undefined)
+    || (termineContrattuale ? addDaysIt(termineContrattuale, giorniSospensione + giorniProroga + giorniPerizie) || undefined : undefined)
 
   const ultimazione = verbaliDi(verbali, 'ultimazione')[0]?.data
   const riferimento = ultimazione || oggiIt
@@ -104,13 +112,13 @@ export function tempi(appalto: Appalto, verbali?: Verbale[], oggiIt?: string): T
   const ritardo = residuo != null && residuo < 0 ? -residuo : 0
 
   const nonCalcolabile = termineVigente ? undefined
-    : !decorrenza ? 'manca la data di consegna dei lavori'
+    : !decorrenza ? parziale ? "la consegna è parziale, e manca la data dell'ultimo verbale" : 'manca la data di consegna dei lavori'
       : !giorniUtili ? "manca il tempo utile per l'ultimazione"
         : undefined
 
   return {
     decorrenza, giorniUtili, termineContrattuale, sospensioni, giorniSospensione, sospensioneAperta,
-    proroghe, giorniProroga, termineVigente, ultimazione, ritardo, residuo, nonCalcolabile,
+    proroghe, giorniProroga, perizie, giorniPerizie, termineVigente, ultimazione, ritardo, residuo, nonCalcolabile,
   }
 }
 
@@ -133,7 +141,10 @@ export function tempiHTML(t: Tempi): string {
   for (const p of t.proroghe) {
     righe.push(`<tr><td>Proroga${p.data ? ` del ${escHtml(p.data)}` : ''}${p.oggetto ? `<span class="sub">${escHtml(p.oggetto)}</span>` : ''}</td><td class="num">+ ${g(p.giorni)}</td><td></td></tr>`)
   }
-  righe.push(`<tr class="tot"><td>Termine vigente per l'ultimazione</td><td class="num">${t.giorniSospensione + t.giorniProroga ? '+ ' + g(t.giorniSospensione + t.giorniProroga) : ''}</td><td class="num">${t.termineVigente ? escHtml(t.termineVigente) : `<i class="nd">non calcolabile${t.nonCalcolabile ? ': ' + escHtml(t.nonCalcolabile) : ''}</i>`}</td></tr>`)
+  for (const p of t.perizie) {
+    righe.push(`<tr><td>Perizia di variante n. ${p.numero}${p.data ? ` del ${escHtml(p.data)}` : ''}: maggior tempo</td><td class="num">+ ${g(p.giorni)}</td><td></td></tr>`)
+  }
+  righe.push(`<tr class="tot"><td>Termine vigente per l'ultimazione</td><td class="num">${t.giorniSospensione + t.giorniProroga + t.giorniPerizie ? '+ ' + g(t.giorniSospensione + t.giorniProroga + t.giorniPerizie) : ''}</td><td class="num">${t.termineVigente ? escHtml(t.termineVigente) : `<i class="nd">non calcolabile${t.nonCalcolabile ? ': ' + escHtml(t.nonCalcolabile) : ''}</i>`}</td></tr>`)
   if (t.ultimazione) {
     righe.push(`<tr><td>Ultimazione dei lavori (certificato)</td><td class="num"></td><td class="num">${escHtml(t.ultimazione)}</td></tr>`)
   }

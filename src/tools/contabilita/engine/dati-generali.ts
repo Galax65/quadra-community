@@ -86,5 +86,5 @@ export function datiGeneraliHTML(appalto: Appalto, partite: Partita[], verbali?:
       ${kv('Nuova data di ultimazione', data(t.termineVigente))}
       ${kv('Ribasso d\'asta', d.ribassoPct == null ? '<i class="nd">non indicato</i>' : pctEsatta(d.ribassoPct))}
     </div>
-    ${t.sospensioni.length || t.proroghe.length || t.ultimazione ? tempiHTML(t) : ''}`
+    ${t.sospensioni.length || t.proroghe.length || t.perizie.length || t.ultimazione ? tempiHTML(t) : ''}`
 }

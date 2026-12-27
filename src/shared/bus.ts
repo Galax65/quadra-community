@@ -106,6 +106,21 @@ export interface LavoroRecente {
   modificato: number
 }
 
+/** Un lavoro dell'elenco dello studio (elenco-lavori.js). */
+export interface LavoroStudio {
+  percorso: string; nome: string; cartella: string
+  /** Quando è stato salvato (dal file; se il file non si legge, la data sul disco). */
+  salvato: number
+  codice?: string; oggetto?: string; committente?: string; comune?: string
+  privato?: boolean; interventi?: string[]; destinazioni?: string[]; chiuso?: boolean
+  /** Chi lo ha in modifica adesso; `mio`: è aperto in questo Quadra. */
+  aperto?: { chi: string; computer: string; da: string; mio?: boolean }
+  /** Il file c'è ma non si legge. */
+  nonLetto?: boolean
+  /** La sua cartella adesso non risponde: è l'ultima lettura. */
+  lontano?: boolean
+}
+
 /** Messaggi dall'hub verso il tool. */
 export type HubToTool =
   /** Push esplicito del tema dal picker dell'hub (il tema resta per-tool, con override locale). */
@@ -126,7 +141,7 @@ export type HubToTool =
   | { type: 'hub:set-shadow'; shadow: ShadowIntensity }
   /** Densità (ORTOGONALE alle altre): propagata sempre a tutti i tool. */
   | { type: 'hub:set-density'; density: Density }
-  /** La ricerca dei comandi (⌘K) chiede al tool aperto che cosa si può fare adesso (risposta: `app:comandi`). */
+  /** «Trova» (⌘K) chiede al tool aperto che cosa si può fare adesso (risposta: `app:comandi`). */
   | { type: 'hub:elenca-comandi' }
   /** Un comando scelto dalla ricerca: l'id è quello mandato con `app:comandi`. */
   | { type: 'hub:esegui-comando'; id: string }
@@ -150,6 +165,8 @@ export type HubToTool =
   | { type: 'hub:set-company'; company: CompanyBrand | null }
   /** I lavori aperti o salvati di recente (solo app desktop), per la pagina iniziale. */
   | { type: 'hub:recenti'; elenco: LavoroRecente[] }
+  /** Per il Riepilogo di Lavoro: quanti documenti sono pronti in ogni fase, e gli ultimi aperti. */
+  | { type: 'hub:riepilogo'; documenti: RiepilogoDocumenti }
   /** La fotografia che un altro tool condivide (Lavoro: il lavoro intero, per
    *  Documenti). L'hub la tiene in memoria e la rimanda a chi si carica dopo:
    *  non va nel localStorage, è troppo grande e si rifà a ogni modifica. */
@@ -173,6 +190,15 @@ export type HubToTool =
   /** Le schede degli altri lavori dello studio (shared/aiuto/lavori-studio.ts), chieste con
    *  `app:lavori-studio`. `disponibile`: false nel browser, dove i file non si leggono. */
   | { type: 'hub:lavori-studio'; schede: SchedaLavoro[]; nonLetti: number; disponibile: boolean; errore?: string }
+  /** L'elenco dei lavori dello studio, chiesto con `app:elenco-lavori`. `letto`: quando; `inLettura`: è l'ultima
+   *  lettura, quella nuova arriva fra poco; `ferma`: la cartella dei lavori non risponde. */
+  | { type: 'hub:elenco-lavori'; lavori: LavoroStudio[]; letto: number | null; inLettura?: boolean; ferma?: boolean; troppi?: boolean; errore?: string }
+
+/** Le fasi coi documenti pronti sul totale, e i documenti aperti di recente e non finiti: `pagina` è di Documenti. */
+export interface RiepilogoDocumenti {
+  fasi: { pagina: string; etichetta: string; fatti: number; conta: number }[]
+  aperti: { pagina: string; titolo: string; fase: string }[]
+}
 
 /** Il lavoro aperto è in modifica da un altro (hub:progetto). */
 export interface SolaLettura {
@@ -183,8 +209,8 @@ export interface SolaLettura {
 
 /** Un comando della pagina, com'è scritto sul suo pulsante. */
 export interface ComandoPagina { id: string; etichetta: string; titolo?: string }
-/** Le scorciatoie che valgono ovunque: ⌘K, ⌘S, ⇧⌘S, ⌘O. */
-export type ScorciatoiaQuadra = 'cerca' | 'salva' | 'salva-nome' | 'apri'
+/** Le scorciatoie che valgono ovunque: ⌘K, ⌘S, ⇧⌘S, ⌘O; «documento» apre «Trova» sui documenti da aggiungere. */
+export type ScorciatoiaQuadra = 'cerca' | 'documento' | 'salva' | 'salva-nome' | 'apri'
 
 /** Messaggi dal tool verso l'hub. */
 export type ToolToHub =
@@ -213,6 +239,8 @@ export type ToolToHub =
   | { type: 'app:prezzari' }
   /** Il tool vuole le voci e le analisi degli altri lavori dello studio (risposta: `hub:lavori-studio`). */
   | { type: 'app:lavori-studio' }
+  /** Il tool vuole l'elenco dei lavori (risposta: `hub:elenco-lavori`); con `percorso`, prima segna quello chiuso o in corso. */
+  | { type: 'app:elenco-lavori'; percorso?: string; chiuso?: boolean }
   /** Il tool chiede al tool `a` di cambiare i dati di quello (vedi `hub:richiesta`). */
   | { type: 'app:richiesta'; a: string; richiesta: unknown }
   /** I comandi della pagina aperta, per la ricerca (vedi `hub:elenca-comandi`). */
@@ -226,8 +254,8 @@ const HUB_TYPES = new Set<HubToTool['type']>([
   'hub:set-theme', 'hub:set-palette', 'hub:set-font', 'hub:set-text-size', 'hub:set-motion', 'hub:set-shadow', 'hub:set-density',
   'hub:elenca-comandi', 'hub:esegui-comando',
   'hub:project-state', 'hub:collect-state', 'hub:restore-state', 'hub:set-company',
-  'hub:vai-a', 'hub:apri-documento', 'hub:comando', 'hub:recenti',
-  'hub:condiviso', 'hub:richiesta', 'hub:risposta', 'hub:progetto', 'hub:esc', 'hub:lavori-studio',
+  'hub:vai-a', 'hub:apri-documento', 'hub:comando', 'hub:recenti', 'hub:riepilogo',
+  'hub:condiviso', 'hub:richiesta', 'hub:risposta', 'hub:progetto', 'hub:esc', 'hub:lavori-studio', 'hub:elenco-lavori',
 ])
 
 /** Valida e tipizza un messaggio in arrivo dall'hub; null se non riconosciuto. */
@@ -264,6 +292,9 @@ export function parseHubMessage(data: unknown): HubToTool | null {
   if (m.type === 'hub:progetto' && m.percorso !== null && typeof m.percorso !== 'string') return null
   if (m.type === 'hub:progetto' && m.solaLettura != null && (typeof m.solaLettura !== 'object' || typeof (m.solaLettura as SolaLettura).chi !== 'string')) return null
   if (m.type === 'hub:lavori-studio' && (!Array.isArray(m.schede) || typeof m.disponibile !== 'boolean')) return null
+  if (m.type === 'hub:elenco-lavori' && (!Array.isArray(m.lavori) || !m.lavori.every((x) =>
+    x && typeof x === 'object' && typeof (x as LavoroStudio).percorso === 'string' && typeof (x as LavoroStudio).nome === 'string'))) return null
+  if (m.type === 'hub:riepilogo' && !(Array.isArray((m.documenti as RiepilogoDocumenti | undefined)?.fasi) && Array.isArray((m.documenti as RiepilogoDocumenti).aperti))) return null
   if (m.type === 'hub:recenti' && (!Array.isArray(m.elenco) || !m.elenco.every((x) =>
     x && typeof x === 'object' && typeof (x as LavoroRecente).percorso === 'string' && typeof (x as LavoroRecente).nome === 'string'))) return null
   if (m.type === 'hub:set-company') {

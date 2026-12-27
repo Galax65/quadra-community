@@ -15,6 +15,7 @@ import type { Incarico } from './incarico'
 import { addDaysIt, giorniTraIt } from '../date-it'
 import { FASI, nuovoId, type Fase, type Lavoro } from './modello'
 import type { Pratica } from './pratiche'
+import type { ImportiAtti } from './importi-atti'
 
 export interface Sospensione {
   id: string
@@ -36,6 +37,9 @@ export interface Proroga {
   data?: string
   giorni: number
   motivo?: string
+  /** L'istanza dell'impresa: di quando è, e quanti giorni chiede (se ne possono concedere meno). */
+  dataIstanza?: string
+  giorniRichiesti?: number
   /** L'atto che la concede («nota del RUP prot. 1234»): nei verbali che seguono. */
   atto?: string
 }
@@ -89,6 +93,26 @@ export interface DatiContabilita {
   aggiudicazione?: string
   /** Inizio dei lavori, se non è il giorno della consegna: ha un suo verbale. */
   dataInizioLavori?: string
+  /** La consegna, se non è quella di tutto il lavoro in una volta (art. 3 c. 9 All. II.14). */
+  consegnaMod?: 'urgenza' | 'parziale'
+  /** Il giorno in cui il coordinatore ha verificato il POS dell'impresa: lo cita il verbale di consegna. */
+  posVerificatoIl?: string
+  /** Consegna d'urgenza: le lavorazioni da eseguire subito, comprese le opere provvisionali. */
+  lavorazioniUrgenti?: string
+  /** Consegna parziale: che cosa si consegna e che cosa non è ancora disponibile. */
+  areeConsegnate?: string
+  areeNonDisponibili?: string
+  /** Consegna parziale: l'ultimo verbale, da cui decorrono i termini. */
+  dataUltimaConsegna?: string
+  /** Codice fiscale della stazione appaltante, e chi roga l'atto di sottomissione in forma pubblica amministrativa. */
+  committenteCF?: string
+  segretarioRogante?: string
+  /** Le posizioni dell'impresa, per la relazione sul conto finale («n. … , sede di …»). */
+  inps?: string
+  inail?: string
+  cassaEdile?: string
+  cciaa?: string
+  rea?: string
   /** Giorni concessi con il certificato di ultimazione per lavorazioni di piccola entità. */
   giorniCompletamento?: number | null
   /* Le dichiarazioni di chiusura: fatti che la contabilità non registra. Vuote,
@@ -97,6 +121,7 @@ export interface DatiContabilita {
   occupazioniDanni?: string
   cessioniCredito?: string
   avvisiCreditori?: string
+  svincoloGaranzie?: string
   /* Il contratto come atto. */
   numeroContratto?: string
   dataStipula?: string
@@ -145,6 +170,8 @@ export interface DatiContabilita {
   accordoQuadro?: { importoMassimo: number | null; applicativi: { numero: number; data?: string; oggetto?: string; importo: number }[] }
   /** La stima scritta a mano quando il computo non c'è (stimaDi): la usano i documenti finché un computo non arriva. */
   stima?: StimaSenzaComputo
+  /** Gli importi scritti a mano per conto finale, CRE e perizie, quando il contratto o i SAL non sono qui (importi-atti.ts). */
+  importiAtti?: ImportiAtti
   /** La legge sull'edilizia che si applica alle pratiche (normativa.ts): assente = FVG. */
   ambitoNormativo?: AmbitoNormativo
   /** Lavoro privato, prima delle pratiche: il titolo abilitativo unico (lo legge praticheDi). */
@@ -300,6 +327,8 @@ export interface TempiLavoro {
   giorniSospensione: number
   sospensioneAperta: boolean
   giorniProroga: number
+  /** Il maggior tempo delle perizie approvate. */
+  giorniPerizie: number
   termineVigente?: string
   /** Giorni che restano al termine vigente, alla data di lettura o all'ultimazione (negativi = ritardo). */
   residuo: number | null
@@ -308,23 +337,34 @@ export interface TempiLavoro {
   nonCalcolabile?: string
 }
 
+/** I giorni in più concessi con le perizie approvate: quelle di Lavoro, o quelle scritte a mano se non ce ne sono. */
+export function giorniDellePerizie(l: Lavoro): number {
+  const vere = l.revisioni.filter((r) => r.tipo === 'perizia')
+  const valgono = vere.length ? vere.filter((r) => r.stato === 'chiusa') : (datiContabilita(l).importiAtti?.perizie ?? []).filter((p) => p.approvataIl || p.attoApprovazione)
+  return valgono.reduce((n, p) => n + (p.giorniAggiuntivi ?? 0), 0)
+}
+
 /** Il quadro dei tempi alla data indicata (gg/mm/aaaa). */
 export function tempiLavoro(l: Lavoro, oggi?: string): TempiLavoro {
   const d = datiContabilita(l)
-  const termineContrattuale = d.dataConsegna && d.giorniUtili ? addDaysIt(d.dataConsegna, d.giorniUtili - (d.giornoConsegnaIncluso ? 1 : 0)) || undefined : undefined
+  // consegna parziale: i termini decorrono dall'ultimo verbale (art. 3 c. 9 All. II.14)
+  const parziale = d.consegnaMod === 'parziale'
+  const decorrenza = parziale ? d.dataUltimaConsegna : d.dataConsegna
+  const termineContrattuale = decorrenza && d.giorniUtili ? addDaysIt(decorrenza, d.giorniUtili - (d.giornoConsegnaIncluso ? 1 : 0)) || undefined : undefined
   const sospensioni = d.sospensioni
     .map((s) => ({ ...s, giorni: s.al ? giorniTraIt(s.dal, s.al) : null }))
     .map((s) => ({ ...s, giorni: s.giorni != null && s.giorni < 0 ? null : s.giorni }))
   const giorniSospensione = sospensioni.reduce((n, s) => n + (s.giorni ?? 0), 0)
   const sospensioneAperta = sospensioni.some((s) => !s.al)
   const giorniProroga = d.proroghe.reduce((n, p) => n + Math.max(0, Math.round(p.giorni || 0)), 0)
-  const termineVigente = termineContrattuale ? addDaysIt(termineContrattuale, giorniSospensione + giorniProroga) || undefined : undefined
+  const giorniPerizie = giorniDellePerizie(l)
+  const termineVigente = termineContrattuale ? addDaysIt(termineContrattuale, giorniSospensione + giorniProroga + giorniPerizie) || undefined : undefined
   const rif = d.dataUltimazione || oggi
   const residuo = termineVigente && rif ? -(giorniTraIt(termineVigente, rif) ?? 0) : null
   return {
-    termineContrattuale, sospensioni, giorniSospensione, sospensioneAperta, giorniProroga, termineVigente,
+    termineContrattuale, sospensioni, giorniSospensione, sospensioneAperta, giorniProroga, giorniPerizie, termineVigente,
     residuo, ritardo: residuo != null && residuo < 0 ? -residuo : 0,
-    nonCalcolabile: termineVigente ? undefined : !d.dataConsegna ? 'manca la data di consegna dei lavori' : !d.giorniUtili ? "mancano i giorni utili per l'ultimazione" : undefined,
+    nonCalcolabile: termineVigente ? undefined : !d.dataConsegna ? 'manca la data di consegna dei lavori' : !decorrenza ? "la consegna è parziale, e manca la data dell'ultimo verbale" : !d.giorniUtili ? "mancano i giorni utili per l'ultimazione" : undefined,
   }
 }
 

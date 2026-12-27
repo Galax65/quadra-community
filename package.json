@@ -1,6 +1,6 @@
 {
   "name": "quadra",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "description": "Quadra community: computo metrico e contabilità dei lavori pubblici e privati, offline-first",
   "main": "main.js",
   "author": "Galax65 (basato su Open E.Hub di Davide Bottura)",
@@ -99,6 +99,7 @@
       "storico.js",
       "sicurezza.js",
       "cartella-studio.js",
+      "cartella-unica.js",
       "archivio-lavoro.js",
       "ia.js",
       "preload.js",

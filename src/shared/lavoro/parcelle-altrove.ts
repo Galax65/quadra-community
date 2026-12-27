@@ -12,8 +12,9 @@ import { esitoParcella, parcelleDi, valoreOpera } from './parcelle'
 
 /** La stessa parcella con i valori delle opere scritti, senza rimandi a una revisione. */
 export function conValoriScritti(p: Parcella, valuta: Valuta): Parcella {
-  const opere = risolvi(p, valuta).opere.map((o) => ({ ...o, fonte: { da: 'mano' as const } }))
-  return { ...(JSON.parse(JSON.stringify({ ...p, opere })) as Parcella) }
+  const r = risolvi(p, valuta), mano = { da: 'mano' as const }, opere = r.opere.map((o) => ({ ...o, fonte: mano }))
+  const privata = r.privata && { ...r.privata, righe: r.privata.righe.map((x) => (x.modo === 'percentuale' ? { ...x, fonte: mano } : x)) }
+  return { ...(JSON.parse(JSON.stringify({ ...p, opere, ...(privata ? { privata } : {}) })) as Parcella) }
 }
 
 export interface ParcellaAltrove { parcella: Parcella; totale: number }

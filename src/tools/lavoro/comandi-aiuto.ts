@@ -209,7 +209,7 @@ export async function lvPartenza(): Promise<void> {
     else if (i.checked) cat.checked = true
   })
   sel.addEventListener('change', mostra); mostra()
-  const ok = await openModal({ title: 'Partenza guidata', body, actions: [{ label: 'Annulla', variant: 'ghost', value: false }, { label: 'Metti nel computo', variant: 'accent', value: true }] })
+  const ok = await openModal({ title: 'Partenza guidata', body, largo: true, actions: [{ label: 'Annulla', variant: 'ghost', value: false }, { label: 'Metti nel computo', variant: 'accent', value: true }] })
   if (ok !== true) return
   const scelte = [...gruppi.querySelectorAll('fieldset')].filter((f) => f.querySelector<HTMLInputElement>('[data-cat]')!.checked)
     .map((f) => ({ categoria: f.querySelector<HTMLElement>('[data-cat]')!.dataset.cat!, lavorazioni: [...f.querySelectorAll<HTMLInputElement>('[data-lav]:checked')].map((x) => x.dataset.lav!) }))

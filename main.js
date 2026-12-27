@@ -13,6 +13,7 @@ const ia = require('./ia')
 const cartelleDocumenti = require('./cartelle-documenti')
 const sicurezza = require('./sicurezza')
 const cartellaStudio = require('./cartella-studio')
+const cartellaUnica = require('./cartella-unica')
 const archivioLavoro = require('./archivio-lavoro')
 const { execFile } = require('child_process')
 
@@ -45,10 +46,17 @@ function readConfig() {
 function writeConfig(cfg) {
   try { fs.writeFileSync(configPath(), JSON.stringify(cfg, null, 2), 'utf8') } catch (e) { /* best-effort */ }
 }
+/* La cartella dei lavori: quella scelta nelle impostazioni (`cartellaLavori`: resta quella, anche se
+   adesso non risponde o si salva altrove); se no l'ultima usata (`projectDir`). Da lì partono «Apri» e
+   il primo «Salva»; il file va dove dice l'utente. */
+const cartellaLavori = () => { const c = readConfig().cartellaLavori; return typeof c === 'string' && path.isAbsolute(c) ? c : null }
+const dirLavori = () => cartellaLavori() || readConfig().projectDir || null
+const dirLavoriCheRisponde = () => [cartellaLavori(), readConfig().projectDir].find((d) => d && fs.existsSync(d)) || null
+const ricordaDirLavori = (dir) => { if (!cartellaLavori()) writeConfig({ ...readConfig(), projectDir: dir }) }
 async function pickProjectDir() {
   const win = BrowserWindow.getFocusedWindow()
   const res = await dialog.showOpenDialog(win, {
-    title: 'Scegli la cartella dei progetti Quadra',
+    title: 'Scegli la cartella dei lavori',
     properties: ['openDirectory', 'createDirectory'],
   })
   if (res.canceled || !res.filePaths || !res.filePaths.length) return null
@@ -111,7 +119,7 @@ comando('ehub:storico', async (_e, { azione, percorso, file, riassunto } = {}) =
     if (azione === 'apertura') return percorso && !storico.dentroStorico(basi, percorso) ? storico.archiviaFile(basiScrittura(), percorso) : {}
     if (azione === 'leggi') return { content: storico.leggi(basi, file) }
     if (azione === 'annota') { storico.annota(basi, file, riassunto); return { ok: true } }
-    if (azione === 'ripristina') return { path: storico.ripristina(basi, percorso, file, { altrove: readConfig().projectDir || null }) }
+    if (azione === 'ripristina') return { path: storico.ripristina(basi, percorso, file, { altrove: dirLavoriCheRisponde() }) }
     if (azione === 'apri-cartella') {
       const d = basiScrittura().find((b) => fs.existsSync(b))
       if (!d) return { error: 'la cartella nasce col primo salvataggio' }
@@ -145,6 +153,57 @@ const chiediCartella = async (titolo) => {
   const res = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), { title: titolo, properties: ['openDirectory', 'createDirectory'] })
   return res.canceled || !res.filePaths || !res.filePaths.length ? null : res.filePaths[0]
 }
+/* LA CARTELLA COMUNE (cartella-unica.js): `cartellaUnica` è la cartella scelta; dove stanno i dati dello
+   studio e i modelli resta scritto ognuno per sé, così una parte può restare altrove. La cartella dei
+   lavori è un'altra scelta, `cartellaLavori`. */
+const oggiUnica = () => ({
+  studio: { cartella: dirStudio(), scelta: !!sceltaStudio() },
+  modelli: { cartella: readConfig().modelliDir || path.join(app.getPath('documents'), 'Modelli di Quadra'), scelta: !!readConfig().modelliDir },
+})
+const statoUnica = () => {
+  const c = readConfig().cartellaUnica
+  if (typeof c !== 'string' || !path.isAbsolute(c)) return null
+  return { cartella: c, manca: !fs.existsSync(c), parti: cartellaUnica.proposta(c, oggiUnica()).map(({ nome, oggi, uguale }) => ({ nome, cartella: oggi, dentro: uguale })) }
+}
+let lavoriCambiati = () => {} // l'elenco dei lavori si rilegge per intero
+let _unicaInAttesa = null // la cartella indicata, in attesa della conferma: si usa solo quella
+comando('ehub:cartella-unica', async (_e, a) => {
+  try {
+    if (a.azione === 'scegli') {
+      const c = await chiediCartella('La cartella comune: i dati dello studio e i modelli'); if (!c) return { canceled: true }
+      const radice = cartellaUnica.radiceDa(c), prova = cartellaUnica.prova(radice)
+      if (prova.some((p) => !p.ok)) { _unicaInAttesa = null; return { radice, prova } }
+      _unicaInAttesa = radice
+      return { radice, prova, parti: cartellaUnica.proposta(radice, oggiUnica()) }
+    }
+    if (a.azione === 'usa') {
+      const radice = _unicaInAttesa; _unicaInAttesa = null
+      if (!radice) return { error: 'prima si sceglie la cartella' }
+      const tieni = Array.isArray(a.tieni) ? a.tieni : [], oggi = oggiUnica()
+      const usa = cartellaUnica.proposta(radice, oggi).filter((p) => !tieni.includes(p.id)), di = (id) => (usa.find((p) => p.id === id) || {}).cartella
+      cartellaUnica.prepara(radice, usa, { modelliDa: di('modelli') && !uguale(cartellaModelli(), di('modelli')) ? cartellaModelli() : null })
+      const cfg = readConfig()
+      writeConfig({ ...cfg, cartellaUnica: radice,
+        ...(di('studio') ? { studio: { cartella: di('studio') } } : {}),
+        ...(di('modelli') ? { modelliDir: di('modelli') } : {}) })
+      return { ok: true }
+    }
+    if (a.azione === 'prova') { const s = statoUnica(); return s ? { radice: s.cartella, prova: cartellaUnica.prova(s.cartella) } : { error: 'la cartella non è scelta' } }
+    if (a.azione === 'scegli-lavori') {
+      const c = await chiediCartella('La cartella che contiene i lavori'); if (!c) return { canceled: true }
+      const prova = cartellaUnica.prova(c)
+      if (!prova[0].ok) return { radice: c, prova }
+      writeConfig({ ...readConfig(), cartellaLavori: path.resolve(c) }); lavoriCambiati()
+      return { ok: true, radice: c, prova }
+    }
+    if (a.azione === 'lascia-lavori') { const { cartellaLavori: _via, ...cfg } = readConfig(); writeConfig(cfg); lavoriCambiati(); return { ok: true } }
+    if (a.azione === 'prova-lavori') return cartellaLavori() ? { radice: cartellaLavori(), prova: cartellaUnica.prova(cartellaLavori()) } : { error: 'la cartella non è scelta' }
+    if (a.azione === 'apri-lavori') { const c = cartellaLavori(); if (!c || !fs.existsSync(c)) return { error: 'la cartella non risponde' }; const err = await shell.openPath(c); return err ? { error: err } : { ok: true } }
+    if (a.azione === 'apri') { const s = statoUnica(); if (!s || s.manca) return { error: 'la cartella non risponde' }; const err = await shell.openPath(s.cartella); return err ? { error: err } : { ok: true } }
+    return { error: 'azione sconosciuta' }
+  } catch (err) { return { error: String((err && err.message) || err) } }
+})
+const uguale = (a, b) => path.resolve(a) === path.resolve(b)
 comando('ehub:studio', async (_e, a) => {
   try {
     const dir = dirStudio(), basi = basiBackup()
@@ -152,7 +211,7 @@ comando('ehub:studio', async (_e, a) => {
       const elenco = cartellaStudio.elencoBackup(basi), scelta = sceltaBackup()
       const nella = scelta ? cartellaStudio.elencoBackup([scelta]) : elenco
       return {
-        cartella: dir, scelta: !!sceltaStudio(), manca: !!sceltaStudio() && !fs.existsSync(dir),
+        unica: statoUnica(), lavori: cartellaLavori() ? { cartella: cartellaLavori(), manca: !fs.existsSync(cartellaLavori()) } : null, cartella: dir, scelta: !!sceltaStudio(), manca: !!sceltaStudio() && !fs.existsSync(dir),
         backup: { cartella: basi[0], scelta: !!scelta, manca: !!scelta && !fs.existsSync(scelta), ultimo: nella[0] ? nella[0].ts : null, controllato: (readConfig().backupStudio || {}).controllato || null, elenco: elenco.slice(0, 60) },
       }
     }
@@ -211,15 +270,17 @@ comando('ehub:recenti', async () => {
   }
   return out
 })
+let lavoriNoti = () => [] // quelli dell'elenco, dove c'è: stanno anche più in fondo nelle cartelle
 // I lavori dello studio, per cercarci voci e analisi già fatte: si leggono, e non passano fra i recenti.
 const dirsLavori = () => {
   const cfg = readConfig(), rec = Array.isArray(cfg.recenti) ? cfg.recenti : []
-  return { file: rec, cartelle: [cfg.projectDir, ...rec.map((p) => path.dirname(p))].filter(Boolean), escluse: basiLettura().filter(Boolean) }
+  return { file: rec, cartelle: [cartellaLavori(), cfg.projectDir, ...rec.map((p) => path.dirname(p))].filter(Boolean), escluse: basiLettura().filter(Boolean) }
 }
 comando('ehub:lavori-studio', async (_e, { azione, percorso }) => {
   try {
-    if (azione === 'elenco') return await lavoriStudio.elenco(dirsLavori())
-    if (azione === 'leggi') return await lavoriStudio.leggi(dirsLavori(), percorso)
+    const dove = dirsLavori(); dove.file = [...new Set([...dove.file, ...lavoriNoti()])]
+    if (azione === 'elenco') return await lavoriStudio.elenco(dove)
+    if (azione === 'leggi') return await lavoriStudio.leggi(dove, percorso)
     return { error: 'azione sconosciuta' }
   } catch (err) { return { error: String((err && err.message) || err) } }
 })
@@ -227,11 +288,10 @@ comando('ehub:lavori-studio', async (_e, { azione, percorso }) => {
 comando('ehub:apri-progetto', async () => {
   try {
     const win = BrowserWindow.getFocusedWindow()
-    const cfg = readConfig()
     const res = await dialog.showOpenDialog(win, {
       title: 'Apri un lavoro di Quadra',
-      defaultPath: cfg.projectDir && fs.existsSync(cfg.projectDir) ? cfg.projectDir : app.getPath('documents'),
-      filters: [{ name: 'Progetto Quadra', extensions: ['quadra', 'ehub'] }],
+      defaultPath: dirLavoriCheRisponde() || app.getPath('documents'),
+      filters: [{ name: 'Lavoro di Quadra', extensions: ['quadra', 'ehub'] }],
       properties: ['openFile'],
     })
     if (res.canceled || !res.filePaths || !res.filePaths.length) return { canceled: true }
@@ -454,39 +514,18 @@ comando('ehub:ia', async (e, a = {}) => {
   } catch (err) { return { error: String((err && err.message) || err) } }
 })
 
-// Salva un progetto Quadra: la prima volta chiede la cartella e la ricorda.
-comando('ehub:save-project', async (_e, { filename, content }) => {
-  try {
-    let dir = readConfig().projectDir
-    if (!dir || !fs.existsSync(dir)) {
-      dir = await pickProjectDir()
-      if (!dir) return { canceled: true }
-      writeConfig({ ...readConfig(), projectDir: dir })
-    }
-    // è il PRIMO salvataggio: se il nome c'è già è di un altro lavoro, e se ne prende uno libero
-    const { name, ext } = path.parse(path.basename(String(filename || 'progetto.quadra')))
-    let full = path.join(dir, name + ext)
-    for (let i = 2; fs.existsSync(full); i++) full = path.join(dir, `${name} (${i})${ext}`)
-    const st = scriviConStorico(full, content)
-    ricordaRecente(full)
-    return { path: full, firma: cartelleDocumenti.firma(content), storico: st }
-  } catch (err) {
-    return { error: String((err && err.message) || err) }
-  }
-})
-
 // «Salva con nome»: finestra di salvataggio nativa (nome + cartella, pulsante «Salva»).
-// La cartella scelta diventa quella dei progetti. Ritorna { path } | { canceled } | { error }.
+// È anche il primo «Salva» di un lavoro nuovo. Si parte dalla cartella del file, se ne ha già uno, o da
+// quella dei lavori. Ritorna { path } | { canceled } | { error }.
 comando('ehub:save-project-as', async (_e, { filename, content, da }) => {
   try {
     const win = BrowserWindow.getFocusedWindow()
-    const cfg = readConfig()
-    const base = cfg.projectDir && fs.existsSync(cfg.projectDir) ? cfg.projectDir : app.getPath('documents')
+    const base = (typeof da === 'string' && path.isAbsolute(da) && fs.existsSync(path.dirname(da)) && path.dirname(da)) || dirLavoriCheRisponde() || app.getPath('documents')
     const res = await dialog.showSaveDialog(win, {
-      title: 'Salva il progetto Quadra',
+      title: 'Salva il lavoro',
       buttonLabel: 'Salva',
       defaultPath: path.join(base, path.basename(String(filename || 'progetto.quadra'))),
-      filters: [{ name: 'Progetto Quadra', extensions: ['quadra'] }],
+      filters: [{ name: 'Lavoro di Quadra', extensions: ['quadra'] }],
       properties: ['createDirectory', 'showOverwriteConfirmation'],
     })
     if (res.canceled || !res.filePath) return { canceled: true }
@@ -495,7 +534,7 @@ comando('ehub:save-project-as', async (_e, { filename, content, da }) => {
     const occupato = bloccatoDaAltri(full); if (occupato) return { error: occupato }
     // la cartella dei documenti resta al lavoro che ce l'ha: una copia comincia con la sua
     const st = scriviConStorico(full, full === da ? cartelleDocumenti.conserva(full, content) : content)
-    writeConfig({ ...readConfig(), projectDir: path.dirname(full) })
+    ricordaDirLavori(path.dirname(full))
     ricordaRecente(full)
     return { path: full, firma: cartelleDocumenti.firma(content), storico: st }
   } catch (err) {
@@ -708,6 +747,16 @@ comando('ehub:modelli', async (_e, { azione, nome, testo } = {}) => {
       return /\.html?$/i.test(f) ? { testo: fs.readFileSync(f, 'utf8') } : { base64: fs.readFileSync(f).toString('base64') }
     }
     if (azione === 'apri') { const err = await shell.openPath(fileModello(nome)); return err ? { error: err } : { ok: true } }
+    // la carta intestata di un tecnico: una copia di quella dello studio, da ritoccare in Word; mai sopra un file che c'è
+    if (azione === 'nuova-carta') {
+      const f = fileModello(nome)
+      if (!/^Carta intestata - .+\.docx$/.test(path.basename(f))) throw new Error('Non è una carta intestata: ' + path.basename(f))
+      if (fs.existsSync(f)) throw new Error('C\'è già: ' + path.basename(f))
+      const sua = path.join(cartellaModelli(), 'Carta intestata.docx')
+      fs.copyFileSync(fs.existsSync(sua) ? sua : path.join(__dirname, 'modelli', 'Carta intestata.docx'), f, fs.constants.COPYFILE_EXCL)
+      const err = await shell.openPath(f)
+      return err ? { error: err } : { ok: true }
+    }
     // un testo tipo nuovo, scritto dall'editor di Documenti: solo «Testo tipo - ….html», mai sopra un file che c'è
     if (azione === 'scrivi-testo-tipo') {
       const f = fileModello(nome)
@@ -1028,7 +1077,7 @@ comando('ehub:documenti', async (_e, a = {}) => {
 comando('ehub:choose-project-dir', async () => {
   const dir = await pickProjectDir()
   if (!dir) return { canceled: true }
-  writeConfig({ ...readConfig(), projectDir: dir })
+  ricordaDirLavori(dir)
   return { path: dir }
 })
 

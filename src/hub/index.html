@@ -37,11 +37,11 @@
     <!-- IL FILE DEL LAVORO: Nuovo, Apri e Salva sempre qui in alto, con lo stato del
          salvataggio e il posto del file (ui/progetto.js, renderStatoFile). -->
     <div id="side-proj">
-      <button class="side-proj-btn" onclick="newProgettoQuadra()" title="Nuovo progetto">
+      <button class="side-proj-btn" onclick="newProgettoQuadra()" title="Nuovo lavoro">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M12 11v6M9 14h6"/></svg>
         <span class="side-proj-lbl">Nuovo</span>
       </button>
-      <button class="side-proj-btn" onclick="openProgettoQuadra()" title="Apri un progetto Quadra (.quadra)">
+      <button class="side-proj-btn" onclick="openProgettoQuadra()" title="Apri un lavoro (.quadra)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
         <span class="side-proj-lbl">Apri</span>
       </button>
@@ -60,9 +60,9 @@
     </div>
     <div id="stato-file" aria-live="polite"></div>
 
-    <!-- La ricerca dei comandi (⌘K, ui/comandi.js): i comandi di Quadra, l'albero e la pagina aperta. -->
+    <!-- «Trova» (ui/trova.js): si scrive qui e i risultati escono sotto; ⌘K apre la finestra. -->
     <div id="search-wrap">
-      <button type="button" id="cerca-comandi" onclick="apriComandi()"><span class="cerca-t">Cerca un comando…</span><kbd></kbd></button>
+      <label id="trova-campo"><input id="trova-q" type="text" role="combobox" aria-expanded="false" aria-controls="trova-lista" aria-autocomplete="list" aria-label="Trova un documento, una pratica, una pagina, un comando" placeholder="Trova…" autocomplete="off" spellcheck="false"><kbd></kbd></label>
     </div>
 
     <!-- LA LISTA DEI TOOL NON C'È PIÙ. Non si sceglie uno «strumento» e poi
@@ -159,6 +159,8 @@
 
   <!-- ── CONTENT ── -->
   <div id="content">
+    <!-- LE TAB PER AREA (ui/revisioni-nav.js, renderTab): in che momento del lavoro si è. -->
+    <nav id="tab-lavoro" aria-label="Le aree del lavoro" hidden></nav>
     <!-- App bar (visible when app is open) -->
     <div id="app-bar">
       <button id="bar-toggle" onclick="toggleSidebar()" title="Sidebar (B)">
@@ -185,8 +187,8 @@
 
         <!-- Avvio rapido: il progetto vuoto è già attivo; da qui se ne apre uno salvato. -->
         <div class="wlc-start">
-          <button type="button" class="wlc-start-btn wlc-start-btn--main" onclick="newProgettoQuadra()">Nuovo progetto</button>
-          <button type="button" class="wlc-start-btn" onclick="openProgettoQuadra()">Apri progetto…</button>
+          <button type="button" class="wlc-start-btn wlc-start-btn--main" onclick="newProgettoQuadra()">Nuovo lavoro</button>
+          <button type="button" class="wlc-start-btn" onclick="openProgettoQuadra()">Apri un lavoro…</button>
         </div>
 
         <!-- Tool launch tiles -->

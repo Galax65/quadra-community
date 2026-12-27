@@ -60,7 +60,7 @@ export function righeNP(partite: Partita[]): RigaNP[] {
       codice: p.codice || codiceNP(np.numero),
       descrizione: p.declaratoria || p.descrizione,
       um: p.um || '',
-      derivazione: [ORIGINE_NP[np.origine], basi].filter(Boolean).join(' — '),
+      derivazione: np.aMano ? '' : [ORIGINE_NP[np.origine], basi].filter(Boolean).join(' — '),
       base: np.base?.prezzo ?? null,
       ribasso: np.ribassoPct != null && np.ribassoPct !== 0 ? `−${String(np.ribassoPct).replace('.', ',')}%` : '—',
       prezzo: p.prezzoUnitario ?? null,

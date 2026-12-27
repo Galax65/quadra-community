@@ -12,9 +12,15 @@
  *
  * PURO: niente DOM, niente bus. Una richiesta non valida lancia, col perché.
  */
+import { type CasoVariante, eCasoVariante } from './casi-variante'
 import { CAMPI_DATI_GENERALI, type CampoDatiGenerali } from '../dati-generali'
 import { type Lavoro, descrivi, impostaDati, riapri } from './modello'
-import { type DatiContabilita, datiContabilita, impostaContabilita, modificaProroga, modificaSospensione } from './contabilita'
+import { type DatiContabilita, aggiungiProroga, aggiungiSospensione, datiContabilita, impostaContabilita, modificaProroga, modificaSospensione, togliProroga, togliSospensione } from './contabilita'
+import { campoLavoro, impostaCampo, leggiData } from './campi-lavoro'
+import { CON_RIGHE, type DoveImporti, type RigaImporti, aggiungiRigaImporti, campoImportiValido, importiAtti, impostaImporto, impostaQuadroAMano, quadroPeriziaDaProgetto, togliRigaImporti } from './importi-atti'
+import { nomiCategorieQuadro, portaNelQuadro, quadroPeriziaScritto } from './qe-lavoro'
+import { AZIONI_QUADRO, type AzioneQuadro, CAMPI_RIGA_QE, type ModificaQuadro, modificaQuadro } from '../quadro-comandi'
+import { normalizzaQE } from '../quadro-economico'
 import { type TipoAttoLibero, aggiungiAtto, modificaAtto, registraConsegna, togliAtto } from './atti'
 import { type TitoloAbilitativo, titoloValido } from './contabilita'
 import { type FaseProgettoPrivato, type TappaPercorso, FASI_PROGETTO_PRIVATO, aggiungiFaseProgetto, aggiungiPratica, mettiTappa, spostaTappa, togliTappa } from './pratiche'
@@ -26,12 +32,15 @@ import { type PacchettoProposte, aggiungiPacchetto, leggiPacchetto, togliPropost
 /**
  * I campi dei dati della contabilità che appartengono agli ATTI, e che quindi si
  * scrivono da Documenti: le parti, gli atti a monte, le dichiarazioni di chiusura.
- * I tempi e i pagamenti restano a Lavoro, che li conta.
+ * I tempi e gli estremi del contratto si scrivono anche da «Dati per i documenti», campo per campo
+ * (richiesta 'campo'); i conti li fa sempre Lavoro.
  */
 export const CAMPI_CONTABILITA_DOCUMENTI = [
   'impresaSede', 'impresaCF', 'impresaPec', 'direttoreCantiere', 'rappresentante', 'rappresentanteQualita', 'rappresentanteNascita',
   'ufficioRup', 'pecCommittente', 'comuniAvviso', 'approvazioneProgetto', 'prorogaPrezzario', 'aggiudicazione',
-  'infortuni', 'occupazioniDanni', 'cessioniCredito', 'avvisiCreditori',
+  'consegnaMod', 'lavorazioniUrgenti', 'areeConsegnate', 'areeNonDisponibili',
+  'committenteCF', 'segretarioRogante', 'inps', 'inail', 'cassaEdile', 'cciaa', 'rea',
+  'infortuni', 'occupazioniDanni', 'cessioniCredito', 'avvisiCreditori', 'svincoloGaranzie',
 ] as const satisfies readonly (keyof DatiContabilita)[]
 export type CampoContabilitaDocumenti = (typeof CAMPI_CONTABILITA_DOCUMENTI)[number]
 
@@ -47,12 +56,12 @@ export type CampoClausola = (typeof CAMPI_CLAUSOLE)[number]
 export const CAMPI_STIMA = ['lavori', 'sicurezza', 'manodopera', 'lavorazioni', 'giorni'] as const
 export type CampoStima = (typeof CAMPI_STIMA)[number]
 
-/** I campi di una sospensione che servono al verbale (art. 8 All. II.14), non al conto dei tempi. */
-export const CAMPI_SOSPENSIONE_DOCUMENTI = ['parziale', 'lavorazioniSospese', 'statoLavori', 'cautele'] as const
-/** L'atto che concede una proroga: lo citano i verbali che seguono. */
-export const CAMPI_PROROGA_DOCUMENTI = ['atto'] as const
+/** I campi di una sospensione: le date e la causa, e quelli che servono solo al verbale (art. 8 All. II.14). */
+export const CAMPI_SOSPENSIONE_DOCUMENTI = ['dal', 'al', 'motivo', 'parziale', 'lavorazioniSospese', 'statoLavori', 'cautele'] as const
+/** Una proroga: data, giorni, motivo e l'atto che la concede (lo citano i verbali che seguono). */
+export const CAMPI_PROROGA_DOCUMENTI = ['data', 'giorni', 'motivo', 'atto', 'dataIstanza', 'giorniRichiesti'] as const
 /** Motivazione e approvazione di una perizia: si scrivono anche a perizia approvata. */
-export const CAMPI_PERIZIA_DOCUMENTI = ['motivazione', 'attoApprovazione'] as const
+export const CAMPI_PERIZIA_DOCUMENTI = ['motivazione', 'attoApprovazione', 'giorniAggiuntivi', 'casoArt120'] as const
 /** I campi di un atto scritto a mano (ordine di servizio, accertamento, relazione al RUP). */
 export const CAMPI_ATTO_DOCUMENTI = ['data', 'oggetto', 'testo'] as const
 export const TIPI_ATTO_LIBERO: readonly TipoAttoLibero[] = ['ordine', 'accertamento', 'relazioneRup']
@@ -66,6 +75,19 @@ export type RichiestaLavoro =
   | { cosa: 'stima'; campo: CampoStima; valore: string }
   | { cosa: 'sospensione'; id: string; campo: (typeof CAMPI_SOSPENSIONE_DOCUMENTI)[number]; valore: string }
   | { cosa: 'proroga'; id: string; campo: (typeof CAMPI_PROROGA_DOCUMENTI)[number]; valore: string }
+  /** Una sospensione o una proroga nuova, da completare; una da togliere. */
+  | { cosa: 'tempi-nuovo'; tipo: 'sospensione' | 'proroga'; data: string }
+  | { cosa: 'tempi-togli'; tipo: 'sospensione' | 'proroga'; id: string }
+  /** Un campo del lavoro (campi-lavoro.ts: «contabilita.dataConsegna», «dati.oggetto»), col suo controllo. */
+  | { cosa: 'campo'; id: string; valore: string }
+  /** Gli importi degli atti scritti a mano (importi-atti.ts): un campo, una riga nuova, una da togliere. */
+  | { cosa: 'importi'; dove: DoveImporti; campo: string; valore: string; id?: string }
+  | { cosa: 'importi-nuovo'; dove: RigaImporti; id?: string }
+  | { cosa: 'importi-togli'; dove: RigaImporti; id: string }
+  /** Il quadro economico scritto a mano: di progetto, o della perizia `id` («da-progetto»: le sue modifiche si tolgono). */
+  | ({ cosa: 'quadro'; id?: string } & Omit<ModificaQuadro, 'azione'> & { azione: AzioneQuadro | 'da-progetto' })
+  /** Una somma a disposizione calcolata in un documento (le interferenze): nel quadro di quel computo, o in quello a mano. */
+  | { cosa: 'somma-quadro'; descrizione: string; importo: number; revisione?: string }
   | { cosa: 'perizia'; id: string; campo: (typeof CAMPI_PERIZIA_DOCUMENTI)[number]; valore: string }
   | { cosa: 'atto-nuovo'; tipo: TipoAttoLibero; data: string }
   | { cosa: 'atto'; id: string; campo: (typeof CAMPI_ATTO_DOCUMENTI)[number]; valore: string }
@@ -130,12 +152,31 @@ export function leggiRichiesta(x: unknown): RichiestaLavoro | null {
   const v = testo(r.valore)
   switch (r.cosa) {
     case 'dati': return CAMPI_DATI_GENERALI.some((c) => c.chiave === r.campo) ? { cosa: 'dati', campo: r.campo as CampoDatiGenerali, valore: v } : null
-    case 'contabilita': return ha(CAMPI_CONTABILITA_DOCUMENTI, r.campo) ? { cosa: 'contabilita', campo: r.campo, valore: v } : null
+    case 'contabilita': return ha(CAMPI_CONTABILITA_DOCUMENTI, r.campo) && (r.campo !== 'consegnaMod' || ['', 'urgenza', 'parziale'].includes(v)) ? { cosa: 'contabilita', campo: r.campo, valore: v } : null
     case 'clausola': return ha(CAMPI_CLAUSOLE, r.campo) && (r.valore === null || (typeof r.valore === 'number' && Number.isFinite(r.valore) && r.valore >= 0))
       ? { cosa: 'clausola', campo: r.campo, valore: r.valore as number | null } : null
     case 'stima': return ha(CAMPI_STIMA, r.campo) ? { cosa: 'stima', campo: r.campo, valore: v } : null
     case 'sospensione': return id && ha(CAMPI_SOSPENSIONE_DOCUMENTI, r.campo) ? { cosa: 'sospensione', id, campo: r.campo, valore: v } : null
     case 'proroga': return id && ha(CAMPI_PROROGA_DOCUMENTI, r.campo) ? { cosa: 'proroga', id, campo: r.campo, valore: v } : null
+    case 'tempi-nuovo': return (r.tipo === 'sospensione' || r.tipo === 'proroga') && dataValida(testo(r.data)) ? { cosa: 'tempi-nuovo', tipo: r.tipo, data: testo(r.data) } : null
+    case 'tempi-togli': return id && (r.tipo === 'sospensione' || r.tipo === 'proroga') ? { cosa: 'tempi-togli', tipo: r.tipo, id } : null
+    case 'campo': return id && campoLavoro(id) ? { cosa: 'campo', id, valore: v } : null
+    case 'importi': return campoImportiValido(r.dove, r.campo) ? { cosa: 'importi', dove: r.dove, campo: r.campo as string, valore: v, ...(id ? { id } : {}) } : null
+    case 'importi-nuovo': return ha(CON_RIGHE, r.dove) && ((r.dove !== 'prezzo' && r.dove !== 'categoria-perizia') || id) ? { cosa: 'importi-nuovo', dove: r.dove, ...(id ? { id } : {}) } : null
+    case 'importi-togli': return id && ha(CON_RIGHE, r.dove) ? { cosa: 'importi-togli', dove: r.dove, id } : null
+    case 'somma-quadro': {
+      const descrizione = testo(r.descrizione), importo = Number(r.importo), revisione = testo(r.revisione)
+      return descrizione && Number.isFinite(importo) && importo >= 0 ? { cosa: 'somma-quadro', descrizione, importo, ...(revisione ? { revisione } : {}) } : null
+    }
+    case 'quadro': {
+      if (r.azione === 'da-progetto') return id ? { cosa: 'quadro', id, azione: r.azione } : null
+      if (!ha(AZIONI_QUADRO, r.azione) || (r.azione === 'riga' && !ha(CAMPI_RIGA_QE, r.campo))) return null
+      const i = Number(r.i)
+      if (['riga', 'togli', 'sposta'].includes(r.azione) && !(Number.isInteger(i) && i >= 0)) return null
+      // «130.000» è centotrentamila in ogni lingua del computer, come negli altri importi della pagina
+      const valore = (r.azione === 'fisso' || r.campo === 'valore') && /^\d{1,3}(\.\d{3})+$/.test(v) ? v.replace(/\./g, '') : v
+      return { cosa: 'quadro', azione: r.azione, valore, ...(Number.isInteger(i) && i >= 0 ? { i } : {}), ...(typeof r.campo === 'string' ? { campo: r.campo } : {}), ...(id ? { id } : {}) }
+    }
     case 'perizia': return id && ha(CAMPI_PERIZIA_DOCUMENTI, r.campo) ? { cosa: 'perizia', id, campo: r.campo, valore: v } : null
     case 'atto-nuovo': return ha(TIPI_ATTO_LIBERO, r.tipo) && dataValida(testo(r.data)) ? { cosa: 'atto-nuovo', tipo: r.tipo, data: testo(r.data) } : null
     case 'atto': return id && ha(CAMPI_ATTO_DOCUMENTI, r.campo) ? { cosa: 'atto', id, campo: r.campo, valore: v } : null
@@ -209,15 +250,53 @@ export function applicaRichiesta(l: Lavoro, r: RichiestaLavoro): Lavoro {
     }
     case 'sospensione': {
       if (!datiContabilita(l).sospensioni.some((s) => s.id === r.id)) throw new Error('Sospensione non trovata')
+      if (r.campo === 'dal' || r.campo === 'al') {
+        if (r.campo === 'dal' ? !leggiData(r.valore) : r.valore && !leggiData(r.valore)) throw new Error(r.campo === 'dal' ? 'La sospensione ha una data: gg/mm/aaaa' : 'Data non valida: gg/mm/aaaa')
+        // due sospensioni aperte insieme non si possono avere: la stessa regola di aggiungiSospensione
+        if (r.campo === 'al' && !r.valore && datiContabilita(l).sospensioni.some((s) => s.id !== r.id && !s.al)) throw new Error('C\'è già un\'altra sospensione senza ripresa')
+      }
       // la sospensione parziale è una spunta: vale vero o niente
       return modificaSospensione(l, r.id, { [r.campo]: r.campo === 'parziale' ? (r.valore ? true : undefined) : r.valore || undefined })
     }
     case 'proroga': {
       if (!datiContabilita(l).proroghe.some((p) => p.id === r.id)) throw new Error('Proroga non trovata')
+      if ((r.campo === 'data' || r.campo === 'dataIstanza') && r.valore && !leggiData(r.valore)) throw new Error('Data non valida: gg/mm/aaaa')
+      if (r.campo === 'giorniRichiesti') {
+        const g = r.valore.trim() ? Number(r.valore) : undefined
+        if (g !== undefined && !(Number.isInteger(g) && g > 0)) throw new Error('I giorni richiesti sono un numero intero')
+        return modificaProroga(l, r.id, { giorniRichiesti: g })
+      }
+      if (r.campo === 'giorni') {
+        const g = Number(r.valore || 0)
+        if (!Number.isInteger(g) || g < 0) throw new Error('I giorni di proroga sono un numero intero')
+        return modificaProroga(l, r.id, { giorni: g })
+      }
       return modificaProroga(l, r.id, { [r.campo]: r.valore || undefined })
+    }
+    case 'tempi-nuovo': return r.tipo === 'sospensione' ? aggiungiSospensione(l, { dal: r.data }) : aggiungiProroga(l, { data: r.data, giorni: 0 })
+    case 'tempi-togli': return r.tipo === 'sospensione' ? togliSospensione(l, r.id) : togliProroga(l, r.id)
+    case 'campo': return impostaCampo(l, r.id, r.valore)
+    case 'importi': return impostaImporto(l, r.dove, r.campo, r.valore, r.id)
+    case 'importi-nuovo': return aggiungiRigaImporti(l, r.dove, r.id)
+    case 'importi-togli': return togliRigaImporti(l, r.dove, r.id)
+    case 'somma-quadro': return portaNelQuadro(l, r.descrizione, r.importo, r.revisione)
+    case 'quadro': {
+      const p = r.id ? importiAtti(l).perizie?.find((x) => x.id === r.id) : undefined
+      if (r.id && !p) throw new Error('Perizia non trovata')
+      if (r.azione === 'da-progetto') return quadroPeriziaDaProgetto(l, r.id!)
+      return impostaQuadroAMano(l, modificaQuadro(p ? quadroPeriziaScritto(l, p) : normalizzaQE(importiAtti(l).qe), { ...r, azione: r.azione, ...(r.azione === 'iva-categorie' ? { categorie: nomiCategorieQuadro(l, r.id) } : {}) }).qe, r.id)
     }
     case 'perizia': {
       if (!l.revisioni.some((x) => x.id === r.id && x.tipo === 'perizia')) throw new Error('Perizia non trovata')
+      if (r.campo === 'giorniAggiuntivi') {
+        const n = r.valore.trim() ? Number(r.valore) : undefined
+        if (n !== undefined && !(Number.isInteger(n) && n > 0)) throw new Error('I giorni in più sono un numero intero')
+        return descrivi(l, r.id, { giorniAggiuntivi: n })
+      }
+      if (r.campo === 'casoArt120') {
+        if (r.valore && !eCasoVariante(r.valore)) throw new Error('Caso dell\'art. 120 sconosciuto')
+        return descrivi(l, r.id, { casoArt120: r.valore ? r.valore as CasoVariante : undefined })
+      }
       return descrivi(l, r.id, { [r.campo]: r.valore || undefined })
     }
     case 'atto-nuovo': return aggiungiAtto(l, r.tipo, r.data).lavoro

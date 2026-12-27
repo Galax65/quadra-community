@@ -1,7 +1,7 @@
 /**
  * I DATI DEL LAVORO — la configurazione generale, una pagina a tre schede:
- * dati generali (con le parti e gli atti a monte), tecnico (chi firma, su questo
- * dispositivo), contratto tempi e pagamenti (contabilita.ts). È l'unico posto
+ * dati generali (con le parti e gli atti a monte), tecnico (chi firma questo
+ * lavoro), contratto tempi e pagamenti (contabilita.ts). È l'unico posto
  * dove si scrivono: la voce fissa in cima alla sidebar la apre da Lavoro come da
  * Documenti, e Documenti li legge dalla fotografia del lavoro.
  *
@@ -10,7 +10,10 @@
 import type { ScaffaleControlli } from '../../shared/lavoro/controllo-prezzario'
 import { type ComandiTestata, testataHtml, titoloRiquadro } from '../../shared/griglia'
 import { corpoDatiGenerali, corpoTecnico, sottotitoloDatiGenerali } from '../../shared/dati-generali-pagina'
-import type { ProfiloTecnico } from '../../shared/studio/profilo'
+import { type ProfiloTecnico, eIlProgettista, firmaDi } from '../../shared/studio/profilo'
+import type { Tecnico } from '../../shared/studio/tecnici'
+import type { ChiFirma } from '../../shared/studio/tecnico-lavoro'
+import { nomeCartaDi } from '../../shared/studio/carta-intestata'
 import { REGISTRO_LAVORO } from '../../shared/revisore/regole-lavoro'
 import { leggiScelte, opzioniStudio, scelteInChiaro } from '../../shared/revisore/taratura-studio'
 import { campoLavoro, esaminaLavoro, riassuntoControlli, type Controllo, type Lavoro } from '../../shared/lavoro'
@@ -65,7 +68,7 @@ export function spostaFraSchede(ev: KeyboardEvent): boolean {
 export const testataDati = (attiva: PaginaDati, sottotitolo: string, aiuto?: string, azioni?: ComandiTestata['azioni']): string =>
   testataHtml({ titolo: 'Dati del lavoro', sottotitolo, pastiglie: [{ testo: 'dati', tono: 'fase' }], scelta: schedeDati(attiva), aiuto, ...(azioni ? { azioni } : {}) })
 
-export function paginaDati(l: Lavoro, sopra = ''): string {
+export function paginaDati(l: Lavoro, sopra = '', rubrica?: (r: 'committente' | 'impresa') => string): string {
   const corpo = corpoDatiGenerali(l, {
     dato: (k) => `lvDato('${k}',this.value)`,
     parte: (k) => `lvCt('${k}',this.value)`,
@@ -75,6 +78,9 @@ export function paginaDati(l: Lavoro, sopra = ''): string {
     ...(CON_DOCUMENTI ? { pratiche: { aggiungi: 'lvPraticaNuova(this.value)', campo: (id, k) => `lvPratica('${id}','${k}',this.value)`, sposta: (id, d) => `lvPraticaSposta('${id}',${d})`, togli: (id) => `lvPraticaTogli('${id}')` } as const } : {}),
     // la fase unica la scrivono le copertine e le intestazioni di Documenti: senza Documenti non c'è
     ...(CON_DOCUMENTI ? { faseUnica: "lvCt('faseUnica',this.checked?'1':'')" } : {}),
+    // l'elenco dei lavori e la rubrica sono dell'edizione completa
+    ...(CON_DOCUMENTI ? { chiuso: 'lvChiuso(this.checked)' } : {}),
+    ...(CON_DOCUMENTI && rubrica ? { rubrica: (g: 'Committente' | 'Impresa') => rubrica(g === 'Impresa' ? 'impresa' : 'committente') } : {}),
     incarico: { ruolo: (r) => `lvIncaricoRuolo('${r}',this.checked)`, profilo: 'lvIncaricoProfilo(this.value)', tutte: 'lvIncaricoTutte(this.checked)' },
     // l'intervento serve ai documenti composti (il capitolato): senza Documenti non c'è
     ...(CON_DOCUMENTI ? { intervento: { voce: (campo, id) => `lvIntervento('${campo}','${id}',this.checked)`, spunta: (campo) => `lvCt('${campo}',this.checked?'1':'')` } } : {}),
@@ -85,14 +91,52 @@ export function paginaDati(l: Lavoro, sopra = ''): string {
   </section>`
 }
 
-export function paginaTecnico(p: ProfiloTecnico): string {
+/** Quello che la scheda «Tecnico» mostra: chi firma, chi lavora qui, l'elenco dello studio, la carta trovata. */
+export interface VistaTecnico {
+  firma: ChiFirma
+  /** Il tecnico di questo computer, e la sua scheda nell'elenco. */
+  mio: ProfiloTecnico
+  mia?: Tecnico
+  tecnici: Tecnico[]
+  carta?: { nome: string; sua: boolean } | null
+}
+
+export function paginaTecnico(l: Lavoro, v: VistaTecnico): string {
+  const { firma: f, mio } = v, qui = firmaDi(mio), chi = firmaDi(f.profilo), pr = l.dati.progettista
+  const op = (val: string, testo: string, si: boolean): string => `<option value="${escH(val)}"${si ? ' selected' : ''}>${escH(testo)}</option>`
+  // un tecnico scelto che non è quello di questo computer: le schede in pagina sono due
+  const altro = f.scelto && (!f.scheda || f.scheda.id !== v.mia?.id)
+  const scelta = `<select class="ehb-select" data-k="tec:chi" onchange="lvChiFirma(this.value)">
+          ${op('', `Il tecnico del computer${qui ? ` (qui ${qui})` : ''}`, !f.scelto)}
+          ${v.tecnici.map((t) => op(t.id, firmaDi(t.profilo), f.scheda?.id === t.id)).join('')}
+          ${f.manca ? op('?', `${chi}: scheda non trovata`, true) : ''}
+          ${mio.nome && !v.mia ? op('io', `${qui}: aggiungi ai tecnici dello studio`, false) : ''}
+          ${op('+', '＋ Un altro tecnico…', false)}
+        </select>`
+  const detto = f.manca ? `La scheda di ${chi} su questo computer non c'è: nei documenti esce il nome, il resto è da completare. Arriva con la cartella dello studio (Impostazioni → Il mio studio).`
+    : f.scelto ? `La scelta è nel file del lavoro e vale su ogni computer. I dati della scheda no: stanno nell'elenco dei tecnici dello studio.`
+    : 'Senza una scelta, i documenti prendono i dati di chi lavora sul computer da cui escono. Se il lavoro lo firma sempre la stessa persona, sceglila qui.'
+  const diverso = pr && chi && !eIlProgettista(f.profilo, pr) ? `<p class="dg-nota">Nei dati generali il progettista è <b>${escH(pr)}</b>: gli elaborati di progetto li firma quel nome.</p>` : ''
+  const c = v.carta, carta = !c ? `<p class="lv-nota">Metti nella cartella dei modelli <b>Carta intestata.docx</b>, con <code>{{contenuto}}</code> dove va il testo: stampe e documenti escono su quella carta, in PDF e in Word, con la sua intestazione, il piè di pagina, il logo e i margini. La cartella si legge nell'app desktop.</p>`
+    : c.sua ? `<p class="lv-nota">Questo lavoro esce su <b>${escH(c.nome)}</b>, la carta di ${escH(chi)}.</p>`
+    : `<p class="lv-nota">Questo lavoro esce su <b>${escH(c.nome)}</b>, la carta dello studio.${chi ? ` ${escH(chi)} può avere la sua, che vale per i lavori che firma: nella stessa cartella, col nome <b>${escH(nomeCartaDi(f.profilo))}</b>.` : ''}</p>`
+  const b = (cmd: string, testo: string, titolo: string): string => `<button class="ehb-btn ehb-btn--sm" onclick="${cmd}()" title="${titolo}">${testo}</button>`
   return `<section class="lv-page lv-dati">
-    ${testataDati('§tecnico', 'tecnico · su questo computer, per tutti i lavori · si salvano da soli')}
-    <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">${corpoTecnico(p, (k) => `lvTecnico('${k}',this.value)`)}
-      <section class="lv-dati__carta">
-        ${titoloRiquadro('Carta intestata', '<button class="ehb-btn ehb-btn--sm" onclick="lvCartellaModelli()" title="La cartella dei modelli dello studio (app desktop): Documenti/Modelli di Quadra, o quella scelta">Apri la cartella dei modelli…</button>', 3)}
-        <p class="lv-nota">Se nella cartella dei modelli dello studio c'è <b>Carta intestata.docx</b>, con <code>{{contenuto}}</code> dove va il testo, le stampe escono su quella carta, in PDF e in Word: intestazione, piè di pagina, logo e margini sono quelli del modello. La prima volta l'app ci mette un modello di partenza da sostituire con il proprio, con lo stesso nome.</p>
+    ${testataDati('§tecnico', 'tecnico · chi firma questo lavoro · si salva da solo')}
+    <div class="lv-body lv-dati__corpo lv-dati__corpo--largo">
+      <section class="dg-sez"><h2>Chi firma questo lavoro</h2>
+        <div class="dg-righe"><label class="dg-f dg-f--largo"><span>Tecnico</span>${scelta}</label></div>
+        <p class="dg-nota${f.manca ? ' is-warn' : ''}"${f.manca ? ' role="status"' : ''}>${escH(detto)}</p>${diverso}
       </section>
+      ${f.manca ? '' : `<p class="dg-nota dg-nota--testa">${f.scelto ? `La scheda di <b>${escH(chi)}</b>, nell'elenco dello studio: cambiarla vale per tutti i lavori che firma.` : 'La scheda di chi lavora su questo computer.'} Va nelle asseverazioni, nelle lettere, nelle intestazioni e negli atti; nel file del lavoro non entra.</p>
+      ${corpoTecnico(f.profilo, (k) => `${f.scelto ? 'lvTecnicoScheda' : 'lvTecnico'}('${k}',this.value)`)}`}
+      <section class="lv-dati__carta">
+        ${titoloRiquadro('Carta intestata', `${c && !c.sua && chi ? b('lvCartaNuova', 'Prepara la sua carta…', 'Copia la carta dello studio col nome di chi firma, e la apre in Word') : ''}${b('lvCartellaModelli', 'Apri la cartella dei modelli…', 'La cartella dei modelli dello studio (app desktop): Documenti/Modelli di Quadra, o quella scelta')}`, 3)}
+        ${carta}
+      </section>
+      ${altro ? `<section class="lv-dati__carta"><h3>Chi lavora su questo computer</h3>
+        <p class="lv-nota">È il nome che vedono i colleghi quando il lavoro è aperto qui, e firma i lavori senza una scelta.</p></section>
+      ${corpoTecnico(mio, (k) => `lvTecnico('${k}',this.value)`, 'mio')}` : ''}
     </div>
   </section>`
 }

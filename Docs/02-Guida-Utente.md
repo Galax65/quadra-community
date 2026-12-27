@@ -6,13 +6,12 @@ vedi i blocchi automatici più sotto.)*
 
 Quadra è un programma per il **computo metrico estimativo** e la **contabilità dei lavori
 pubblici** (D.Lgs. 36/2023, Allegato II.14): il computo, il contratto, i SAL e le perizie
-stanno nello stesso strumento, **Lavoro**, senza ridigitare nulla. Tutto si salva in un unico
+stanno nello stesso programma, senza ridigitare nulla. Tutto si salva in un unico
 file di progetto **`.quadra`**. Vale per le opere pubbliche e per quelle private. Funziona su
 Mac, Windows e Linux, senza account e senza internet.
 
 > La guida completa, capitolo per capitolo, è **dentro il programma**: **Guida** nella barra
-> laterale, il pulsante **?** in alto a destra, o **F1** (in Lavoro apre la
-> loro sezione). Questa pagina è il riassunto.
+> laterale, il pulsante **?** in alto a destra, o **F1** (apre la sezione della pagina aperta). Questa pagina è il riassunto.
 
 ## 1. Avviare l'app
 
@@ -20,27 +19,29 @@ Mac, Windows e Linux, senza account e senza internet.
 - **Windows:** doppio click sull'icona Quadra (dopo aver lanciato l'installer una volta).
 - **Linux:** il file `.AppImage` (reso eseguibile) o l'archivio `.tar.gz`.
 
-Non c'è login: Quadra si apre **direttamente su Lavoro**, sulla **pagina iniziale**. In cima
-si sceglie **che cosa serve in questo file**, e Quadra mostra solo quello: solo corrispettivi, solo computo, computo e contabilità, o il lavoro
-completo. Le altre parti si aggiungono quando servono, con «＋ Aggiungi a questo file…» nella
-barra laterale: trovano i dati che ci sono già. Spegnere una parte la nasconde, non cancella niente.
+Non c'è login: Quadra si apre sulla **pagina iniziale**. A sinistra **I tuoi lavori**: i recenti, e «⇪ Apri un lavoro…». A destra una domanda sola:
 
-Sotto si sceglie **da dove parte il lavoro**:
+| Che cosa devi fare | Per |
+|---|---|
+| **Trova** | sai già che cosa ti serve: un PSC, una CILA, un SAL. Scrivi il nome |
+| **Un'opera pubblica…** | il Codice dei contratti, dalla fase del tuo incarico |
+| **Un lavoro privato…** | senza gara, dalla pratica edilizia all'agibilità; il computo è facoltativo |
+| **Solo computo o parcella…** | un computo nuovo o da XPWE, una parcella, il computo di contratto da XPWE, la contabilità senza computo, i costi della sicurezza, l'esempio |
 
-| Riquadro | Per | Primo passo |
-|---|---|---|
-| **Lavoro privato** | senza gara, dalla pratica edilizia all'agibilità | «＋ Avvia un lavoro privato…» |
-| **Opera pubblica** | col Codice dei contratti, dalla fase dell'incarico | «＋ Avvia un'opera pubblica…» |
-| **Oppure parti da…** | qualcosa che hai già, o un pezzo solo del lavoro | «＋ Nuovo computo…», «⇪ Computo di contratto da XPWE…», «Contabilità senza computo…», «＋ Costi della sicurezza…», i dati |
-| **Riprendi** | un lavoro già salvato | «⇪ Apri un lavoro…», i lavori recenti, «◇ Apri l'esempio» |
+Avviato il lavoro si apre il suo **Riepilogo**: che cosa stavi facendo, che cosa manca, che cosa scade. Ogni
+riga porta alla pagina dove si scrive.
 
-Il nome del file si sceglie al primo
-salvataggio.
+Un file tiene accese solo le parti che servono. Le altre si aggiungono con «＋ Aggiungi a questo file…», nella
+barra laterale: trovano i dati che ci sono già. Spegnere una parte la nasconde, non cancella niente. Il primo
+«Salva» chiede il nome del file e dove metterlo.
 
 ## 2. La schermata
 
+- **In alto**, le **tab**: Riepilogo, Progetto, Contratto, Cantiere, Chiusura. C'è solo quella
+  che serve al lavoro e al tuo incarico; un file con una cosa sola non ne ha.
 - **A sinistra**, la barra laterale di Quadra. In alto i comandi del file (**Nuovo**, **Apri**, **Salva**,
-  **Con nome**), se il lavoro è da salvare e dove sta, e **Cerca un comando**. Poi l'**albero del lavoro**. In fondo **Impostazioni**, il tuo nome e il tema.
+  **Con nome**), se il lavoro è da salvare e dove sta, e il campo **Trova**. Poi le
+  voci della tab aperta: i computi, i prezzi, i SAL. In fondo **Impostazioni**, il tuo nome e il tema.
   Nelle impostazioni:
   Aspetto, Il mio studio, Backup dati, Versioni precedenti, Regole dei controlli, Centro di controllo per chi amministra, Crediti e Note legali.
 - **Al centro**, la pagina aperta: una tappa del lavoro (computo, contratto, SAL, perizia…) o una
@@ -54,10 +55,11 @@ può aprire, o tornando alla home con il logo **Quadra** in alto a sinistra.
 
 | Tasto | Azione |
 |---|---|
-| `F1` | Apre la guida (in Lavoro, la sua sezione) |
+| `F1` | Apre la guida (sulla sezione della pagina aperta) |
 | `B` | Mostra/nasconde la barra laterale |
 | `T` | Cambia tema chiaro/scuro |
-| `⌘K` / `Ctrl+K`, o `/` | Cerca un comando, una pagina o un documento per nome |
+| `⌘K` / `Ctrl+K` | Apre «Trova»: un documento, una pagina o un comando per nome, o l'elenco dalla A alla Z |
+| `/` | Va al campo «Trova» della barra |
 | `⌘N` `⌘O` `⌘S` `⇧⌘S` (`Ctrl` su Windows) | Nuovo, Apri, Salva, Salva con nome |
 | `Esc` | Chiude quello che è aperto sopra la pagina: anteprima di stampa, finestra, menu, guida. |
 
@@ -80,7 +82,7 @@ toglie. Si scrivono anche formule: `2x3,5`, `12+250+65`.
 
 <!-- AUTO:tools:list:START -->
 <!-- ⚙️ generato da `npm run sync:docs` (fonte: src/hub/data/registry.ts) — NON editare a mano -->
-Strumenti: **2** (Quadra v2.7.0).
+Strumenti: **2** (Quadra v2.8.0).
 
 - **Lavoro** — Dal progetto alla contabilità, in una schermata sola _(beta)_
 - **Amministrazione** — Centro di controllo dell'hub _(stabile)_
@@ -89,7 +91,7 @@ Strumenti: **2** (Quadra v2.7.0).
 Come si usano, in pratica:
 
 - **Lavoro** — un lavoro intero in una schermata sola: computo e sue revisioni, contratto,
-  SAL, perizie, stato finale e CRE. La sidebar è l'albero del lavoro; ogni tappa si apre nella
+  SAL, perizie, stato finale e CRE. Le tab in alto dicono in che momento sei; ogni tappa si apre nella
   stessa pagina, con la stessa griglia delle voci, lo stesso elenco prezzi a destra e le stesse
   stampe. Il dettaglio è in [07-Un-lavoro-un-modulo.md](07-Un-lavoro-un-modulo.md).
 - **Amministrazione** — utenti dello studio, statistiche, manutenzione (solo per chi amministra).
@@ -107,7 +109,7 @@ Come si usano, in pratica:
    XPWE…». Voci dall'elenco prezzi a destra o «＋ Voce libera»; misure come nel foglio di computo;
    categorie e WBS. «⌸ Quadro economico…» con le somme a disposizione a righe libere (anche in
    percentuale, e l'IVA per categoria; totale fisso con le righe per differenza) e i
-   **corrispettivi professionali** dell'All. I.13, in una o più parcelle;
+   **corrispettivi professionali** dell'All. I.13, o il compenso di un incarico privato o di una consulenza d'ufficio, in una o più parcelle;
    **cronoprogramma** dal computo (fasi, durate, Gantt) e riepilogo per il PSC. Il computo può
    nascere anche dal **modello BIM** (IFC o Archicad) o dalle **misure su una tavola PDF**.
    «✓ Consegna il progetto…» chiude la revisione (è la consegna
@@ -148,6 +150,8 @@ quella scelta), che si apre da **Dati del lavoro → Tecnico → «Apri la carte
   (computo, elenco prezzi, quadro economico, SAL, registri, certificati), in PDF e in Word.
   I campi di Word del piè e dell'intestazione si aggiornano: numero di pagina, data di oggi. Quadra ne copia uno di partenza la prima volta: si sostituisce col
   proprio, con lo stesso nome.
+- **La carta di ogni tecnico**: `Carta intestata - Nome Cognome.docx`, nella stessa cartella, vale per i lavori
+  che firma lui. La prepara «Prepara la sua carta…» in *Dati del lavoro → Tecnico*; chi non l'ha usa quella dello studio.
 - **I campi** si scrivono fra doppie graffe nell'intestazione e nel piè della carta: `{{oggetto}}`, `{{committente}}`, `{{tecnico.firma}}`, `{{oggi}}`.
 
 **Il tasto destro** funziona ovunque: sulle tappe dell'albero, sulla pagina, sulle voci, sulle
@@ -175,11 +179,11 @@ I "primi passi" qui sotto **sono** gli step di quei tour: stessa fonte, nessuna 
 
 <!-- AUTO:guide:home:START -->
 <!-- ⚙️ generato da `npm run sync:docs` (fonte: src/hub/data/tour.ts) — NON editare a mano -->
-- **Benvenuto in Quadra** — È il programma per il computo metrico e la contabilità dei lavori, pubblici e privati: un lavoro intero, dal computo alla chiusura, sta in Lavoro e in un solo file .quadra.
-- **Cerca un comando** — Con ⌘K (Ctrl+K su Windows) trovi per nome qualunque comando, pagina o documento del lavoro, senza cercarlo nei menu.
-- **Gli strumenti** — Lavoro, dal computo alla chiusura, e, per chi amministra, Amministrazione. Clicca una scheda per aprirla: di solito Quadra si apre già su Lavoro.
-- **Progetto Quadra** — Salva e apri il lavoro in un file .quadra; "Nuovo" riparte da zero. Sotto vedi se c’è qualcosa da salvare e dove sta il file. Mentre lavori, ogni minuto Quadra tiene una copia di recupero.
-- **La Guida resta sempre qui** — Da qui (o con F1) apri il manuale completo e rivedi questo tour quando vuoi. In Lavoro, il pulsante ? apre la sua guida.
+- **Benvenuto in Quadra** — È il programma per il computo metrico e la contabilità dei lavori, pubblici e privati: un lavoro intero, dal computo alla chiusura, sta in un solo file .quadra.
+- **Trova** — Scrivi qui che cosa cerchi: un documento, una pagina, un comando. I risultati escono sotto; ⌘K (Ctrl+K su Windows) apre la finestra, con l'elenco dalla A alla Z.
+- **Il tuo lavoro** — Da qui si torna al lavoro e, per chi amministra, all'Amministrazione. Di solito Quadra si apre già sul lavoro: le tab in alto ne seguono i momenti, dal progetto alla chiusura.
+- **Il file del lavoro** — Salva e apri il lavoro in un file .quadra; "Nuovo" riparte da zero. Sotto vedi se c’è qualcosa da salvare e dove sta il file. Mentre lavori, ogni minuto Quadra tiene una copia di recupero.
+- **La Guida resta sempre qui** — Da qui (o con F1) apri il manuale completo e rivedi questo tour quando vuoi. In cima a ogni computo, il pulsante ? apre la sua guida.
 <!-- AUTO:guide:home:END -->
 
 ## 6. Da dove entrano i dati (il flusso)
@@ -218,13 +222,23 @@ ne cambia le soglie.
 **Il mio studio** (*Impostazioni → Il mio studio*): in una pagina studio e logo, tecnici, modelli, regole dei
 controlli e da che cosa parte un lavoro nuovo (prezzario, normativa, incarico, codice della commessa).
 Un codice `{aa}-{nnn}` propone 26-001, 26-002… e ricomincia ogni anno.
-- **La cartella dello studio** (app desktop): libreria delle voci, analisi, modelli di struttura, regole, tecnici,
+- **I tecnici**: ogni lavoro può averne uno diverso. In *Dati del lavoro → Tecnico* si sceglie chi firma: la scelta
+  sta nel `.quadra` e vale su ogni computer, i dati della persona restano nelle schede dello studio. Senza una scelta
+  firma il tecnico del computer; se una scheda manca, esce il nome e il resto è da completare.
+- **La cartella comune** (app desktop), per esempio `Condivisione/Quadra` sul NAS: contiene `Studio di Quadra` (i dati
+  qui sotto) e `Modelli`. Si sceglie una volta per computer, la stessa per tutti. Quello che c'è già si riconosce,
+  quello che manca nasce lì; niente si sposta. «Prova la cartella» controlla che si legga, si scriva e che un file lo
+  prenda uno alla volta.
+- **La cartella dei lavori** (app desktop), per esempio `Lavori`: quella che contiene i lavori, ognuno nella sua
+  cartella. Da lì partono «Apri» e il primo «Salva», che chiede dove mettere il `.quadra`: per esempio in
+  `Lavori/FSC4 appartamenti/0-Quadra`. Quadra non crea cartelle da sé.- **I dati dello studio** (app desktop): libreria delle voci, analisi, modelli di struttura, regole, tecnici,
   schemi di stampa. È in «Documenti/Studio di Quadra»; per averla uguale su più computer mettila su un disco
   condiviso e scegli la stessa su ognuno. Se due cambiano la stessa cosa vale quella della cartella, e l'altra
   va in «Da parte». Se la cartella non risponde si lavora con la copia del computer.
 - **Backup automatico**: una copia a parte, fatta da sola quando qualcosa cambia, coi prezzari importati. Scegli
   un altro disco. «Riprendi una copia…» unisce quello che manca, o rimette tutto com'era.
 - **Schemi di stampa**: dall'anteprima, «Opzioni», «Salva come schema…».
+
 
 **Archivio del lavoro…** (menu *File*, o ⌘K): uno zip col lavoro salvato, i suoi documenti e `ELENCO.txt` con
 l'impronta di ogni file. Per riprenderlo si estrae e si apre il `.quadra`.

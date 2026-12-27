@@ -909,7 +909,10 @@ body.is-ridimensiona iframe { pointer-events: none; }
 .dg-nota { margin: 0; font-size: var(--fs-xs); color: var(--muted); line-height: 1.45; max-width: 90ch; }
 /* il testo in testa alla pagina è largo quanto i riquadri sotto */
 .dg-nota--testa { max-width: none; }
+.dg-nota.is-warn { color: var(--warn); }
 .dg-nota--testa { margin-bottom: var(--sp-3); }
+.dg-rubrica { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.dg-rubrica small { color: var(--muted); }
 .dg-f { display: flex; flex-direction: column; gap: 3px; min-width: 160px; flex: 1 1 200px; }
 .dg-f > span { font-size: var(--fs-xs); color: var(--muted); }
 .dg-f--largo { flex-basis: 100%; }

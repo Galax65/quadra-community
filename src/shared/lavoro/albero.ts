@@ -16,7 +16,7 @@
  */
 import { nomeSolo } from './nome-revisione'
 import { haRuolo, ruoliAttivi } from './incarico'
-import { catena, sigla, type Lavoro, type Revisione, type Avanzamento } from './modello'
+import { catena, nomeFase, sigla, type Lavoro, type Revisione, type Avanzamento } from './modello'
 import { tempiLavoro, datiContabilita } from './contabilita'
 import { attiDi } from './atti'
 import { haParte } from './parti'
@@ -44,6 +44,8 @@ export interface NodoAlbero {
   stato?: 'aperta' | 'chiusa'
   /** Le stampe di questa tappa, collassate sotto il nodo. */
   documenti?: DocumentoNodo[]
+  /** Un documento pronto o consegnato: esce da «In corso» (hub/engine/barra.ts). */
+  fatto?: boolean
 }
 
 export interface SezioneAlbero {
@@ -105,7 +107,9 @@ const statoRev = (r: Revisione): string =>
     : (r.tipo === 'contratto' ? (r.contratto?.prezziOfferti ? 'prezzi offerti' : `ribasso ${String(r.contratto?.ribassoPct ?? 0).replace('.', ',')}%`) : r.tipo === 'perizia' ? 'approvata' : 'consegnata')
 
 function nodoRevisione(r: Revisione, privato = false): NodoAlbero {
-  const etichetta = r.tipo === 'computo' ? nomeSolo(r, { privato })
+  const fase = nomeFase(r.fase, privato), breve = fase === 'PFTE' ? fase : fase.charAt(0).toLowerCase() + fase.slice(1)
+  // «Computo esecutivo»: accanto c'è la riga dei documenti della stessa fase, e non deve sembrare la stessa cosa
+  const etichetta = r.tipo === 'computo' ? nomeSolo(r, { privato, ripiego: `Computo${breve.includes(' ') ? ',' : ''} ${breve}` })
     : r.tipo === 'contratto' ? 'Contratto'
     : nomeSolo(r, { ripiego: 'Perizia di variante' })
   return {

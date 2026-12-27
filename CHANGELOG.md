@@ -1,5 +1,32 @@
 # Novità di Quadra
 
+## 2.8.0 — 27 dicembre 2026
+
+Dalla 3.15 di Quadra.
+
+- **Le tab in alto**: Riepilogo, Progetto, Contratto, Cantiere, Chiusura. Si vede solo la tab che serve al lavoro e all'incarico.
+- **La pagina iniziale fa una domanda sola**: a sinistra i tuoi lavori, a destra «Che cosa devi fare?», con «Trova» e poche strade. Le altre scelte sono dietro «Solo computo o parcella…».
+- **Il Riepilogo del lavoro**: che cosa stavi facendo, che cosa manca, che cosa scade. Ogni riga apre la pagina giusta.
+- **Un nome per ogni cosa**: il file è sempre «il lavoro»; il computo di una fase si chiama «Computo esecutivo», per non confonderlo con la fase.
+- **«Trova»**: il campo in alto nella barra. Si scrive lì e i risultati escono sotto: pagine, comandi, capitoli della guida, anche con una lettera sbagliata. ⌘K apre la finestra, con l'elenco dalla A alla Z. Una pagina che non c'è ancora dice perché.
+- **Parcella per un incarico privato**, in Corrispettivi professionali: ogni riga a corpo, a percentuale sui lavori (anche dal computo), a ore o a prestazione. Spese, sconto, cassa, IVA e ritenuta d'acconto arrivano al netto da pagare.
+- **Confronto con i parametri del D.M. 140/2012**, facoltativo e fuori dalla stampa: il minimo e il massimo accanto al compenso, e un avviso se il cliente rientra nell'equo compenso (L. 49/2023) e il compenso è sotto.
+- **Parcella per una consulenza d'ufficio (CTU)**, in Corrispettivi professionali: le tabelle del D.M. 30/05/2002 per le materie tecniche, con il minimo e il massimo, o le vacazioni (tutte a 14,68 €, come vuole la Corte costituzionale n. 16/2025). Urgenza, eccezionale difficoltà, collegio, ritardo, spese, acconti, e il termine di 100 giorni per chiedere il compenso.
+- **La cartella comune dello studio** (*Impostazioni → Il mio studio*): dati dello studio e modelli insieme, di solito su un NAS. Si sceglie una volta per computer; quello che c'è già si riconosce, niente si sposta. «Prova la cartella» controlla che si legga, si scriva e che un file lo prenda uno alla volta.
+- **La cartella dei lavori** si sceglie a parte: contiene i lavori, ognuno nella sua cartella, e da lì partono «Apri» e il primo «Salva».
+- **Il primo «Salva» chiede dove mettere il file**, come «Con nome». Prima andava da solo nell'ultima cartella usata.
+- **Chi firma, lavoro per lavoro** (*Dati del lavoro → Tecnico*): un lavoro lo firma un tecnico, un altro un collega. La scelta sta nel file e vale su ogni computer; codice fiscale, iscrizione e recapiti restano nelle schede dello studio. Nei lavori senza una scelta non cambia niente.
+- **Una carta intestata per ogni tecnico**: `Carta intestata - Nome Cognome.docx` nella cartella dei modelli. «Prepara la sua carta…» copia quella dello studio e la apre in Word; chi non l'ha usa quella dello studio.
+- **La perizia ha il suo quadro economico**, che parte da quello di progetto. Prima la perizia non aveva dove scriverlo.
+- **Il quadro di perizia ha la forma degli uffici**: lavori al lordo divisi per categoria, ribasso d'asta, lavori al netto, sicurezza, somme a disposizione. In perizia l'IVA per categoria si calcola ora sull'importo netto di ogni categoria: prima il ribasso era spalmato anche sulla sicurezza e, con più aliquote, l'IVA sbagliava di poco.
+- **Incentivi per funzioni tecniche sull'importo prima del ribasso**: la base «A lordo» si sceglie come le altre, e le righe tipiche nuove la usano già. Nei quadri che hai già non cambia niente.
+- Il RUP è «Responsabile unico del **progetto**», come dice il D.Lgs. 36/2023, anche nel certificato di pagamento e nella contabilità semplificata.
+- **La stampa dei corrispettivi è divisa per categoria d'opera**: prima tutte le prestazioni di una (E.20), poi delle altre (S.03, IA.01…), ognuna col suo totale. In fondo, il compenso per categoria e fase e il corrispettivo per categoria, con spese e sconto, prima del prospetto generale.
+- **Corrispettivi: la contabilità dei lavori si calcola da sola**, a misura (QcI.09) e a corpo (QcI.10), con gli scaglioni del D.M. 17/06/2016: fino a 500.000 € e sull'eccedenza, opera per opera. Prima valeva zero finché non si scriveva il Q. Per edilizia e strutture sopra la soglia il decreto dice 0,012: una spunta mette lo 0,12 del D.M. 143/2013, per chi segue la circolare CNI 893/2022.
+- **Ripristino dopo una chiusura improvvisa**: il lavoro torna segnato «Da salvare» da subito, e la copia di recupero resta sul disco finché non salvi. Prima per qualche secondo non c'era, e su un computer lento di più.
+- **Partenza guidata**: la finestra non è più tagliata a destra.
+- **Guida e schede tutorial** rifatte sulle schermate di oggi.
+
 ## 2.7.0 — 25 dicembre 2026
 
 Dalla 3.13 di Quadra.

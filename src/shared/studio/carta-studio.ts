@@ -2,7 +2,8 @@
  * LA CARTA INTESTATA DELLO STUDIO SU OGNI DOCUMENTO che esce da Quadra.
  *
  * «Carta intestata.docx» nella cartella dei modelli (carta-intestata.ts per il
- * modello e i suoi pezzi) vale per tutto: elaborati di Documenti, stampe di
+ * modello e i suoi pezzi), o quella di chi firma il lavoro se ne ha una sua
+ * («Carta intestata - Nome Cognome.docx»), vale per tutto: elaborati di Documenti, stampe di
  * Lavoro (computo, elenco prezzi, SAL, registri…), atti in pagina, Word.
  * Ogni strumento dice una volta come si compilano i campi della carta
  * (attivaCartaStudio), e i tre punti da cui escono i documenti la usano:
@@ -17,9 +18,9 @@
 import { loadJSZip } from '../vendor'
 import { impostaFondoPdf } from '../stampa/registro-pdf'
 import { impostaCartaAnteprima } from '../ui/anteprima-pdf'
-import { NOME_CARTA_INTESTATA, type IntestazionePdf, type JSZipCarta, inCartaIntestata, intestazioneDaModello, paginaSuCarta } from './carta-intestata'
+import { cartaPer, nomeCartaDi, type IntestazionePdf, type JSZipCarta, inCartaIntestata, intestazioneDaModello, paginaSuCarta } from './carta-intestata'
 
-type PonteModelli = (azione: string, nome?: string) => Promise<{ base64?: string; error?: string }>
+type PonteModelli = (azione: string, nome?: string) => Promise<{ base64?: string; file?: { nome: string }[]; error?: string }>
 type PonteDocumenti = (azione: string, a?: Record<string, unknown>) => Promise<{ dati?: Uint8Array; error?: string }>
 
 function nativo<T>(k: 'modelli' | 'documenti'): T | null {
@@ -34,18 +35,34 @@ function nativo<T>(k: 'modelli' | 'documenti'): T | null {
  */
 const deQui = (b: ArrayLike<number> | ArrayBuffer): Uint8Array => (b instanceof ArrayBuffer ? new Uint8Array(b.slice(0)) : Uint8Array.from(b as ArrayLike<number>))
 
+type ChiHaLaCarta = { titolo?: string; nome?: string }
 let _valori: (() => Record<string, string>) | null = null
+/** Chi firma il lavoro aperto: se ha una carta sua, i documenti escono su quella. */
+let _chi: () => ChiHaLaCarta | null = () => null
 /** Come si compilano i campi della carta nello strumento che stampa (null: niente carta). */
 export function impostaValoriCarta(valori: (() => Record<string, string>) | null): void { _valori = valori }
 
 const daBase64 = (b64: string): Uint8Array => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
 let _modello: { b64: string; bytes: Uint8Array } | null = null
+/** La carta di questa persona nella cartella dei modelli: la sua o quella dello studio. Null: nessuna, o niente cartella. */
+export async function cartaInUso(chi: ChiHaLaCarta | null): Promise<{ nome: string; sua: boolean } | null> {
+  const p = nativo<PonteModelli>('modelli'); if (!p) return null
+  try { const r = await p('elenco'); return r.error ? null : cartaPer((r.file ?? []).map((f) => f.nome), chi) } catch { return null }
+}
+/** Prepara la carta di un tecnico, copiando quella dello studio, e la apre in Word. Torna l'errore, o null. */
+export async function nuovaCarta(chi: ChiHaLaCarta): Promise<string | null> {
+  const p = nativo<PonteModelli>('modelli'), nome = nomeCartaDi(chi)
+  if (!p) return 'La carta intestata si prepara nell\'app desktop'
+  if (!nome) return 'Scrivi prima nome e cognome'
+  try { return (await p('nuova-carta', nome)).error ?? null } catch (e) { return String(e) }
+}
 /** Il modello della carta, se c'è (letto ogni volta: chi lo cambia lo vede subito). */
 export async function modelloCarta(): Promise<Uint8Array | null> {
   if (!_valori) return null
   const p = nativo<PonteModelli>('modelli'); if (!p) return null
   try {
-    const r = await p('leggi', NOME_CARTA_INTESTATA)
+    const c = await cartaInUso(_chi()); if (!c) return null
+    const r = await p('leggi', c.nome)
     if (r.error || !r.base64) return null
     if (_modello?.b64 !== r.base64) _modello = { b64: r.base64, bytes: daBase64(r.base64) }
     return _modello.bytes
@@ -113,10 +130,12 @@ const titoloCarta = (t: string): string => (t && t === t.toUpperCase() ? t.charA
 
 /**
  * Accende la carta dello studio per tutti i documenti dello strumento: PDF
- * disegnati, anteprime degli atti, Word (wordSuCarta). `valori` compila i campi.
+ * disegnati, anteprime degli atti, Word (wordSuCarta). `valori` compila i campi;
+ * `chi` è chi firma, che può avere la sua carta.
  */
-export function attivaCartaStudio(valori: () => Record<string, string>): void {
+export function attivaCartaStudio(valori: () => Record<string, string>, chi: () => ChiHaLaCarta | null = () => null): void {
   impostaValoriCarta(valori)
+  _chi = chi
   impostaFondoPdf((w, h, titolo) => fondoCarta(w, h, { 'elaborato.titolo': titoloCarta(titolo) }))
   impostaCartaAnteprima((html, titolo) => pdfSuCarta(html, { 'elaborato.titolo': titolo }))
 }

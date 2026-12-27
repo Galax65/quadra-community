@@ -19,6 +19,7 @@
  * Il quadro economico si aggiorna di conseguenza: cambia l'importo dei
  * lavori, e con esso l'IVA e le somme a disposizione.
  */
+import { citaCaso } from '../../../shared/lavoro/casi-variante'
 import { renderDocPage, escHtml } from '../../../shared/doc/doc'
 import { eur, pct } from '../../../shared/format'
 import type { Appalto, Partita, Perizia } from './types'
@@ -81,29 +82,39 @@ export function attoSottomissioneHTML(appalto: Appalto, partite: Partita[], pz: 
   const nuoviPrezziN = partite.filter((p) => p.np?.periziaN === pz.numero).length
   const inAumento = q.differenza >= 0
   const imp = appalto.impresa
+  const rogante = appalto.segretarioRogante, ente = appalto.ente
   const comparenti = `
-    <p class="prose">Sono comparsi:</p>
+    ${rogante ? `<p class="prose">L'anno ________, il giorno ________ del mese di ______________, in ${orTodo(appalto.comune)}, presso la sede della stazione appaltante, avanti a me, ${escHtml(rogante)}, segretario comunale, con facoltà di rogare gli atti in forma pubblica amministrativa ai sensi dell'art. 97, comma 4, lettera c), del D.Lgs. 267/2000,</p>` : ''}
+    <p class="prose">${rogante ? 'sono' : 'Sono'} comparsi:</p>
     <ol class="prose">
-      <li>${orTodo(appalto.rup)}, che interviene in qualità di Responsabile unico del progetto${appalto.ufficioRup ? ` (${escHtml(appalto.ufficioRup)})` : ''}, in nome e per conto ${appalto.ente?.denominazione ? `di ${escHtml(appalto.ente.denominazione)}` : 'della stazione appaltante'};</li>
+      <li>${orTodo(appalto.rup)}, che interviene in qualità di Responsabile unico del progetto${appalto.ufficioRup ? ` (${escHtml(appalto.ufficioRup)})` : ''}, in nome e per conto ${ente?.denominazione ? `di ${escHtml(ente.denominazione)}${ente.codiceFiscale ? ` (C.F. ${escHtml(ente.codiceFiscale)})` : ''}` : 'della stazione appaltante'};</li>
       <li>${orTodo(imp?.rappresentante)}${imp?.nascitaRappresentante ? `, nato ${escHtml(imp.nascitaRappresentante)}` : ''}, che agisce in qualità di ${escHtml(imp?.qualitaRappresentante || 'legale rappresentante')} dell'impresa <b>${orTodo(imp?.denominazione)}</b>${imp?.indirizzo ? `, con sede in ${escHtml(imp.indirizzo)}` : ''}${imp?.codiceFiscale ? ` (C.F. ${escHtml(imp.codiceFiscale)})` : ''}.</li>
-    </ol>`
+    </ol>
+    ${rogante ? "<p class=\"prose\">Dell'identità dei comparenti io, ufficiale rogante, ho la personale certezza. Le parti, d'accordo tra loro e con il mio consenso, rinunciano all'assistenza dei testimoni.</p>" : ''}`
+  const giorni = pz.giorniAggiuntivi
+  const termine = giorni ? `<p class="prose">Per eseguire le lavorazioni di perizia il termine per l'ultimazione dei lavori è aumentato di <b>${giorni}</b> giorni naturali e consecutivi. Restano ferme le penali del contratto originario.</p>` : ''
+  const chiusura = `<p class="prose">Le spese del presente atto sono a carico dell'impresa.</p>
+    <p class="prose">Il presente atto vincola l'impresa sin d'ora; diventa impegnativo per la stazione appaltante solo dopo la sua approvazione.</p>`
   const premesse = `
     ${comparenti}
     <p class="prose">PREMESSO che con contratto${appalto.numeroContratto ? ` ${escHtml(numeroAtto(appalto.numeroContratto))}` : ''}${appalto.dataStipula ? ` del ${escHtml(appalto.dataStipula)}` : ''} sono stati affidati all'impresa <b>${orTodo(appalto.impresa?.denominazione)}</b> i lavori di <b>${orTodo(appalto.oggetto)}</b>;</p>
-    <p class="prose">CHE nel corso dell'esecuzione si è reso necessario redigere la <b>perizia di variante n. ${escHtml(String(pz.numero))}</b>${pz.data ? ` del ${escHtml(pz.data)}` : ''}${pz.oggetto ? `, avente per oggetto ${escHtml(pz.oggetto)}` : ''}, in vigore dallo stato di avanzamento n. ${escHtml(String(pz.dalSal))};</p>
+    <p class="prose">CHE nel corso dell'esecuzione si è reso necessario redigere la <b>perizia di variante n. ${escHtml(String(pz.numero))}</b>${pz.data ? ` del ${escHtml(pz.data)}` : ''}${pz.oggetto ? `, avente per oggetto ${escHtml(pz.oggetto)}` : ''}${appalto.importiAMano ? '' : `, in vigore dallo stato di avanzamento n. ${escHtml(String(pz.dalSal))}`};</p>
     ${pz.motivazione ? `<p class="prose">CHE la variante è motivata come segue: ${escHtml(pz.motivazione)};</p>` : ''}
-    <p class="prose">CHE dal quadro comparativo allegato risulta un importo dei lavori di <b>${eur(q.totaleDopo)}</b> (${eur(ip.nettoDopo)} per lavori oltre a ${eur(ip.sicurezzaDopo)} per oneri della sicurezza${appalto.ribassoPct ? `, al netto del ribasso del ${escHtml(String(appalto.ribassoPct).replace('.', ','))}%` : ''}) in luogo di ${eur(q.totalePrima)}, con una ${inAumento ? 'maggiore' : 'minore'} spesa di <b>${eur(Math.abs(q.differenza))}</b>${q.variazioneSuContrattoPct != null ? `, pari al ${pct(Math.abs(q.variazioneSuContrattoPct))} dell'importo contrattuale originario` : ''};</p>
+    ${pz.casoArt120 && !appalto.privato ? `<p class="prose">CHE la variante rientra fra le modifiche ammesse dall'${escHtml(citaCaso(pz.casoArt120))};</p>` : ''}
+    <p class="prose">CHE ${appalto.importiAMano ? 'dalla perizia' : 'dal quadro comparativo allegato'} risulta un importo dei lavori di <b>${eur(q.totaleDopo)}</b> (${eur(ip.nettoDopo)} per lavori oltre a ${eur(ip.sicurezzaDopo)} per oneri della sicurezza${appalto.ribassoPct ? `, al netto del ribasso del ${escHtml(String(appalto.ribassoPct).replace('.', ','))}%` : ''}) in luogo di ${eur(q.totalePrima)}, con una ${inAumento ? 'maggiore' : 'minore'} spesa di <b>${eur(Math.abs(q.differenza))}</b>${q.variazioneSuContrattoPct != null ? `, pari al ${pct(Math.abs(q.variazioneSuContrattoPct))} dell'importo contrattuale originario` : ''};</p>
     <p class="prose">VISTA ${pz.attoApprovazione ? escHtml(pz.attoApprovazione) : "l'approvazione della perizia, con atto n. ________ del ________"}, esecutiva ai sensi di legge;</p>
     ${nuoviPrezziN ? `<p class="prose">CHE per le lavorazioni non previste in contratto sono stati concordati <b>${escHtml(String(nuoviPrezziN))} nuovi prezzi</b>, assoggettati al medesimo ribasso contrattuale e riportati nel verbale di concordamento allegato;</p>` : ''}
-    <p class="prose">CHE la variazione ${q.oltreQuinto ? '<b>eccede</b>' : 'rientra'} il limite del quinto dell'importo contrattuale previsto dall'articolo 120, comma 9, del D.Lgs. 36/2023;</p>`
+    <p class="prose">CHE la variazione ${q.oltreQuinto ? '<b>eccede</b>' : 'rientra entro'} il limite del quinto dell'importo contrattuale previsto dall'articolo 120, comma 9, del D.Lgs. 36/2023;</p>`
 
   const corpo = q.oltreQuinto
     ? `<p class="prose">Poiché la variazione eccede il quinto dell'importo del contratto, essa non può essere imposta all'esecutore: le parti convengono quanto segue con il presente <b>atto aggiuntivo</b>.</p>
        <p class="prose">L'impresa esecutrice si obbliga a eseguire i lavori previsti dalla perizia di variante n. ${escHtml(String(pz.numero))} per l'importo complessivo di <b>${eur(q.totaleDopo)}</b> (diconsi euro ${escHtml(importoInLettere(q.totaleDopo))}), ai patti e alle condizioni del contratto originario, salvi i nuovi prezzi concordati e salve le eventuali diverse pattuizioni espressamente richiamate nel presente atto.</p>
-       <p class="prose">La stazione appaltante e l'impresa danno atto che il presente atto aggiuntivo ha natura di <b>accordo</b> e che nessuna delle parti è obbligata a sottoscriverlo in assenza di consenso.</p>`
+       <p class="prose">La stazione appaltante e l'impresa danno atto che il presente atto aggiuntivo ha natura di <b>accordo</b> e che nessuna delle parti è obbligata a sottoscriverlo in assenza di consenso.</p>
+       ${termine}${chiusura}`
     : `<p class="prose">L'impresa esecutrice, ai sensi dell'articolo 5, comma 6, dell'Allegato II.14 al D.Lgs. 36/2023, è tenuta a sottoscrivere il presente <b>atto di sottomissione</b> in segno di accettazione ovvero di <b>motivato dissenso</b>.</p>
        <p class="prose">Con la sottoscrizione per accettazione, l'impresa <b>si obbliga a eseguire</b> le lavorazioni previste dalla perizia di variante n. ${escHtml(String(pz.numero))}, per l'importo complessivo di <b>${eur(q.totaleDopo)}</b> (diconsi euro ${escHtml(importoInLettere(q.totaleDopo))}), <b>agli stessi patti, prezzi e condizioni del contratto originario</b>, salvi i nuovi prezzi concordati e riportati nel verbale allegato.</p>
-       <p class="prose">Restano fermi il termine di ultimazione dei lavori e le penali del contratto originario, salvo quanto diversamente stabilito dall'atto di approvazione della perizia.</p>`
+       ${termine || '<p class="prose">Restano fermi il termine di ultimazione dei lavori e le penali del contratto originario, salvo quanto diversamente stabilito dall\'atto di approvazione della perizia.</p>'}
+       ${chiusura}`
 
   const body = `
     ${premesse}
@@ -127,9 +138,10 @@ export function attoSottomissioneHTML(appalto: Appalto, partite: Partita[], pz: 
       <li>Relazione giustificativa della variante ed elaborati di perizia</li>
     </ul>
     ${q.oltreQuinto
-      ? firmeHTML([{ ruolo: 'Il Responsabile Unico del Procedimento', nome: appalto.rup }, { ruolo: "L'impresa esecutrice", nome: imp?.rappresentante || imp?.denominazione }, { ruolo: ilDirettore(appalto), nome: appalto.direttoreLavori }])
+      ? firmeHTML([{ ruolo: 'Il Responsabile unico del progetto', nome: appalto.rup }, { ruolo: "L'impresa esecutrice", nome: imp?.rappresentante || imp?.denominazione }, { ruolo: ilDirettore(appalto), nome: appalto.direttoreLavori }])
       : `<p class="prose" style="margin-top:6mm">L'impresa esecutrice sottoscrive: <b>□ per accettazione</b> &nbsp;&nbsp; <b>□ con motivato dissenso</b>, che si allega.</p>
-         ${firmeHTML([{ ruolo: "L'impresa esecutrice", nome: imp?.rappresentante || imp?.denominazione }, { ruolo: ilDirettore(appalto), nome: appalto.direttoreLavori }, { ruolo: 'Il Responsabile Unico del Procedimento', nome: appalto.rup }])}`}
+         ${firmeHTML([{ ruolo: "L'impresa esecutrice", nome: imp?.rappresentante || imp?.denominazione }, { ruolo: ilDirettore(appalto), nome: appalto.direttoreLavori }, { ruolo: 'Il Responsabile unico del progetto', nome: appalto.rup }])}`}
+    ${rogante ? firmeHTML([{ ruolo: 'Il segretario comunale, ufficiale rogante', nome: rogante }]) : ''}
   `
   return renderDocPage({
     tool: 'contabilita', brand: 'none', enteHeader: enteDi(appalto),

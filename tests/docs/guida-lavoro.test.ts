@@ -11,7 +11,7 @@ import { CON_DOCUMENTI } from '../edizione'
 
 const radice = resolve(__dirname, '../..')
 const leggiCartella = (dir: string): string => readdirSync(resolve(radice, dir)).filter((f) => /\.(ts|js|html)$/.test(f)).map((f) => readFileSync(resolve(radice, dir, f), 'utf8')).join('\n')
-const interfaccia = [leggiCartella('src/tools/lavoro'), leggiCartella('src/hub/ui'), leggiCartella('src/shared/ui'), readFileSync(resolve(radice, 'src/hub/index.html'), 'utf8')].join('\n')
+const interfaccia = [leggiCartella('src/tools/lavoro'), leggiCartella('src/hub/ui'), leggiCartella('src/shared/ui'), leggiCartella('src/shared/corrispettivi'), readFileSync(resolve(radice, 'src/hub/index.html'), 'utf8')].join('\n')
 const testoGuida = LAVORO_GUIDE.chapters.map((c) => c.bodyHtml).join('\n').replace(/<[^>]+>/g, '')
 
 describe('la guida di Lavoro', () => {

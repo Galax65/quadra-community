@@ -56,12 +56,12 @@ export function renderProtips() {
 export function buildProtips() {
   // Tip brevi (una riga sola: vengono troncati con ellissi se eccedono).
   return [
-    'Premi <b>/</b> per cercare subito un tool.',
+    'Premi <b>/</b> e scrivi che cosa ti serve: un documento, una pagina, un comando.',
     'Premi <b>T</b> per il tema chiaro/scuro, <b>B</b> per il menu laterale.',
-    'In <b>Computo</b> cerca la voce a parole tue: «cavo fg16 3x2.5» basta e avanza.',
-    'Il computo di <b>Computo</b> passa in <b>Contabilità</b> e diventa SAL e libretto delle misure.',
-    'Ogni tool ha la <b>Guida</b> rossa in alto a destra: parti da lì.',
-    'Con <b>Salva progetto</b> raccogli tutti i tool aperti in un file <b>.quadra</b>.',
+    'Nel prezzario cerca la voce a parole tue: «cavo fg16 3x2.5» basta e avanza.',
+    'Il <b>Riepilogo</b> dice che cosa manca e che cosa scade: ogni riga porta alla pagina giusta.',
+    'Il pulsante <b>?</b> in alto a destra spiega la pagina aperta.',
+    'Con <b>Salva</b> tutto il lavoro sta in un file <b>.quadra</b>.',
   ];
 }
 

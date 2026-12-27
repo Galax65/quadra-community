@@ -138,6 +138,7 @@ export const TITOLI_FVG_ELENCO = TITOLI_FVG
 const NORME_NAZIONALI: Record<string, string> = {
   'pratica.modulo': `${TU} artt. 6 bis, 20, 22, 23; modulistica unificata (Accordo Stato-Regioni 4 maggio 2017)`,
   'pratica.relazione': `${TU} artt. 6 bis c. 2, 20 c. 1, 23 c. 1`,
+  'pratica.assenso': `${TU} art. 11; codice civile artt. 1102 e 1108`,
   'pratica.stato-legittimo': `${TU} art. 9 bis c. 1 bis`,
   'pratica.tolleranze': `${TU} art. 34 bis`,
   'pratica.difformita': `${TU} artt. 36 e 36 bis; art. 6 bis c. 5`,
@@ -152,9 +153,11 @@ const NORME_NAZIONALI: Record<string, string> = {
   'pratica.copertura': 'D.Lgs. 81/2008; le norme regionali sulle coperture, dove ci sono',
   'esecutivo.copertura': 'D.Lgs. 81/2008; le norme regionali sulle coperture, dove ci sono',
   'pratica.inizio': `${TU} artt. 6 bis c. 2, 15, 23 c. 5; D.Lgs. 81/2008 art. 90 c. 9`,
+  'pratica.acque-meteoriche': 'le norme regionali o del piano sull\'invarianza idraulica, dove ci sono',
   'agibilita.fine-lavori': `${TU} artt. 6 bis c. 5, 23 c. 7`,
   'agibilita.collaudo-finale': `${TU} art. 23 c. 7`,
   'agibilita.sca': `${TU} art. 24`,
+  'agibilita.asseverazione': `${TU} art. 24 c. 5`,
 }
 
 /** Le norme regionali del VENETO, dove cambiano quelle nazionali. */

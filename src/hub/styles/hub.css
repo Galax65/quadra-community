@@ -79,10 +79,12 @@ body{font-family:var(--sans);font-size:var(--fs-base);background:var(--bg);color
 [data-theme="light"] #brand-name,
 [data-theme="light"] .wlc-mark{color:#000;text-shadow:none;}
 #search-wrap{padding:12px 12px 10px;flex-shrink:0;}
-#cerca-comandi{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:6px 10px;background:var(--panel2);border:1px solid var(--line2);border-radius:var(--r);color:var(--muted);font:inherit;font-size:var(--fs-sm);text-align:left;cursor:pointer;transition:var(--tr);}
-#cerca-comandi:hover{color:var(--text);background:var(--panel3);}
-#cerca-comandi .cerca-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-#cerca-comandi kbd,.cmd-riga kbd{font:inherit;font-size:var(--fs-xs);color:var(--muted);border:1px solid var(--line2);border-radius:5px;padding:1px 5px;background:var(--panel);}
+#trova-campo{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:0 10px;box-sizing:border-box;background:var(--panel2);border:1px solid var(--line2);border-radius:var(--r);color:var(--muted);cursor:text;transition:var(--tr);}
+#trova-campo:hover{background:var(--panel3);}
+#trova-campo:focus-within{border-color:var(--accent);background:var(--panel);}
+#trova-q{flex:1;min-width:0;border:0;outline:none;background:transparent;color:var(--text);font:inherit;font-size:var(--fs-sm);padding:6px 0;}
+#trova-q::placeholder{color:var(--muted);}
+#trova-campo kbd,.cmd-riga kbd{font:inherit;font-size:var(--fs-xs);color:var(--muted);border:1px solid var(--line2);border-radius:5px;padding:1px 5px;background:var(--panel);}
 .nav-label{font-family:var(--mono);font-size:var(--fs-xs);font-weight:600;color:var(--faint);letter-spacing:.16em;text-transform:uppercase;padding:6px 16px 8px;flex-shrink:0;display:flex;justify-content:space-between;align-items:center;}
 .nav-label .count{color:var(--accent-text);background:var(--accent-dim);padding:1px 7px;border-radius:10px;font-size:var(--fs-xs);}
 #app-list{flex:1;overflow-y:auto;padding:0 8px 16px;display:flex;flex-direction:column;gap:3px;}
@@ -606,13 +608,20 @@ img.co-logo{max-height:34px;width:auto;object-fit:contain;}
 .rev-item { display: flex; align-items: flex-start; gap: 8px; padding: 6px 10px; border-radius: var(--r-md);
   cursor: pointer; color: var(--text2); }
 .rev-item:hover { background: var(--panel2); color: var(--text); }
+.lv-fase { align-items: baseline; justify-content: space-between; }
+.lv-fase__n { flex: none; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--muted); }
+.lv-fase__n.is-fatta { color: var(--ok); }
+.lv-fase[draggable="true"] { cursor: grab; }
+.lv-fase.is-sopra { box-shadow: inset 0 0 0 2px var(--accent); }
+#rev-label [hidden] { display: none; }
 .rev-n { flex: none; font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted); }
 .rev-meta { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 /* Il nome della tappa va a capo invece di essere tagliato: una sidebar che
    tronca «Registro di cont…» e «Scadenz…» non dice niente. */
 .rev-name { font-size: var(--fs-sm); line-height: 1.3; overflow-wrap: anywhere; }
 .rev-nota { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rev-item.is-attivo { background: var(--panel2); color: var(--text); }
+.rev-item.is-attivo { background: var(--accent-soft); color: var(--text); }
+.rev-item.is-attivo .rev-name { font-weight: 600; }
 /* Si cancella da dov'è, non da un menu altrove. Compare passandoci sopra. */
 .rev-del { border: 0; background: none; color: var(--faint); cursor: pointer; padding: 0 2px;
   border-radius: 4px; opacity: 0; font-size: var(--fs-xs); flex: none; }
@@ -648,8 +657,6 @@ img.co-logo{max-height:34px;width:auto;object-fit:contain;}
 .parti-file { width: 100%; margin-top: 4px; justify-content: flex-start; }
 .parti-nascoste { padding: 2px 10px 0; font-size: var(--fs-xs); color: var(--muted); }
 #sidebar.collapsed .parti-file, #sidebar.collapsed .parti-nascoste { display: none; }
-.rev-strumenti { letter-spacing: .06em; }
-.rev-strumenti .ehb-seg__b:not(.is-on):hover { color: var(--text); }
 /* Collassata, la sidebar è una barra di icone: l'albero sparisce invece di
    incolonnarsi lettera per lettera in 60 px. */
 /* La lista dei tool resta in pagina per la ricerca, ma non si vede: la
@@ -700,10 +707,19 @@ body.is-ridimensiona #sidebar{transition:none;}
 #sola-lettura{display:flex;align-items:center;gap:10px;padding:6px 12px;background:var(--warn-soft);border-bottom:1px solid var(--line);color:var(--text);font-size:var(--fs-sm);flex-shrink:0;}
 #sola-lettura[hidden]{display:none;}
 /* #frames è steso su tutto #content e la coprirebbe: quando la striscia c'è, lo strumento comincia sotto */
-#content:has(> #sola-lettura:not([hidden])) > #app-bar{display:none;}
-#content:has(> #sola-lettura:not([hidden])) > #frames.visible{position:relative;inset:auto;flex:1;min-height:0;}
+#content:has(> :is(#sola-lettura, #tab-lavoro):not([hidden])) > #app-bar{display:none;}
+#content:has(> :is(#sola-lettura, #tab-lavoro):not([hidden])) > #frames.visible{position:relative;inset:auto;flex:1;min-height:0;}
 #sola-lettura .sl-testo{flex:1;min-width:0;}
 #sola-lettura .sl-testo b{color:var(--warn);}
+
+/* ── Le tab per area (ui/revisioni-nav.js): sopra la pagina, sempre allo stesso posto ── */
+#tab-lavoro{display:flex;align-items:center;gap:16px;padding:6px 16px;border-bottom:1px solid var(--line);background:var(--panel);flex-shrink:0;}
+#tab-lavoro[hidden],#dati-lavoro[hidden]{display:none;}
+#tab-lavoro .ehb-tabs{margin-left:0;flex:none;}
+.tab-lavoro__nome{flex:1;min-width:0;text-align:right;color:var(--muted);font-size:var(--fs-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.lv-gruppo{align-items:baseline;}
+.lv-gruppo .rev-name{flex:1;}
+.lv-gruppo__n{margin-left:12px;}
 
 /* Assistente IA (ui/ia.js): gli assistenti da collegare, come le righe del backup */
 .ia-list { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 14px; }
@@ -734,19 +750,41 @@ body.is-ridimensiona #sidebar{transition:none;}
 .stato-file__s.is-dirty small{color:var(--muted);font-weight:400;}
 @media (max-width:640px){#stato-file{display:none;}}
 
-/* ── La ricerca dei comandi (⌘K, ui/comandi.js) ── */
+/* ── «Trova»: la finestra (⌘K) e i risultati sotto il campo della barra (ui/trova.js) ── */
 #comandi{position:fixed;inset:0;z-index:500;display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px;background:color-mix(in srgb,#000 38%,transparent);}
 #comandi[hidden]{display:none;}
-.cmd-box{display:flex;flex-direction:column;width:min(620px,100%);max-height:66vh;background:var(--panel);border:1px solid var(--line2);border-radius:var(--radius);box-shadow:var(--shadow-3);overflow:hidden;}
+.cmd-box{display:flex;flex-direction:column;width:min(760px,100%);max-height:72vh;background:var(--panel);border:1px solid var(--line2);border-radius:var(--radius);box-shadow:var(--shadow-3);overflow:hidden;}
 #cmd-q{flex:none;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--text);font:inherit;font-size:var(--fs-md);padding:14px 16px;outline:none;}
 #cmd-q::placeholder{color:var(--faint);}
 #cmd-lista{flex:1 1 auto;min-height:0;overflow:auto;padding:6px;}
+#trova-sotto{position:fixed;z-index:490;display:flex;flex-direction:column;width:min(560px,calc(100vw - 32px));max-height:min(60vh,520px);background:var(--panel);border:1px solid var(--line2);border-radius:var(--radius);box-shadow:var(--shadow-3);overflow:hidden;}
+#trova-sotto[hidden]{display:none;}
+#trova-lista{flex:1 1 auto;min-height:0;overflow:auto;padding:6px;}
+.cmd-modi{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:8px 12px;border-bottom:1px solid var(--line);}
+.cmd-stacco{width:1px;height:18px;background:var(--line2);margin:0 4px;}
 .cmd-riga{display:flex;align-items:center;gap:10px;min-height:32px;padding:5px 10px;border-radius:var(--radius-sm);font-size:var(--fs-base);cursor:pointer;}
+.cmd-riga.is-spenta{cursor:default;color:var(--muted);}
+.cmd-riga .ehb-btn{flex:none;min-height:26px;padding:3px 8px;}
 .cmd-riga:hover{background:var(--panel2);}
 .cmd-riga.is-scelto{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent);}
-.cmd-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.cmd-d{flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-xs);color:var(--muted);}
+.cmd-x{flex:1;min-width:0;display:flex;flex-direction:column;}
+.cmd-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cmd-d{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-xs);color:var(--muted);}
+.cmd-no{flex:none;max-width:38%;font-size:var(--fs-xs);color:var(--muted);text-align:right;}
+.cmd-sez{padding:10px 10px 4px;font-size:var(--fs-xs);font-weight:600;color:var(--muted);}
+.cmd-esempi{display:flex;flex-wrap:wrap;gap:4px;padding:0 10px 6px;}
+.cmd-tipi{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;padding:0 10px 6px;}
+.cmd-tipo{display:flex;flex-direction:column;gap:2px;text-align:left;padding:8px 10px;background:var(--panel2);border:1px solid var(--line2);border-radius:var(--radius-sm);color:var(--text);font:inherit;font-size:var(--fs-sm);cursor:pointer;}
+.cmd-tipo:hover{background:var(--panel3);border-color:var(--accent);}
+.cmd-tipo span{font-size:var(--fs-xs);color:var(--muted);}
+.cmd-testa{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 10px;}
+.cmd-spunta{display:flex;align-items:center;gap:10px;padding:5px 10px;border-radius:var(--radius-sm);font-size:var(--fs-base);cursor:pointer;}
+.cmd-spunta:hover{background:var(--panel2);}
 .cmd-vuoto{padding:16px;color:var(--muted);font-size:var(--fs-sm);}
 .cmd-piede{flex:none;padding:7px 14px;border-top:1px solid var(--line);font-size:var(--fs-xs);color:var(--muted);}
+.cmd-piede--modi{display:flex;gap:4px;padding:5px 8px;}
 .lv-sez__t{min-height:24px;}
 .rev-azione{min-height:24px;box-sizing:border-box;}
+
+/* la barra senza voci (un file appena aperto) non ha titolo */
+.nav-label[hidden] { display: none; }

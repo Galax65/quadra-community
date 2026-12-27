@@ -124,7 +124,7 @@ describe('il server', () => {
     expect(at.dati.sospensioni[0]).toMatchObject({ data: '10/12/2026', manca: ['motivo', 'statoLavori', 'cautele'] })
     expect(at.dati.proroghe[0].manca).toEqual(['motivo', 'concessaCon'])
     expect(at.dati.atti[0]).toMatchObject({ tipoAtto: 'ordine', numero: 1, manca: ['oggetto', 'testo'] })
-    expect(at.dati.perizie[0]).toMatchObject({ revisione: 'rev.02', manca: ['motivazione'] })
+    expect(at.dati.perizie[0]).toMatchObject({ revisione: 'rev.02', manca: ['motivazione', 'casoArt120'] })
     const ok = await chiama(cfg, 'proponi_cantiere', { completa: [{ atto: 'sospensione', data: '10/12/2026', motivo: 'Gelo' }] })
     expect(ok.errore).toBe(false)
     expect(ok.dati.inviate.completa).toBe(1)

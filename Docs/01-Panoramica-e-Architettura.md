@@ -45,6 +45,7 @@ quadra/
 ├── versions.js               ← fonte unica del numero di versione (la legge l'hub)
 ├── storico.js                ← Electron: le copie datate a ogni «Salva» e il ripristino
 ├── cartella-studio.js        ← Electron: i file della cartella dello studio e il backup dei suoi dati
+├── cartella-unica.js         ← Electron: la cartella comune con dati dello studio e modelli, e la sua prova
 ├── archivio-lavoro.js        ← Electron: lo zip del lavoro coi documenti, l'elenco dei file
 ├── sicurezza.js              ← Electron: chi può parlare col guscio, finestre, permessi, rete
 ├── recupero.js, blocco.js    ← Electron: copia di recupero; un solo scrittore per lavoro
@@ -188,7 +189,7 @@ qui sotto ne è generata, quindi non può divergere:
 | `hub:set-motion` | `motion` | Riduci animazioni (ORTOGONALE alle altre): propagato sempre a tutti i tool. |
 | `hub:set-shadow` | `shadow` | Intensità ombre (ORTOGONALE alle altre): propagata sempre a tutti i tool. |
 | `hub:set-density` | `density` | Densità (ORTOGONALE alle altre): propagata sempre a tutti i tool. |
-| `hub:elenca-comandi` | — | La ricerca dei comandi (⌘K) chiede al tool aperto che cosa si può fare adesso (risposta: `app:comandi`). |
+| `hub:elenca-comandi` | — | «Trova» (⌘K) chiede al tool aperto che cosa si può fare adesso (risposta: `app:comandi`). |
 | `hub:esegui-comando` | `id` | Un comando scelto dalla ricerca: l'id è quello mandato con `app:comandi`. |
 | `hub:project-state` | `source`, `project` | Risposta a `app:request-state`: lo stato pubblicato da un altro tool. |
 | `hub:collect-state` | — | "Progetto Quadra": l'hub chiede al tool il suo stato pieno serializzabile. |
@@ -198,12 +199,14 @@ qui sotto ne è generata, quindi non può divergere:
 | `hub:comando` | `comando` | L'albero ha chiesto di CREARE qualcosa: un SAL, una perizia, una revisione. |
 | `hub:set-company` | `company` | Intestazione azienda per le stampe (null = nessuna, es. admin). |
 | `hub:recenti` | `elenco` | I lavori aperti o salvati di recente (solo app desktop), per la pagina iniziale. |
+| `hub:riepilogo` | `documenti` | Per il Riepilogo di Lavoro: quanti documenti sono pronti in ogni fase, e gli ultimi aperti. |
 | `hub:condiviso` | `da`, `dati` | La fotografia che un altro tool condivide (Lavoro: il lavoro intero, per Documenti). |
 | `hub:richiesta` | `da`, `richiesta` | Un altro tool chiede a questo di cambiare i SUOI dati (Documenti → Lavoro: un dato generale, una causa di sospensione, un atto). |
 | `hub:risposta` | `da`, `id`, `dati?`, `errore?` | La risposta del tool `da` a una richiesta con `id` (Lavoro → Documenti: il PDF di una stampa per un'emissione). |
 | `hub:progetto` | `percorso`, `solaLettura?` | Dove sta il file del lavoro aperto (app desktop), o null se non è ancora salvato: Documenti ci mette accanto la cartella delle emissioni. |
 | `hub:esc` | — | Esc premuto con il fuoco sull'hub (sidebar): lo riceve il tool aperto, che chiude prima ciò che ha sopra (anteprima, finestra, menu); se non c'è niente da chiudere risponde `hub:go-home`. |
 | `hub:lavori-studio` | `schede`, `nonLetti`, `disponibile`, `errore?` | Le schede degli altri lavori dello studio (shared/aiuto/lavori-studio.ts), chieste con `app:lavori-studio`. |
+| `hub:elenco-lavori` | `lavori`, `letto`, `inLettura?`, `ferma?`, `troppi?`, `errore?` | L'elenco dei lavori dello studio, chiesto con `app:elenco-lavori`. |
 
 **Tool → Hub**
 
@@ -220,6 +223,7 @@ qui sotto ne è generata, quindi non può divergere:
 | `app:condividi` | `appId`, `dati` | Il tool condivide la sua fotografia con gli altri (vedi `hub:condiviso`). |
 | `app:prezzari` | — | Il tool ha importato, corretto o tolto un prezzario dell'archivio: l'hub aggiorna la copia per l'assistente IA. |
 | `app:lavori-studio` | — | Il tool vuole le voci e le analisi degli altri lavori dello studio (risposta: `hub:lavori-studio`). |
+| `app:elenco-lavori` | `percorso?`, `chiuso?` | Il tool vuole l'elenco dei lavori (risposta: `hub:elenco-lavori`); con `percorso`, prima segna quello chiuso o in corso. |
 | `app:richiesta` | `a`, `richiesta` | Il tool chiede al tool `a` di cambiare i dati di quello (vedi `hub:richiesta`). |
 | `app:comandi` | `appId`, `elenco` | I comandi della pagina aperta, per la ricerca (vedi `hub:elenca-comandi`). |
 | `app:scorciatoia` | `comando` | Una scorciatoia di Quadra premuta dentro il tool: i tasti di un iframe non risalgono all'hub. |

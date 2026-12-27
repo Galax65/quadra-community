@@ -14,7 +14,9 @@
    Senza assistente collegato non si scrive niente e Quadra resta com'è. */
 import { elencoPrezzariSalvati, righePrezzarioSalvato } from '../../shared/prezzari/archivio'
 import { impacchettaImportato, pianoCopia } from '../../shared/prezzari/per-assistente'
-import { CHIAVE_PROFILO, leggiProfilo, statoProfilo } from '../../shared/studio/profilo'
+import { CHIAVE_PROFILO, statoProfilo } from '../../shared/studio/profilo'
+import { CHIAVE_TECNICI } from '../../shared/studio/tecnici'
+import { profiloDelLavoro } from '../../shared/studio/tecnico-lavoro'
 import { NON_LEGGIBILE_DA_QUI, avvisoVersioni, proposteInAttesa, salvataggio } from '../../shared/lavoro/stato-assistente'
 import { CHIAVE_REGOLE, leggiScelte } from '../../shared/revisore/taratura-studio'
 import { CHIAVE_REGOLE_STUDIO, leggiRegoleStudio } from '../../shared/bim/libreria-regole'
@@ -37,7 +39,7 @@ export async function initIa() {
   try { stato = await n.ia('stato'); attivo = !!stato.attivo; } catch { attivo = false; }
   if (typeof n.onIaProposte === 'function') n.onIaProposte(() => { consegnaProposte(); });
   // il profilo del tecnico si scrive in Lavoro: cambiato, l'assistente deve sapere quali campi ci sono
-  window.addEventListener('storage', (e) => { if ([CHIAVE_PROFILO, CHIAVE_REGOLE, CHIAVE_REGOLE_STUDIO].includes(e.key)) scriviFoto(); });
+  window.addEventListener('storage', (e) => { if ([CHIAVE_PROFILO, CHIAVE_TECNICI, CHIAVE_REGOLE, CHIAVE_REGOLE_STUDIO].includes(e.key)) scriviFoto(); });
   if (attivo) { consegnaProposte(); copiaPrezzari(); }
 }
 
@@ -54,7 +56,7 @@ function scriviFoto() {
   if (!attivo || !nativo() || !ultimaFoto) return;
   clearTimeout(attesaFoto);
   attesaFoto = setTimeout(() => {
-    nativo().ia('aperto', { percorso: percorsoCorrente() || null, nome: hubState.name || '', lavoro: ultimaFoto, documenti: documentiDelProgetto(), guidati: ultimiGuidati, profilo: statoProfilo(leggiProfilo(), ultimaFoto?.dati?.progettista), daSalvare: projectDirty, studio: { controlli: leggiScelte(), regoleBim: leggiRegoleStudio() } }).catch(() => {});
+    nativo().ia('aperto', { percorso: percorsoCorrente() || null, nome: hubState.name || '', lavoro: ultimaFoto, documenti: documentiDelProgetto(), guidati: ultimiGuidati, profilo: statoProfilo(profiloDelLavoro(ultimaFoto), ultimaFoto?.dati?.progettista), daSalvare: projectDirty, studio: { controlli: leggiScelte(), regoleBim: leggiRegoleStudio() } }).catch(() => {});
   }, 1000);
 }
 /* Salvato, o con modifiche in sospeso: anche questo l'assistente lo sa. */
@@ -127,7 +129,7 @@ export async function consegnaProposte() {
       // voci, analisi, testi, dati del lavoro, righe del quadro economico, documenti: tutto conta
       const tutte = perLavoro + (perDocumenti ? documenti.length : 0);
       const cosa = nv === tutte ? `${nv} ${nv === 1 ? 'voce' : 'voci'}` : tutte === 1 ? 'una cosa' : `${tutte} cose`;
-      const dove = perDocumenti && perLavoro ? 'in Lavoro e in Documenti' : perDocumenti ? 'in Documenti' : 'in Lavoro';
+      const dove = perDocumenti && perLavoro ? 'nel lavoro e fra i documenti' : perDocumenti ? 'fra i documenti' : 'nel lavoro';
       hubToast(`${pacchetto.da || 'L\'assistente'} propone ${cosa}${pacchetto.titolo ? ` («${pacchetto.titolo}»)` : ''}: le trovi ${dove}, da accettare o scartare.`);
     }
   } catch { /* si riprova al prossimo arrivo */ } finally { consegnaInCorso = false; }
@@ -185,7 +187,7 @@ export function renderIa() {
     return;
   }
   box.innerHTML = `
-    <p>Collega l'assistente IA che usi già: potrà leggere il <b>lavoro aperto</b>, cercare nei <b>prezzari</b> e <b>proporre voci</b> per il computo. Non modifica niente da sé: le proposte arrivano in Lavoro e sei tu ad accettarle, correggerle o scartarle, con descrizione e prezzo presi dal prezzario.</p>
+    <p>Collega l'assistente IA che usi già: potrà leggere il <b>lavoro aperto</b>, cercare nei <b>prezzari</b> e <b>proporre voci</b> per il computo. Non modifica niente da sé: le proposte arrivano nel lavoro e sei tu ad accettarle, correggerle o scartarle, con descrizione e prezzo presi dal prezzario.</p>
     <div class="ia-list">${stato.clienti.map(rigaCliente).join('')}</div>
     ${statoCollegamento()}
     <details class="ia-altri">

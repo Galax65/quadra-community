@@ -132,7 +132,7 @@ export function applicaAtto(l: Lavoro, a: PropostaAtto): Lavoro {
       return modificaSospensione(l, s.id, { al: a.data })
     }
     case 'proroga':
-      return aggiungiProroga(l, { data: a.data, giorni: a.giorni ?? 0, ...(a.motivo ? { motivo: a.motivo } : {}), ...(a.atto ? { atto: a.atto } : {}) })
+      return aggiungiProroga(l, { data: a.data, giorni: a.giorni ?? 0, ...(a.motivo ? { motivo: a.motivo } : {}), ...(a.atto ? { atto: a.atto } : {}), ...(a.dataIstanza ? { dataIstanza: a.dataIstanza } : {}), ...(a.giorniRichiesti ? { giorniRichiesti: a.giorniRichiesti } : {}) })
   }
 }
 
@@ -199,7 +199,7 @@ function attoDi(l: Lavoro, k: PropostaCompleta): { nome: string; ora: Record<str
   if (k.atto === 'proroga') {
     const p = d.proroghe.find((x) => x.data === k.data)
     if (!p) throw new Error(`Non c'è una proroga del ${k.data}`)
-    return { nome: `Proroga del ${k.data} (${p.giorni} giorni)`, ora: { motivo: p.motivo, concessaCon: p.atto } }
+    return { nome: `Proroga del ${k.data} (${p.giorni} giorni)`, ora: { motivo: p.motivo, concessaCon: p.atto, dataIstanza: p.dataIstanza, giorniRichiesti: p.giorniRichiesti } }
   }
   if (k.atto === 'atto') {
     const a = attiDi(l).liberi.find((x) => x.tipo === k.tipoAtto && x.numero === k.numero)
@@ -208,7 +208,7 @@ function attoDi(l: Lavoro, k: PropostaCompleta): { nome: string; ora: Record<str
   }
   const r = l.revisioni.find((x) => x.tipo === 'perizia' && (x.id === k.revisione || sigla(x.numero) === k.revisione?.trim().toLowerCase()))
   if (!r) throw new Error(`Non c'è una perizia «${k.revisione}»`)
-  return { nome: `Perizia ${nomeConSigla(r, { prima: true, ripiego: '' })}`, ora: { motivazione: r.motivazione, attoApprovazione: r.attoApprovazione } }
+  return { nome: `Perizia ${nomeConSigla(r, { prima: true, ripiego: '' })}`, ora: { motivazione: r.motivazione, attoApprovazione: r.attoApprovazione, casoArt120: r.casoArt120 } }
 }
 
 export function applicaCompleta(l: Lavoro, k: PropostaCompleta): Lavoro {
@@ -221,7 +221,7 @@ export function applicaCompleta(l: Lavoro, k: PropostaCompleta): Lavoro {
   }
   if (k.atto === 'proroga') {
     const p = d.proroghe.find((x) => x.data === k.data)!
-    return modificaProroga(l, p.id, tieni({ motivo: k.motivo, atto: k.concessaCon }))
+    return modificaProroga(l, p.id, tieni({ motivo: k.motivo, atto: k.concessaCon, dataIstanza: k.dataIstanza, giorniRichiesti: k.giorniRichiesti }))
   }
   if (k.atto === 'atto') {
     if (k.tipoAtto === 'relazioneRup' && d.privato) throw new Error('Nel lavoro privato non c\'è il RUP')
@@ -229,12 +229,13 @@ export function applicaCompleta(l: Lavoro, k: PropostaCompleta): Lavoro {
     return modificaAtto(l, a.id, tieni({ data: k.nuovaData, oggetto: k.oggetto, testo: k.testo }))
   }
   const r = l.revisioni.find((x) => x.tipo === 'perizia' && (x.id === k.revisione || sigla(x.numero) === k.revisione?.trim().toLowerCase()))!
-  return descrivi(l, r.id, tieni({ motivazione: k.motivazione, attoApprovazione: k.attoApprovazione }))
+  return descrivi(l, r.id, tieni({ motivazione: k.motivazione, attoApprovazione: k.attoApprovazione, casoArt120: k.casoArt120 }))
 }
 
 const ETICHETTE_COMPLETA: Record<string, string> = {
   motivo: 'causa', parziale: 'parziale', lavorazioniSospese: 'lavorazioni sospese', statoLavori: 'stato dei lavori', cautele: 'cautele',
   concessaCon: 'concessa con', nuovaData: 'data', oggetto: 'oggetto', testo: 'testo', motivazione: 'motivazione della variante', attoApprovazione: 'approvata con',
+  dataIstanza: 'istanza del', giorniRichiesti: 'giorni richiesti', casoArt120: 'caso dell\'art. 120',
 }
 
 /** L'atto e, campo per campo, com'è adesso e com'è proposto. */

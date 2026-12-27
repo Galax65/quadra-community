@@ -36,8 +36,7 @@ import { rimedioDi } from '../../src/shared/revisore/rimedi'
 import { forse, fra, pagina } from './parametri'
 import { SCELTE_IGNOTE, type ScelteLette } from './scelte'
 import { REGISTRO_LAVORO } from '../../src/shared/revisore/regole-lavoro'
-import { contestoQE } from '../../src/shared/lavoro/qe-lavoro'
-import { calcolaQE, normalizzaQE } from '../../src/shared/quadro-economico'
+import { quadriPeriziaDi, quadroDi } from '../../src/shared/lavoro/qe-lavoro'
 import { fonteDellaRiga } from '../../src/shared/compositore/analisi-prezzi'
 import { AMBITI_NORMATIVI, ambitoDi, descrittoreAmbito, titoliPer } from '../../src/shared/lavoro/normativa'
 import { descrittoreTitolo } from '../../src/shared/lavoro/contabilita'
@@ -367,12 +366,12 @@ export function parteLavoro(l: Lavoro, sezione: string, revisione?: string | nul
   switch (sezione as SezioneLavoro) {
     case 'contabilita': return l.contabilita ?? { messaggio: 'Contratto, tempi e pagamenti non ancora compilati' }
     case 'quadro_economico': {
-      const r = scegliRevisione(l, revisione)
-      if (!r.qe) return { revisione: sigla(r.numero), messaggio: 'La revisione non ha un quadro economico' }
-      const imp = importiRevisione(r)
-      const q = calcolaQE(normalizzaQE(r.qe), imp.totale, imp.sicurezza, contestoQE(l, r))
+      const r = l.revisioni.length ? scegliRevisione(l, revisione) : null
+      // senza un quadro nel computo vale quello scritto a mano; quello di una perizia parte dal progetto
+      const q = r?.tipo === 'perizia' ? quadriPeriziaDi(l, r).perizia : quadroDi(l, r)
+      if (!q) return { ...(r ? { revisione: sigla(r.numero) } : {}), messaggio: r ? 'La revisione non ha un quadro economico' : 'Nel lavoro non c\'è un quadro economico: senza computo si scrive in Documenti, «Dati per i documenti» (servono anche gli importi dei lavori)' }
       return {
-        revisione: sigla(r.numero), lavori: r2(q.a1), sicurezza: r2(q.a2), totaleA: r2(q.a),
+        ...(r ? { revisione: sigla(r.numero) } : {}), ...(r?.qe ? {} : r?.tipo === 'perizia' ? { nota: 'La perizia non ha ancora un quadro suo: sono le righe di progetto sui lavori della perizia' } : { nota: 'Quadro scritto a mano in «Dati per i documenti»' }), lavori: r2(q.a1), sicurezza: r2(q.a2), totaleA: r2(q.a),
         sommeADisposizione: q.righeB.map((x) => ({ codice: x.codice, descrizione: x.descrizione, tipo: x.tipo, valore: x.valore, ...(x.base ? { base: x.base } : {}), importo: r2(x.importo), ...(x.avviso ? { avviso: x.avviso } : {}) })),
         totaleB: r2(q.b), totale: r2(q.totale), ...(q.totaleFisso != null ? { totaleFisso: q.totaleFisso, scarto: q.scarto } : {}),
         ...(q.controlliIva?.length ? { controlliIva: q.controlliIva } : {}), ...(q.avvisi.length ? { avvisi: q.avvisi } : {}),
@@ -476,8 +475,8 @@ export function attiDelLavoro(l: Lavoro) {
       data: s.dal, ripresa: s.al ?? null, motivo: s.motivo ?? '', parziale: !!s.parziale, lavorazioniSospese: s.lavorazioniSospese ?? '', statoLavori: corto(s.statoLavori), cautele: corto(s.cautele),
       manca: manca({ motivo: s.motivo, statoLavori: s.statoLavori, cautele: s.cautele, ...(s.parziale ? { lavorazioniSospese: s.lavorazioniSospese } : {}) }),
     })),
-    proroghe: d.proroghe.map((p) => ({ data: p.data ?? '', giorni: p.giorni, motivo: p.motivo ?? '', concessaCon: p.atto ?? '', manca: manca({ motivo: p.motivo, concessaCon: p.atto }) })),
+    proroghe: d.proroghe.map((p) => ({ data: p.data ?? '', giorni: p.giorni, motivo: p.motivo ?? '', concessaCon: p.atto ?? '', dataIstanza: p.dataIstanza ?? '', giorniRichiesti: p.giorniRichiesti ?? null, manca: manca({ motivo: p.motivo, concessaCon: p.atto }) })),
     atti: attiDi(l).liberi.map((a) => ({ tipoAtto: a.tipo, numero: a.numero, data: a.data, oggetto: a.oggetto ?? '', testo: corto(a.testo), manca: manca({ oggetto: a.oggetto, testo: a.testo }) })),
-    perizie: l.revisioni.filter((r) => r.tipo === 'perizia').map((r) => ({ revisione: sigla(r.numero), nome: r.nome ?? '', stato: r.stato, motivazione: corto(r.motivazione), attoApprovazione: r.attoApprovazione ?? '', manca: manca({ motivazione: r.motivazione, ...(r.stato === 'chiusa' ? { attoApprovazione: r.attoApprovazione } : {}) }) })),
+    perizie: l.revisioni.filter((r) => r.tipo === 'perizia').map((r) => ({ revisione: sigla(r.numero), nome: r.nome ?? '', stato: r.stato, motivazione: corto(r.motivazione), attoApprovazione: r.attoApprovazione ?? '', casoArt120: r.casoArt120 ?? '', manca: manca({ motivazione: r.motivazione, ...(d.privato ? {} : { casoArt120: r.casoArt120 }), ...(r.stato === 'chiusa' ? { attoApprovazione: r.attoApprovazione } : {}) }) })),
   }
 }

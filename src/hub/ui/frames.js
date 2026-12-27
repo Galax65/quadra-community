@@ -235,7 +235,7 @@ export async function reloadApp() {
 }
 
 /* Chiude la sessione di un tool dal welcome: scarica il frame (lo stato non
-   salvato va perso) previo avviso. Se il progetto Quadra ha modifiche non salvate
+   salvato va perso) previo avviso. Se il lavoro ha modifiche non salvate
    l'avviso è esplicito (offre di annullare per salvare con "Salva progetto"). */
 export function closeSession(id, ev) {
   if (ev && ev.stopPropagation) ev.stopPropagation();
@@ -244,7 +244,7 @@ export function closeSession(id, ev) {
   const app = APP_REGISTRY.find(a => a.id === id);
   const name = (app && app.name) || id;
   const msg = projectDirty
-    ? `"${name}" ha una sessione attiva e il progetto Quadra ha modifiche non salvate.\n\nChiudendo la sessione lo stato non salvato andrà perso.\nAnnulla per salvarlo prima ("Salva progetto").\n\nChiudere comunque?`
+    ? `"${name}" ha una sessione attiva e il lavoro ha modifiche non salvate.\n\nChiudendo la sessione lo stato non salvato andrà perso.\nAnnulla per salvarlo prima («Salva»).\n\nChiudere comunque?`
     : `Chiudere la sessione di "${name}"?\nLo stato corrente di questa sessione andrà perso.`;
   if (!window.confirm(msg)) return;
   f.remove();

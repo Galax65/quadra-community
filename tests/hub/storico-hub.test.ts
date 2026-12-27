@@ -31,7 +31,7 @@ beforeEach(() => {
   } } }
   guscio = {
     folderName: () => 'app', listHtml: () => ['Lavoro.html'], readText: () => '<html></html>', recenti: async () => [], recupero: async () => ({ ok: true }),
-    saveProjectTo: vi.fn(async () => ({ path: FILE, firma: 'f2' })), saveProjectAs: vi.fn(async () => ({ canceled: true })), saveProject: vi.fn(async () => ({ canceled: true })),
+    saveProjectTo: vi.fn(async () => ({ path: FILE, firma: 'f2' })), saveProjectAs: vi.fn(async () => ({ canceled: true })),
     leggiProgetto: vi.fn(async (p: string) => ({ path: p, content: disco, firma: 'f1' })),
     blocco: vi.fn(async (a: string) => (a === 'stato' ? { blocco: null, mio: false } : { ok: true })),
     storico: vi.fn(async (a: string) => (a === 'elenco' ? { versioni, lavori: [{ percorso: FILE, nome: 'Scuola', ultima: 1 }], cartella: '/dati/storico', scelta: false, manca: false } : a === 'leggi' ? { content: progetto(3) } : a === 'ripristina' ? { path: '/nas/Scuola (versione).quadra' } : { ok: true })),
@@ -80,7 +80,7 @@ describe('le versioni precedenti', () => {
     expect(stato.n).toBe(3); expect(B.solaLettura().versione).toMatch(/20\/12\/2026/); expect(P.percorsoCorrente()).toBeNull()
     expect(document.getElementById('sola-lettura')!.textContent).toMatch(/Versione precedente.*Torna al lavoro.*Ripristina come copia/s)
     const s = P.saveProgettoQuadra(); await premi(/versione precedente/, /Annulla/); await s
-    expect(guscio.saveProjectTo).not.toHaveBeenCalled(); expect(guscio.saveProject).not.toHaveBeenCalled()
+    expect(guscio.saveProjectTo).not.toHaveBeenCalled(); expect(guscio.saveProjectAs).not.toHaveBeenCalled()
     ;[...document.querySelectorAll<HTMLButtonElement>('#sola-lettura button')].find((b) => /Torna/.test(b.textContent!))!.click()
     await vi.waitFor(() => { expect(stato.n).toBe(7); expect(P.percorsoCorrente()).toBe(FILE); expect(B.solaLettura()).toBeNull() })
   })

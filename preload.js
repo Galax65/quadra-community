@@ -29,15 +29,7 @@ contextBridge.exposeInMainWorld('ehubNative', {
   readText(name) {
     return risorse(name).testo
   },
-  /**
-   * Salva un progetto Quadra. La PRIMA volta chiede la cartella di destinazione
-   * (e la ricorda); le volte successive ci scrive direttamente. Ritorna
-   * { path } | { canceled:true } | { error }. Delega al main (dialog + fs).
-   */
-  saveProject(filename, content) {
-    return ipcRenderer.invoke('ehub:save-project', { filename, content })
-  },
-  /** «Salva con nome»: finestra di salvataggio nativa. Ritorna { path } | { canceled } | { error }. */
+  /** «Salva con nome», e il primo «Salva»: finestra di salvataggio nativa. Ritorna { path } | { canceled } | { error }. */
   saveProjectAs(filename, content, da) {
     return ipcRenderer.invoke('ehub:save-project-as', { filename, content, da })
   },
@@ -70,6 +62,14 @@ contextBridge.exposeInMainWorld('ehubNative', {
    * 'prezzari-mancanti', 'backup-prezzario'; 'leggi-backup' ({ file }); 'scegli-cartella',
    * 'cartella-predefinita', 'scegli-backup', 'backup-predefinito', 'apri-cartella', 'apri-backup'.
    */
+  /**
+   * La cartella comune dello studio (main.js, cartella-unica.js). azione: 'scegli' → { radice, prova, parti? };
+   * 'usa' ({ tieni: ['studio'|'modelli'] }): quella appena scelta; 'prova' → { radice, prova };
+   * 'apri'. La cartella dei lavori: 'scegli-lavori' → { ok?, radice, prova }, 'prova-lavori', 'apri-lavori', 'lascia-lavori'.
+   */
+  cartellaUnica(azione, argomenti) {
+    return ipcRenderer.invoke('ehub:cartella-unica', { ...(argomenti || {}), azione })
+  },
   /** L'archivio del lavoro in uno zip (ehub:archivio): { percorso, file, no } | { canceled } | { error } */
   archivio: (percorso) => ipcRenderer.invoke('ehub:archivio', { path: percorso }),
   studio(azione, argomenti) {

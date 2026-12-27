@@ -143,7 +143,7 @@ export async function avviaRecupero({ chiedi = true } = {}) {
   const data = quando.toLocaleDateString('it-IT') + ' alle ' + quando.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
   const scelta = await openModal({
     title: 'Lavoro non salvato',
-    message: `La sessione precedente si è chiusa con modifiche non salvate${c.nome ? ` al progetto «${c.nome}»` : ''}: c'è una copia del ${data}. Ripristinarla? Il lavoro ripristinato resta da salvare.`,
+    message: `La sessione precedente si è chiusa con modifiche non salvate${c.nome ? ` al lavoro «${c.nome}»` : ''}: c'è una copia del ${data}. Ripristinarla? Il lavoro ripristinato resta da salvare.`,
     actions: [
       { label: 'Scarta la copia', variant: 'ghost', value: 'scarta' },
       { label: 'Ripristina', variant: 'accent', value: 'ripristina' },
@@ -152,8 +152,7 @@ export async function avviaRecupero({ chiedi = true } = {}) {
   if (scelta !== 'ripristina') { cancellaRecupero(); return; }
   let bundle;
   try { bundle = parseProgettoQuadra(JSON.stringify(c.bundle)); } catch (e) { hubToast('La copia di recupero non si legge', { warn: true }); return; }
-  const testo = JSON.stringify(c);
-  await applyProgettoQuadra(bundle);
+  if (!(await applyProgettoQuadra(bundle, { recupero: true }))) return; // la copia resta, si richiede al prossimo avvio
   _firma = c.firma || null; // se intanto un collega ha salvato, il «Salva» se ne accorge
   if (c.nome) { setHubState(setProjectIdentity(hubState, hubState.id, c.nome)); persistHubState(); }
   if (c.percorso) {
@@ -161,8 +160,6 @@ export async function avviaRecupero({ chiedi = true } = {}) {
     // il file del lavoro: se intanto un collega lo ha preso, la copia si guarda in sola lettura
     await entraNelLavoro(c.percorso, (await decidiApertura(c.percorso)) || 'lettura');
   }
-  // il lavoro ripristinato NON è salvato: resta segnato, e la copia resta finché non si salva
-  setTimeout(() => { projectDirty = true; updateSaveButtons(); scriviRecupero(testo); }, 2700);
   hubToast('Lavoro ripristinato: ricordati di salvarlo');
 }
 
@@ -269,7 +266,7 @@ async function contenutoProgetto() {
 function salvatoToast(res) {
   _salvatoAlle = Date.now(); renderStatoFile();
   const s = res.storico || {};
-  hubToast(`Progetto salvato → ${res.path}` + (s.errore ? `. Attenzione: la copia nello storico non si è fatta (${s.errore})`
+  hubToast(`Lavoro salvato → ${res.path}` + (s.errore ? `. Attenzione: la copia nello storico non si è fatta (${s.errore})`
     : s.ripiego ? '. La cartella dello storico non risponde: la copia è su questo computer' : ''), s.errore ? { warn: true } : {});
 }
 
@@ -294,7 +291,7 @@ export async function saveProgettoQuadraAs() {
     if (res && res.path) {
       const nuovo = res.path.split(/[\\/]/).pop().replace(/\.quadra$/i, '');
       if (nuovo && nuovo !== hubState.name) { setHubState(setProjectIdentity(hubState, hubState.id, nuovo)); persistHubState(); }
-      const primo = !percorsoCorrente(); // una copia di un lavoro già salvato comincia con le cartelle che le servono
+      const primo = !/\.quadra$/i.test(percorsoCorrente() || ''); // una copia di un lavoro già salvato comincia con le cartelle che le servono
       ricordaPercorso(hubState.id, res.path);
       _firma = res.firma || null;
       markProjectSaved(); salvatoToast(res);
@@ -313,7 +310,7 @@ export async function saveProgettoQuadraAs() {
   input.className = 'ehb-input';
   input.style.width = '100%';
   input.value = hubState.name || 'progetto';
-  input.setAttribute('aria-label', 'Nome del progetto');
+  input.setAttribute('aria-label', 'Nome del lavoro');
   const choice = await openModal({
     title: 'Salva con nome',
     body: input,
@@ -335,33 +332,19 @@ export async function saveProgettoQuadra() {
   const c = await contenutoProgetto();
   if (!c) return false;
   const { content } = c;
+  if (window.ehubNative && window.ehubNative.saveProjectAs) {
+    // Electron: un lavoro che ha già il suo file si riscrive lì, e solo lì
+    const p = percorsoCorrente();
+    if (p && /\.quadra$/i.test(p)) return salvaNelSuoFile(p, content);
+    return saveProgettoQuadraAs(); // mai salvato (o aperto da un vecchio .ehub): si chiede dove
+  }
   const stamp = new Date().toISOString().slice(0, 10);
   const safeName = (hubState.name || 'progetto').replace(/[^\w.-]+/g, '_');
   const filename = `${safeName}-${stamp}.quadra`; // estensione Quadra (i vecchi .ehub si aprono ancora)
-  if (window.ehubNative && window.ehubNative.saveProject) {
-    // Electron: un lavoro che ha già il suo file si riscrive lì, e solo lì
-    const p = window.ehubNative.saveProjectTo && percorsoCorrente();
-    if (p && /\.quadra$/i.test(p)) return salvaNelSuoFile(p, content);
-    // mai salvato (o aperto da un vecchio .ehub): nella cartella dei progetti, chiesta la prima volta
-    const res = await window.ehubNative.saveProject(filename, content);
-    if (res && res.path) {
-      // da qui in poi è il file di questo lavoro: «Salva» riscrive questo
-      ricordaPercorso(hubState.id, res.path);
-      _firma = res.firma || null;
-      markProjectSaved(); salvatoToast(res);
-      creaCartelle(res.path, content);
-      await entraNelLavoro(res.path, 'scrittura');
-      inviaRecenti();
-      return true;
-    }
-    if (res && res.canceled) hubToast('Salvataggio annullato', { warn: true });
-    else hubToast('Errore nel salvataggio' + (res && res.error ? `: ${res.error}` : ''), { warn: true });
-    return false;
-  }
   dlHub(content, filename, 'application/json');
   _salvatoAlle = Date.now();
   markProjectSaved();
-  hubToast('Progetto Quadra salvato');
+  hubToast('Lavoro salvato');
   return true;
 }
 
@@ -419,7 +402,7 @@ export async function confirmDiscardUnsaved(title) {
   if (!projectDirty) return true;
   const choice = await openModal({
     title,
-    message: 'Il progetto Quadra corrente ha modifiche non salvate.',
+    message: 'Il lavoro aperto ha modifiche non salvate.',
     actions: [
       { label: 'Annulla', variant: 'ghost', value: 'cancel' },
       { label: 'Scarta', value: 'discard' },
@@ -446,11 +429,11 @@ export function resetProjectSession() {
 /* Nuovo progetto: riparte da zero. Se ci sono tool aperti ricarica l'hub (i tool
    ripartono vuoti: il progetto non è persistito per-tool); altrimenti torna alla home. */
 export async function newProgettoQuadra() {
-  if (!(await confirmDiscardUnsaved('Nuovo progetto'))) return;
+  if (!(await confirmDiscardUnsaved('Nuovo lavoro'))) return;
   resetProjectSession();
   if (Object.keys(loadedFrames).length > 0) { window.location.reload(); return; }
   goHome();
-  hubToast('Nuovo progetto — si riparte da zero');
+  hubToast('Nuovo lavoro — si riparte da zero');
 }
 
 /* «Apri». App desktop: la finestra del sistema, così si conosce il percorso: il
@@ -542,7 +525,7 @@ export async function guardaVersione(percorso, v) {
 async function apriTesto(testo, percorso, o = {}) {
   let bundle;
   try { bundle = parseProgettoQuadra(String(testo)); }
-  catch (err) { await fileRotto(`${(err && err.message) || 'File progetto non valido'}.`, percorso); return; }
+  catch (err) { await fileRotto(`${(err && err.message) || 'Il file non è un lavoro di Quadra'}.`, percorso); return; }
   if (!o.ricarica) {
     if (!(await accettaFile(bundle, percorso))) { hubToast('Non aperto', { warn: true }); return; }
     // gli strumenti possono convertirlo: il file com'è adesso va nello storico, se non c'è già
@@ -608,7 +591,7 @@ export function onEhubFile(input) {
   r.onload = async ev => {
     let bundle;
     try { bundle = parseProgettoQuadra(String(ev.target.result)); }
-    catch (err) { await fileRotto(`${(err && err.message) || 'File progetto non valido'}.`); return; }
+    catch (err) { await fileRotto(`${(err && err.message) || 'Il file non è un lavoro di Quadra'}.`); return; }
     if (await accettaFile(bundle)) await applyProgettoQuadra(bundle);
   };
   r.onerror = () => hubToast('Impossibile leggere il file', { warn: true });
@@ -629,14 +612,14 @@ export async function applyProgettoQuadra(bundle, o = {}) {
   // la rilettura in sola lettura (il collega ha salvato) passa solo senza modifiche, o dopo averle scartate di proposito
   if (projectDirty && typeof window.confirm === 'function' && !o.ricarica) {
     const salva = window.confirm(
-      'Il progetto Quadra corrente ha modifiche non salvate.\n\n' +
+      'Il lavoro aperto ha modifiche non salvate.\n\n' +
       'OK = SALVA prima di aprire\nAnnulla = scegli se scartarle');
     if (salva) {
       if (!(await saveProgettoQuadra())) { hubToast('Non aperto: il lavoro di adesso non è stato salvato', { warn: true }); return false; }
       if (o.percorso && o.percorso === percorsoCorrente()) return 'rileggi';
     } else {
       const scarta = window.confirm(
-        'Aprire il nuovo progetto SCARTANDO le modifiche non salvate?\n\n' +
+        'Aprire il nuovo lavoro SCARTANDO le modifiche non salvate?\n\n' +
         'OK = scarta e apri\nAnnulla = annulla apertura');
       if (!scarta) { hubToast('Apertura annullata', { warn: true }); return false; }
     }
@@ -652,7 +635,10 @@ export async function applyProgettoQuadra(bundle, o = {}) {
   // Appena caricato = allineato al file: non "non salvato". Sopprime gli update
   // indotti dal ripristino (un tool che ripubblica il proprio stato) per ~2.5s.
   _suppressDirtyUntil = Date.now() + 2500;
-  markProjectSaved();
+  // il lavoro di una copia di recupero NON è salvato: è segnato da subito, e la copia resta sul disco finché
+  // non si salva. Cancellarla e riscriverla dopo lasciava un vuoto: un altro crash lì, e il lavoro era perso.
+  if (o.recupero) { projectDirty = true; _ultimaCopia = Date.now(); updateSaveButtons(); }
+  else markProjectSaved();
   for (const id of ids) {
     if (loadedFrames[id]) {
       try { loadedFrames[id].contentWindow.postMessage({ type: 'hub:restore-state', appId: id, state: tools[id] }, '*'); } catch (e) {}
@@ -668,7 +654,7 @@ export async function applyProgettoQuadra(bundle, o = {}) {
   }
   // rilettura (sola lettura, il collega ha salvato): si resta dove si è
   if (o.ricarica) return true;
-  hubToast(altre.length ? `Progetto caricato. Contiene anche dati che questa Quadra non mostra (${nomiParti(altre)}): restano nel file` : 'Progetto caricato');
+  hubToast(altre.length ? `Lavoro aperto. Contiene anche dati che questa Quadra non mostra (${nomiParti(altre)}): restano nel file` : 'Lavoro aperto');
   /* Il lavoro è uno: si caricano tutti gli strumenti che ne tengono una parte,
      così ognuno ripubblica i suoi rami e l'albero è intero da subito (prima si
      apriva solo il primo, e l'altro metà del lavoro restava fuori dall'albero

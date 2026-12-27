@@ -73,15 +73,14 @@ un'azienda), quindi il sistema chiede una conferma la prima volta.
 Nella cartella [`esempi/`](esempi/) ci sono un **computo** e una **contabilità** dimostrativi
 in formato XPWE e un **modello IFC** di una piccola casa (tutti con dati inventati).
 
-1. Quadra si apre su **Lavoro**, sulla pagina iniziale (oppure **◇ Apri l'esempio** per un
-   computo pronto). Nella colonna a sinistra scegli **⇩ Importa un computo XPWE…**
-   → `Computo-dimostrativo.xpwe`.
+1. Nella pagina iniziale scegli **Solo computo o parcella…** → **Un computo da XPWE**
+   → `Computo-dimostrativo.xpwe` (oppure **Il computo d'esempio**, già pronto).
 2. **✓ Consegna il progetto…**, poi **→ Contratto…** con un ribasso (per esempio 12,35%).
-3. Sotto CONTABILITÀ, **⇩ Importa una contabilità XPWE…** → `Contabilita-dimostrativa.xpwe`:
+3. Nella tab **Cantiere**, **⇩ Importa una contabilità XPWE…** → `Contabilita-dimostrativa.xpwe`:
    le misure datate diventano i SAL.
 4. **⎙ Stampa…** su un SAL: libretto, registro, sommario, stato d'avanzamento, certificato
    di pagamento.
-5. Sotto COMPUTO, **Modello BIM → ⇩ Apri un file IFC…** → `Modello-dimostrativo.ifc`: spunta
+5. Nella tab **Progetto**, **Modello BIM → ⇩ Apri un file IFC…** → `Modello-dimostrativo.ifc`: spunta
    un materiale (per esempio *Laterizio portante*), **＋ Assegna una voce…** e scegli un
    articolo dall'elenco prezzi a destra. Le righe di misura nascono dal modello.
    **◫ Vista 3D** mostra la casa colorata secondo il computo: un clic su un elemento lo spunta.
@@ -92,17 +91,18 @@ in formato XPWE e un **modello IFC** di una piccola casa (tutti con dati inventa
 
 ## Cosa fa
 
-Un lavoro è **un albero** (a sinistra) e **una griglia** (al centro): ogni tappa si apre nella
+Le **tab** in alto seguono il lavoro: Riepilogo, Progetto, Contratto, Cantiere, Chiusura.
+A sinistra le voci della tab, al centro **una griglia**: ogni tappa si apre nella
 stessa pagina, con lo stesso elenco prezzi a destra, lo stesso tasto destro e la stessa
 finestra di stampa. Le tappe chiuse restano leggibili ma non si modificano più. La **guida**
-completa è dentro il programma, per Lavoro: **Guida** nella barra laterale, il
-pulsante **?** nella barra di Lavoro, o **F1**.
+completa è dentro il programma: **Guida** nella barra laterale, il
+pulsante **?** in cima alla pagina, o **F1**.
 
 **Come si comincia**
-- La pagina iniziale ha quattro riquadri: **Lavoro privato** e **Opera pubblica** (si avvia l'opera
-  e si sceglie il proprio incarico; il computo si aggiunge quando serve), **Oppure parti da…**
-  (un computo, un computo di contratto da XPWE, una contabilità senza computo, i costi della
-  sicurezza) e **Riprendi** un lavoro salvato, con i recenti e l'esempio.
+- **Una domanda sola**: a sinistra i tuoi lavori, a destra «Che cosa devi fare?». Un'opera pubblica, un lavoro
+  privato, solo un computo o una parcella; o si scrive in **Trova** quello che serve.
+- **Il Riepilogo** di ogni lavoro: che cosa stavi facendo, che cosa manca, che cosa scade. Ogni riga apre la pagina giusta.
+- **Un file con solo quello che serve**: le altre parti si aggiungono dopo, nello stesso file.
 - **L'incarico**: lo studio può fare tutto il lavoro o una parte sola (solo il progetto, solo la
   direzione dei lavori, solo il coordinamento della sicurezza). Si vedono solo le fasi e gli
   elaborati dei propri ruoli; cambiarlo non cancella niente.
@@ -151,7 +151,10 @@ pulsante **?** nella barra di Lavoro, o **F1**.
   lavori, di altre righe o delle categorie del computo (IVA per categoria); totale fisso, con
   imprevisti e arrotondamento per differenza. **Corrispettivi professionali** secondo l'All.
   I.13 del D.Lgs. 36/2023, in più parcelle (a base di gara, aggiudicata, ricalcolata, di
-  perizia) e per più categorie d'opera, copiati nel quadro economico.
+  perizia) e per più categorie d'opera, copiati nel quadro economico. Per un **incarico privato**:
+  a corpo, a percentuale, a ore, a prestazione, fino al netto da pagare, con il confronto
+  facoltativo con i parametri del D.M. 140/2012 (equo compenso). Per una **consulenza d'ufficio (CTU)**:
+  gli onorari delle tabelle del D.M. 30/05/2002 o a vacazioni, con aumenti, spese e scadenze.
 - **Cronoprogramma** dal computo: le fasi sono le categorie, la durata viene da importo e
   manodopera, con precedenze, festività e chiusure del cantiere; Gantt, uomini-giorno e
   riepilogo per il PSC, che può prendere le lavorazioni da un computo e i costi della sicurezza
@@ -174,7 +177,7 @@ pulsante **?** nella barra di Lavoro, o **F1**.
   cambiano, torna. Quadra segnala e basta: non corregge niente da sé.
 - **Prima di consegnare** un riepilogo dice che cosa resta aperto.- **Confronto fra due revisioni**, voce per voce, con l'effetto in euro.- Lo studio **accende, spegne e tara** le regole, e può cambiare la tabella delle lavorazioni collegate.
 
-![Il computo di un lavoro in Quadra: a sinistra l'albero del lavoro, al centro le voci, a destra l'elenco prezzi](Docs/screenshots/lavoro-computo.png)
+![Il computo di un lavoro in Quadra: in alto le tab, a sinistra le pagine, al centro le voci, a destra l'elenco prezzi](Docs/screenshots/lavoro-computo.png)
 
 **Computo dal modello BIM**
 - Il modello arriva da un **file IFC** (da qualunque programma BIM) o **direttamente da
@@ -255,7 +258,8 @@ pulsante **?** nella barra di Lavoro, o **F1**.
 - Ogni minuto una **copia di recupero** delle modifiche non salvate; il salvataggio non lascia mai un
   file a metà. 
 - **«Il mio studio»** (*Impostazioni*): tecnici, logo, modelli, regole e predefiniti in una cartella che si può
-  mettere su un NAS, uguale per tutti i computer, con un **backup automatico** a parte.
+  mettere su un NAS, uguale per tutti i computer, con un **backup automatico** a parte. I lavori stanno a
+  parte, ognuno nella cartella che dici tu.
 - **«Archivio del lavoro…»**: lavoro e documenti in uno zip, con le impronte dei file.
 
 ![Il confronto voce per voce di tre preventivi caricati da file: in verde il prezzo più basso, in fondo importi, ribasso e graduatoria](Docs/screenshots/offerte-confronto.png)
@@ -367,7 +371,7 @@ CDN, niente rete.
 Le release si costruiscono da sole su GitHub Actions a ogni tag `v*`.
 
 <!-- VERSIONS:START — auto-generato da versions.js (`npm run sync:readme`). NON editare a mano. -->
-**Quadra v2.7.0**
+**Quadra v2.8.0**
 <!-- VERSIONS:END -->
 
 ---

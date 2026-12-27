@@ -31,21 +31,21 @@ module.exports = {
     'Le **voci dal prezzario**, cercate con parole proprie, con le **misure** riga per riga.',
     'Il controllo **per categorie**, poi la **stampa**.',
   ],
-  prepara: `L.lvDato('oggetto','Ristrutturazione della scuola primaria «G. Esempio»'); L.lvDato('comune','Borgo di Prova'); L.lvDato('committente','Comune di Borgo di Prova'); await w(500);`,
   passi: [
     {
       titolo: 'Un computo nuovo dalla pagina iniziale',
       azione: `await w(500);`,
-      zona: [`B(/Nuovo computo/).closest('.lv-strada')`, `[...LD.querySelectorAll('h1,h2')].find(h=>h.offsetParent)`],
-      segna: [`B(/Nuovo computo/)`],
+      zona: [`B(/Solo computo o parcella/).closest('.lv-strada')`],
+      segna: [`B(/Solo computo o parcella/)`],
       testo: [
-        'Compila prima **Dati del lavoro** (in alto nella barra laterale): oggetto, comune e committente entrano nelle intestazioni di tutte le stampe.',
-        'Poi, nella pagina iniziale di Lavoro, premi **＋ Nuovo computo…** (lo stesso comando è nella barra laterale, sezione COMPUTO).',
+        'Nella pagina iniziale, a «Che cosa devi fare?», premi **Solo computo o parcella…** e scegli **Un computo nuovo**. Il file tiene accesa solo la parte che serve: il resto si aggiunge dopo, con **＋ Aggiungi a questo file…**.',
+        'Compila **Dati del lavoro** (nella barra laterale): oggetto, comune e committente entrano nelle intestazioni di tutte le stampe.',
+        'In un lavoro già avviato lo stesso comando è nella tab **Progetto**: **＋ Nuovo computo…**.',
       ],
     },
     {
       titolo: 'Fase e punto di partenza',
-      azione: `L.lvNuovoComputo(); await w(900); ${sel('fase', '/Esecutivo/')}`,
+      azione: `L.lvDato('oggetto','Ristrutturazione della scuola primaria «G. Esempio»'); L.lvDato('comune','Borgo di Prova'); L.lvDato('committente','Comune di Borgo di Prova'); await w(500); L.lvNuovoComputo(); await w(900); ${sel('fase', '/Esecutivo/')}`,
       zona: 'modale',
       segna: [`modale().querySelector('[name="fase"]')`, `modale().querySelector('[name="da"]')`, `B(/^Crea$/)`],
       testo: [
@@ -68,7 +68,7 @@ module.exports = {
     },
     {
       titolo: 'Il prezzario: cerca con parole tue',
-      azione: `await nodo(/^Esecutivo/); await w(500); L.lvPzApri('prezzario'); await w(500); await L.lvPzScegli('arc:prezzario-di-prova-2026.xlsx'); await w(800); L.lvPzCerca('intonaco civile'); await w(900);`,
+      azione: `await nodo(/^Computo esecutivo/); await w(500); L.lvPzApri('prezzario'); await w(500); await L.lvPzScegli('arc:prezzario-di-prova-2026.xlsx'); await w(800); L.lvPzCerca('intonaco civile'); await w(900);`,
       zona: [`LD.getElementById('lv-prezzi')`],
       alto: 470,
       segna: [`LD.querySelector('#lv-prezzi select')`, `LD.getElementById('lv-pz-q')`, `LD.querySelector('#lv-prezzi .lv-pz-riga button.ehb-icon-btn, #lv-prezzi .lv-pz-riga button[onclick^="lvPzDaPrezzario"]')`],

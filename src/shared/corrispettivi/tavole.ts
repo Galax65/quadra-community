@@ -12,6 +12,9 @@
  * QbII.08 il foglio lo porta a zero (All. I.13 art. 2 c. 3 lett. b: non si applica
  * nell'appalto integrato): anche lì il Q, quando serve, si scrive a mano.
  *
+ * QcI.09, eccedenza di E e S: qui c'è lo 0,012 della Gazzetta (n. 174 del 27/07/2016, pag. 77), non lo
+ * 0,12 del foglio, che è quello del D.M. 143/2013 (vedi SCAGLIONI_CONTABILITA in calcolo.ts).
+ *
  * GENERATO dal foglio: non modificare a mano riga per riga.
  */
 
@@ -183,7 +186,7 @@ export const TAVOLA_Z2: PrestazioneZ2[] = [
   { codice: "QcI.06", fase: "c.I", descrizione: "Ufficio della direzione lavori, per ogni addetto con qualifica di ispettore di cantiere", q: {E: 0.06,S: 0.06,IA: 0.06,V: 0.06,D: 0.06,T: 0.06,P: 0.06} },
   { codice: "QcI.07", fase: "c.I", descrizione: "Variante delle quantità del progetto in corso d'opera (10)", q: {E: 0.14,S: 0.09,IA: 0.15,V: 0.12,D: 0.12,T: 0.11,P: 0.12} },
   { codice: "QcI.08", fase: "c.I", descrizione: "Variante del progetto in corso d'opera (11)", q: {E: 0.41,S: 0.43,IA: 0.32,V: 0.42,D: 0.34,T: 0.4,P: 0.42} },
-  { codice: "QcI.09", fase: "c.I", descrizione: "Contabilità dei lavori a misura", q: {}, scaglioni: "Fino a 500000: E 0.06, S 0.06, IA 0.045, V 0.045, D 0.045, T 0.045, P 0.045 · Sull’eccedenza: E 0.12, S 0.12, IA 0.09, V 0.09, D 0.09, T 0.09, P 0.09" },
+  { codice: "QcI.09", fase: "c.I", descrizione: "Contabilità dei lavori a misura", q: {}, scaglioni: "Fino a 500000: E 0.06, S 0.06, IA 0.045, V 0.045, D 0.045, T 0.045, P 0.045 · Sull’eccedenza: E 0.012, S 0.012, IA 0.09, V 0.09, D 0.09, T 0.09, P 0.09" },
   { codice: "QcI.10", fase: "c.I", descrizione: "Contabilità dei lavori a corpo", q: {}, scaglioni: "Fino a 500000: E 0.045, S 0.045, IA 0.035, V 0.035, D 0.035, T 0.035, P 0.035 · Sull’eccedenza: E 0.09, S 0.09, IA 0.07, V 0.07, D 0.07, T 0.07, P 0.07" },
   { codice: "QcI.11", fase: "c.I", descrizione: "Certificato di regolare esecuzione", q: {E: 0.04,S: 0.04,IA: 0.04,V: 0.04,D: 0.04,T: 0.04,P: 0.04} },
   { codice: "QcI.12", fase: "c.I", descrizione: "Coordinamento della sicurezza in esecuzione", q: {E: 0.25,S: 0.25,IA: 0.25,V: 0.25,D: 0.25,T: 0.25,P: 0.25} },

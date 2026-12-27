@@ -76,7 +76,7 @@ export function renderAuthProfile() {
     // Chi lavora, SEMPRE: il tecnico e il suo studio, com'è scritto nella pagina «Tecnico»
     // (o in Amministrazione). Finché non c'è un nome, il riquadro porta a scriverlo.
     const logo = company ? companyLogoHtml(company, 'side-co__logo') : USER_ICON;
-    sideCo.innerHTML = `<button type="button" class="side-co__b" onclick="apriTecnico()" title="Chi firma: nome, iscrizione, studio. Vale per tutti i lavori, su questo computer">${logo}`
+    sideCo.innerHTML = `<button type="button" class="side-co__b" onclick="apriTecnico()" title="Il tecnico di questo computer: nome, iscrizione, recapiti. In ogni lavoro si può scegliere chi firma">${logo}`
       + `<span class="side-co__txt"><span class="side-co__user">${escHtml(nome || sotto)}</span>${nome && sotto ? `<span class="side-co__name">${escHtml(sotto)}</span>` : ''}</span></button>`;
     sideCo.hidden = false;
   }

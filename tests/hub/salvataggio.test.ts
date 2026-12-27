@@ -41,7 +41,6 @@ beforeEach(async () => {
   F.loadedFrames.lavoro = strumento()
   guscio = {
     folderName: () => 'app', listHtml: () => ['Lavoro.html', 'Documenti.html'], readText: () => '<html></html>',
-    saveProject: vi.fn(async (nome: string) => ({ path: '/progetti/' + nome })),
     saveProjectAs: vi.fn(async () => ({ path: '/altrove/Copia.quadra', firma: 'fc' })),
     saveProjectTo: vi.fn(async () => ({ path: FILE, firma: 'f2' })),
     leggiProgetto: vi.fn(async (p: string) => ({ path: p, content: progetto(7), firma: 'f1' })),
@@ -127,7 +126,7 @@ describe('salvare nel suo file', () => {
     const s = P.saveProgettoQuadra()
     expect(await premi(/non è stato salvato/, /Annulla/)).toMatch(/cartella non trovata/)
     expect(await s).toBe(false)
-    expect(guscio.saveProject).not.toHaveBeenCalled()
+    expect(guscio.saveProjectAs).not.toHaveBeenCalled()
     expect(P.projectDirty).toBe(true); expect(P.percorsoCorrente()).toBe(FILE)
   })
 
@@ -249,15 +248,38 @@ describe('un lavoro non si mescola con quello di prima', () => {
     expect(stato).toMatchObject({ n: 7 })
   })
 
+  it('il primo «Salva» chiede dove, e annullando il lavoro resta da salvare', async () => {
+    P.resetProjectSession(); F.loadedFrames.lavoro = strumento()
+    await sporca()
+    guscio.saveProjectAs.mockResolvedValue({ canceled: true })
+    expect(await P.saveProgettoQuadra()).toBe(false)
+    expect(P.projectDirty).toBe(true); expect(P.percorsoCorrente()).toBeFalsy()
+  })
+
   it('dopo il primo «Salva» il lavoro ha il suo file, e il secondo riscrive quello', async () => {
     P.resetProjectSession(); F.loadedFrames.lavoro = strumento()
     await sporca()
-    guscio.saveProject.mockResolvedValue({ path: '/progetti/progetto (2).quadra', firma: 'p1' })
+    guscio.saveProjectAs.mockResolvedValue({ path: '/progetti/progetto (2).quadra', firma: 'p1' })
     expect(await P.saveProgettoQuadra()).toBe(true)
     await sporca()
     expect(await P.saveProgettoQuadra()).toBe(true)
-    expect(guscio.saveProject).toHaveBeenCalledTimes(1)
+    expect(guscio.saveProjectAs).toHaveBeenCalledTimes(1)
     expect(guscio.saveProjectTo.mock.calls[0].slice(0, 1)).toEqual(['/progetti/progetto (2).quadra'])
     expect(guscio.saveProjectTo.mock.calls[0][2]).toBe('p1')
+  })
+})
+
+describe('ripristino dopo un crash', () => {
+  it('da salvare da subito, e la copia non si cancella: un altro crash non perde il lavoro', async () => {
+    P.markProjectSaved() // all'avvio non c'è niente di modificato
+    const copia = JSON.stringify({ ts: 1, nome: 'Scuola', percorso: null, firma: null, bundle: JSON.parse(progetto(9)) })
+    guscio.recupero = vi.fn(async (azione: string) => (azione === 'leggi' ? { content: copia } : { ok: true }))
+    const fine = P.avviaRecupero()
+    await vi.waitFor(() => expect(document.querySelector('.ehb-modal')?.textContent).toMatch(/non salvato/))
+    ;[...document.querySelectorAll<HTMLButtonElement>('.ehb-modal button')].find((b) => /Ripristina/.test(b.textContent ?? ''))!.click()
+    await fine
+    expect(stato).toMatchObject({ n: 9 })
+    expect(P.projectDirty).toBe(true)
+    expect(guscio.recupero.mock.calls.map((c: string[]) => c[0])).not.toContain('cancella')
   })
 })

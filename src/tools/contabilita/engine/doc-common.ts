@@ -96,6 +96,8 @@ export function dichiarazioniChiusura(appalto: Appalto): { chiave: string; etich
     ...(appalto.privato ? [] : [
       { chiave: 'cessioniCredito', etichetta: 'Cessioni di credito', quantoA: 'quanto alle cessioni di credito', testo: d.cessioniCredito },
       { chiave: 'avvisiCreditori', etichetta: 'Avvisi ai creditori', quantoA: 'quanto agli avvisi ai creditori', testo: d.avvisiCreditori },
+      // solo se scritto: non tutti gli appalti hanno garanzie da svincolare in anticipo
+      ...(d.svincoloGaranzie ? [{ chiave: 'svincoloGaranzie', etichetta: 'Svincolo delle garanzie', quantoA: 'quanto allo svincolo anticipato delle garanzie', testo: d.svincoloGaranzie }] : []),
     ]),
   ]
 }

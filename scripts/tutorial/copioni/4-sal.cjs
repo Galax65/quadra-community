@@ -126,7 +126,7 @@ module.exports = {
   ],
   dopo: [
     'Le **varianti**: scheda 5, «La perizia di variante»; i SAL dopo l\'approvazione ne portano prezzi e quantità.',
-    'Il **giornale dei lavori** e gli ordini di servizio sono nella sezione CANTIERE.',
+    'Il **giornale dei lavori** e gli ordini di servizio sono nella tab **Cantiere**.',
     'La **revisione dei prezzi** (art. 60): nei dati del contratto, con gli indici mensili; il SAL revisionale esce con ogni SAL.',
   ],
 }

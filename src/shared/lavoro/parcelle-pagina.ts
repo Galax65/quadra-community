@@ -56,10 +56,11 @@ function portaNelQE(l: Lavoro): string {
 const PER_CHI = '<p class="dg-nota">Oggetto, committente e comune, in testa alla stampa, sono nei <button type="button" class="ehb-btn ehb-btn--ghost ehb-btn--sm" onclick="lvApriDati()">Dati del lavoro →</button></p>'
 
 /** Il lavoro, come lo vede la pagina delle parcelle. */
-export const ambienteLavoro = (l: Lavoro): AmbienteParcelle => ({
+export const ambienteLavoro = (l: Lavoro, istanza = false): AmbienteParcelle => ({
+  ...(istanza ? { istanza } : {}),
   parcelle: parcelleDi(l), dati: l.dati, valuta: (o) => valoreOpera(l, o), ...(haParte(l, 'computo') ? { pastiglie: [{ testo: 'computo', tono: 'fase' }] } : { prima: PER_CHI }),
   // un file di soli corrispettivi (parti.ts), senza revisioni: le colonne del computo non servono
-  ...(haParte(l, 'computo') || l.revisioni.length || parcelleDi(l).some((p) => p.opere.some((o) => o.fonte && o.fonte.da !== 'mano')) ? { lavoro: { fonte: (i, o) => sceltaFonte(l, i, o) + sceltaCategorie(l, i, o), nelQE: (id) => nelQE(l, id), portaNelQE: () => portaNelQE(l) } } : {}),
+  ...(haParte(l, 'computo') || l.revisioni.length || parcelleDi(l).some((p) => [...p.opere, ...(p.privata?.righe ?? [])].some((o) => o.fonte && o.fonte.da !== 'mano')) ? { lavoro: { fonte: (i, o) => sceltaFonte(l, i, o) + sceltaCategorie(l, i, o), nelQE: (id) => nelQE(l, id), portaNelQE: () => portaNelQE(l) } } : {}),
 })
-export const paginaCorrispettivi = (l: Lavoro, p: Parcella | null, vista: VistaPrestazioni = 'auto'): string => paginaParcelle(ambienteLavoro(l), p, vista)
+export const paginaCorrispettivi = (l: Lavoro, p: Parcella | null, vista: VistaPrestazioni = 'auto', istanza = false): string => paginaParcelle(ambienteLavoro(l, istanza), p, vista)
 export const corrispettiviHTML = (l: Lavoro, p: Parcella, e: EsitoCorr, oggi: string): string => stampaParcella(ambienteLavoro(l), p, e, oggi)

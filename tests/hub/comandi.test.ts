@@ -1,28 +1,7 @@
-/** La ricerca dei comandi (⌘K): quali escono, in che ordine, e che cosa la pagina offre. */
+/** I comandi che la pagina aperta offre a «Trova» (la ricerca: tests/indice/cerca.test.ts). */
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { cercaComandi } from '../../src/hub/engine/comandi'
 import { comandiPagina, rispondiComandi } from '../../src/shared/ui/comandi-pagina'
-
-const elenco = [
-  { etichetta: 'Riserve', dove: 'Cantiere', titolo: 'si salva da sé' },
-  { etichetta: 'Salva con nome…', dove: 'File' },
-  { etichetta: 'Salva', dove: 'File' },
-  { etichetta: 'Verifica della contabilità', dove: 'Controlli' },
-  { etichetta: 'Aspetto', dove: 'Impostazioni', cerca: 'palette densità' },
-]
-const nomi = (t: string): string[] => cercaComandi(elenco, t).map((c) => c.etichetta)
-
-describe('cercaComandi', () => {
-  it('senza parole dà l\'elenco com\'è', () => { expect(nomi('  ')).toEqual(elenco.map((c) => c.etichetta)) })
-  it('prima chi ha la parola nel nome, poi chi l\'ha altrove', () => { expect(nomi('salva')).toEqual(['Salva con nome…', 'Salva', 'Riserve']) })
-  it('non bada ad accenti e maiuscole, e guarda le parole chiave', () => {
-    expect(nomi('CONTABILITA')).toEqual(['Verifica della contabilità'])
-    expect(nomi('densita')).toEqual(['Aspetto'])
-  })
-  it('tutte le parole devono esserci', () => { expect(nomi('salva palette')).toEqual([]) })
-  it('non supera il massimo', () => { expect(cercaComandi(Array.from({ length: 200 }, (_, i) => ({ etichetta: `voce ${i}` })), 'voce')).toHaveLength(60) })
-})
 
 describe('i comandi della pagina', () => {
   beforeEach(() => {

@@ -12,16 +12,15 @@
  */
 import { controlliValidita } from './validita-prezzario'
 import { calcolaAnalisi } from '../compositore/analisi-prezzi'
-import { calcolaQE, normalizzaQE } from '../quadro-economico'
 import { campoLavoro, campiPer, ePrivato, leggiData, valoreCampo } from './campi-lavoro'
 import { analisiDi, usiAnalisi } from './analisi'
 import { composizioniPerse } from './analisi-congelate'
-import { contratto, importiRevisione, quantitaVoce, sigla, type Lavoro, type Revisione } from './modello'
+import { contratto, quantitaVoce, sigla, type Lavoro, type Revisione } from './modello'
 import { haParte } from './parti'
 import { contaProposte } from './proposte'
 import { ambitoDi, descrittoreAmbito, titoloNellAmbitoEsiste } from './normativa'
 import { nomePratica, praticheDi } from './pratiche'
-import { contestoQE } from './qe-lavoro'
+import { qeRevisione } from './qe-lavoro'
 import { type ScaffaleControlli, controlliPrezzario } from './controllo-prezzario'
 import { controlliRichiami } from './richiami'
 import { DOCUMENTI_SPECIFICA, specificheDi } from './specifiche'
@@ -211,8 +210,7 @@ function controlliQE(l: Lavoro): Trovato[] {
   const out: Trovato[] = []
   for (const r of revisioniDaGuardare(l)) {
     if (!r.qe) continue
-    const imp = importiRevisione(r)
-    const q = calcolaQE(normalizzaQE(r.qe), imp.totale, imp.sicurezza, contestoQE(l, r))
+    const q = qeRevisione(l, r)
     const s = sigla(r.numero)
     for (const a of q.avvisi) out.push({ regola: 'qe.riga-da-guardare', livello: 'avviso', area: 'quadro economico', dove: r.id, che: `${a.codice} ${senzaNumeri(a.testo)}`, testo: `${s}, QE ${a.codice}: ${a.testo}` })
     for (const t of q.controlliIva ?? []) out.push({ regola: 'qe.iva', livello: 'avviso', area: 'quadro economico', dove: r.id, che: senzaNumeri(t), testo: `${s}, IVA: ${t}` })

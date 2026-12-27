@@ -45,6 +45,7 @@ export const TEST_AREAS: Record<string, string> = {
   cli: 'CLI unificata «quadra»: invarianti del registry, parser argv, dispatch, smoke dei comandi',
   mcp: 'server MCP locale per gli assistenti IA: protocollo, strumenti in sola lettura, cartelle permesse',
   docs: 'Documentazione: blocchi AUTO in sync, indice, link, path citati',
+  indice: '«Trova»: parole, sigle, articoli, una lettera sbagliata, le pagine che non ci sono ancora',
   computo: 'Computo — parser prezzari, ricerca, computo, export verso altri programmi',
   contabilita: 'Contabilità — contabilità lavori pubblici (SAL, certificati, verbali)',
   revisore: 'Revisore — registro delle regole, avvisi chiusi con una nota, importi degli esempi fissati al centesimo',

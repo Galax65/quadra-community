@@ -19,6 +19,14 @@ import { tempi, tempiHTML } from './tempi'
 import { penale, penaleDovuta, penaleHTML } from './penali'
 import { statoSvincolo, svincoloHTML } from './svincolo'
 
+/** Gli importi che chiudono il conto finale: contabilizzato, acconti, penale e saldo; null senza stato finale. */
+export function importiFinali(appalto: Appalto, partite: Partita[], sals: Sal[], verbali?: Verbale[], liste?: ListaEconomia[]): { totale: number; acconti: number; penale: number; saldo: number; data?: string } | null {
+  const u = calcolaSals(appalto, partite, sals, liste).at(-1)
+  if (!u || !sals.at(-1)?.finale) return null
+  const p = penale(appalto, partite, tempi(appalto, verbali)), dovuta = penaleDovuta(p) ? p.importo : 0
+  return { totale: u.totaleContabilizzato, acconti: u.salPrecedenti, penale: dovuta, saldo: round2(u.importoSal + u.ritenuta - dovuta), ...(u.data ? { data: u.data } : {}) }
+}
+
 export function contoFinaleHTML(appalto: Appalto, partite: Partita[], sals: Sal[], verbali?: Verbale[], liste?: ListaEconomia[], riserve?: Riserva[], oggi?: string): string {
   const results = calcolaSals(appalto, partite, sals, liste)
   const ultimo = results[results.length - 1]
@@ -56,7 +64,7 @@ export function contoFinaleHTML(appalto: Appalto, partite: Partita[], sals: Sal[
     </tbody></table>
     <h2 class="sec-h">Stato finale dei lavori${ultimo?.data ? ` eseguiti a tutto il ${escHtml(ultimo.data)}` : ''}</h2>
     <table class="dtable"><tbody>
-      ${ultimo ? `<tr><td>Lavori eseguiti${ultimo.lavoriCorpo ? ' (a misura e a corpo)' : ''}</td><td class="num">${eur(round2(ultimo.lavoriEseguiti))}</td></tr>
+      ${ultimo ? `<tr><td>Lavori eseguiti${appalto.importiAMano ? ', al netto del ribasso' : ultimo.lavoriCorpo ? ' (a misura e a corpo)' : ''}</td><td class="num">${eur(round2(ultimo.lavoriEseguiti))}</td></tr>
       ${ultimo.ribassoImporto ? `<tr><td>a dedurre: ribasso contrattuale del ${escHtml(String(ultimo.ribassoPct).replace('.', ','))}%</td><td class="num">− ${eur(ultimo.ribassoImporto)}</td></tr><tr><td>Lavori al netto del ribasso</td><td class="num">${eur(ultimo.lavoriNetti)}</td></tr>` : ''}
       ${ultimo.oneriSicurezzaEseguiti ? `<tr><td>Costi della sicurezza (non soggetti a ribasso)</td><td class="num">${eur(ultimo.oneriSicurezzaEseguiti)}</td></tr>` : ''}
       ${ultimo.revisioneProgressiva ? `<tr><td>Compensazione per revisione dei prezzi (art. 60)</td><td class="num">${eur(ultimo.revisioneProgressiva)}</td></tr>` : ''}
@@ -127,7 +135,17 @@ function sottoscrizioneHTML(appalto: Appalto, riserve?: Riserva[], oggi?: string
     ${definite.length ? `<p class="prose">Riserve già definite in corso d'opera, che non richiedono conferma: ${definite.map((r) => `n. ${escHtml(String(r.numero))}${r.notaEsito ? ` (${escHtml(r.notaEsito)})` : ''}`).join(', ')}.</p>` : ''}`
 }
 
-export function relazioneFinaleHTML(appalto: Appalto, partite: Partita[], sals: Sal[], riserve?: Riserva[], testo?: string, verbali?: Verbale[], liste?: ListaEconomia[], oggi?: string): string {
+/** Quello che la relazione dice e che non sta nella contabilità. */
+export interface OpzioniRelazione {
+  /** Il totale dell'ultimo quadro economico approvato, e quale. */
+  spesaAutorizzata?: { importo: number; quale: string }
+  /** Gli atti di altri acquisiti (strutture ultimate, collaudo statico…), con gli estremi. */
+  allegati?: { titolo: string; estremi?: string; data?: string }[]
+}
+
+const POSIZIONI = [['inps', 'INPS'], ['inail', 'INAIL'], ['cassaEdile', 'Cassa edile'], ['cciaa', 'Camera di commercio'], ['rea', 'REA']] as const
+
+export function relazioneFinaleHTML(appalto: Appalto, partite: Partita[], sals: Sal[], riserve?: Riserva[], testo?: string, verbali?: Verbale[], liste?: ListaEconomia[], oggi?: string, o: OpzioniRelazione = {}): string {
   const results = calcolaSals(appalto, partite, sals, liste)
   // Allegati obbligatori: i verbali/comunicazioni prodotti in corso d'opera, in ordine di data.
   const atti = [...(verbali || [])].sort((x, y) => (x.data || '').split('/').reverse().join('').localeCompare((y.data || '').split('/').reverse().join('')))
@@ -174,12 +192,14 @@ export function relazioneFinaleHTML(appalto: Appalto, partite: Partita[], sals: 
   const vicende = (testo && testo.trim())
     ? testo.trim().split(/\n{2,}|\n/).filter(Boolean).map((p) => `<p class="prose">${escHtml(p)}</p>`).join('')
     : `<p class="prose">I lavori si sono svolti in conformità alle norme contrattuali e alle disposizioni date dalla direzione dei lavori.${perizie.length ? ` Le variazioni apportate sono giustificate ${perizieDi(perizie.length, 'da')} sopra citat${perizie.length === 1 ? 'a' : 'e'}.` : ''}</p>`
+  const effetti = [t.proroghe.length ? 'delle proroghe' : '', t.sospensioni.length ? 'delle sospensioni' : '', t.perizie.length ? 'delle perizie' : ''].filter(Boolean)
+  const posizioni = POSIZIONI.flatMap(([k, nome]) => (appalto.posizioni?.[k] ? [`${nome}: ${escHtml(appalto.posizioni[k])}`] : []))
   let n = 0
   const body = `
     ${sez(++n, 'Progetto')}
-    <p class="prose">Lavori di <b>${orTodo(appalto.oggetto)}</b>${appalto.cup ? ` — CUP ${escHtml(appalto.cup)}` : ''}${appalto.cig ? ` — CIG ${escHtml(appalto.cig)}` : ''}${appalto.progettista ? `, su progetto redatto da ${escHtml(appalto.progettista)}` : ''}: importo dei lavori a base di gara ${eur(round2(dc.importoProgetto - dc.sicurezza))}, oltre a ${eur(dc.sicurezza)} per costi della sicurezza non soggetti a ribasso, per complessivi ${eur(dc.importoProgetto)}.</p>
+    <p class="prose">Lavori di <b>${orTodo(appalto.oggetto)}</b>${appalto.cup ? ` — CUP ${escHtml(appalto.cup)}` : ''}${appalto.cig ? ` — CIG ${escHtml(appalto.cig)}` : ''}${appalto.progettista ? `, su progetto redatto da ${escHtml(appalto.progettista)}` : ''}: importo dei lavori a base di gara ${eur(round2(dc.importoProgetto - dc.sicurezza))}, oltre a ${eur(dc.sicurezza)} per costi della sicurezza non soggetti a ribasso, per complessivi ${eur(dc.importoProgetto)}.${appalto.approvazioneProgetto ? ` Il progetto è stato approvato con ${escHtml(appalto.approvazioneProgetto)}.` : ''}</p>
     ${sez(++n, 'Appalto e contratto')}
-    <p class="prose">I lavori sono stati affidati all'impresa <b>${orTodo(appalto.impresa?.denominazione)}</b>${appalto.impresa?.indirizzo ? ` — ${escHtml(appalto.impresa.indirizzo)}` : ''} per l'importo contrattuale di <b>${eur(contrattuale)}</b> (${eur(round2(contrattuale - dc.sicurezza))} per lavori${rib ? `, al netto del ribasso del ${rib}` : ''}, oltre a ${eur(dc.sicurezza)} per costi della sicurezza), oltre IVA.</p>
+    <p class="prose">I lavori sono stati ${!appalto.privato && appalto.aggiudicazione ? `aggiudicati con ${escHtml(appalto.aggiudicazione)}` : 'affidati'} all'impresa <b>${orTodo(appalto.impresa?.denominazione)}</b>${appalto.impresa?.indirizzo ? ` — ${escHtml(appalto.impresa.indirizzo)}` : ''} per l'importo contrattuale di <b>${eur(contrattuale)}</b> (${eur(round2(contrattuale - dc.sicurezza))} per lavori${rib ? `, al netto del ribasso del ${rib}` : ''}, oltre a ${eur(dc.sicurezza)} per costi della sicurezza), oltre IVA.</p>
     <p class="prose">Il contratto è stato ${estremiContratto}.</p>
     ${sez(++n, 'Atti di variante e somma autorizzata')}
     ${perizie.length ? `${perizie.map((pz) => `<p class="prose">Perizia di variante n. ${escHtml(String(pz.numero))}${pz.data ? ` del ${escHtml(pz.data)}` : ''}${pz.dataApprovazione ? `, approvata il ${escHtml(pz.dataApprovazione)}` : ''}${pz.oggetto ? ` — ${escHtml(pz.oggetto)}` : ''}.${pz.motivazione ? ` ${escHtml(pz.motivazione)}` : ''}</p>`).join('')}
@@ -190,19 +210,21 @@ export function relazioneFinaleHTML(appalto: Appalto, partite: Partita[], sals: 
       <tr><td>a) per il contratto principale</td><td class="num">${eur(contrattuale)}</td></tr>
       ${dc.importoConPerizie != null ? `<tr><td>b) ${perizieDi(perizie.length, 'con')}</td><td class="num">${eur(dc.importoConPerizie)}</td></tr>` : ''}
     </tbody></table>` : '<p class="prose">Nel corso dei lavori non sono state approvate perizie di variante: la somma autorizzata è l\'importo contrattuale di ' + eur(contrattuale) + '.</p>'}
+    ${o.spesaAutorizzata ? `<p class="prose">La spesa complessiva autorizzata, secondo il quadro economico ${escHtml(o.spesaAutorizzata.quale)}, è di <b>${eur(o.spesaAutorizzata.importo)}</b>.</p>` : ''}
     ${sez(++n, 'Tempi di esecuzione')}
-    ${voce('Consegna dei lavori', consegna ? `i lavori sono stati consegnati con verbale in data ${escHtml(consegna)}.` : orTodo(''))}
+    ${voce('Consegna dei lavori', consegna ? `i lavori sono stati consegnati${appalto.consegnaParziale ? ' in parte' : ''} con verbale in data ${escHtml(consegna)}${appalto.consegnaParziale?.ultima ? `, e per la parte rimasta con verbale in data ${escHtml(appalto.consegnaParziale.ultima)}, da cui decorrono i termini` : ''}.` : orTodo(''))}
     ${voce('Tempo stabilito per l\'esecuzione', t.giorniUtili != null ? `${escHtml(String(t.giorniUtili))} giorni naturali e consecutivi dalla consegna; il termine utile scadeva il ${orTodo(t.termineContrattuale)}.` : orTodo(''))}
     ${voce('Proroghe', t.proroghe.length ? t.proroghe.map((p) => `proroga di ${escHtml(String(p.giorni))} giorni${p.data ? ` concessa in data ${escHtml(p.data)}` : ''}${p.oggetto ? ` (${escHtml(p.oggetto)})` : ''}`).join('; ') + '.' : 'nessuna.')}
     ${voce('Sospensioni e riprese', t.sospensioni.length ? t.sospensioni.map((sp, i) => `sospensione n. ${i + 1} dal ${escHtml(sp.dal)}${sp.motivo ? ` (${escHtml(sp.motivo)})` : ''}${sp.al ? `, ripresa il ${escHtml(sp.al)}` : ', non ancora ripresa'}`).join('; ') + '.' : 'nessuna.')}
-    ${voce('Scadenza definitiva del tempo utile', t.sospensioni.length || t.proroghe.length ? `per effetto ${t.proroghe.length && t.sospensioni.length ? 'delle proroghe e delle sospensioni' : t.proroghe.length ? 'delle proroghe' : 'delle sospensioni'} il tempo utile è stato protratto a tutto il ${orTodo(t.termineVigente)}.` : `${orTodo(t.termineVigente)}.`)}
+    ${t.perizie.length ? voce('Maggior tempo per le perizie', t.perizie.map((p) => `${p.giorni} giorni con la perizia di variante n. ${p.numero}`).join('; ') + '.') : ''}
+    ${voce('Scadenza definitiva del tempo utile', effetti.length ? `per effetto ${effetti.length > 1 ? `${effetti.slice(0, -1).join(', ')} e ${effetti.at(-1)}` : effetti[0]} il tempo utile è stato protratto a tutto il ${orTodo(t.termineVigente)}.` : `${orTodo(t.termineVigente)}.`)}
     ${voce('Ultimazione dei lavori', t.ultimazione ? `i lavori sono stati ultimati il ${escHtml(t.ultimazione)}, come accertato con il certificato di ultimazione, ${t.ritardo > 0 ? `<b>con ${escHtml(String(t.ritardo))} giorni di ritardo</b> sul termine vigente` : 'e quindi in tempo utile'}.` : orTodo(''))}
     ${sez(++n, 'Contabilità')}
     ${voce('Lavori in economia', ultimo?.lavoriEconomia ? `sono stati eseguiti lavori in economia per ${eur(ultimo.lavoriEconomia)}.` : 'nel corso dei lavori non sono stati eseguiti lavori in economia.')}
     ${voce('Certificati di acconto', acconti.length ? `durante il corso dei lavori sono stati emessi complessivamente n. ${acconti.length} certificati di pagamento, per un importo totale di ${eur(ultimo ? ultimo.salPrecedenti : 0)}.` : 'nessun certificato di acconto emesso.')}
     <p class="prose"><b>Stato finale:</b> lo stato finale dei lavori eseguiti${ultimo?.data ? ` a tutto il ${escHtml(ultimo.data)}` : ''} importa complessivamente nette <b>${eur(totContab)}</b>, così distinte:</p>
     <table class="dtable"><tbody>
-      ${ultimo ? `<tr><td>Importo dei lavori eseguiti</td><td class="num">${eur(round2(ultimo.lavoriEseguiti))}</td></tr>
+      ${ultimo ? `<tr><td>Importo dei lavori eseguiti${appalto.importiAMano ? ', al netto del ribasso' : ''}</td><td class="num">${eur(round2(ultimo.lavoriEseguiti))}</td></tr>
       ${ultimo.ribassoImporto ? `<tr><td>a dedurre: ribasso contrattuale del ${escHtml(String(ultimo.ribassoPct).replace('.', ','))}%</td><td class="num">− ${eur(ultimo.ribassoImporto)}</td></tr><tr><td>Lavori al netto del ribasso</td><td class="num">${eur(ultimo.lavoriNetti)}</td></tr>` : ''}
       ${ultimo.oneriSicurezzaEseguiti ? `<tr><td>Costi della sicurezza</td><td class="num">${eur(ultimo.oneriSicurezzaEseguiti)}</td></tr>` : ''}
       ${ultimo.revisioneProgressiva ? `<tr><td>Compensazione per revisione dei prezzi (art. 60)</td><td class="num">${eur(ultimo.revisioneProgressiva)}</td></tr>` : ''}
@@ -220,6 +242,8 @@ export function relazioneFinaleHTML(appalto: Appalto, partite: Partita[], sals: 
     <p class="note">Fatti che la contabilità non registra: si scrivono in Documenti, fase «Conto finale e CRE» → Dichiarazioni di chiusura, e valgono anche per il certificato di regolare esecuzione.</p>
     ${dichiarazioniChiusura(appalto).map((x) => voce(x.etichetta, x.testo ? `${escHtml(x.testo)}${/[.;]$/.test(x.testo) ? '' : '.'}` : daCompletare)).join('')}
     ${appalto.privato ? '' : voce('Assicurazione degli operai', appalto.durc?.data ? `l'impresa risulta in regola con gli obblighi assicurativi e previdenziali (DURC ${appalto.durc.regolare === false ? '<b>non regolare</b>' : 'regolare'} del ${escHtml(appalto.durc.data)}).` : daCompletare)}
+    ${posizioni.length ? voce('Posizioni dell\'impresa', `${posizioni.join('; ')}.`) : ''}
+    ${(o.allegati ?? []).map((x) => voce(x.titolo, `${[x.estremi ? escHtml(x.estremi) : '', x.data ? `del ${escHtml(x.data)}` : ''].filter(Boolean).join(' ')}.`)).join('')}
     ${voce('Direzione dei lavori', `i lavori sono stati diretti da ${orTodo(appalto.direttoreLavori)}.`)}
     ${sez(++n, 'Allegati al conto finale')}
     ${allegatiTxt}

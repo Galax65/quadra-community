@@ -40,7 +40,7 @@ module.exports = {
       zona: 'modale',
       segna: [`B(/Crea la perizia/)`],
       testo: [
-        'Barra laterale, CONTABILITÀ → **＋ Perizia di variante…**. La perizia è una **revisione nuova**, copiata dal contratto vigente: il contratto resta com\'è finché la perizia non è approvata, e i SAL già emessi non cambiano.',
+        'Tab **Cantiere** → **＋ Perizia di variante…**. La perizia è una **revisione nuova**, copiata dal contratto vigente: il contratto resta com\'è finché la perizia non è approvata, e i SAL già emessi non cambiano.',
         'Numero, data e nome finiscono nelle stampe della perizia.',
       ],
     },

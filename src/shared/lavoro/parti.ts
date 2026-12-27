@@ -25,15 +25,6 @@ export const PARTI: { id: Parte; nome: string; nota: string }[] = [
 const TUTTE: Parte[] = PARTI.map((p) => p.id)
 export const nomeParte = (p: Parte): string => PARTI.find((x) => x.id === p)!.nome
 
-/** Le scelte della pagina iniziale. */
-export const SCELTE_FILE: { id: string; titolo: string; nota: string; parti: Parte[] }[] = [
-  { id: 'corrispettivi', titolo: 'Solo corrispettivi', nota: 'una parcella, senza computo né altri dati', parti: ['corrispettivi'] },
-  { id: 'computo', titolo: 'Solo computo', nota: 'computo, prezzi, analisi, quadro economico', parti: ['computo'] },
-  { id: 'contabilita', titolo: 'Computo e contabilità', nota: 'anche contratto, SAL, perizie, cantiere', parti: ['computo', 'contabilita'] },
-  { id: 'documenti', titolo: 'Documenti senza computo', nota: 'gli elaborati e le pratiche, fase per fase', parti: ['documenti'] },
-  { id: 'completo', titolo: 'Lavoro completo', nota: 'tutto, dal progetto al collaudo', parti: TUTTE },
-]
-
 /**
  * Com'è scritta nel file: solo parti note, una volta, nell'ordine di PARTI; undefined = tutte.
  * `corrispettivi` da soli contano senza computo: col computo ci sono già.
@@ -102,3 +93,7 @@ export function apreCon(l: Lavoro): string | null {
   const viste = haParte(l, 'contabilita') ? l.revisioni : l.revisioni.filter((r) => r.tipo === 'computo')
   return viste.at(-1)?.id ?? null
 }
+
+/** Un file ancora da cominciare: né opera né computo né documenti né parcelle. Si vede la pagina iniziale. */
+export const nonCominciato = (l: Lavoro): boolean => !l.revisioni.length && !l.dati.oggetto && !l.documento
+  && !Array.isArray(l.contabilita?.percorso) && !l.contabilita?.incarico && !contenutoParte(l, 'corrispettivi')

@@ -31,7 +31,7 @@ module.exports = {
       zona: 'modale',
       segna: [`modale().querySelector('[name="da"]')`, `B(/^Crea$/)`],
       testo: [
-        'Dalla pagina iniziale **⇪ Computo di contratto da XPWE…** (o **＋ Nuovo computo…**): (1) «Parti da» propone **un computo XPWE o Excel**; (2) con **Crea** si sceglie il file.',
+        'Dalla pagina iniziale **Solo computo o parcella…**, poi **Un computo da XPWE** (o quello di contratto, se dirigi i lavori): (1) «Parti da» propone **un computo XPWE o Excel**; (2) con **Crea** si sceglie il file.',
         'Il computo entra in una **revisione nuova**: quello che c\'era resta com\'era. In un computo già aperto lo stesso import è il pulsante **⇩ XPWE / Excel** della barra.',
       ],
     },

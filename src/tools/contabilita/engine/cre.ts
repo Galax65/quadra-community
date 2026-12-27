@@ -34,6 +34,8 @@ import { penale, penaleDovuta } from './penali'
 
 /** Limite oltre il quale il CRE sostituisce il collaudo solo in assenza dei casi dell'art. 28 c. 1 lett. b). */
 export const LIMITE_CRE_LIBERO = 1_000_000
+/** La soglia europea per i lavori, dal 1/1/2026 al 31/12/2027: da lì in su il CRE non sostituisce mai il collaudo. */
+export const SOGLIA_UE_LAVORI = 5_404_000
 
 /** Mesi entro cui il DL emette il CRE dall'ultimazione (art. 28 c. 3). */
 export const MESI_CRE = 3
@@ -109,6 +111,8 @@ export function creHTML(appalto: Appalto, partite: Partita[], sals: Sal[], verba
       ${rigaT('Termine contrattuale', orTodo(t.termineContrattuale))}
       ${t.sospensioni.length ? rigaT(`Sospensioni (${t.sospensioni.length})`, `${escHtml(String(t.giorniSospensione))} giorni`) : rigaT('Sospensioni', 'nessuna')}
       ${t.proroghe.length ? rigaT(`Proroghe (${t.proroghe.length})`, `${escHtml(String(t.giorniProroga))} giorni`) : rigaT('Proroghe', 'nessuna')}
+      ${t.giorniPerizie ? rigaT(`Maggior tempo con ${t.perizie.length === 1 ? 'la perizia' : 'le perizie'} di variante`, `${t.giorniPerizie} giorni`) : ''}
+      ${appalto.consegnaParziale?.ultima ? rigaT('Ultimo verbale di consegna parziale', escHtml(appalto.consegnaParziale.ultima)) : ''}
       ${rigaT('Termine vigente', orTodo(t.termineVigente))}
       ${rigaT('Ultimazione dei lavori (certificato di ultimazione)', orTodo(t.ultimazione))}
       ${rigaT('Ritardo sul termine vigente', t.ultimazione ? (t.ritardo > 0 ? `<b>${escHtml(String(t.ritardo))} giorni</b>` : 'nessuno: lavori ultimati in tempo utile') : orTodo(''))}
@@ -120,7 +124,8 @@ export function creHTML(appalto: Appalto, partite: Partita[], sals: Sal[], verba
   const avvisi: string[] = []
   if (!t.ultimazione && pub) avvisi.push('non risulta il <b>certificato di ultimazione dei lavori</b>, da cui decorre il termine di tre mesi per l\'emissione del presente certificato (art. 28 c. 3).')
   if (fuoriTermine && pub) avvisi.push(`il certificato è emesso il ${escHtml(o.data!)}, <b>oltre il termine di tre mesi</b> dall'ultimazione (scaduto il ${escHtml(limite!)}; art. 28 c. 3).`)
-  if (contrattuale > LIMITE_CRE_LIBERO && pub) avvisi.push(`l'importo dei lavori supera 1.000.000 di euro: il CRE sostituisce il collaudo solo fino alla soglia europea e se non ricorre alcuno dei casi dell'art. 28 c. 1 lett. b) (opere in classe d'uso III o IV, opere strutturali particolari, interventi di miglioramento o adeguamento sismico, RUP anche progettista o direttore dei lavori…). Va verificato prima di emettere l'atto.`)
+  if (contrattuale >= SOGLIA_UE_LAVORI && pub) avvisi.push(`l'importo dei lavori raggiunge la soglia europea (${eur(SOGLIA_UE_LAVORI)} nel 2026 e 2027): il CRE <b>non può sostituire il collaudo</b> (art. 28 c. 1 lett. b).`)
+  else if (contrattuale > LIMITE_CRE_LIBERO && pub) avvisi.push(`l'importo dei lavori supera 1.000.000 di euro: il CRE sostituisce il collaudo solo fino alla soglia europea e se non ricorre alcuno dei casi dell'art. 28 c. 1 lett. b) (opere in classe d'uso III o IV, opere strutturali particolari, interventi di miglioramento o adeguamento sismico, RUP anche progettista o direttore dei lavori…). Va verificato prima di emettere l'atto.`)
   const avvisiHTML = avvisi.map((a) => `<p class="note" style="border-left-color:#b02a7a">Avviso: ${a}</p>`).join('')
 
   const note = (o.note || '').trim()
@@ -178,6 +183,7 @@ export function creHTML(appalto: Appalto, partite: Partita[], sals: Sal[], verba
     <p class="prose">Il sottoscritto ${escHtml(ilDirettore(appalto).replace(/^Il /, '').toLowerCase())}, visti gli atti contabili e accertato che i lavori sono stati eseguiti a regola d'arte, secondo le prescrizioni contrattuali e le eventuali varianti approvate,</p>
     <p class="prose" style="text-align:center;margin:4mm 0"><b>CERTIFICA</b></p>
     <p class="prose">che i lavori sopra descritti, eseguiti dall'impresa <b>${orTodo(appalto.impresa?.denominazione)}</b>, sono stati <b>regolarmente eseguiti</b> in conformità alle prescrizioni contrattuali${perizie.length ? ` e ${perizieDi(perizie.length, 'a')}` : ''}, e pertanto ne liquida l'importo quale risulta dallo stato finale di ${eur(lavoriSf)} oltre ai costi della sicurezza di ${eur(sicurezzaSf)}, per complessivi ${eur(totContab)}${acconti.length ? `, dal quale detraendo gli importi corrisposti con ${elencoAcconti}, per un totale di ${eur(ultimo ? ultimo.salPrecedenti : 0)}` : ''}${penaleImp ? ` e la penale di ${eur(penaleImp)}` : ''}, può essere pagato all'esecutore l'importo di <b>${eur(saldo)}</b> oltre IVA, a saldo di ogni suo credito, ${pub ? "salvo le risultanze dell'eventuale giudizio sulle riserve. Si procede quindi al pagamento della rata di saldo e allo svincolo della cauzione definitiva (art. 28 c. 4 e art. 27 All. II.14)." : 'da pagare nei termini del contratto.'}</p>
+    ${pub ? '<p class="prose">Il presente certificato, che sostituisce il certificato di collaudo (art. 116 c. 7 D.Lgs. 36/2023), ha come quello carattere provvisorio e diviene definitivo decorsi due anni dalla sua emissione (art. 116 c. 2).</p>' : ''}
     <p class="prose" style="margin-top:6mm">${escHtml([appalto.comune, o.data || '______________'].filter(Boolean).join(', '))}${limite && pub ? ` <span class="sub">termine per l'emissione: ${escHtml(limite)} (tre mesi dall'ultimazione)</span>` : ''}</p>
     ${firmeHTML([{ ruolo: ilDirettore(appalto), nome: appalto.direttoreLavori }, { ruolo: 'L\'Impresa, per accettazione', nome: appalto.impresa?.rappresentante || appalto.impresa?.denominazione }])}
     ${pub ? `<p class="prose" style="margin-top:6mm">Visto: il Responsabile unico del progetto, che ne prende atto e ne conferma la completezza (art. 28 c. 3).</p>

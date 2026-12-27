@@ -13,5 +13,11 @@ export const lvDocumenti = (_pagina?: string): void => undefined
 /** «Un documento solo» è di Documenti: qui non c'è. */
 export async function lvUnDocumento(): Promise<void> { /* niente Documenti */ }
 
+/** I documenti scelti in «Trova»: qui non ce ne sono. */
+export async function lvAggiungiDocumenti(_chiavi: string[]): Promise<void> { /* niente Documenti */ }
+
+/** L'istanza di liquidazione è di Documenti: qui non c'è. */
+export const lvCoIstanza = (): void => undefined
+
 /** I documenti della fase da consegnare: qui non ci sono. */
 export async function proponiConsegnaDocumenti(_fase: string | undefined): Promise<void> { /* niente Documenti */ }

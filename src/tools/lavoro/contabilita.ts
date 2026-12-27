@@ -103,6 +103,7 @@ export function paginaContabilita(l: Lavoro, oggi: string, revisioni: RigaRevisi
       <tr><th>Termine contrattuale${d.giorniUtili ? ` (${giorni(d.giorniUtili)})` : ''}</th><td>${esc(t.termineContrattuale || '—')}</td></tr>
       ${t.giorniSospensione ? `<tr><th>+ sospensioni</th><td>${giorni(t.giorniSospensione)}</td></tr>` : ''}
       ${t.giorniProroga ? `<tr><th>+ proroghe</th><td>${giorni(t.giorniProroga)}</td></tr>` : ''}
+      ${t.giorniPerizie ? `<tr><th>+ perizie</th><td>${giorni(t.giorniPerizie)}</td></tr>` : ''}
       <tr class="is-ok"><th>Termine vigente per l'ultimazione</th><td>${t.termineVigente ? esc(t.termineVigente) : `<i>non calcolabile${t.nonCalcolabile ? `: ${esc(t.nonCalcolabile)}` : ''}</i>`}</td></tr>
       ${t.residuo != null ? `<tr class="${t.ritardo ? 'is-diff' : ''}"><th>${d.dataUltimazione ? `Ultimazione il ${esc(d.dataUltimazione)}` : `Al ${esc(oggi)}`}</th><td>${t.ritardo ? `ritardo ${giorni(t.ritardo)}` : `${d.dataUltimazione ? 'nei termini, ' : ''}${giorni(t.residuo)} al termine`}</td></tr>` : ''}
     </tbody></table>
@@ -200,7 +201,7 @@ export function paginaContabilita(l: Lavoro, oggi: string, revisioni: RigaRevisi
           ${dataCF('dataFirma', 'Firmato il (o termine scaduto)', d.contoFinale?.dataFirma)}
           ${d.privato ? '' : `<label class="lv-f"><span>Esito</span><select onchange="lvCtCF('esito',this.value)">${[['', '—'], ['firmatoConConferma', 'firmato, riserve confermate'], ['firmatoSenzaConferma', 'firmato senza confermarle (accettato)'], ['nonFirmato', 'non firmato nel termine (accettato)']].map(([v, t]) => `<option value="${v}"${(d.contoFinale?.esito || '') === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`}
         </div>
-        <p class="lv-nota">Le dichiarazioni di chiusura (infortuni, danni, cessioni di credito, avvisi ai creditori) vanno nel CRE: si scrivono in <a href="#" onclick="lvDocumenti();return false">Documenti →</a></p>
+        <p class="lv-nota">Le dichiarazioni di chiusura (infortuni, danni, cessioni di credito, avvisi ai creditori) vanno nel CRE: si scrivono in <a href="#" onclick="lvDocumenti('fase:chiusura');return false">Chiusura →</a></p>
         ${d.privato ? '' : `<h3>DURC</h3>
         <div class="lv-righe">
           <label class="lv-f lv-f--spunta"><input type="checkbox"${d.durcRegolare ? ' checked' : ''} onchange="lvCt('durcRegolare',this.checked?'1':'')"><span>Regolarità contributiva verificata</span></label>

@@ -67,7 +67,7 @@ export const PARTI: ParteMemoria[] = [
   {
     id: 'modelli-struttura',
     nome: 'Modelli di struttura',
-    cosa: 'Categorie e nodi WBS da riusare nei progetti (Lavoro → Categorie e WBS → Modelli di struttura).',
+    cosa: 'Categorie e nodi WBS da riusare nei progetti (tab Progetto → Categorie e WBS → Modelli di struttura).',
     chiave: 'hub:modelli-struttura',
     fusione: 'lista-unica',
     tool: 'Amministrazione',
@@ -101,7 +101,7 @@ export const PARTI: ParteMemoria[] = [
   {
     id: 'tecnici',
     nome: 'Tecnici dello studio',
-    cosa: 'Chi firma: nome, iscrizione, recapiti. Su ogni computer si sceglie chi lavora lì.',
+    cosa: 'Chi firma: nome, iscrizione, recapiti. Su ogni computer si sceglie chi lavora lì, e in ogni lavoro chi firma.',
     chiave: 'quadra:tecnici',
     fusione: 'lista-unica',
     tool: 'Amministrazione',

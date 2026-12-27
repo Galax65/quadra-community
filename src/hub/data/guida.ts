@@ -6,18 +6,18 @@ export const HUB_GUIDE: GuideSection = {
   title: 'Quadra — Panoramica',
   tool: 'hub',
   order: 5,
-  updatedAt: '2026-12-07',
+  updatedAt: '2026-12-27',
   chapters: [
     {
       id: 'cos-e',
       title: 'Cos\'è Quadra',
-      bodyHtml: `<p class="ehb-guide__lead">Quadra è il programma per il computo metrico e la contabilità dei lavori, pubblici e privati. Un lavoro intero sta in un solo file <code>.quadra</code> e in <b>Lavoro</b>: prezzi, computo, contratto, SAL, perizie, chiusura, con le loro stampe. Si passa dall'uno all'altro in cima alla barra laterale.</p>
-      <p>All'avvio si apre direttamente <b>Lavoro</b>, sulla pagina iniziale: si sceglie da dove parte il lavoro (progetto, direzione dei lavori, lavoro privato, sicurezza, prima i dati) o si riprende un lavoro salvato. L'<b>Amministrazione</b> (utenti, intestazioni dei documenti, modelli di struttura, statistiche) è riservata a chi amministra.</p>
+      bodyHtml: `<p class="ehb-guide__lead">Quadra è il programma per il computo metrico e la contabilità dei lavori, pubblici e privati. Un lavoro intero sta in un solo file <code>.quadra</code>: prezzi, computo, contratto, SAL, perizie, chiusura, con le loro stampe. Le <b>tab</b> in alto seguono il lavoro: Riepilogo, Progetto, Contratto, Cantiere, Chiusura.</p>
+      <p>All'avvio si apre la pagina iniziale: si riprende un lavoro salvato, o si risponde a «Che cosa devi fare?». L'<b>Amministrazione</b> (utenti, intestazioni dei documenti, modelli di struttura, statistiche) è riservata a chi amministra.</p>
       <p>Tutto resta sul computer: non serve un account né internet.</p>`,
     },
     {
       id: 'progetto',
-      title: 'Il progetto (.quadra)',
+      title: 'Il lavoro (.quadra)',
       bodyHtml: `<p>I comandi del file stanno in alto nella barra laterale (e nel menu File): <b>Nuovo</b> riparte da zero, <b>Apri</b> riprende un file <code>.quadra</code> (anche i vecchi <code>.ehub</code>), <b>Salva</b> scrive tutto il lavoro in un unico file, <b>Con nome</b> sceglie nome e cartella. Un punto su «Salva» e la scritta «Da salvare» dicono che ci sono modifiche; sotto, l'ora dell'ultimo salvataggio e la cartella.</p>
       <p>Mentre ci sono modifiche non salvate, ogni minuto Quadra scrive una <b>copia di recupero</b>: se il programma si chiude male, al riavvio chiede se ripristinarla. Il file vero si scrive in modo sicuro, senza mai lasciarne uno a metà.</p>`,
     },
@@ -29,12 +29,12 @@ export const HUB_GUIDE: GuideSection = {
     {
       id: 'tasti',
       title: 'I tasti',
-      bodyHtml: `<p><b>F1</b> guida · <b>B</b> barra laterale · <b>T</b> tema chiaro o scuro · <b>⌘K</b> (Ctrl+K su Windows) o <b>/</b> cerca un comando, una pagina o un documento per nome · <b>⌘N</b>, <b>⌘O</b>, <b>⌘S</b> nuovo, apri, salva. <b>Esc</b> chiude prima quello che è aperto (anteprima di stampa, finestra, menu, guida).</p>`,
+      bodyHtml: `<p><b>F1</b> guida · <b>B</b> barra laterale · <b>T</b> tema chiaro o scuro · <b>⌘K</b> (Ctrl+K su Windows) apre «Trova», <b>/</b> porta al suo campo nella barra · <b>⌘N</b>, <b>⌘O</b>, <b>⌘S</b> nuovo, apri, salva. <b>Esc</b> chiude prima quello che è aperto (anteprima di stampa, finestra, menu, guida).</p>`,
     },
     {
       id: 'guida',
       title: 'Come funziona questa guida',
-      bodyHtml: `<p>Il pulsante <b>Guida</b> nella barra laterale (o <b>F1</b>) apre il manuale completo: le sezioni nell'indice a sinistra, i capitoli chiusi finché non li apri. Il pulsante <b>?</b> nella barra di Lavoro apre direttamente la sezione di Lavoro. Ogni sezione porta la data della sua ultima revisione.</p>`,
+      bodyHtml: `<p>Il pulsante <b>Guida</b> nella barra laterale (o <b>F1</b>) apre il manuale completo: le sezioni nell'indice a sinistra, i capitoli chiusi finché non li apri. Il pulsante <b>?</b> in cima al computo apre la sezione «Computo e contabilità». Ogni sezione porta la data della sua ultima revisione.</p>`,
     },
     {
       id: 'accesso',
@@ -64,8 +64,8 @@ export const HUB_GUIDE: GuideSection = {
       id: 'schermi-piccoli',
       title: 'Su schermi piccoli',
       bodyHtml: `<p>L'interfaccia si <b>adatta</b> alle finestre strette: sotto i ~768&nbsp;px la barra laterale si comprime, e si riapre con il suo pulsante (o il tasto <b>B</b>).</p>
-      <details><summary>«Nuovo progetto» cancella anche la libreria delle voci o i modelli di struttura?</summary><div>No: sono dati dello studio (capitolo «Backup dati»), non del progetto, e restano anche dopo un «Nuovo progetto».</div></details>`,
+      <details><summary>«Nuovo» cancella anche la libreria delle voci o i modelli di struttura?</summary><div>No: sono dati dello studio (capitolo «Backup dati»), non del lavoro, e restano anche dopo un «Nuovo».</div></details>`,
     },
   ],
-  footNote: '<b>Guida</b> nella barra laterale (o <b>F1</b>) apre questo manuale; <b>?</b> nella barra di Lavoro apre la sola sezione di Lavoro · <b>Crediti</b> e <b>Note legali</b> sono in Impostazioni.',
+  footNote: '<b>Guida</b> nella barra laterale (o <b>F1</b>) apre questo manuale; <b>?</b> in cima al computo apre la sua sezione · <b>Crediti</b> e <b>Note legali</b> sono in Impostazioni.',
 }

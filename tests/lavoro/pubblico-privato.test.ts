@@ -41,7 +41,7 @@ describe('la scelta pubblico / privato', () => {
 
   it('i dati del lavoro sono una pagina sola a quattro schede: dati generali, tecnico, contratto tempi e pagamenti, controlli', () => {
     const l = inVigore(false)
-    const pagine = [paginaDati(l), paginaTecnico({ nome: 'Mario Prova' }), paginaContabilita(l, '01/06/2026'), paginaControlli(l)]
+    const pagine = [paginaDati(l), paginaTecnico(l, { firma: { profilo: { nome: 'Mario Prova' }, scelto: false, manca: false }, mio: { nome: 'Mario Prova' }, tecnici: [] }), paginaContabilita(l, '01/06/2026'), paginaControlli(l)]
     for (const h of pagine) {
       expect(h).toContain('Dati del lavoro')
       // ogni scheda porta le altre: si passa dall'una all'altra senza uscire
@@ -61,7 +61,7 @@ describe('la scelta pubblico / privato', () => {
     expect(priv).not.toContain('DURC')
     // le dichiarazioni di chiusura si scrivono in Documenti: qui resta il rimando
     expect(priv).not.toContain("lvCt('infortuni'")
-    expect(priv).toContain('lvDocumenti()')
+    expect(priv).toContain("lvDocumenti('fase:chiusura')")
     expect(paginaContabilita(inVigore(false), '01/06/2026')).toContain('Accordo quadro')
   })
   it('nel privato il cantiere non ha riserve né scadenziario di legge', () => {

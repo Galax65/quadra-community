@@ -12,7 +12,8 @@
    dentro i corpi funzione, mai al top-level, quindi i live-binding ESM sono già
    risolti quando parte il primo handler.
    ═══════════════════════════════════════════════════════ */
-import { apriComandi, initComandi } from './ui/comandi.js'
+import { initComandi } from './ui/comandi.js'
+import { apriTrova, initTrova } from './ui/trova.js'
 import { initAnalytics } from '../shared/analytics'
 import { UNSIGNED_NOTICE } from '../shared/edition'
 import { bindGuideShortcut } from '../shared/ui/components/index'
@@ -29,7 +30,7 @@ import { closeRegole, openRegole } from './ui/regole.js'
 import { closeStudio, initStudio, openStudio } from './ui/studio.js'
 import { closeStorico, initStorico, openStorico } from './ui/storico.js'
 import { closeSession, goHome, initFolder, launchApp, lavoroDisponibile, reloadApp } from './ui/frames.js'
-import { apriAtto, apriPartiFile, apriTecnico, apriDatiLavoro, apriRamo, apriRevisione, comandoAlbero, espandiRami, renderRevisioni, toggleSezioneLavoro, toggleDocLavoro, apriNodoLavoro, apriDocumentoLavoro, menuNodoLavoro, menuSezioneLavoro, menuDocLavoro, trascinaSezione, sopraSezione, fuoriSezione, lasciaSezione, fineTrascina } from './ui/revisioni-nav.js'
+import { apriAtto, apriPartiFile, apriTecnico, apriDatiLavoro, apriRamo, apriRevisione, comandoAlbero, espandiRami, renderRevisioni, toggleGruppo, apriTab, menuAggiungi, toggleDocLavoro, apriNodoLavoro, apriDocumentoLavoro, menuNodoLavoro, menuSezioneLavoro, menuDocLavoro, trascinaSezione, sopraSezione, fuoriSezione, lasciaSezione, fineTrascina } from './ui/revisioni-nav.js'
 import { closeAppearance, closeCredits, closeGuide, closeLegal, initHubExtras, openAppearance, openCredits, openGuide, openLegal, startHubTour } from './ui/guida.js'
 import { apriLavoro, filterList, renderList, renderWelcomeCards } from './ui/navigazione.js'
 import { newProgettoQuadra, onEhubFile, openProgettoQuadra, renderStatoFile, saveProgettoQuadra, saveProgettoQuadraAs, avviaRecupero, apriFileDelSistema } from './ui/progetto.js'
@@ -97,7 +98,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initIa();
   initStorico();
   initStudio();
-  initComandi();
+  initComandi(); initTrova();
   renderStatoFile();
 
   /* La sidebar si chiude col suo pulsante o col tasto B, e basta. Prima un
@@ -127,8 +128,8 @@ Object.assign(window, {
   openGuide, closeGuide, startHubTour, openLegal, closeLegal, openCredits, closeCredits,
   openAppearance, closeAppearance,
   saveProgettoQuadra, saveProgettoQuadraAs, openProgettoQuadra, onEhubFile, newProgettoQuadra,
-  apriAtto, apriPartiFile, apriComandi, apriDatiLavoro, apriTecnico, apriRamo, apriRevisione, comandoAlbero, espandiRami, renderRevisioni, apriLavoro,
-  toggleSezioneLavoro, toggleDocLavoro, apriNodoLavoro, apriDocumentoLavoro, menuNodoLavoro, menuSezioneLavoro, menuDocLavoro,
+  apriAtto, apriPartiFile, apriTrova, apriDatiLavoro, apriTecnico, apriRamo, apriRevisione, comandoAlbero, espandiRami, renderRevisioni, apriLavoro,
+  toggleGruppo, apriTab, menuAggiungi, toggleDocLavoro, apriNodoLavoro, apriDocumentoLavoro, menuNodoLavoro, menuSezioneLavoro, menuDocLavoro,
   trascinaSezione, sopraSezione, fuoriSezione, lasciaSezione, fineTrascina,
 });
 

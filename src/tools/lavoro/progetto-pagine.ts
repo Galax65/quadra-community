@@ -6,9 +6,9 @@
  * (quadro-economico.ts, offerte.ts).
  */
 import { type ComandiTestata, testataHtml, titoloRiquadro } from '../../shared/griglia'
-import { basiDisponibili, normalizzaQE } from '../../shared/quadro-economico'
+import { basiDisponibili } from '../../shared/quadro-economico'
 import { valutaOfferte, prezzoOfferto, type Offerta } from '../../shared/offerte'
-import { nomeSolo, contratto, contestoQE, parcelleDi, qeRevisione, sigla, type Lavoro, type Revisione } from '../../shared/lavoro'
+import { nomeSolo, contratto, contestoQE, importiAtti, parcelleDi, qeRevisione, quadroScritto, sigla, type Lavoro, type Revisione } from '../../shared/lavoro'
 import type { VoceComputo } from '../../shared/xpwe/xpwe'
 import { eur, fmt } from './schermata'
 
@@ -34,7 +34,7 @@ function pagina(titolo: string, sottotitolo: string, corpo: string, comandi: Com
  * Un rimando che non torna è segnato sulla riga.
  */
 export function paginaQE(l: Lavoro | null, r: Revisione, privato = false): string {
-  const qe = normalizzaQE(r.qe)
+  const perizia = r.tipo === 'perizia', qe = quadroScritto(l, r)
   const ctx = contestoQE(l, r)
   const t = qeRevisione(l, r)
   const id = r.id
@@ -60,11 +60,11 @@ export function paginaQE(l: Lavoro | null, r: Revisione, privato = false): strin
     </tr>`
   }).join('')
   const categorie = Object.keys(ctx.categorie || {})
-  const parcelle = l ? parcelleDi(l) : []
+  const parcelle = l ? parcelleDi(l).filter((p) => !p.ctu) : [] // il compenso di un CTU non è una spesa dell'opera
   const fisso = qe.totaleFisso ?? null
   const diff = qe.righeB.some((x) => x.tipo === 'differenza')
   // la voce della sidebar porta all'ultimo computo: gli altri si scelgono da qui
-  const computi = (l?.revisioni ?? []).filter((x) => x.tipo === 'computo').sort((x, y) => x.ordine - y.ordine)
+  const computi = (l?.revisioni ?? []).filter((x) => x.tipo === 'computo' || x.tipo === 'perizia').sort((x, y) => x.ordine - y.ordine)
   const sceltaRev = computi.length > 1
     ? `<select class="lv-el-rev" onchange="lvApri('pagina:qe:'+this.value)" aria-label="Revisione" title="Il quadro economico di un'altra revisione">${computi.map((x) => `<option value="${esc(x.id)}"${x.id === id ? ' selected' : ''}>${esc(sigla(x.numero))} · ${esc(nomeSolo(x, { privato }))}</option>`).join('')}</select>`
     : ''
@@ -73,11 +73,14 @@ export function paginaQE(l: Lavoro | null, r: Revisione, privato = false): strin
         ${parcelle.length ? `<select class="ehb-input" style="max-width:300px" title="Spese tecniche = il corrispettivo di una parcella, con cassa e IVA: l'importo si copia e la riga ricorda la parcella" onchange="${esc(`lvQEParcella(${q(id)},this.value);this.selectedIndex=0`)}"><option value="">＋ Spese tecniche da una parcella…</option>${parcelle.map((p) => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('')}</select>` : ''}
         ${diff ? '' : `<button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvQEDifferenza(${q(id)})" title="Una riga sola, per differenza dal totale fisso: quello che resta, senza arrotondare. Le righe di imprevisti o arrotondamenti scritte prima le lasciano il posto">＋ Imprevisti e arrotondamenti per differenza</button>`}
         <button class="ehb-btn ehb-btn--sm ehb-btn--ghost" onclick="lvQETipiche(${q(id)})" title="IVA, spese tecniche, cassa, incentivi, ANAC, revisione prezzi, imprevisti e arrotondamenti: quelle che ci sono già si rifanno al loro posto, le altre si aggiungono">＋ Righe tipiche</button>`
-  return pagina(`Quadro economico — ${sigla(r.numero)}`, `totale dell'intervento ${eur(t.totale)}`, `
+  const aMano = !perizia && !r.qe && l ? importiAtti(l).qe : undefined
+  return pagina(`Quadro economico ${perizia ? 'della perizia ' : ''}— ${sigla(r.numero)}`, `totale dell'intervento ${eur(t.totale)}`, `
+    ${perizia && !r.qe ? '<p class="lv-nota">Per ora sono le righe del quadro di progetto, sui lavori della perizia: cambia quello che varia. La relazione di perizia mette i due quadri accanto, con la differenza.</p>' : ''}
+    ${aMano ? `<p class="lv-nota">C'è un quadro economico scritto a mano, che vale finché non compili questo. <button class="ehb-btn ehb-btn--sm ehb-btn--accent-soft" onclick="lvQEDaMano(${q(id)})">Porta qui le sue righe</button></p>` : ''}
     <section class="lv-ct">
       <h2>A) Lavori</h2>
       <table class="lv-cfr lv-ct-quadro"><tbody>
-        <tr><th>A1 Lavori (dal computo, senza la sicurezza)</th><td>${eur(t.a1)}</td></tr>
+        <tr><th>A1 Lavori (${perizia ? 'della perizia, al netto del ribasso' : 'dal computo'}, senza la sicurezza)</th><td>${eur(t.a1)}</td></tr>
         <tr><th>A2 Oneri della sicurezza non soggetti a ribasso</th><td>${eur(t.a2)}</td></tr>
         <tr class="is-ok"><th>A) Totale lavori</th><td>${eur(t.a)}</td></tr>
       </tbody></table>

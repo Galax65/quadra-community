@@ -25,6 +25,8 @@
  *
  * PURO: niente DOM.
  */
+import type { EsitoCtu } from './ctu'
+import type { EsitoPrivato } from './privata'
 import { type CategoriaZ, type OperaZ1, type PrestazioneZ2, TAVOLA_Z1, TAVOLA_Z2 } from './tavole'
 
 /**
@@ -61,7 +63,7 @@ export interface OperaCorr {
 
 export interface PrestazioneCorr {
   codice: string
-  /** Q scritto a mano: obbligatorio per le prestazioni a scaglioni, facoltativo per le altre. */
+  /** Q scritto a mano: vince sempre. Serve per le prestazioni a scaglioni diverse dalla contabilità. */
   qManuale?: number | null
   /** Le opere a cui si applica (id): assente = a tutte. */
   opere?: string[]
@@ -72,6 +74,11 @@ export interface Corrispettivi {
   prestazioni: PrestazioneCorr[]
   appaltoIntegrato?: boolean
   bim?: boolean
+  /**
+   * QcI.09 oltre 500.000 €, edilizia e strutture: 0,12 (D.M. 143/2013) invece dello 0,012 del
+   * D.M. 17/06/2016, che per il Consiglio Nazionale degli Ingegneri è un refuso (circolare 893/2022).
+   */
+  contabilita143?: boolean
   /** Spese e oneri accessori, %: null = quelle proposte per l'importo delle opere. */
   spesePct?: number | null
   /** Sconto sul corrispettivo, %. */
@@ -135,6 +142,36 @@ export function ripartizione(codice: string, appaltoIntegrato: boolean): { fase:
   return []
 }
 
+/** Oltre questo valore dell'opera la contabilità passa al secondo scaglione. */
+export const SOGLIA_CONTABILITA = 500_000
+/** I Q della contabilità (Tavola Z-2): fino alla soglia, e sull'eccedenza. Il territorio (U) non ce l'ha. */
+const SCAGLIONI_CONTABILITA: Record<string, Partial<Record<CategoriaZ, [number, number]>>> = {
+  'QcI.09': { E: [0.06, 0.012], S: [0.06, 0.012], IA: [0.045, 0.09], V: [0.045, 0.09], D: [0.045, 0.09], T: [0.045, 0.09], P: [0.045, 0.09] },
+  'QcI.10': { E: [0.045, 0.09], S: [0.045, 0.09], IA: [0.035, 0.07], V: [0.035, 0.07], D: [0.035, 0.07], T: [0.035, 0.07], P: [0.035, 0.07] },
+}
+
+export interface Scaglione { v: number; q: number }
+
+/**
+ * La contabilità dei lavori, scaglione per scaglione, sul valore della singola opera: `q` è il Q medio
+ * pesato, che moltiplicato per V, G e P dell'opera intera dà il compenso (come nel foglio dello
+ * studio; il decreto dà un P solo, sul costo della categoria). null = non è a scaglioni, o la categoria non ce l'ha.
+ */
+export function qContabilita(codice: string, categoria: CategoriaZ | null, v: number, dm143 = false): { q: number; scaglioni: Scaglione[] } | null {
+  const s = categoria ? SCAGLIONI_CONTABILITA[codice]?.[categoria] : undefined
+  if (!s) return null
+  const oltre = dm143 && codice === 'QcI.09' && (categoria === 'E' || categoria === 'S') ? 0.12 : s[1]
+  if (!(v > SOGLIA_CONTABILITA)) return { q: s[0], scaglioni: [{ v, q: s[0] }] }
+  const scaglioni = [{ v: SOGLIA_CONTABILITA, q: s[0] }, { v: r2(v - SOGLIA_CONTABILITA), q: oltre }]
+  return { q: scaglioni.reduce((t, x) => t + x.v * x.q, 0) / v, scaglioni }
+}
+
+/** C'è una scelta da fare fra 0,012 e 0,12: QcI.09 calcolata, su un'opera di edilizia o strutture oltre la soglia. */
+export function contabilitaDaScegliere(c: Corrispettivi, e: EsitoCorr): boolean {
+  return e.righe.some((r) => r.codice === 'QcI.09' && (r.scaglioni?.length ?? 0) > 1 && ['E', 'S'].includes(e.opere.find((o) => o.id === r.opera)?.categoria ?? ''))
+    && c.prestazioni.some((p) => p.codice === 'QcI.09' && p.qManuale == null)
+}
+
 export interface RigaCorr {
   codice: string
   descrizione: string
@@ -143,6 +180,8 @@ export interface RigaCorr {
   v: number; g: number; q: number; p: number
   compenso: number
   fasi: { fase: FaseCodice; importo: number }[]
+  /** La contabilità a scaglioni: allora `q` è il Q medio pesato. */
+  scaglioni?: Scaglione[]
   avviso?: string
 }
 
@@ -157,6 +196,10 @@ export interface EsitoCorr {
   calcolato?: number
   totaleOpere: number
   avvisi: string[]
+  /** Solo per un incarico privato (privata.ts): le righe e i conti fino al netto. */
+  privato?: EsitoPrivato
+  /** Solo per una consulenza d'ufficio (ctu.ts): onorari, aumenti, spese e conti. */
+  ctu?: EsitoCtu
 }
 
 export function nuoviCorrispettivi(valore?: number | null): Corrispettivi {
@@ -181,15 +224,16 @@ export function calcolaCorrispettivi(c: Corrispettivi, valoreComputo = 0): Esito
     const rip = ripartizione(pr.codice, !!c.appaltoIntegrato)
     for (const o of opere.filter((x) => !pr.opere || pr.opere.includes(x.id))) {
       const qTav = o.categoria ? z.q[o.categoria] : undefined
-      const q = pr.qManuale ?? qTav ?? 0
+      const cont = pr.qManuale == null ? qContabilita(z.codice, o.categoria, o.v, c.contabilita143) : null
+      const q = pr.qManuale ?? qTav ?? cont?.q ?? 0
       let avviso: string | undefined
-      if (pr.qManuale == null && qTav == null) avviso = z.scaglioni ? 'Q a scaglioni: scrivilo a mano' : `non prevista per la categoria dell'opera ${o.idOpera}`
+      if (pr.qManuale == null && qTav == null && !cont) avviso = z.scaglioni && !SCAGLIONI_CONTABILITA[z.codice] ? 'Q a scaglioni: scrivilo a mano' : `non prevista per la categoria dell'opera ${o.idOpera}`
       // il V della prestazione, se ne ha uno suo (le varianti QcI.07 e QcI.08), e il suo P
       const vPer = c.opere.find((x) => x.id === o.id)?.valoriPer?.[z.codice]
       const v = vPer ?? o.v
       const p = vPer != null ? parametroP(vPer) : o.p
       const compenso = r2(v * o.g * q * p)
-      righe.push({ codice: z.codice, descrizione: z.descrizione, opera: o.id, idOpera: o.idOpera, v, g: o.g, q, p, compenso, fasi: rip.map((x) => ({ fase: x.fase, importo: r2(compenso * x.quota) })), ...(avviso ? { avviso } : {}) })
+      righe.push({ codice: z.codice, descrizione: z.descrizione, opera: o.id, idOpera: o.idOpera, v, g: o.g, q, p, compenso, fasi: rip.map((x) => ({ fase: x.fase, importo: r2(compenso * x.quota) })), ...(cont ? { scaglioni: cont.scaglioni } : {}), ...(avviso ? { avviso } : {}) })
     }
   }
   const perFaseMap = new Map<FaseCodice, number>()
@@ -211,6 +255,37 @@ export function calcolaCorrispettivi(c: Corrispettivi, valoreComputo = 0): Esito
   }
   const sconto = r2(calcolato * scontoPct / 100)
   return { opere, righe, perFase, compenso, bim, spesePct, spese, scontoPct, sconto, totale: r2(calcolato - sconto), totaleOpere, avvisi }
+}
+
+export interface QuotaOpera {
+  opera: EsitoCorr['opere'][number]
+  righe: RigaCorr[]
+  perFase: Partial<Record<FaseCodice, number>>
+  compenso: number; bim: number; spese: number; sconto: number; totale: number
+}
+
+/**
+ * LO STESSO ESITO, DIVISO PER CATEGORIA D'OPERA (solo quelle con prestazioni). BIM, spese e sconto si
+ * calcolano sul totale e si dividono in proporzione al compenso, sulle somme progressive: così i
+ * centesimi delle categorie danno sempre il totale. Lo sconto è quello del calcolo, non quello di un
+ * corrispettivo scritto a mano, che per categoria non si divide.
+ */
+export function perOpera(e: EsitoCorr): QuotaOpera[] {
+  const sconto = e.manuale != null ? 0 : e.sconto
+  const quota = (totale: number, fino: number): number => (e.compenso ? r2(totale * fino / e.compenso) : 0)
+  let prima = 0
+  return e.opere.flatMap((opera) => {
+    const righe = e.righe.filter((r) => r.opera === opera.id)
+    if (!righe.length) return []
+    const perFase: QuotaOpera['perFase'] = {}
+    for (const r of righe) for (const f of r.fasi) perFase[f.fase] = r2((perFase[f.fase] ?? 0) + f.importo)
+    const compenso = r2(Object.values(perFase).reduce((s, x) => s + x, 0))
+    const fino = r2(prima + compenso)
+    const parte = (totale: number): number => r2(quota(totale, fino) - quota(totale, prima))
+    const bim = parte(e.bim), spese = parte(e.spese), sc = parte(sconto)
+    prima = fino
+    return [{ opera, righe, perFase, compenso, bim, spese, sconto: sc, totale: r2(compenso + bim + spese - sc) }]
+  })
 }
 
 /** Le prestazioni proposte per un incarico tipico di progettazione, direzione lavori e sicurezza. */

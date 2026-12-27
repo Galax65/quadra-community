@@ -7,7 +7,7 @@ import { legalNoticeHTML } from '../../src/hub/data/legal'
 import { REGOLE_LAVORO } from '../../src/shared/revisore/regole-lavoro'
 
 const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre']
-const ATTO = new RegExp(String.raw`(D\.\s?Lgs\.?|D\.\s?P\.\s?R\.?|D\.\s?L\.|D\.\s?M\.|D\.\s?D\.(?: MIT)?|L\.\s?R\.(?: (?:FVG|Veneto))?|L\.\s?P\.(?: (?:Trento|Bolzano))?|\bL\.|\blegge|Reg\. \(UE\)|Regolamento \(UE\))\s?(?:n\.\s?)?(\d{1,2}\/\d{1,2}\/\d{4}|\d+\/\d{4}|\d{1,2} (?:${MESI.join('|')}) \d{4}(?:, n\. \d+)?)`, 'gi')
+const ATTO = new RegExp(String.raw`(D\.\s?Lgs\.?|D\.\s?P\.\s?R\.?|D\.\s?P\.\s?C\.\s?M\.|D\.\s?L\.|D\.\s?M\.|D\.\s?D\.(?: MIT)?|L\.\s?R\.(?: (?:FVG|Veneto))?|L\.\s?P\.(?: (?:Trento|Bolzano))?|\bL\.|\blegge|Reg\. \(UE\)|Regolamento \(UE\))\s?(?:n\.\s?)?(\d{1,2}\/\d{1,2}\/\d{4}|\d+\/\d{4}|\d{1,2} (?:${MESI.join('|')}) \d{4}(?:, n\. \d+)?)`, 'gi')
 const due = (n: string): string => n.padStart(2, '0')
 const tipo = (t: string): string => t.toLowerCase().replace(/regolamento/, 'reg.').replace(/legge/, 'l.').replace(/ (fvg|veneto|trento|bolzano|mit)$/, '').replace(/\s/g, '').replace(/\.$/, '')
 /** «6 giugno 2001, n. 380» → 380/2001; «24 novembre 2025» → 24/11/2025. */

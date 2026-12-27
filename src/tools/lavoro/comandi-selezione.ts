@@ -69,7 +69,7 @@ export async function lvSelStruttura(): Promise<void> {
     ${scelta('categoria', 'Categoria', [[LASCIA, '— lascia com\'è —'], ...opzioniStruttura(sc.categorie, undefined, 'nessuna categoria')], LASCIA)}
     ${campo('nuova', 'oppure una categoria nuova', '', 'placeholder="es. Edificio A · Strutture · Fondazioni (fino a 3 livelli, separati da « · »)"')}
     ${scelta('wbs', 'WBS', [[LASCIA, '— lascia com\'è —'], ...opzioniStruttura(sc.wbs, undefined, 'nessuna WBS')], LASCIA)}
-    <p class="lv-nota">I nodi WBS si creano nella pagina «Categorie e WBS» (sidebar, DATI DEL LAVORO).</p>`, 'Assegna')
+    <p class="lv-nota">I nodi WBS si creano nella pagina «Categorie e WBS» (nella barra laterale, sotto COMPUTO).</p>`, 'Assegna')
   if (!v) return
   const nuova = v.nuova.split(/\s*[·>›|/]\s*/).map((x) => x.trim()).filter(Boolean).slice(0, 3).join(' · ')
   const patch = {

@@ -21,6 +21,7 @@
  * approvazione di una perizia, emissione di un SAL — e anche riaprire: non si
  * riapre ciò su cui poggia qualcosa di già chiuso.
  */
+import type { CasoVariante } from './casi-variante'
 import type { Chiusi } from '../revisore/chiusi'
 import type { Cronoprogramma } from './cronoprogramma'
 import type { Parcella } from './parcelle'
@@ -144,6 +145,10 @@ export interface Revisione {
   /** Perizia: perché si varia (art. 120 c. 1) e con quale atto è approvata. */
   motivazione?: string
   attoApprovazione?: string
+  /** Perizia: i giorni in più per le sue lavorazioni (atto di sottomissione); da approvata spostano il termine. */
+  giorniAggiuntivi?: number
+  /** Perizia: il caso dell'art. 120 in cui rientra (casi-variante.ts). */
+  casoArt120?: CasoVariante
   /** Posizione nella catena: chi viene prima e chi dopo. */
   ordine: number
   /** La revisione da cui è stata copiata (il computo da cui nasce il contratto, ecc.). */
@@ -221,6 +226,9 @@ export interface Prezzario {
   anno?: string
 }
 
+/** Il richiamo alla scheda di chi firma: solo il nome, gli altri dati della persona nel file non entrano. */
+export interface TecnicoDelLavoro { id: string; titolo?: string; nome: string }
+
 export interface Lavoro {
   versione: 1
   dati: Partial<DatiGenerali>
@@ -233,6 +241,10 @@ export interface Lavoro {
   parti?: Parte[]
   /** Il file è fatto per UN documento (la sua voce nel catalogo): la barra mostra lui. Vale finché l'unica parte è Documenti. */
   documento?: string
+  /** Il lavoro è chiuso: lo dice l'utente, e nell'elenco dei lavori sta fra i chiusi. Non blocca niente. Assente = in corso. */
+  chiuso?: boolean
+  /** Chi firma questo lavoro, fra i tecnici dello studio (studio/tecnico-lavoro.ts). Assente = il tecnico del computer. */
+  tecnico?: TecnicoDelLavoro
   /** Contatore della posizione nella catena (cresce sempre). */
   prossimoOrdine: number
   /** Contratto come atto, tempi, pagamenti (contabilita.ts). */
@@ -400,7 +412,7 @@ export function rinumera(l: Lavoro, id: string, numero: number): Lavoro {
 }
 
 /** Cambia fase, nome o data di una revisione (anche chiusa: non tocca il contenuto). */
-export function descrivi(l: Lavoro, id: string, patch: { fase?: Fase; nome?: string; data?: string; motivazione?: string; attoApprovazione?: string }): Lavoro {
+export function descrivi(l: Lavoro, id: string, patch: { fase?: Fase; nome?: string; data?: string; motivazione?: string; attoApprovazione?: string; giorniAggiuntivi?: number; casoArt120?: CasoVariante }): Lavoro {
   const r = revisione(l, id)
   if (patch.fase && r.tipo !== 'computo') throw new Error('Solo un computo ha una fase di progetto')
   return { ...l, revisioni: l.revisioni.map((x) => (x.id === id ? { ...x, ...patch } : x)) }
@@ -853,6 +865,12 @@ export function allacciaRichiami(voci: Voce[], da: number, nuove: Map<string, st
 }
 
 /** Cambia i dati del lavoro (ente, impresa, CUP…): valgono per tutta la catena. */
+/** Chiuso o di nuovo in corso. */
+export function impostaChiuso(l: Lavoro, chiuso: boolean): Lavoro {
+  if (!!l.chiuso === chiuso) return l
+  const { chiuso: _prima, ...resto } = l
+  return chiuso ? { ...resto, chiuso: true } : resto
+}
 export function impostaDati(l: Lavoro, dati: Partial<DatiGenerali>): Lavoro {
   return { ...l, dati: { ...l.dati, ...dati } }
 }

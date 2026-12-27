@@ -37,7 +37,8 @@ export function datiContratto(appalto: Appalto, partite: Partita[]): DatiContrat
   return {
     importoProgetto, sicurezza, ribassoPct: rib,
     importoContratto: totaleContrattuale(appalto, originali),
-    importoConPerizie: perizie.length ? totaleContrattuale(appalto, partiteVigenti(partite, perizie, Number.MAX_SAFE_INTEGER)) : null,
+    // una perizia in bozza non aggiorna niente
+    importoConPerizie: perizie.some((p) => p.approvata !== false) ? totaleContrattuale(appalto, partiteVigenti(partite, perizie, Number.MAX_SAFE_INTEGER)) : null,
     dataStipula: appalto.dataStipula, numeroContratto: appalto.numeroContratto,
   }
 }
@@ -54,10 +55,10 @@ export function datiContrattoHTML(appalto: Appalto, partite: Partita[]): string 
     <div class="kvgrid">
       ${contratto ? kv('Contratto', contratto) : ''}
       ${kv('Importo di progetto (lavori + sicurezza)', imp(d.importoProgetto))}
-      ${d.ribassoPct != null ? kv(appalto.prezziUnitari ? 'Ribasso risultante (offerta a prezzi unitari, già nei prezzi)' : 'Ribasso d\'asta', pctEsatta(d.ribassoPct)) : ''}
+      ${d.ribassoPct != null ? kv(appalto.prezziUnitari && !appalto.importiAMano ? 'Ribasso risultante (offerta a prezzi unitari, già nei prezzi)' : 'Ribasso d\'asta', pctEsatta(d.ribassoPct)) : ''}
       ${kv('Importo contrattuale', imp(d.importoContratto))}
       ${kv('di cui costi della sicurezza (non soggetti a ribasso)', imp(d.sicurezza))}
-      ${d.importoConPerizie != null ? kv(`Importo aggiornato ${perizieDi((appalto.perizie || []).length, 'con')}`, eur(d.importoConPerizie)) : ''}
+      ${d.importoConPerizie != null ? kv(`Importo aggiornato ${perizieDi((appalto.perizie || []).filter((p) => p.approvata !== false).length, 'con')}`, eur(d.importoConPerizie)) : ''}
     </div>`
 }
 

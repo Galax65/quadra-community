@@ -1,15 +1,16 @@
 /* hub — il bus: stato condiviso fra i tool e listener dei messaggi dai frame. */
-import { arrivanoComandi, esegui } from './comandi.js'
+import { esegui } from './comandi.js'
 import { valida } from '../../shared/memoria-studio'
 import { APP_REGISTRY } from '../data/registry'
 import { emptyHubProjectState, ensureProjectId, projectStateMessages, setToolProject, sourceForApp } from '../engine/index'
 import { loadUsers, refreshToolVisibility } from './auth.js'
 import { goHome, hideOverlay, launchApp, loadedFrames } from './frames.js'
 import { consegnaProposte, copiaPrezzari, fotografiaDocumenti, fotografiaLavoro } from './ia.js'
-import { mandaLavoriStudio } from './lavori.js'
+import { mandaElencoLavori, mandaLavoriStudio } from './lavori.js'
 import { _collector, apriRecente, inviaRecenti, markProjectDirty, openProgettoQuadra } from './progetto.js'
-import { apriPaginaDi, setAlberoLavoro, setRevisioni, setSezioniLavoro, setTestaLavoro } from './revisioni-nav.js'
+import { apriPaginaDi, renderRevisioni, setAlberoLavoro, setRevisioni, setSezioniLavoro, setTestaLavoro } from './revisioni-nav.js'
 import { setTheme, suiteTheme } from './tema.js'
+import { arrivanoComandi } from './trova.js'
 
 /* ══════════════════════════════════════════════
    STATO CONDIVISO TRA APP (single source of truth)
@@ -56,6 +57,8 @@ export function pushStateToFrame(frame) {
    solo in memoria: il lavoro intero non entra nel localStorage, e il file .quadra
    lo raccoglie già da sé (hub:collect-state). Un progetto nuovo o aperto le azzera. */
 const condivisi = {};
+/** L'ultima fotografia di un tool, o null se non è ancora stato aperto. */
+export const condiviso = (id) => condivisi[id] || null;
 export function azzeraCondivisi() { for (const k of Object.keys(condivisi)) delete condivisi[k]; }
 
 /* ══════════════════════════════════════════════
@@ -85,9 +88,9 @@ window.addEventListener('message', event => {
       if (msg.theme !== suiteTheme.mode) setTheme(msg.theme, { user: true, exceptWindow: event.source });
       break;
     }
-    // la ricerca dei comandi, e le scorciatoie premute dentro uno strumento (ui/comandi.js)
+    // la ricerca dei comandi, e le scorciatoie premute dentro uno strumento (ui/trova.js, ui/comandi.js)
     case 'app:comandi': arrivanoComandi(msg.appId, msg.elenco); break;
-    case 'app:scorciatoia': if (['cerca', 'salva', 'salva-nome', 'apri'].includes(msg.comando)) esegui(msg.comando); break;
+    case 'app:scorciatoia': if (['cerca', 'documento', 'salva', 'salva-nome', 'apri'].includes(msg.comando)) esegui(msg.comando); break;
     case 'app:ready':
       hideOverlay(); inviaRecenti(event.source);
       // proposte dell'assistente rimaste in attesa che Lavoro fosse pronto
@@ -136,6 +139,7 @@ window.addEventListener('message', event => {
       // con un assistente IA collegato, il lavoro aperto e i suoi documenti vanno anche a lui (ui/ia.js)
       if (msg.appId === 'lavoro') fotografiaLavoro(msg.dati);
       else if (msg.appId === 'documenti') fotografiaDocumenti(msg.dati);
+      renderRevisioni(); // finché Documenti non è aperto, le sue fasi si ricavano da qui
       relayToFrames({ type: 'hub:condiviso', da: msg.appId, dati: msg.dati }, event.source);
       break;
 
@@ -144,6 +148,9 @@ window.addEventListener('message', event => {
 
     /* Le voci e le analisi degli altri lavori dello studio, per cercarle (ui/lavori.js). */
     case 'app:lavori-studio': mandaLavoriStudio(event.source); break;
+
+    /* L'elenco dei lavori, per la pagina iniziale (ui/lavori.js). */
+    case 'app:elenco-lavori': mandaElencoLavori(event.source, msg); break;
 
     /* Un tool chiede a un altro di cambiare i dati di quello: la si consegna al
        destinatario, che decide (e ripubblica). Il mittente si riconosce dal frame. */

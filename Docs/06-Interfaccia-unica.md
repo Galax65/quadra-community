@@ -73,7 +73,7 @@ Tre regole che tengono insieme il disegno:
    fase: totale di progetto, ribasso, contabilizzato e residuo, maggiori e
    minori lavori.
 
-**Dove stanno i comandi.** In ogni pagina di Lavoro e di Documenti, in alto a destra, sempre in
+**Dove stanno i comandi.** In ogni pagina, in alto a destra, sempre in
 quest'ordine:
 
 | Posto | Che cosa | Esempi |
@@ -94,8 +94,31 @@ quest'ordine:
 - «⋯ Altro» e «?» ci sono sempre, così la stampa non si sposta da una pagina all'altra.
 
 **La barra laterale.** In alto, sempre nello stesso punto: Nuovo, Apri, Salva, Con nome, lo stato del file
-(da salvare, ora, cartella) e la ricerca dei comandi (`⌘K` / `Ctrl+K`). La ricerca legge i pulsanti che la
+(da salvare, ora, cartella) e «Trova» (il campo, o `⌘K` / `Ctrl+K` per la finestra). «Trova» legge i pulsanti che la
 pagina ha già (`src/shared/ui/comandi-pagina.ts`): un comando messo al suo posto si trova da solo.
+
+**Le tab.** Sopra la pagina, dicono in che momento del lavoro si è: Riepilogo, Progetto, Contratto,
+Cantiere, Chiusura. Ce n'è una solo se ha qualcosa dentro; un file con una cosa sola non ne ha. Le compone
+`src/hub/engine/tab.ts` dagli alberi pubblicati.
+La barra a sinistra elenca le voci della tab: al massimo 12. Quello che non si vede si trova con «Trova».
+
+**Il Riepilogo** (`src/tools/lavoro/riepilogo-pagina.ts`) è la prima pagina di un lavoro avviato: che cosa stavi facendo,
+che cosa manca, che cosa scade. Non calcola niente: legge i controlli e lo scadenziario.
+
+**Un nome per ogni cosa.** Nelle schermate, nella guida e nel manuale:
+
+| Si dice | Non si dice | Che cos'è |
+|---|---|---|
+| lavoro | progetto, progetto Quadra | il file `.quadra` e tutto quello che contiene |
+| Progetto (tab) | – | le fasi di progettazione |
+| computo esecutivo, computo PFTE | «Esecutivo» da solo | la revisione del computo di quella fase |
+| Progetto esecutivo, PFTE | – | la fase, coi suoi documenti |
+| SAL n. 1 | – | lo stato di avanzamento in contabilità |
+| Documenti dei SAL, delle perizie | «SAL», «Perizie» due volte | gli elaborati di quella fase |
+| Dati del lavoro | dati generali (resta il nome della prima scheda) | oggetto, committente, incarico, contratto |
+| Trova | ricerca, palette | il campo in alto nella barra |
+
+«Lavoro» e «Documenti» come nomi dei due strumenti restano nel codice: chi usa Quadra non li vede.
 
 **La griglia.** Scorrendo le misure, codice e descrizione della voce restano in cima (`voce-fissa.ts`). Le
 colonne si nascondono dall'intestazione (`colonne.ts`), solo a schermo: mai il codice, la descrizione e la

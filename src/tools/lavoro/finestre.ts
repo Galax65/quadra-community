@@ -18,6 +18,7 @@ export async function finestra(titolo: string, campiHtml: string, conferma = 'Co
   if (esito !== true) return null
   const out: Record<string, string> = {}
   body.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('[name]').forEach((el) => {
+    if (el instanceof HTMLInputElement && el.type === 'radio' && !el.checked) return
     out[el.name] = el instanceof HTMLInputElement && el.type === 'checkbox' ? (el.checked ? '1' : '') : el.value
   })
   return out
@@ -28,6 +29,10 @@ export const scelta = (nome: string, etichetta: string, voci: [string, string][]
   `<label class="lv-f"><span>${esc(etichetta)}</span><select name="${nome}">${voci.map(([v, t]) => `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`
 export const spunta = (nome: string, etichetta: string, on: boolean): string =>
   `<label class="lv-f lv-f--spunta"><input type="checkbox" name="${nome}"${on ? ' checked' : ''}><span>${esc(etichetta)}</span></label>`
+
+/** Una voce da scegliere fra poche, col suo perché. */
+export const opzione = (nome: string, valore: string, etichetta: string, nota: string, on: boolean): string =>
+  `<label class="lv-f lv-f--spunta lv-f--opzione"><input type="radio" name="${nome}" value="${esc(valore)}"${on ? ' checked' : ''}><span><b>${esc(etichetta)}</b><br>${esc(nota)}</span></label>`
 
 /** Le fasi da offrire: quelle di fasiProgetto(L) (nel pubblico senza il definitivo). */
 export const opzFasi = (fasi: readonly Fase[], privato = false): [string, string][] => fasi.map((f) => [f, nomeFase(f, privato)])

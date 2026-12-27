@@ -21,17 +21,15 @@
  */
 import type { Appalto, Partita, Perizia, Sal, RigaSal, ListaEconomia, Verbale, Riserva, RigaGiornale, Consegna } from '../contabilita/engine/types'
 import {
-  contratto, datiContabilita, attiDi, verbaliDi, tempiLavoro, importiContratto, importiRevisione, diSicurezza, prezzoVoce, quantitaVoce, ribassoArticolo, sigla, qeRevisione, contestoQE,
+  contratto, datiContabilita, attiDi, verbaliDi, tempiLavoro, importiContratto, diSicurezza, prezzoVoce, quantitaVoce, ribassoArticolo, sigla, qeRevisione, quadroAMano,
   type Articolo, type Lavoro, type Revisione, type Voce,
   misurePerStampa,
 } from '../../shared/lavoro'
 import { sommaMisurazioni } from '../../shared/compositore/misurazioni'
 import { importoQta } from '../../shared/importo'
 import { comuneBreve, elencoNomi, intestatari, provinciaBreve } from '../../shared/dati-generali'
-import { calcolaQE, normalizzaQE } from '../../shared/quadro-economico'
 import { indiciDeiSal, indiceBaseDi } from '../../shared/lavoro/indici-revisione'
 import { descrizioneTol, fonteIndici } from '../../shared/lavoro/tol'
-import type { QuadriPerizia } from '../contabilita/engine/perizia-atto'
 
 export interface ContabilitaMotore {
   appalto: Appalto
@@ -79,13 +77,11 @@ function partitaDi(r: Revisione, c: Revisione, v: Voce, a: Articolo, introdottaS
 export function contabilitaMotore(l: Lavoro): ContabilitaMotore | null {
   const c = contratto(l)
   if (!c) return null
-  const d = l.dati
   const dc = datiContabilita(l)
   const ic = importiContratto(c)
   const ordinati = [...l.avanzamenti].filter((a) => a.tipo !== 'cre').sort((x, y) => x.ordine - y.ordine)
   // la revisione dei prezzi: l'ISpx di ogni SAL (scritto, o dalla tabella degli indici)
   const ispx = indiciDeiSal(l.avanzamenti, fonteIndici(dc).indiciMensili, dc.dataConsegna)
-  const cre = l.avanzamenti.find((a) => a.tipo === 'cre')
   const ultimoN = ordinati.length ? ordinati[ordinati.length - 1].n : 0
 
   // le partite del contratto
@@ -124,6 +120,7 @@ export function contabilitaMotore(l: Lavoro): ContabilitaMotore | null {
       numero: i + 1, data: p.data, oggetto: p.nome || `Perizia di variante ${sigla(p.numero)}`, dalSal,
       approvata: p.stato === 'chiusa', ...(p.chiusaIl ? { dataApprovazione: p.chiusaIl } : {}),
       ...(p.motivazione ? { motivazione: p.motivazione } : {}), ...(p.attoApprovazione ? { attoApprovazione: p.attoApprovazione } : {}),
+      ...(p.giorniAggiuntivi ? { giorniAggiuntivi: p.giorniAggiuntivi } : {}), ...(p.casoArt120 ? { casoArt120: p.casoArt120 } : {}),
       voci: [
         ...p.voci.map((v) => (v.corpo
           ? { partitaId: v.id, importo: r2(quantitaVoce(v) * prezzoVoce(p, v, art.get(v.articolo)!)) }
@@ -156,21 +153,37 @@ export function contabilitaMotore(l: Lavoro): ContabilitaMotore | null {
   // dai dati del progetto: le somme a disposizione dal quadro economico (l'ultimo fino al contratto),
   // la manodopera dall'incidenza scritta negli articoli del contratto. Se mancano, gli atti lo dicono.
   const revQe = [...l.revisioni].filter((r) => r.tipo !== 'perizia' && r.qe && r.ordine <= c.ordine).sort((a, b) => b.ordine - a.ordine)[0]
-  const sommeADisposizione = revQe ? qeRevisione(l, revQe).b : null
+  const sommeADisposizione = (revQe ? qeRevisione(l, revQe) : quadroAMano(l))?.b ?? null
   let mdo = 0, conMdo = false
   for (const v of c.voci) {
     const a = artC.get(v.articolo)
     if (a?.incMdo != null) { conMdo = true; mdo += importoQta(quantitaVoce(v), prezzoVoce(c, v, a), a.um) * a.incMdo / 100 }
   }
-  const pubblico = !dc.privato
   const appalto: Appalto = {
+    ...anagraficaAppalto(l),
+    ...(sommeADisposizione ? { sommeADisposizione } : {}),
+    ...(conMdo ? { importoManodopera: Math.round(mdo * 100) / 100 } : {}),
+    baseAsta: ic.baseAsta,
+    ...(c.contratto?.prezziOfferti ? { prezziUnitari: true, ribassoPct: null } : { ribassoPct: c.contratto?.ribassoPct ?? 0 }),
+    ...(dc.importoOfferta != null && !c.contratto?.prezziOfferti ? { importoOfferta: dc.importoOfferta } : {}),
+    perizie,
+    modalita: partite.some((p) => p.modalita === 'corpo') ? (partite.some((p) => p.modalita === 'misura') ? 'misto' : 'corpo') : 'misura',
+  }
+  return { appalto, partite, sals, perizie, ...attiMotore(l) }
+}
+
+/** I dati dell'appalto che non dipendono dal contratto: chi, estremi, tempi, clausole, chiusura. */
+export function anagraficaAppalto(l: Lavoro): Omit<Appalto, 'modalita'> {
+  const d = l.dati
+  const dc = datiContabilita(l)
+  const pubblico = !dc.privato
+  const cre = l.avanzamenti.find((a) => a.tipo === 'cre')
+  return {
     oggetto: String(d.oggetto || ''),
     // CUP, CIG e RUP esistono solo nell'opera pubblica: nel privato non vanno negli atti anche se scritti prima
     ...(d.cup && pubblico ? { cup: d.cup } : {}), ...(d.cig && pubblico ? { cig: d.cig } : {}),
-    ...(sommeADisposizione ? { sommeADisposizione } : {}),
-    ...(conMdo ? { importoManodopera: Math.round(mdo * 100) / 100 } : {}),
     // nel privato gli intestatari possono essere più d'uno: «Mario Rossi e Anna Bianchi»
-    ente: { denominazione: pubblico ? String(d.committente || '') : elencoNomi(intestatari({ committente: String(d.committente || ''), altriIntestatari: String(d.altriIntestatari || '') })), ...(d.indirizzoCommittente ? { indirizzo: d.indirizzoCommittente } : {}) },
+    ente: { denominazione: pubblico ? String(d.committente || '') : elencoNomi(intestatari({ committente: String(d.committente || ''), altriIntestatari: String(d.altriIntestatari || '') })), ...(dc.committenteCF && pubblico ? { codiceFiscale: dc.committenteCF } : {}), ...(d.indirizzoCommittente ? { indirizzo: d.indirizzoCommittente } : {}) },
     impresa: {
       denominazione: String(d.impresa || ''),
       ...(dc.impresaSede ? { indirizzo: dc.impresaSede } : {}), ...(dc.impresaCF ? { codiceFiscale: dc.impresaCF } : {}),
@@ -180,19 +193,24 @@ export function contabilitaMotore(l: Lavoro): ContabilitaMotore | null {
     },
     ...(d.rup && pubblico ? { rup: d.rup } : {}), ...(d.direttoreLavori ? { direttoreLavori: d.direttoreLavori } : {}),
     ...(dc.ufficioRup && pubblico ? { ufficioRup: dc.ufficioRup } : {}),
+    ...(dc.segretarioRogante && pubblico ? { segretarioRogante: dc.segretarioRogante } : {}),
+    ...(pubblico && (dc.inps || dc.inail || dc.cassaEdile || dc.cciaa || dc.rea) ? { posizioni: {
+      ...(dc.inps ? { inps: dc.inps } : {}), ...(dc.inail ? { inail: dc.inail } : {}), ...(dc.cassaEdile ? { cassaEdile: dc.cassaEdile } : {}),
+      ...(dc.cciaa ? { cciaa: dc.cciaa } : {}), ...(dc.rea ? { rea: dc.rea } : {}),
+    } } : {}),
+    ...(dc.consegnaMod === 'parziale' ? { consegnaParziale: dc.dataUltimaConsegna ? { ultima: dc.dataUltimaConsegna } : {} } : {}),
     ...(dc.approvazioneProgetto ? { approvazioneProgetto: dc.approvazioneProgetto } : {}),
     ...(dc.aggiudicazione ? { aggiudicazione: dc.aggiudicazione } : {}),
     ...(dc.dataInizioLavori ? { dataInizio: dc.dataInizioLavori } : {}),
     ...(dc.giorniCompletamento ? { giorniCompletamento: dc.giorniCompletamento } : {}),
-    ...(dc.infortuni || dc.occupazioniDanni || dc.cessioniCredito || dc.avvisiCreditori ? { dichiarazioni: {
+    ...(dc.infortuni || dc.occupazioniDanni || dc.cessioniCredito || dc.avvisiCreditori || dc.svincoloGaranzie ? { dichiarazioni: {
       ...(dc.infortuni ? { infortuni: dc.infortuni } : {}), ...(dc.occupazioniDanni ? { occupazioniDanni: dc.occupazioniDanni } : {}),
       ...(dc.cessioniCredito ? { cessioniCredito: dc.cessioniCredito } : {}), ...(dc.avvisiCreditori ? { avvisiCreditori: dc.avvisiCreditori } : {}),
+      ...(dc.svincoloGaranzie ? { svincoloGaranzie: dc.svincoloGaranzie } : {}),
     } } : {}),
     ...(d.comune ? { comune: comuneBreve(d.comune) } : {}), ...(d.provincia ? { provincia: provinciaBreve(d.provincia) } : {}),
     ...(d.progettista ? { progettista: d.progettista } : {}), ...(d.cse ? { cse: d.cse } : {}),
     ...(d.prezzario ? { prezzario: d.prezzario } : {}),
-    baseAsta: ic.baseAsta,
-    ...(c.contratto?.prezziOfferti ? { prezziUnitari: true, ribassoPct: null } : { ribassoPct: c.contratto?.ribassoPct ?? 0 }),
     oneriSicurezza: 0,
     ...(dc.ivaPct != null ? { ivaPct: dc.ivaPct } : {}),
     ...(dc.dataStipula ? { dataStipula: dc.dataStipula } : {}),
@@ -202,7 +220,6 @@ export function contabilitaMotore(l: Lavoro): ContabilitaMotore | null {
     ...(dc.giorniUtili ? { giorniUtili: dc.giorniUtili } : {}),
     // il termine è quello della pagina del contratto (tempiLavoro): un calcolo solo, per pagina e atti
     ...(tempiLavoro(l).termineContrattuale ? { dataUltimazionePrevista: tempiLavoro(l).termineContrattuale } : {}),
-    ...(dc.importoOfferta != null && !c.contratto?.prezziOfferti ? { importoOfferta: dc.importoOfferta } : {}),
     ...(dc.penalePerMille != null ? { penalePerMille: dc.penalePerMille } : {}),
     ...(dc.anticipazionePct != null ? { anticipazionePct: dc.anticipazionePct } : {}),
     ...(dc.arrotondamentoCertificato ? { arrotondamentoCertificato: dc.arrotondamentoCertificato } : {}),
@@ -214,12 +231,14 @@ export function contabilitaMotore(l: Lavoro): ContabilitaMotore | null {
     ...(dc.accordoQuadro ? { accordoQuadro: { importoMassimo: dc.accordoQuadro.importoMassimo, applicativi: dc.accordoQuadro.applicativi.map((x) => ({ ...x })) } } : {}),
     // il CRE del lavoro è il collaudo dell'appalto: senza la sua approvazione la ritenuta non si svincola
     ...(cre ? { collaudo: { tipo: 'cre' as const, data: cre.data, ...(cre.stato === 'emesso' && cre.emessoIl ? { dataApprovazione: cre.emessoIl } : {}) } } : {}),
-    perizie,
-    modalita: partite.some((p) => p.modalita === 'corpo') ? (partite.some((p) => p.modalita === 'misura') ? 'misto' : 'corpo') : 'misura',
     tipologia: 'lavori',
     ...(dc.privato ? { privato: true } : {}),
     ...(dc.ritenutaPct != null ? { ritenutaPct: dc.ritenutaPct } : {}),
   }
+}
+
+/** Gli atti del cantiere nella forma del motore: verbali, economie, riserve, giornale, consegne. */
+export function attiMotore(l: Lavoro): Pick<ContabilitaMotore, 'liste' | 'verbali' | 'riserve' | 'giornale' | 'consegne'> {
   const atti = attiDi(l)
   const liste: ListaEconomia[] = atti.economie.map((x) => ({
     id: x.id, numero: x.numero, data: x.data, ...(x.salNumero != null ? { salNumero: x.salNumero } : {}), ...(x.ordineRef ? { ordineRef: x.ordineRef } : {}),
@@ -229,6 +248,9 @@ export function contabilitaMotore(l: Lavoro): ContabilitaMotore | null {
     id: v.id, tipo: v.tipo, ...(v.data ? { data: v.data } : {}), ...(v.numero != null ? { numero: v.numero } : {}),
     ...(v.oggetto ? { oggetto: v.oggetto } : {}), ...(v.testo ? { testo: v.testo } : {}), ...(v.motivo ? { motivo: v.motivo } : {}),
     ...(v.giorniProroga != null ? { giorniProroga: v.giorniProroga } : {}),
+    ...(v.dataIstanza ? { dataIstanza: v.dataIstanza } : {}), ...(v.giorniRichiesti ? { giorniRichiesti: v.giorniRichiesti } : {}), ...(v.posVerificatoIl ? { posVerificatoIl: v.posVerificatoIl } : {}),
+    ...(v.consegnaMod ? { consegnaMod: v.consegnaMod } : {}), ...(v.lavorazioniUrgenti ? { lavorazioniUrgenti: v.lavorazioniUrgenti } : {}),
+    ...(v.areeConsegnate ? { areeConsegnate: v.areeConsegnate } : {}), ...(v.areeNonDisponibili ? { areeNonDisponibili: v.areeNonDisponibili } : {}), ...(v.ultimaConsegna ? { ultimaConsegna: true } : {}),
     ...(v.atto ? { atto: v.atto } : {}), ...(v.parziale ? { parziale: true } : {}),
     ...(v.lavorazioniSospese ? { lavorazioniSospese: v.lavorazioniSospese } : {}),
     ...(v.statoLavori ? { statoLavori: v.statoLavori } : {}), ...(v.cautele ? { cautele: v.cautele } : {}),
@@ -236,26 +258,5 @@ export function contabilitaMotore(l: Lavoro): ContabilitaMotore | null {
   const riserve: Riserva[] = atti.riserve.map(({ id: _id, ...r }) => r)
   const giornale: RigaGiornale[] = atti.giornale.map(({ id: _id, ...g }) => g)
   const consegne: Consegna[] = atti.consegne.map((c) => ({ ...c }))
-  return { appalto, partite, sals, perizie, liste, verbali, riserve, giornale, consegne }
-}
-
-
-/**
- * I quadri economici per la relazione di perizia, se il lavoro li ha: quello del
- * progetto (l'ultimo computo con le somme a disposizione) e quello della perizia,
- * con i lavori al netto del ribasso come nell'atto. Puro: lo usano Lavoro e Documenti.
- */
-export function quadriPeriziaDi(l: Lavoro, r: Revisione): QuadriPerizia {
-  const prog = [...l.revisioni].filter((x) => x.tipo !== 'perizia' && x.ordine < r.ordine && x.qe).sort((a, b) => b.ordine - a.ordine)[0]
-  const out: QuadriPerizia = {}
-  if (prog) out.progetto = qeRevisione(l, prog)
-  if (r.qe) {
-    const imp = importiRevisione(r)
-    const rib = r.contratto?.prezziOfferti ? 0 : (r.contratto?.ribassoPct ?? l.revisioni.find((x) => x.tipo === 'contratto')?.contratto?.ribassoPct ?? 0)
-    const netto = Math.round(imp.lavori * (1 - rib / 100) * 100) / 100
-    // le categorie seguono i lavori al netto del ribasso, come A
-    out.perizia = calcolaQE(normalizzaQE(r.qe), netto + imp.sicurezza, imp.sicurezza, contestoQE(l, r, imp.totale ? (netto + imp.sicurezza) / imp.totale : 1))
-    if (rib) out.periziaRibasso = { pct: rib, lordo: imp.lavori }
-  }
-  return out
+  return { liste, verbali, riserve, giornale, consegne }
 }

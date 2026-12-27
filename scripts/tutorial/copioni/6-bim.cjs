@@ -94,7 +94,7 @@ module.exports = {
     {
       titolo: 'Il computo dal modello',
       azione: `(await attendiB(/crea le righe/i)).click(); await w(1500);
-        await nodo(/^Esecutivo/); await w(900); L.lvOrdine('manuale'); await w(300); for(let e=LD.querySelector('.ehb-gr');e;e=e.parentElement) e.scrollTop=0; await w(400);`,
+        await nodo(/^Computo esecutivo/); await w(900); L.lvOrdine('manuale'); await w(300); for(let e=LD.querySelector('.ehb-gr');e;e=e.parentElement) e.scrollTop=0; await w(400);`,
       zona: [`[...LD.querySelectorAll('h1,h2')].find(h=>h.offsetParent)`, `LD.querySelector('.ehb-gr')`],
       alto: 520,
       segna: [`LD.querySelectorAll('.ehb-gr tr.ehb-gr-mis')[0]`],

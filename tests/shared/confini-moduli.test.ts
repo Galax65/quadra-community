@@ -51,10 +51,11 @@ describe('confine fra computo e contabilità e Documenti', () => {
   })
 
   // nell'edizione community i ponti sono già al loro posto, e i .community.ts non ci sono più
-  it.runIf(CON_DOCUMENTI)('ci sono i ponti attesi: Lavoro, elenco degli strumenti, guida, regole, cartelle dello studio', () => {
+  it.runIf(CON_DOCUMENTI)('ci sono i ponti attesi: Lavoro, elenco degli strumenti, guida, indice, regole, cartelle dello studio', () => {
     expect([...PONTI].sort()).toEqual([
       'src/hub/data/registry-documenti.ts',
       'src/hub/guide-documenti.ts',
+      'src/hub/indice-documenti.ts',
       'src/hub/regole-documenti.ts',
       'src/hub/studio-cartelle.ts',
       'src/tools/lavoro/ponte-documenti.ts',
@@ -71,5 +72,22 @@ describe('confine fra computo e contabilità e Documenti', () => {
   it('le stampe di computo e contabilità sono del modulo comune', () => {
     for (const f of FILE.filter((x) => x.startsWith('src/shared/stampa/') || x.startsWith('src/shared/studio/')))
       expect(importati(f).filter(diDocumenti), f).toEqual([])
+  })
+
+  // la ricerca vale per tutte e due le edizioni: le schede dei documenti arrivano dal ponte dell'hub
+  it('l\'indice di «Trova» e il Riepilogo non conoscono Documenti: le schede e i conteggi li manda l\'hub', () => {
+    const comuni = FILE.filter((x) => x.startsWith('src/shared/indice/') || x === 'src/tools/lavoro/riepilogo-pagina.ts' || x === 'src/hub/engine/tab.ts' || x === 'src/hub/engine/barra.ts')
+    expect(comuni.length).toBeGreaterThan(4)
+    for (const f of comuni) expect(importati(f).filter((t) => diDocumenti(t) || t.startsWith('src/tools/documenti')), f).toEqual([])
+  })
+
+  it.runIf(CON_DOCUMENTI)('le schede dei documenti sono pure: niente pagina, niente strumento', () => {
+    expect(importati('src/shared/documenti/indice.ts').filter((t) => /^src\/(tools|hub)\/|shared\/ui\//.test(t))).toEqual([])
+  })
+
+  it.runIf(CON_DOCUMENTI)('Documenti è diviso per argomento: nessuno importa main.ts, che resta corto', () => {
+    const suoi = FILE.filter((f) => f.startsWith('src/tools/documenti/'))
+    expect(suoi.filter((f) => importati(f).some((t) => t === 'src/tools/documenti/main'))).toEqual([])
+    expect(readFileSync(join(ROOT, 'src/tools/documenti/main.ts'), 'utf8').split('\n').length).toBeLessThan(400)
   })
 })

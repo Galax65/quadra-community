@@ -39,7 +39,7 @@ module.exports = {
     },
     {
       titolo: 'Il quadro economico dal computo',
-      azione: `await nodo(/^PFTE/); await w(300); ${menuAltro('/Quadro economico/')}
+      azione: `await nodo(/^Computo PFTE/); await w(300); ${menuAltro('/Quadro economico/')}
         const rid=${qe}; const pid=[...LD.querySelectorAll('select[onchange*="lvQEParcella"] option')].map(o=>o.value).find(Boolean); if(pid){ L.lvQEParcella(rid,pid); await w(400) }
         L.lvQETipiche(rid); await w(400); if(LD.querySelector('[onclick*="lvQEIvaCat"]')){ L.lvQEIvaCat(rid); await w(400) }
         for(let e=LD.querySelector('.lv-ct-quadro');e;e=e.parentElement) e.scrollTop=0; await w(300);`,
@@ -85,7 +85,7 @@ module.exports = {
     },
     {
       titolo: 'La consegna del progetto',
-      azione: `await nodo(/^PFTE/); await w(600);`,
+      azione: `await nodo(/^Computo PFTE/); await w(600);`,
       zona: 'lavoro', alto: 230,
       segna: [`B(/Consegna il progetto/)`],
       testo: [

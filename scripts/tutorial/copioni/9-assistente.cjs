@@ -1,7 +1,7 @@
 /**
  * Scheda 9 — L'ASSISTENTE IA.
  * Si collega Claude (in una «casa» finta: la configurazione vera del Mac non si tocca), poi il
- * server MCP vero manda una proposta di voci, che si rivede e si accetta in Lavoro.
+ * server MCP vero manda una proposta di voci, che si rivede e si accetta nel lavoro.
  */
 const fs = require('fs'), path = require('path')
 const xpwe = fs.readFileSync(path.join(__dirname, '../../../esempi/Computo-dimostrativo.xpwe'), 'utf8')
@@ -47,7 +47,7 @@ module.exports = {
       ],
     },
     {
-      titolo: 'La proposta arriva in Lavoro',
+      titolo: 'La proposta arriva nel lavoro',
       prima: async () => {
         await mcp.chiama('controlla_lavoro', {})
         await mcp.chiama('proponi_voci', {

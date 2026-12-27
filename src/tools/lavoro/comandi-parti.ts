@@ -2,20 +2,51 @@
  * LE PARTI DEL FILE (shared/lavoro/parti.ts): la scelta della pagina iniziale e «＋ Aggiungi a questo
  * file…» della barra laterale. Spegnere una parte la nasconde: se ha dei dati lo si dice prima.
  */
-import { type Parte, PARTI, SCELTE_FILE, apreCon, cambiaRuolo, contenutoParte, haParte, impostaContabilita, impostaParti, incaricoDi, nomeParte, normalizzaParti, partiDi, partiNascoste } from '../../shared/lavoro'
+import { type Parte, PARTI, apreCon, cambiaRuolo, contenutoParte, haParte, impostaContabilita, impostaParti, incaricoDi, nomeParte, nonCominciato, normalizzaParti, partiDi, partiNascoste } from '../../shared/lavoro'
 import { openModal } from '../../shared/ui/components/modal'
-import { finestra, spunta } from './finestre'
+import { sendToHub } from '../../shared'
+import { lvContabilitaLibera } from './comandi-contabilita'
+import { lvIniziaSicurezza, lvNuovoComputo } from './comandi-revisioni'
+import { lvApriEsempio } from './comandi-xpwe'
+import { finestra, opzione, spunta } from './finestre'
 import { apri } from './main'
 import { CON_DOCUMENTI } from './ponte-documenti'
 import { L, aggiorna, corrente, toast } from './stato'
 
 const qui = PARTI.filter((p) => CON_DOCUMENTI || p.id !== 'documenti')
 
-/** Dalla pagina iniziale: si sceglie, e la pagina offre solo quello che serve. I corrispettivi si aprono subito. */
-export function lvScegliParti(id: string): void {
-  const s = SCELTE_FILE.find((x) => x.id === id); if (!s) return
-  aggiorna((l) => impostaParti(l, s.parti))
-  if (id === 'corrispettivi') apri(apreCon(L))
+/** La casella «Trova» della pagina iniziale: la stessa di ⌘K. */
+export const lvTrova = (): void => sendToHub({ type: 'app:scorciatoia', comando: 'cerca' })
+
+/** Che cosa si può fare senza avviare un'opera: chi ha già un computo, chi dirige soltanto, chi fa una parcella. */
+const SOLO: { id: string; titolo: string; nota: string; parti?: Parte[]; fai: () => unknown }[] = [
+  { id: 'computo', titolo: 'Un computo nuovo', nota: 'dal prezzario o da un altro computo; il file si apre col solo computo', parti: ['computo'], fai: () => lvNuovoComputo() },
+  { id: 'xpwe', titolo: 'Un computo da XPWE', nota: 'preparato con un altro programma', parti: ['computo'], fai: () => lvNuovoComputo(undefined, { perXpwe: true }) },
+  { id: 'parcella', titolo: 'Una parcella', nota: 'i corrispettivi, senza computo né altri dati', parti: ['corrispettivi'], fai: () => apri(apreCon(L)) },
+  { id: 'contratto', titolo: 'Il computo di contratto da XPWE', nota: 'per dirigere i lavori: poi contratto e SAL', fai: () => lvNuovoComputo(undefined, { perXpwe: true, fase: 'esecutivo' }) },
+  { id: 'contabilita', titolo: 'La contabilità senza computo', nota: 'un contratto a misura in vigore da subito: l\'elenco prezzi cresce dal SAL', fai: () => lvContabilitaLibera() },
+  { id: 'sicurezza', titolo: 'I costi della sicurezza', nota: 'per il CSP di un\'opera progettata da altri', fai: () => lvIniziaSicurezza() },
+  { id: 'esempio', titolo: 'Il computo d\'esempio', nota: '10 voci dimostrative, per provare', fai: () => lvApriEsempio(true) },
+]
+
+/** «Solo computo o parcella…»: si sceglie, e il file tiene accese solo le parti che servono. */
+export async function lvSoloComputo(): Promise<void> {
+  // in un lavoro già cominciato si aggiunge, e le parti accese restano quelle
+  const nuovo = nonCominciato(L), quali = nuovo ? SOLO : SOLO.filter((x) => x.id !== 'esempio')
+  const v = await finestra(nuovo ? 'Solo computo o parcella' : 'Aggiungi al lavoro', quali.map((x, i) => opzione('cosa', x.id, x.titolo, x.nota, i === 0)).join(''), 'Continua')
+  const x = SOLO.find((s) => s.id === v?.cosa)
+  if (!x) return
+  const prima = L.parti
+  if (!nuovo) {
+    const serve: Parte = x.id === 'parcella' ? 'corrispettivi' : x.id === 'contratto' || x.id === 'contabilita' ? 'contabilita' : 'computo'
+    if (!haParte(L, serve)) aggiorna((l) => impostaParti(l, [...(l.parti ?? []), serve]))
+    if (x.id === 'parcella') apri('pagina:corrispettivi'); else await x.fai()
+    return
+  }
+  if (x.parti) aggiorna((l) => impostaParti(l, x.parti))
+  await x.fai()
+  // si è annullata la finestra dopo: il file torna com'era
+  if (x.id !== 'parcella' && x.parti && !L.revisioni.length) aggiorna((l) => impostaParti(l, prima))
 }
 
 /** Per la barra laterale: null finché il file è vuoto e non si è scelto niente. */

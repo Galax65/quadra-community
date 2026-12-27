@@ -46,6 +46,9 @@ const riporta = (e) => {
   try { fs.appendFileSync(path.join(DATI, `esiti-${FASE}.jsonl`), JSON.stringify(e) + '\n') } catch { /* resta lo stdout */ }
 }
 
+// un errore nel guscio aprirebbe una finestra di Electron che ferma la prova finché qualcuno non la
+// chiude: qui si scrive fra gli esiti, col punto da cui viene, e fa fallire la fase
+process.on('uncaughtException', (err) => riporta({ passo: 'errore nel guscio di Quadra', ok: false, dettaglio: String(err && err.stack || err) }))
 // le cartelle che l'app aprirebbe nel Finder: durante la prova no
 require('electron').shell.openPath = async () => ''
 // il programma vero: registra i suoi IPC e apre la sua finestra
@@ -135,11 +138,12 @@ async function esegui(win) {
   }
   if (FASE === 'ripresa') return ripresa(win, passo)
   if (FASE === 'parti') return parti(win, passo, foto)
+  if (FASE === 'studio') return studio(win, passo, foto)
 
   const computo = fs.readFileSync(path.join(ROOT, 'esempi/Computo-dimostrativo.xpwe'), 'utf8')
 
   await passo('import di un computo XPWE', `
-    await premi(/Nuovo computo/); await premi(/^Crea$/);
+    void W.lvNuovoComputo(); await w(500); await premi(/^Crea$/);
     apri(${JSON.stringify(computo)}, 'Computo-dimostrativo.xpwe'); W.lvImportaXpwe(); await w(1500);
     const voci=D.querySelectorAll('.ehb-gr tr.ehb-gr-voce').length;
     return { ok: voci===10 && testo().includes('54.326,42'), dettaglio: voci+' voci, totale '+(testo().match(/€\\s?[\\d.]+,\\d\\d/)||[''])[0] }`)
@@ -482,7 +486,23 @@ async function esegui(win) {
   // NESSUNA CASELLA FUORI POSTO: tutte le pagine di Lavoro e di Documenti, dalla sidebar,
   // alla larghezza normale e a quella minima della finestra. Una casella (input, select,
   // textarea) non deve uscire dal riquadro che la contiene né dallo schermo.
-  const SBORDA = `
+  // le pagine da visitare: le voci fisse della barra, e in Documenti ogni documento degli elenchi di fase, coi suoi atti
+  const VISITE = `
+    const voci=()=>[...document.querySelectorAll('.lv-sez:not([data-sez="in-corso"]) .lv-nodo')];
+    const visite=async(app)=>{ const out=[], fasi=[];
+      const aree=[...document.querySelectorAll('.ehb-tab[data-tab]')].map(b=>b.dataset.tab);
+      for(const t of aree){ apriTab(t); await w(300); for(const g of document.querySelectorAll('.lv-gruppo[aria-expanded="false"]')) toggleGruppo(g.dataset.gruppo);
+        for(const el of voci()){ const m=/apriNodoLavoro\\('([^']*)','([^']*)','([^']*)'\\)/.exec(el.getAttribute('onclick')); if(!m||m[3]!==app) continue;
+          out.push({ nome: el.querySelector('.rev-name').textContent.trim(), vai:()=>apriNodoLavoro(m[1],m[2],m[3]) }); if(el.classList.contains('lv-fase')) fasi.push(out.at(-1)) } }
+      if(app!=='documenti') return out;
+      const F=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcModello), D=F.contentDocument, ids=new Map(), ripete=[];
+      const legge=(sel)=>[...D.querySelectorAll(sel)].map(a=>[(/doc:[^'&]+/.exec(a.getAttribute('onclick'))||[])[0], a]).filter(x=>x[0]);
+      for(const f of fasi){ f.vai(); await w(350);
+        for(const [id,a] of legge('tr:not(.is-escluso) a[onclick*="doc:"]')){ ids.set(id,a.textContent.trim()); if(/[0-9]+ nel lavoro/.test(a.closest('td').textContent)) ripete.push(id) } }
+      for(const id of ripete){ F.contentWindow.dcApri(id); await w(200); for(const [k,a] of legge('.dc-atto a[onclick*="doc:"]')) ids.set(k,a.textContent.trim()) }
+      return [...out, ...[...ids].map(([id,nome])=>({ nome, vai:()=>F.contentWindow.dcApri(id) }))] };
+  `
+  const SBORDA = `${VISITE}
     const sborda=(doc,win,pagina)=>{ const out=[]; const W=doc.documentElement.clientWidth;
       for(const el of doc.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]),select,textarea')){
         const r=el.getBoundingClientRect(); if(!r.width||!r.height) continue;
@@ -495,14 +515,11 @@ async function esegui(win) {
         const fuori=Math.max(r.right-Math.min(box.right,W), box.left-r.left);
         if(fuori>1.5) out.push(pagina+' · '+(el.name||el.getAttribute('data-k')||el.placeholder||el.tagName.toLowerCase()).slice(0,40)+' +'+Math.round(fuori)+'px');
       } return out };
-    const nodi=()=>[...document.querySelectorAll('.lv-nodo')];
     const giro=async(app,frameDi)=>{ const errori=[]; let pagine=0;
       launchApp(app); await w(1200);
       const fr=frameDi(); if(!fr) return { errori:['non si apre '+app], pagine };
-      const n=nodi().length;
-      for(let i=0;i<n;i++){ const el=nodi()[i]; if(!el) break; const nome=el.querySelector('.rev-name')?.textContent.trim()||('nodo '+i);
-        el.click(); await w(450); pagine++;
-        errori.push(...sborda(fr.contentDocument, fr.contentWindow, app+' › '+nome)) }
+      for(const v of await visite(app)){ v.vai(); await w(450); pagine++;
+        errori.push(...sborda(fr.contentDocument, fr.contentWindow, app+' › '+v.nome)) }
       return { errori, pagine } };
     const lav=()=>[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.lvOffDaFile);
     const doc=()=>[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcModello);
@@ -521,7 +538,7 @@ async function esegui(win) {
     win.setSize(larghezza, altezza); await attendi(600)
     await passo(`nessuna casella esce dal suo riquadro, a ${larghezza} px`, `${SBORDA}
       const r=await tutte();
-      return { ok: r.pagine>${CON_DOCUMENTI ? 20 : 10} && !r.errori.length, dettaglio: r.pagine+' pagine'+(r.errori.length ? ' · '+r.errori.length+' fuori posto: '+[...new Set(r.errori)].slice(0,12).join(' | ') : ', tutte a posto') }`)
+      return { ok: r.pagine>${CON_DOCUMENTI ? 60 : 10} && !r.errori.length, dettaglio: r.pagine+' pagine'+(r.errori.length ? ' · '+r.errori.length+' fuori posto: '+[...new Set(r.errori)].slice(0,12).join(' | ') : ', tutte a posto') }`)
   }
   win.setSize(1440, 900); await attendi(300)
   // E2E_FOTO: ogni pagina di Lavoro e di Documenti dalla sidebar, a 1440 × 900, e le schede dei dati del lavoro
@@ -533,9 +550,9 @@ async function esegui(win) {
       await foto(`dati-${k + 1}`)
     }
     for (const app of CON_DOCUMENTI ? ['lavoro', 'documenti'] : ['lavoro']) {
-      const n = await win.webContents.executeJavaScript(`(async()=>{ launchApp('${app}'); await new Promise(r=>setTimeout(r,1200)); return document.querySelectorAll('.lv-nodo').length })()`)
+      const n = await win.webContents.executeJavaScript(`(async()=>{ launchApp('${app}'); await new Promise(r=>setTimeout(r,1200)); const w=(ms)=>new Promise(r=>setTimeout(r,ms)); ${VISITE} window.__visite=await visite('${app}'); return window.__visite.length })()`)
       for (let i = 0; i < n; i++) {
-        const nome = await win.webContents.executeJavaScript(`(async()=>{ const el=document.querySelectorAll('.lv-nodo')[${i}]; if(!el) return ''; el.click(); await new Promise(r=>setTimeout(r,900)); return (el.querySelector('.rev-name')||el).textContent.trim() })()`)
+        const nome = await win.webContents.executeJavaScript(`(async()=>{ const v=window.__visite[${i}]; v.vai(); await new Promise(r=>setTimeout(r,900)); return v.nome })()`)
         await foto(`${app}-${String(i).padStart(2, '0')}-${nomeFile(nome)}`)
       }
     }
@@ -557,14 +574,14 @@ async function esegui(win) {
     return { ok, dettaglio: 'prima '+(prima||'niente')+', fissato '+(dopo||'niente')+(scelta ? ', nella pagina '+(scelta.value||'automatico') : ', manca la scelta')+(/Importi dal computo/i.test(pag)?'':', manca la scelta in testata') }`)
   // ogni pagina dell'albero: «⋯ Altro» e «?» alla stessa distanza dal bordo; poi si premono davvero
   win.setSize(1360, 850); await attendi(300)
-  await passo('i comandi stanno allo stesso posto in tutte le pagine', `
+  await passo('i comandi stanno allo stesso posto in tutte le pagine', `${VISITE}
     const fuori=[]; let viste=0, menu=0, spiega=0; const rif={};
     for(const app of ${JSON.stringify(CON_DOCUMENTI ? ['lavoro', 'documenti'] : ['lavoro'])}){
-      launchApp(app); await w(1200); const n=document.querySelectorAll('.lv-nodo').length;
-      for(let i=0;i<n;i++){
-        const el=document.querySelectorAll('.lv-nodo')[i]; if(!el) continue; el.click(); await w(180);
+      launchApp(app); await w(1200);
+      for(const v of await visite(app)){
+        v.vai(); await w(180);
         const f=[...document.querySelectorAll('iframe')].find(x=>x.offsetParent&&x.contentWindow&&(app==='lavoro'?x.contentWindow.lvOffDaFile:x.contentWindow.dcComputo)); if(!f) continue;
-        const D=f.contentDocument, T=D.querySelector('.ehb-testata'); if(!T) { fuori.push('senza testata: '+el.textContent.trim().slice(0,40)); continue }
+        const D=f.contentDocument, T=D.querySelector('.ehb-testata'); if(!T) { fuori.push('senza testata: '+v.nome.slice(0,40)); continue }
         viste++;
         const dove=c=>{ const b=T.querySelector(c); if(!b) return 'manca'; const r=b.getBoundingClientRect(); return Math.round(D.documentElement.clientWidth-r.right) };
         for(const c of ['.ehb-testata__aiuto','.ehb-testata__altro']){ const x=dove(c); rif[c]??=x; if(x==='manca'||Math.abs(x-rif[c])>16) fuori.push(T.dataset.pagina+' '+c+' '+x+' invece di '+rif[c]) }
@@ -577,7 +594,7 @@ async function esegui(win) {
       }
     }
     launchApp('lavoro'); await w(600);
-    return { ok: viste>10 && !fuori.length && spiega===1${CON_DOCUMENTI ? ' && menu>0' : ''}, dettaglio: viste+' pagine, menu di '+menu+' voci'+(fuori.length?' — '+[...new Set(fuori)].slice(0,8).join('; '):'') }`)
+    return { ok: viste>${CON_DOCUMENTI ? 60 : 10} && !fuori.length && spiega===1${CON_DOCUMENTI ? ' && menu>0' : ''}, dettaglio: viste+' pagine, menu di '+menu+' voci'+(fuori.length?' — '+[...new Set(fuori)].slice(0,8).join('; '):'') }`)
   win.setSize(1440, 900); await attendi(300)
   await passo('codice progetto: nei dati, nel nome dei file e nelle stampe', `
     W.lvDato('codice','FSC4'); await w(500);
@@ -637,7 +654,7 @@ async function esegui(win) {
     const g=D.querySelector('.ehb-guide'); const t=g?g.innerText:'';
     const capitoli=g?g.querySelectorAll('.ehb-guide__nav a, .ehb-guide__nav button').length:0;
     if(g){ D.dispatchEvent(new W.KeyboardEvent('keydown',{key:'Escape',bubbles:true})); await w(200); }
-    return { ok: !!g && /Opera pubblica o privata/i.test(t) && (${!CON_DOCUMENTI} || /Gli atti sono in Documenti/i.test(t)), dettaglio: g ? capitoli+' voci nell’indice' : 'la guida non si apre' }`)
+    return { ok: !!g && /Opera pubblica o privata/i.test(t) && (${!CON_DOCUMENTI} || /Gli elaborati e gli atti/i.test(t)), dettaglio: g ? capitoli+' voci nell’indice' : 'la guida non si apre' }`)
 
   // il backup dei dati dello studio: quello che NON sta nel file .quadra (dati dello
   // studio, prezzari importati) esce in un file e rientra su un computer «vuoto»
@@ -675,19 +692,20 @@ async function esegui(win) {
   const cfgFile = path.join(DATI, 'ehub-config.json')
   const cfg = fs.existsSync(cfgFile) ? JSON.parse(fs.readFileSync(cfgFile, 'utf8')) : {}
   fs.writeFileSync(cfgFile, JSON.stringify({ ...cfg, projectDir: cartella }))
-  // il primo «Salva» propone lo stesso nome di un file che c'è già: è di un altro lavoro, e resta com'era
-  const giaLi = path.join(cartella, 'altro-lavoro.quadra')
-  fs.writeFileSync(giaLi, '{"di":"un altro"}')
-  await passo('salvataggio: il primo «Salva» non prende il posto di un altro lavoro', `
-    const r=await window.ehubNative.saveProject('altro-lavoro.quadra','{"di":"questo"}');
-    return { ok: /altro-lavoro \\(2\\)\\.quadra$/.test(r.path||'') && !!r.firma, dettaglio: String(r.path||r.error).split('/').pop() }`)
-  riporta({ passo: "salvataggio: l'altro lavoro è intatto", ok: fs.readFileSync(giaLi, 'utf8') === '{"di":"un altro"}' })
-  fs.rmSync(giaLi); fs.rmSync(path.join(cartella, 'altro-lavoro (2).quadra'), { force: true })
+  // il primo «Salva» chiede dove, come «Con nome», partendo dalla cartella dei lavori
+  const primaFinestra = require('electron').dialog.showSaveDialog
+  let proposto = '', risposta = { canceled: true }
+  require('electron').dialog.showSaveDialog = async (_w, o) => { proposto = o.defaultPath; return risposta }
+  await passo('salvataggio: il primo «Salva» annullato non salva niente', `
+    const r=await window.saveProgettoQuadra(); return { ok: r===false && !!document.querySelector('.js-save-project.dirty'), dettaglio: 'resta da salvare' }`)
+  riporta({ passo: 'salvataggio: la finestra parte dalla cartella dei lavori, e nessun file è nato', ok: path.dirname(proposto) === cartella && !fs.readdirSync(cartella).some((n) => /\.quadra$/.test(n)), dettaglio: path.basename(proposto) })
+  risposta = { canceled: false, filePath: path.join(cartella, 'progetto-e2e.quadra') }
   await passo('lavori recenti: salva, compare nei recenti, si riapre da lì', `
     await window.__quadraSalva(); await w(500);
     const r1=await window.ehubNative.recenti();
     if(r1.length!==1) return { ok:false, dettaglio: r1.length+' recenti dopo il salvataggio' };
     W.lvApriLavoro(r1[0].percorso); await w(4000);
+    window.apriTab('cantiere'); await w(400);
     const t=document.body.innerText, pulito=!document.querySelector('.js-save-project.dirty');
     await window.__quadraSalva(); await w(500);
     const r2=await window.ehubNative.recenti();
@@ -982,7 +1000,10 @@ async function esegui(win) {
         const s=DW.dcStato().stato, k=['pfte.qe','pfte.cronoprogramma'].map(i=>s.schede[i]), t=DD.body.innerText;
         window.__e2eRi=s.riaperte.at(-1);
         return { ok: fermo && avvisa && era==='chiusa' && rev()==='aperta' && !(s.emissioni||[]).some(x=>x.fase==='pfte'&&!x.bozza) && k.every(x=>x.stato==='pronto'&&/^1-PFTE\\/.*[.]pdf$/.test(x.esterno)) && /Riaperta il/.test(t), dettaglio: (fermo?'':'il contratto non lo ferma · ')+era+' → '+rev()+' · '+(DD.getElementById('dc-toast')||{}).textContent }`)
-      const ri = await win.webContents.executeJavaScript('window.__e2eRi'), scritto2 = fs.readFileSync(lavoro, 'utf8')
+      const ri = await win.webContents.executeJavaScript('window.__e2eRi')
+      // il lavoro si salva per ultimo, dopo i file spostati: su un computer carico ci mette di più
+      let scritto2 = ''
+      for (let i = 0; i < 60; i++) { scritto2 = fs.readFileSync(lavoro, 'utf8'); if (scritto2.includes(ri.cartella)) break; await new Promise((f) => setTimeout(f, 250)) }
       riporta({ passo: 'emissione riaperta: i file di prima in «Annullate», e il .quadra lo sa', ok: !fs.existsSync(path.join(base, em.cartella)) && fs.readdirSync(path.join(base, ri.cartella)).length === 2 && scritto2.includes(ri.cartella), dettaglio: ri.cartella })
       await foto('emissione-riaperta')
       await passo('emissione: di nuovo, con lo stesso numero, già inviata', `
@@ -1288,10 +1309,148 @@ async function ripresa(win, passo) {
     let m=null; for(let i=0;i<120 && !m;i++){ await w(250); m=[...document.querySelectorAll('.ehb-modal, [role=dialog]')].find(x=>/non salvato/i.test(x.textContent)) }
     if(!m) return { ok:false, dettaglio:'nessuna domanda di ripristino' };
     [...m.querySelectorAll('button')].find(b=>/Ripristina/.test(b.textContent)).click();
-    await w(5000);
     // l'albero del lavoro sta nella barra laterale dell'hub: lì devono tornare computi, contratto e SAL
-    const t=document.body.innerText; const sporco=!!document.querySelector('.js-save-project.dirty');
-    return { ok: /SAL 1/.test(t) && /Contratto/.test(t) && sporco, dettaglio: 'lavoro ripristinato'+(sporco?', segnato da salvare':' MA non segnato da salvare') }`)
+    // una tab per volta: il contratto nella sua, i SAL in Cantiere
+    const barra=()=>[...document.querySelectorAll('.lv-nodo')].map(e=>e.textContent).join(' | ');
+    let t='', contratto='', cantiere=''; for(let i=0;i<120;i++){ await w(250); if(!document.querySelector('.ehb-tab[data-tab="cantiere"]')) continue;
+      window.apriTab('contratto'); await w(150); contratto=barra(); window.apriTab('cantiere'); await w(150); cantiere=barra(); t=contratto+cantiere; if(/SAL 1/.test(cantiere)&&/Contratto rev/.test(contratto)) break }
+    // appena tornato è già da salvare: la copia di recupero non si cancella (sotto si guarda sul disco)
+    const sporco=!!document.querySelector('.js-save-project.dirty');
+    return { ok: /SAL 1/.test(cantiere) && /Contratto rev/.test(contratto) && sporco, dettaglio: (/SAL 1/.test(t)?'lavoro ripristinato':'manca il SAL: '+t.slice(0,300))+(sporco?', segnato da salvare':' MA non segnato da salvare') }`)
+  const copia = path.join(DATI, 'recupero.quadra')
+  riporta({ passo: 'dopo il ripristino la copia di recupero è ancora sul disco', ok: fs.existsSync(copia) })
+  app.exit(esiti.every((e) => e.ok) ? 0 : 1)
+}
+
+/**
+ * DUE COMPUTER SULLO STESSO NAS: due copie di Quadra insieme, ognuna coi suoi dati, sulla stessa cartella.
+ * «a» fa la prova e lancia «b» (E2E_RUOLO); si aspettano con dei file nella cartella «segnali».
+ */
+async function studio(win, passo0, foto) {
+  const computo = fs.readFileSync(path.join(ROOT, 'esempi/Computo-dimostrativo.xpwe'), 'utf8')
+  const RUOLO = process.env.E2E_RUOLO || 'a', NAS = process.env.E2E_NAS || path.join(DATI, 'NAS'), segnali = path.join(NAS, '..', 'segnali')
+  fs.mkdirSync(NAS, { recursive: true }); fs.mkdirSync(segnali, { recursive: true })
+  const segna = (s) => fs.writeFileSync(path.join(segnali, s), ''), aspetta = async (s) => { for (let i = 0; i < 400; i++) { if (fs.existsSync(path.join(segnali, s))) return; await attendi(150) } throw new Error('l\'altro computer non è arrivato a «' + s + '»') }
+  const P = `
+    const finche=async(t,n=100)=>{ for(let i=0;i<n;i++){ let r=null; try{ r=await t() }catch{ r=null } if(r) return r; await w(100) } return null };
+    const L=()=>W.lvStato().lavoro, elenco=()=>D.getElementById('lv-elenco')?.innerText||'';
+    const hub=(re)=>[...document.querySelectorAll('.ehb-modal button')].find(b=>re.test(b.textContent.trim()));
+    const rilegge=async(re)=>{ for(let i=0;i<8;i++){ W.dispatchEvent(new W.Event('focus')); if(await finche(()=>re.test(elenco()),35)) return true } return false };
+    const cambia=(el,v)=>{ el.value=v; el.dispatchEvent(new (el.ownerDocument.defaultView.Event)('change',{bubbles:true})) };
+  `
+  const passo = (nome, code) => passo0(`${RUOLO === 'a' ? 'primo' : 'secondo'} computer: ${nome}`, P + code)
+  const { dialog } = require('electron')
+  // i dati comuni da una parte, i lavori dall'altra, ognuno nella sua cartella
+  const COMUNE = path.join(NAS, 'Condivisione', 'Quadra'), LAVORI = path.join(NAS, 'Documenti'), QUI = path.join(LAVORI, 'FSC4 appartamenti', '0-Quadra'), FILE = path.join(QUI, 'FSC4.quadra')
+  for (const d of [COMUNE, QUI]) fs.mkdirSync(d, { recursive: true })
+  let indicata = COMUNE
+  dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [indicata] })
+  dialog.showSaveDialog = async () => ({ canceled: false, filePath: FILE })
+  const scegliLavori = async () => { indicata = LAVORI; await passo('sceglie la cartella che contiene i lavori', `
+    document.querySelector('#ms-body [data-fa=unica-scegli-lavori]').click(); await finche(()=>document.querySelector('#ms-body [data-fa=unica-lascia-lavori]')); await w(300);
+    const s=await window.ehubNative.studio('stato'); return { ok: s.lavori?.cartella===${JSON.stringify(LAVORI)}, dettaglio: s.lavori?.cartella.split('/').pop() }`) }
+  const scegli = (che) => passo(che, `
+    await window.openStudio(); await w(400); [...document.querySelectorAll('#ms-body button')].find(b=>b.dataset.fa==='unica-scegli').click();
+    const si=await finche(()=>hub(/^Usa questa cartella$/)); const t=document.querySelector('.ehb-modal').innerText; si.click();
+    await finche(()=>document.querySelector('[data-fa=unica-prova]')); await w(800);
+    const s=await window.ehubNative.studio('stato'); return { ok: /uno alla volta/.test(t) && !!s.unica && s.unica.parti.every(p=>p.dentro), dettaglio: s.unica&&s.unica.parti.map(p=>p.cartella.split('/').pop()).join(', ') }`)
+
+  if (RUOLO === 'b') {
+    await scegli('sceglie la stessa cartella comune, e la riconosce')
+    await scegliLavori()
+    await win.webContents.executeJavaScript('window.closeStudio()')
+    await passo('l\'elenco dice chi ha aperto il lavoro; la rubrica è la stessa', `
+      const visto=await rilegge(/aperto da/), r=JSON.parse(localStorage.getItem('quadra:rubrica')||'[]');
+      return { ok: visto && /Piazza di Prova/.test(elenco()) && r.some(c=>c.nome==='Comune di Prova'), dettaglio: elenco().replace(/\\s+/g,' ').slice(0,200) }`)
+    await foto('studio-elenco')
+    await passo('quello aperto da un altro non si segna chiuso', `
+      const r=await window.ehubNative.elencoLavori('chiudi',{ percorso: ${JSON.stringify(FILE)}, chiuso:true }); return { ok: /in modifica/.test(r.error||''), dettaglio: r.error||'SEGNATO' }`)
+    await passo('aggiunge una scheda alla rubrica', `
+      const r=JSON.parse(localStorage.getItem('quadra:rubrica')); localStorage.setItem('quadra:rubrica',JSON.stringify([...r,{id:'b1',genere:'impresa',nome:'Edile Finta S.r.l.',cf:'00000000002',pec:'edile@pec.prova.it'}]));
+      await window.__quadraStudio.allinea(); const e=window.__quadraStudio.esito(); return { ok: !e.errore, dettaglio: e.errore||'' }`)
+    segna('b-ha-letto'); await aspetta('a-ha-chiuso')
+    await passo('aperto qui, il lavoro lo firma sempre lo stesso tecnico, coi suoi dati', `
+      localStorage.setItem('quadra:profilo-tecnico',JSON.stringify({titolo:'ing.',nome:'Sempronio Finto',pec:'sempronio@pec.prova.it'})); await window.__quadraStudio.allinea();
+      window.confirm=()=>true; window.postMessage({type:'app:apri-progetto',percorso:${JSON.stringify(FILE)}},'*'); await finche(()=>L().tecnico,80); W.lvApri('pagina:tecnico');
+      await finche(()=>D.querySelector('[data-k="tec:pec"]')); await w(500); const v=D.querySelector('[data-k="tec:pec"]')?.value, sua=await finche(()=>/Carta intestata - Caio Esempio\\.docx, la carta di/.test(testo()));
+      return { ok: v==='caio@pec.prova.it' && !!sua && /Chi lavora su questo computer/.test(testo()), dettaglio: String(v) }`)
+    await foto('studio-tecnico-b')
+    await win.webContents.executeJavaScript('window.onbeforeunload=null;void window.newProgettoQuadra();0').catch(() => undefined)
+    await attendi(3500)
+    await passo('chiuso il lavoro dall\'altro, si ritrova fra i chiusi', `
+      const via=await (async()=>{ for(let i=0;i<8;i++){ W.dispatchEvent(new W.Event('focus')); if(await finche(()=>!/Piazza di Prova/.test(elenco()),35)) return true } return false })();
+      cambia(D.querySelector('[data-k="elenco:stato"]'),'chiusi'); const ce=/Piazza di Prova/.test(elenco()) && !/aperto da/.test(elenco()); return { ok: via && ce, dettaglio: elenco().replace(/\\s+/g,' ').slice(0,160) }`)
+    segna('b-pronto'); await aspetta('nas-spento')
+    await passo('il NAS spento: l\'elenco è fermo, lo dice, e non si apre niente a vuoto', `
+      const detto=await rilegge(/non risponde/); return { ok: detto && /Piazza di Prova/.test(elenco()) && !!D.querySelector('#lv-elenco .lv-recenti__b[disabled]'), dettaglio: elenco().replace(/\\s+/g,' ').slice(0,200) }`)
+    await foto('studio-nas-spento')
+    segna('b-fatto'); app.exit(esiti.every((e) => e.ok) ? 0 : 1); return
+  }
+
+  await scegli('la cartella comune, vuota: nascono dati dello studio e modelli')
+  await scegliLavori()
+  await foto('studio-cartella')
+  riporta({ passo: 'primo computer: nella cartella comune niente lavori, in quella dei lavori niente di nuovo', ok: fs.readdirSync(COMUNE).filter((n) => !n.startsWith('.')).sort().join() === 'Modelli,Studio di Quadra' && fs.readdirSync(LAVORI).join() === 'FSC4 appartamenti', dettaglio: fs.readdirSync(COMUNE).join(', ') })
+  await win.webContents.executeJavaScript('window.closeStudio()')
+  await passo('un lavoro nuovo: il committente entra nella rubrica con un clic', `
+    W.lvCt('privato',''); W.lvApri('dati'); await w(300); W.lvDato('oggetto','Piazza di Prova'); W.lvDato('committente','Comune di Prova'); W.lvCt('pecCommittente','comune@pec.prova.it'); await w(400);
+    const riga=()=>D.querySelector('.dg-rubrica')?.innerText||'', prima=riga(); B(/Metti in rubrica/).click(); await w(400); const dopo=riga();
+    return { ok: /Non è nella rubrica/.test(prima) && /Uguale alla scheda/.test(dopo), dettaglio: prima.replace(/\\s+/g,' ')+' → '+dopo.replace(/\\s+/g,' ') }`)
+  await win.webContents.executeJavaScript(`[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.lvOffDaFile).contentDocument.querySelector('.dg-rubrica').scrollIntoView({block:'center'})`)
+  await foto('studio-dati')
+  await passo('il lavoro lo firma un altro tecnico: la scheda nasce qui, nel file va solo il nome', `
+    localStorage.setItem('quadra:profilo-tecnico',JSON.stringify({titolo:'arch.',nome:'Tizio Prova',pec:'tizio@pec.prova.it',iscrizione:'11'}));
+    W.lvApri('pagina:tecnico'); await finche(()=>D.querySelector('[data-k="tec:chi"]')); await w(300); cambia(D.querySelector('[data-k="tec:chi"]'),'+');
+    await finche(()=>modale()); const campi=modale().querySelectorAll('input'); campi[0].value='arch.'; campi[1].value='Caio Esempio'; await premi(/^Aggiungi, firma/); await finche(()=>L().tecnico);
+    cambia(D.querySelector('[data-k="tec:pec"]'),'caio@pec.prova.it'); await w(300);
+    const tt=JSON.parse(localStorage.getItem('quadra:tecnici')||'[]'), mio=JSON.parse(localStorage.getItem('quadra:profilo-tecnico'));
+    return { ok: L().tecnico.nome==='Caio Esempio' && L().dati.progettista==='arch. Caio Esempio' && !/caio@/.test(JSON.stringify(L())) && tt.some(t=>t.profilo.pec==='caio@pec.prova.it') && mio.pec==='tizio@pec.prova.it', dettaglio: JSON.stringify(L().tecnico)+' · qui '+mio.nome }`)
+  await passo('la carta di chi firma: una copia di quella dello studio, col suo nome', `
+    await finche(()=>B(/Prepara la sua carta/)); B(/Prepara la sua carta/).click(); const si=await finche(()=>/Carta intestata - Caio Esempio\\.docx, la carta di/.test(testo())); return { ok: !!si, dettaglio: D.querySelector('.lv-dati__carta')?.innerText.replace(/\\s+/g,' ') }`)
+  await foto('studio-tecnico')
+  {
+    // la sua carta, ritoccata come farebbe in Word: la stampa deve uscire su questa
+    const JSZip = require(path.join(ROOT, 'node_modules/jszip')), f = path.join(COMUNE, 'Modelli', 'Carta intestata - Caio Esempio.docx')
+    const z = await JSZip.loadAsync(fs.readFileSync(f)), h = await z.file('word/header1.xml').async('string')
+    z.file('word/header1.xml', h.replace('{{studio.nome}}', 'ATELIER CAIO')); fs.writeFileSync(f, await z.generateAsync({ type: 'nodebuffer' }))
+  }
+  await passo('la stampa esce sulla carta e coi recapiti di chi firma; con un altro tecnico, su quella dello studio', `
+    const stampa=async()=>{ D.getElementById('ehb-anteprima')?.remove(); void W.lvStampa(); await finche(()=>modale()); const sel=modale().querySelector('select[name="tipo"]'); if(sel){ sel.value='computo-metrico'; sel.dispatchEvent(new W.Event('change',{bubbles:true})) } await premi(/^Continua$/); const t=await testoAnteprima(); await w(500); return t };
+    W.lvNuovoComputo(); await finche(()=>modale()); await premi(/^Crea$/); await finche(()=>!modale()); apri(${JSON.stringify(computo)},'c.xpwe'); W.lvImportaXpwe(); await finche(()=>L().revisioni[0]?.voci.length); await w(300); const a=await stampa(); W.lvChiFirma(''); await w(300); const b=await stampa();
+    const c=JSON.parse(localStorage.getItem('quadra:tecnici'))[0].id; W.lvChiFirma(c); await w(300); await stampa();
+    return { ok: /ATELIER CAIO/.test(a) && /caio@pec/.test(a) && !/tizio@/.test(a) && !/ATELIER|caio@/.test(b) && /tizio@pec/.test(b) && L().tecnico.nome==='Caio Esempio', dettaglio: a.slice(0,160)+' ··· '+b.slice(0,160) }`)
+  await foto('studio-carta')
+  await win.webContents.executeJavaScript(`[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.lvOffDaFile).contentDocument.getElementById('ehb-anteprima')?.remove();0`)
+  await passo('il primo «Salva» chiede dove: nella cartella di quel lavoro', `const r=await window.saveProgettoQuadra(); await window.__quadraStudio.allinea(); await w(800); return { ok: r===true, dettaglio: '' }`)
+  const lavori = fs.readdirSync(QUI), riassunti = () => { try { return fs.readdirSync(path.join(COMUNE, 'Studio di Quadra', 'Elenco')) } catch { return [] } }
+  riporta({ passo: 'primo computer: sul disco il lavoro, il suo riassunto e la rubrica', ok: lavori.includes('FSC4.quadra') && riassunti().length === 1 && fs.existsSync(path.join(COMUNE, 'Studio di Quadra', 'rubrica.json')), dettaglio: `${lavori.join(', ')} · ${riassunti().length} riassunto` })
+
+  const datiB = path.join(DATI, 'secondo'); fs.mkdirSync(datiB, { recursive: true })
+  const b = require('node:child_process').spawn(process.execPath, [path.join(ROOT, 'scripts/e2e/percorso.cjs')], { cwd: ROOT, stdio: 'ignore', env: { ...process.env, E2E_DATI: datiB, E2E_RUOLO: 'b', E2E_NAS: NAS } })
+  const finito = new Promise((ok) => b.on('exit', ok))
+  try {
+    await aspetta('b-ha-letto')
+    await passo('la scheda dell\'altro arriva, e si copia nel lavoro vedendo che cosa cambia', `
+      await window.__quadraStudio.allinea(); W.lvApri('dati'); await w(400); const p=W.lvRubrica('impresa'); await finche(()=>modale()); const t=modale().innerText; await premi(/^Copia nel lavoro$/); await p; await w(300);
+      return { ok: /Edile Finta/.test(t) && L().dati.impresa==='Edile Finta S.r.l.' && L().contabilita.impresaPec==='edile@pec.prova.it', dettaglio: L().dati.impresa+' · '+L().contabilita.impresaPec }`)
+    await passo('segna il lavoro chiuso, lo salva e lo lascia', `
+      W.lvChiuso(true); await w(300); const r=await window.saveProgettoQuadra(); return { ok: r===true && L().chiuso===true, dettaglio: '' }`)
+    await win.webContents.executeJavaScript('window.onbeforeunload=null;void window.newProgettoQuadra();0').catch(() => undefined)
+    await attendi(3500); segna('a-ha-chiuso'); await aspetta('b-pronto')
+    await passo('lo rimette in corso dall\'elenco, senza aprirlo', `
+      await rilegge(/./); cambia(D.querySelector('[data-k="elenco:stato"]'),'chiusi'); await finche(()=>/Piazza di Prova/.test(elenco())); D.querySelector('#lv-elenco .ehb-icon-btn').click();
+      const via=await finche(()=>/Nessun lavoro/.test(elenco())); cambia(D.querySelector('[data-k="elenco:stato"]'),'corso'); return { ok: !!via && /Piazza di Prova/.test(elenco()), dettaglio: elenco().replace(/\\s+/g,' ').slice(0,160) }`)
+    for (let i = 1; i <= 80; i++) fs.writeFileSync(path.join(fs.mkdirSync(path.join(LAVORI, `Lavoro ${i}`, '0-Quadra'), { recursive: true }) && path.join(LAVORI, `Lavoro ${i}`, '0-Quadra'), `Lavoro ${i}.quadra`), JSON.stringify({ kind: 'quadra-project', v: 1, ts: Date.now() - i * 864e5, tools: { lavoro: { versione: 1, dati: { oggetto: `Manutenzione di prova n. ${i}`, committente: 'Comune di Prova', comune: i % 2 ? 'Udine' : 'Trieste' }, contabilita: { privato: i % 5 === 0 } } } }))
+    await passo('ottantuno lavori: la pagina resta intera, e si cerca per parola', `
+      await window.ehubNative.elencoLavori('completo'); await new Promise(r=>setTimeout(r,3100)); await rilegge(/Altri 21/); const box=D.querySelector('.lv-riprendi').getBoundingClientRect();
+      const c=D.querySelector('[data-k="elenco:testo"]'); c.value='trieste prova n. 42'; c.dispatchEvent(new W.Event('input',{bubbles:true})); const n=D.querySelectorAll('#lv-elenco li').length; c.value=''; c.dispatchEvent(new W.Event('input',{bubbles:true}));
+      return { ok: n===1 && D.querySelectorAll('#lv-elenco li').length===60 && box.bottom<=W.innerHeight+1, dettaglio: n+' trovato · fondo '+Math.round(box.bottom)+' su '+W.innerHeight }`)
+    await foto('studio-tanti')
+    fs.renameSync(NAS, NAS + '-spento'); segna('nas-spento'); await aspetta('b-fatto')
+    fs.renameSync(NAS + '-spento', NAS)
+  } catch (e) { riporta({ passo: 'due computer insieme', ok: false, dettaglio: String(e && e.message || e) }) }
+  await Promise.race([finito, attendi(8000).then(() => b.kill())])
+  for (const r of fs.readFileSync(path.join(datiB, 'esiti-studio.jsonl'), 'utf8').split('\n').filter(Boolean)) riporta(JSON.parse(r))
   app.exit(esiti.every((e) => e.ok) ? 0 : 1)
 }
 
@@ -1301,12 +1460,18 @@ async function parti(win, passo0, foto) {
     const finche=async(t,n=60)=>{ for(let i=0;i<n;i++){ let r=null; try{ r=await t() }catch{ r=null } if(r) return r; await w(100) } return null };
     const L=()=>W.lvStato().lavoro, barra=()=>document.getElementById('sidebar').innerText;
     const sez=()=>[...document.querySelectorAll('.lv-sez')].map(x=>x.dataset.sez).join();
-    const strumenti=()=>[...document.querySelectorAll('.rev-strumenti button')].map(x=>x.textContent.trim()).join();
+    const tab=()=>[...document.querySelectorAll('.ehb-tab[data-tab]')].map(x=>x.textContent.trim()).join();
     const cambia=(el,v)=>{ el.value=v; el.dispatchEvent(new (el.ownerDocument.defaultView.Event)('change',{bubbles:true})) };
     const cifra=()=>(/Corrispettivo[^\\d]*([\\d.]+,\\d\\d)/.exec(testo())||[])[1];
     const spunta=(nome,on)=>{ const e=modale().querySelector('[name="'+nome+'"]'); if(e.checked!==on) e.click() };
     const parti=()=>{ document.querySelector('.parti-file').click(); return finche(()=>modale()) };
     const Do=()=>{ const f=[...document.querySelectorAll('iframe')].find(x=>x.dataset.app==='documenti'); return f&&f.contentDocument.body.innerText };
+    const soloComputo=async(k)=>{ await premi(/^Solo computo o parcella/); await finche(()=>modale()); modale().querySelector('[value="'+k+'"]').click(); await premi(/^Continua$/) };
+    const trova=()=>{ const t=document.getElementById('comandi'); return t&&!t.hidden&&t };
+    // «Un documento solo…» apre «Trova»: si sceglie lì, e l'opera si chiede solo se il documento vale per tutte e due
+    const unDocumento=async(k)=>{ await premi(/^Un documento solo/); await scegliDoc(k) };
+    const scegliDoc=async(k)=>{ await finche(()=>trova()); [...trova().querySelectorAll('[data-az]')].find(b=>b.dataset.az===k).click(); await finche(()=>!trova()); await finche(()=>modale(),12); if(modale()?.querySelector('[name=opera]')) await premi(/Apri il documento/) };
+    const scriviTrova=async(t)=>{ const q=document.getElementById('trova-q'); q.focus(); if(document.activeElement!==q) q.dispatchEvent(new Event('focus')); q.value=t; q.dispatchEvent(new Event('input',{bubbles:true})); await w(300); return [...document.querySelectorAll('#trova-sotto .cmd-riga')] };
     const riapri=async(file)=>{ window.confirm=()=>true; window.postMessage({type:'app:apri-progetto',percorso:file},'*'); await w(2500) };
   `
   const passo = (nome, code) => passo0(nome, P + code)
@@ -1320,16 +1485,16 @@ async function parti(win, passo0, foto) {
     await attendi(4000)
   }
 
-  await passo('parti: la pagina iniziale parte dal lavoro completo', `
-    const on=D.querySelector('.lv-scelta.is-on'), box=D.querySelector('.lv-vuoto__box'), n=D.querySelectorAll('.lv-scelta').length;
+  await passo('la pagina iniziale: prima i lavori, poi una domanda; al massimo sei scelte, tutte in vista', `
+    const v=D.querySelector('.lv-vuoto'), scelte=[...v.querySelectorAll('button,input,select,a')].filter(x=>!x.closest('.lv-recenti,.lv-lavori__f')).map(x=>x.textContent.trim()), h=[...v.querySelectorAll('h2')].map(x=>x.textContent);
     const fuori=[...D.querySelectorAll('.lv-strada')].filter(x=>x.scrollHeight>x.clientHeight+2||x.getBoundingClientRect().bottom>W.innerHeight).length;
-    return { ok: /Lavoro completo/.test(on.textContent) && !document.querySelector('.parti-file') && !fuori, dettaglio: n+' scelte, '+fuori+' riquadri tagliati, finestra '+W.innerWidth+'×'+W.innerHeight }`)
+    return { ok: scelte.length<=6 && h.join()==='I tuoi lavori,Che cosa devi fare?' && !document.querySelector('.parti-file') && !tab() && !fuori, dettaglio: scelte.length+' scelte, '+fuori+' riquadri tagliati, finestra '+W.innerWidth+'×'+W.innerHeight }`)
   await foto('parti-inizio')
   await passo('parti: solo corrispettivi', `
-    await premi(/^Solo corrispettivi/); W.lvCoNuova('gara'); await finche(()=>L().parcelle?.length===1);
+    await soloComputo('parcella'); W.lvCoNuova('gara'); await finche(()=>L().parcelle?.length===1);
     cambia(D.querySelector('input[placeholder="valore €"]'),'850.000,00'); await w(200); W.lvCoTipiche('esecutivo'); await w(700); window.__c=cifra();
     const colonne=/Valore da|Nel QE/i.test(testo());
-    return { ok: !!window.__c && !colonne && sez()==='corrispettivi' && !/Documenti/.test(strumenti()), dettaglio: window.__c+' · '+sez()+(colonne?' · colonne del computo':'') }`)
+    return { ok: !!window.__c && !colonne && sez()==='corrispettivi' && !tab(), dettaglio: window.__c+' · '+sez()+(colonne?' · colonne del computo':'') }`)
   await foto('parti-corrispettivi')
   const uno = await salva('Parcella.quadra')
   riporta({ passo: 'parti: nel file c\'è la scelta, e nessuna cartella accanto', ok: uno.tools.lavoro.parti.join() === 'corrispettivi' && fs.readdirSync(cartella).filter((x) => !x.startsWith('.')).length === 1, dettaglio: fs.readdirSync(cartella).join() })
@@ -1338,44 +1503,262 @@ async function parti(win, passo0, foto) {
     return { ok: cifra()===c && W.lvStato().corrente==='§corrispettivi', dettaglio: cifra()+' '+W.lvStato().corrente }`)
   await passo('parti: ＋ aggiungo il computo allo stesso file', `
     const c=cifra(); await parti(); spunta('computo',true); await premi(/^Applica$/);
-    return { ok: sez()==='analisi,prezzi,computo' && cifra()===c && /Corrispettivi professionali/.test(barra()), dettaglio: sez()+' · '+cifra() }`)
+    return { ok: tab()==='Riepilogo,Progetto' && cifra()===c && /Corrispettivi professionali/.test(barra()), dettaglio: tab()+' · '+cifra() }`)
+  await passo('parti: una parcella per un incarico privato, coi quattro modi e il confronto', `
+    const k=(x)=>D.querySelector('[data-k="co:'+x+'"]'), metti=async(x,v)=>{ cambia(await finche(()=>k(x)),v); await w(150) }, bottone=async(re)=>{ [...D.querySelectorAll('.lv-co button')].find(b=>re.test(b.textContent.trim())).click(); await w(200) };
+    const nuovaP=[...D.querySelectorAll('select.lv-co__nuova')].find(s=>[...s.options].some(o=>o.value==='privato')); cambia(nuovaP,'privato'); await finche(()=>k('r1:importo'));
+    await metti('r1:descrizione','Progetto architettonico'); await metti('r1:importo','5.000,00');
+    await bottone(/A percentuale$/); await metti('r2:descrizione','Direzione lavori'); await metti('r2:base','100.000'); await metti('r2:pct','4,5');
+    await bottone(/A ore$/); await metti('r3:descrizione','Assistenza in cantiere'); await metti('r3:quantita','12,5'); await metti('r3:prezzo','60');
+    await bottone(/A prestazione$/); await metti('r4:descrizione','Accatastamento'); await metti('r4:quantita','2'); await metti('r4:prezzo','450');
+    await metti('speseImporto','300'); [...D.querySelectorAll('.lv-co label')].find(x=>/ritenuta d'acconto/.test(x.textContent)).querySelector('input').click(); await w(200);
+    const conti=testo(), netto=(/Netto da pagare[^\\d]*([\\d.]+,\\d\\d)/.exec(conti)||[])[1];
+    cambia([...D.querySelectorAll('.lv-co select')].find(s=>/Sì: banca/.test(s.textContent)),'si'); await w(200); [...D.querySelectorAll('.lv-co label')].find(x=>/D.M. 140/.test(x.textContent)).querySelector('input').click(); await w(200);
+    await bottone(/^＋ Definitivo$/); await bottone(/^＋ Direzione lavori$/); W.lvCoRiga(3,'fuori140','1'); await w(300);
+    const e=/(sotto il minimo|fra il minimo e il massimo|sopra il massimo)/.exec(testo())?.[1], larga=D.documentElement.scrollWidth-W.innerWidth;
+    const ore=k('r3:quantita').getBoundingClientRect().top===k('r3:prezzo').getBoundingClientRect().top; // «ore a €/ora» su una riga
+    // 5.000 + 4.500 + 750 + 900 + 300 = 11.450; cassa 458; IVA 2.619,76; ritenuta 2.290
+    return { ok: netto==='12.237,76' && !!e && L().parcelle.length===2 && larga<=0 && ore, dettaglio: 'netto '+netto+' · '+e+' · sborda '+larga }`)
+  await foto('parti-privata')
+  await passo('parti: il confronto con i parametri, come si vede', `
+    [...D.querySelectorAll('.lv-co h2')].find(x=>/^Confronto/.test(x.textContent)).scrollIntoView(); await w(300); return { ok: true, dettaglio: '' }`)
+  await foto('parti-privata-confronto')
+  await passo('parti: una parcella CTU, a scaglioni e a vacazioni, con spese e acconti', `
+    const k=(x)=>D.querySelector('[data-k="co:'+x+'"]'), metti=async(x,v)=>{ cambia(await finche(()=>k(x)),v); await w(150) };
+    cambia([...D.querySelectorAll('select.lv-co__nuova')].find(s=>[...s.options].some(o=>o.value==='ctu')),'ctu'); await finche(()=>k('r1:valore'));
+    await metti('r1:descrizione','Vizi della copertura'); await metti('r1:valore','100.000');
+    cambia([...D.querySelectorAll('select.lv-co__nuova')].find(s=>[...s.options].some(o=>o.value==='vacazioni')),'vacazioni'); await metti('r2:descrizione','Accesso agli atti'); await metti('r2:ore','8'); await metti('r2:giorni','2');
+    await metti('eccezionalePct','10'); [...D.querySelectorAll('.lv-co button')].find(b=>/^＋ Spesa$/.test(b.textContent.trim())).click(); await metti('s1:descrizione','Prove di laboratorio'); await metti('s1:data','10/11/2026'); await metti('s1:importo','200');
+    await metti('fine','01/12/2026'); await metti('acconti','500'); await w(300);
+    const t=testo().replace(/\u00a0/g,' '), resta=(/Resta da ricevere[^\\d]*([\\d.]+,\\d\\d)/.exec(t)||[])[1], larga=D.documentElement.scrollWidth-W.innerWidth;
+    // (4.199,93 + 58,72) + 10% di ognuno (419,99 + 5,87) = 4.684,51; + 200 = 4.884,51; cassa 195,38; IVA 1.117,58; - 500
+    return { ok: resta==='5.697,47' && /11.03.2027/.test(t) && /da € 2\.798,05 a € 5\.601,81/.test(t) && !/Porta nel quadro/.test(t) && larga<=0, dettaglio: 'resta '+resta+' · sborda '+larga }`)
+  await foto('parti-ctu')
+  await passo('parti: la CTU, spese e riepilogo, come si vede', `
+    [...D.querySelectorAll('.lv-co h2')].find(x=>/^Aumenti/.test(x.textContent)).scrollIntoView(); await w(300); return { ok: true, dettaglio: '' }`)
+  await foto('parti-ctu-conti')
+  if (CON_DOCUMENTI) {
+    await passo('Documenti: dalla parcella CTU all\'istanza di liquidazione', `
+      const Dw=()=>[...document.querySelectorAll('iframe')].find(x=>x.dataset.app==='documenti')?.contentWindow;
+      [...D.querySelectorAll('.lv-co button')].find(b=>/Istanza di liquidazione/.test(b.textContent)).click();
+      const t=await finche(()=>{ const x=(Do()||'').replace(/\u00a0/g,' '); return /Istanza di liquidazione/.test(x)&&/da presentare entro il 11.03.2027/i.test(x)&&x }); await w(600);
+      return { ok: !!t && L().parti.includes('documenti') && L().parcelle.filter(x=>x.ctu).length===1, dettaglio: (Dw()?.document.querySelector('.ehb-testata__s')?.textContent||'')+' · '+L().parti.join() }`)
+    await foto('parti-istanza-ctu')
+  }
   await nuovo()
   const computo = fs.readFileSync(path.join(ROOT, 'esempi/Computo-dimostrativo.xpwe'), 'utf8')
   await passo('parti: solo computo, senza contratto né contabilità', `
-    await premi(/^Solo computo/); const p=testo();
-    W.lvNuovoComputo(); await finche(()=>modale()); await premi(/^Crea$/); apri(${JSON.stringify(computo)}, 'c.xpwe'); W.lvImportaXpwe(); await w(1500);
+    await soloComputo('computo'); await finche(()=>modale()); await premi(/^Annulla$/); const annullato=!L().parti; await soloComputo('computo');
+    await finche(()=>modale()); await premi(/^Crea$/); apri(${JSON.stringify(computo)}, 'c.xpwe'); W.lvImportaXpwe(); await w(1500);
     for(let i=0;i<4&&modale();i++){ const b=[...modale().querySelectorAll('button')].filter(b=>b.className.includes('accent')).pop(); if(!b) break; b.click(); await w(800) }
-    return { ok: sez()==='analisi,prezzi,computo' && !/Contabilità senza computo/.test(p) && L().revisioni[0].voci.length>5 && !/→ Contratto/.test(testo()), dettaglio: sez()+' · '+L().revisioni[0].voci.length+' voci' }`)
+    return { ok: tab()==='Riepilogo,Progetto' && annullato && L().parti.join()==='computo,corrispettivi' && L().revisioni[0].voci.length>5 && !/→ Contratto/.test(testo()), dettaglio: tab()+' · '+L().revisioni[0].voci.length+' voci' }`)
   await foto('parti-computo')
   await passo('parti: spengo il computo: lo dice, i dati restano, e torna uguale', `
     const prima=JSON.stringify(L().revisioni); await parti(); spunta('computo',false); await premi(/^Applica$/); const avviso=modale()?.innerText||''; await premi(/^Nascondi$/);
     const nascoste=document.querySelector('.parti-nascoste')?.textContent||'', s=sez(); await parti(); spunta('computo',true); await premi(/^Applica$/);
-    return { ok: /1 computo/.test(avviso) && /Computo/.test(nascoste) && s==='corrispettivi' && JSON.stringify(L().revisioni)===prima && sez().includes('computo'), dettaglio: nascoste.trim() }`)
+    return { ok: /1 computo/.test(avviso) && /Computo/.test(nascoste) && s==='corrispettivi' && JSON.stringify(L().revisioni)===prima && tab()==='Riepilogo,Progetto', dettaglio: nascoste.trim() }`)
   const solo = await salva('Computo.quadra')
   riporta({ passo: 'parti: il computo salvato ha la sua scelta', ok: solo.tools.lavoro.parti.join() === 'computo,corrispettivi', dettaglio: solo.tools.lavoro.parti.join() })
   if (CON_DOCUMENTI) {
     await passo('Documenti: un PSC in un lavoro già cominciato non toglie niente', `
-      const ruoli=JSON.stringify(L().contabilita?.incarico||null); W.lvUnDocumento(); await finche(()=>modale()); campo('doc','esecutivo.psc'); const opera=!!modale().querySelector('[name=opera]'); await premi(/Apri il documento/);
-      await finche(()=>/coordinamento/i.test(Do()||'')); await w(800);
-      return { ok: !opera && L().revisioni.length===1 && (!L().parti || L().parti.includes('documenti')) && JSON.stringify(L().contabilita?.incarico||null)===ruoli && /Documenti/.test(strumenti()), dettaglio: strumenti()+' · incarico '+ruoli }`)
+      const ruoli=JSON.stringify(L().contabilita?.incarico||null); W.lvUnDocumento(); await finche(()=>trova()); [...trova().querySelectorAll('[data-az]')].find(b=>b.dataset.az==='esecutivo.psc').click(); await w(500); const opera=!!modale();
+      await finche(()=>/coordinamento/i.test(Do()||'')); await finche(()=>document.querySelector('.lv-nodo.is-attivo')); await w(300);
+      return { ok: !opera && L().revisioni.length===1 && (!L().parti || L().parti.includes('documenti')) && JSON.stringify(L().contabilita?.incarico||null)===ruoli && !!document.querySelector('.lv-fase') && /Progetto/.test(tab()), dettaglio: tab()+' · incarico '+ruoli }`)
     await foto('parti-psc-coordinato')
+    await passo('Trova: si scrive nella barra, si aggiunge e poi si apre', `
+      const v='esecutivo.segnalamento', az=(r,k)=>r.flatMap(x=>[...x.querySelectorAll('[data-az]')]).find(b=>b.dataset.az===k);
+      const r=await scriviTrova('segnaletca'), agg=az(r,v), sotto=document.getElementById('trova-sotto').getBoundingClientRect(), dentro=sotto.right<=innerWidth&&sotto.bottom<=innerHeight; if(!agg) return { ok:false, dettaglio:r.map(x=>x.textContent).join(' / ') };
+      agg.click(); await finche(()=>/segnalamento/i.test(Do()||'')); await w(900); const chiusa=document.getElementById('trova-sotto').hidden;
+      const poi=!!az(await scriviTrova('segnaletica'),'doc:'+v), cre=(await scriviTrova('CRE'))[0]?.textContent||'', vuoto=await scriviTrova('xyzzy');
+      return { ok: dentro && chiusa && poi && /regolare esecuzione/i.test(cre) && !vuoto.length, dettaglio: [dentro,chiusa,poi,vuoto.length].join(' · ')+' · '+cre }`)
+    await passo('Trova: come si vede sotto la barra', `const r=await scriviTrova('sicurezza'); return { ok: r.length>3, dettaglio: r.length+' risultati' }`)
+    await foto('trova-barra')
+    await passo('Trova: la finestra, per tipo di pratica', `
+      document.getElementById('trova-q').value=''; document.getElementById('trova-q').blur(); window.apriTrova({modo:'tipo'}); await w(300); trova().querySelector('[data-tipo="g:Sicurezza"]').click(); await w(200);
+      const gia=[...trova().querySelectorAll('[data-doc]')].find(x=>x.dataset.doc==='esecutivo.psc'), nuovi=[...trova().querySelectorAll('[data-doc]')].filter(x=>!x.checked&&!x.disabled).slice(0,2).map(x=>x.dataset.doc);
+      for(const k of nuovi){ const c=[...trova().querySelectorAll('[data-doc]')].find(x=>x.dataset.doc===k); if(!c.checked) c.click() } const t=document.getElementById('cmd-aggiungi').textContent;
+      document.getElementById('cmd-aggiungi').click(); await w(1500); window.apriTrova({modo:'tipo',tipo:'g:Sicurezza'}); await w(300);
+      const ora=nuovi.every(k=>[...trova().querySelectorAll('[data-doc]')].find(x=>x.dataset.doc===k).disabled);
+      return { ok: gia.checked && gia.disabled && nuovi.length===2 && /2 documenti/.test(t) && ora, dettaglio: t+' · '+nuovi.join()+' · '+[gia.checked,gia.disabled,ora].join(' · ') }`)
+    await foto('trova-tipo')
+    await passo('Trova: dalla A alla Z', `window.apriTrova({modo:'az'}); await w(300); const n=trova().querySelectorAll('.cmd-riga').length, senza=[...trova().querySelectorAll('.cmd-riga')].filter(r=>!r.querySelector('button')&&!r.querySelector('.cmd-no')&&!r.classList.contains('is-spenta')).length; return { ok: n>150, dettaglio: n+' voci, '+senza+' comandi' }`)
+    await foto('trova-az')
+    await passo('Trova: si chiude', `[...document.querySelectorAll('#cmd-q')][0].dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); await w(200); return { ok: !trova(), dettaglio: '' }`)
+    const BARRA = `
+      const Dw=()=>[...document.querySelectorAll('iframe')].find(x=>x.dataset.app==='documenti').contentWindow;
+      const nodi=()=>[...document.querySelectorAll('.lv-nodo')], corso=()=>[...document.querySelectorAll('[data-sez="in-corso"] .rev-name')].map(x=>x.textContent.trim());
+      const esec=()=>document.querySelector('[data-sez="esecutivo"] .lv-fase__n').textContent, fatti=()=>Number(/^(\\d+)\\//.exec(esec())[1]), attivi=()=>[...document.querySelectorAll('.lv-nodo.is-attivo')].map(x=>x.textContent.replace(/\\s+/g,' ').trim());`
+    await passo('le tab per area: una riga per fase col conteggio, al massimo 12 voci', BARRA + `
+      window.launchApp('documenti'); Dw().dcApri('fase:esecutivo'); await w(500);
+      const accesa=attivi(), conta=esec(), per=[]; let fasi=0;
+      for(const t of [...document.querySelectorAll('.ehb-tab[data-tab]')].map(x=>x.dataset.tab)){ apriTab(t); await w(400); fasi+=document.querySelectorAll('.lv-fase').length; per.push(t+' '+document.querySelectorAll('#rev-list .rev-item').length) }
+      apriTab('cantiere'); await w(300); apriNodoLavoro('pagina','fase:sicurezza','documenti'); await w(400); apriTab('progetto'); await w(400); apriTab('cantiere'); await w(400); const torna=attivi();
+      Dw().dcApri('fase:esecutivo'); await w(400);
+      return { ok: tab()==='Riepilogo,Progetto,Contratto,Cantiere,Chiusura' && fasi>=8 && per.every(x=>Number(x.split(' ')[1])<=12) && /^\\d+\\/\\d+$/.test(conta) && accesa.length===1 && /^Progetto esecutivo/.test(accesa[0]) && /Coordinamento/.test(torna[0]), dettaglio: tab()+' · '+per.join(', ')+' · accesa: '+accesa.join(' | ')+' · tornando in Cantiere: '+torna.join() }`)
+    await passo('il Riepilogo: che cosa manca e a che punto sono le fasi; ogni riga porta alla sua pagina', BARRA + `
+      const lav=()=>[...document.querySelectorAll('iframe')].find(x=>x.dataset.app==='lavoro').contentWindow, qd=()=>lav().document, rie=(r)=>[...qd().querySelectorAll('[data-riquadro="'+r+'"] .lv-rie__b')];
+      const apre=async()=>{ apriTab('riepilogo'); await w(300); apriNodoLavoro('pagina','riepilogo','lavoro'); return finche(()=>rie('fasi').length) };
+      await apre(); await w(200); const riquadri=[...qd().querySelectorAll('.lv-rie__q')].map(x=>x.dataset.riquadro), acceso=attivi(), nFasi=rie('fasi').length, conta=rie('fasi').find(x=>/esecutivo/i.test(x.textContent)).querySelector('.lv-rie__n').textContent;
+      rie('fasi').find(x=>/esecutivo/i.test(x.textContent)).click(); const alla=await finche(()=>/^Progetto esecutivo/.test(attivi()[0]||'')), tabFase=document.querySelector('.ehb-tab.is-active,.ehb-tab[aria-selected="true"]')?.textContent.trim();
+      await apre(); qd().querySelector('[data-riquadro="manca"] > .ehb-btn').click(); const ctrl=await finche(()=>lav().lvStato().corrente==='§controlli');
+      const largo=qd().documentElement.scrollWidth<=qd().documentElement.clientWidth+1; window.launchApp('documenti'); Dw().dcApri('fase:esecutivo'); await finche(()=>document.querySelector('[data-sez="esecutivo"] .lv-fase__n'));
+      return { ok: riquadri.includes('fasi') && riquadri.includes('manca') && acceso.length===1 && /manca/.test(acceso[0]) && !!alla && tabFase==='Progetto' && !!ctrl && largo && /pronti su/.test(conta), dettaglio: riquadri.join()+' · '+nFasi+' fasi · esecutivo '+conta+' → tab '+tabFase+' · controlli '+!!ctrl }`)
+    await passo('«In corso»: il documento aperto c\'è, pronto se ne va e il conteggio sale', BARRA + `
+      Dw().dcApri('doc:esecutivo.manutenzione'); const c=await finche(()=>corso().some(x=>/manutenzione/i.test(x))), acceso=attivi(), prima=fatti();
+      Dw().dcScheda('esecutivo.manutenzione','stato','pronto'); const via=await finche(()=>!corso().some(x=>/manutenzione/i.test(x))), dopo=fatti();
+      Dw().dcScheda('esecutivo.manutenzione','stato',''); await finche(()=>corso().some(x=>/manutenzione/i.test(x)));
+      return { ok: !!c && !!via && dopo===prima+1 && acceso.length===1 && /manutenzione/i.test(acceso[0]) && document.querySelectorAll('#rev-list .rev-item').length<=12, dettaglio: prima+' → '+dopo+' · '+corso().join(' | ')+' · '+nodi().length+' voci' }`)
+    await foto('barra-corta')
     await nuovo()
     await passo('Documenti: un PSC da solo, senza computo', `
-      await premi(/^Un documento solo/); await finche(()=>modale()); campo('doc','esecutivo.psc'); await premi(/Apri il documento/);
+      await unDocumento('esecutivo.psc');
       await finche(()=>/coordinamento/i.test(Do()||'')); await w(1000);
-      const sz=[...document.querySelectorAll('.lv-sez__t')].length; return { ok: L().parti.join()==='documenti' && !L().revisioni.length && sz===3, dettaglio: L().parti.join()+' · barra: '+[...document.querySelectorAll('.lv-sez__t')].map(x=>x.textContent.trim()).join(' | ')+' · '+[...document.querySelectorAll('.lv-nodo .rev-name')].map(x=>x.textContent.trim()).join(' | ') }`)
+      return { ok: L().parti.join()==='documenti' && !L().revisioni.length && !tab() && /in questo file/i.test(barra()) && /Aggiungi un altro documento/.test(barra()), dettaglio: L().parti.join()+' · '+[...document.querySelectorAll('.lv-nodo .rev-name')].map(x=>x.textContent.trim()).join(' | ') }`)
     await foto('parti-psc-solo')
     await passo('Documenti: il computo aggiunto dopo si unisce al PSC, con tutte le sue fasi', `
       window.launchApp('lavoro'); W.lvApri('nuovo-computo'); await finche(()=>modale()); await premi(/^Crea$/); await w(600);
-      return { ok: L().revisioni.length===1 && L().parti.includes('computo') && !L().documento && sez().includes('computo') && strumenti()==='Lavoro,Documenti', dettaglio: L().parti.join()+' · '+strumenti() }`)
+      return { ok: L().revisioni.length===1 && L().parti.includes('computo') && !L().documento && sez().includes('computo') && /Riepilogo,Progetto/.test(tab()) && !!document.querySelector('.lv-fase'), dettaglio: L().parti.join()+' · '+tab() }`)
+    await nuovo()
+    await passo('Documenti: un CRE da solo, con gli importi scritti a mano', `
+      const Dw=()=>[...document.querySelectorAll('iframe')].find(x=>x.dataset.app==='documenti')?.contentWindow, titolo=()=>Dw()?.document.querySelector('.ehb-testata__s')?.textContent||'';
+      const scrivi=async(k,v)=>{ const e=await finche(()=>Dw().document.querySelector('[data-k="'+k+'"]')); e.value=v; e.dispatchEvent(new (Dw().Event)('change',{bubbles:true})); await w(350) };
+      await premi(/^Un documento solo/); await finche(()=>trova()); const modi=()=>[...trova().querySelectorAll('.cmd-modi button')]; modi().find(b=>/tipo di pratica/.test(b.textContent)).click(); await w(200);
+      const gruppi=trova().querySelectorAll('[data-tipo^="g:"]').length, titoli=trova().querySelectorAll('[data-tipo^="t:"]').length; modi().find(b=>/A alla Z/.test(b.textContent)).click(); await w(200); await scegliDoc('chiusura.cre');
+      await finche(()=>/regolare esecuzione/i.test(titolo())); await w(800);
+      await scrivi('dd:contratto:base:','100.000,00'); await scrivi('dd:contratto:ribassoPct:','10'); await scrivi('dd:contratto:sicurezza:','5.000,00'); await scrivi('dd:finale:lavori:','88.500,25');
+      Dw().dcImportiNuovo('certificato'); const c=await finche(()=>L().contabilita?.importiAtti?.certificati?.[0]); await w(300); await scrivi('dd:certificato:importo:'+c.id,'70.000,00');
+      await scrivi('dd:finale:data:','ieri'); const rifiutata=!L().contabilita.importiAtti.finale.data;
+      const x=L().contabilita.importiAtti; Dw().dcApri('doc:chiusura.cre'); await w(500); const pronto=!/oppure scrivi/.test(Do()||'');
+      return { ok: gruppi===9 && titoli>=7 && x.finale.lavori===88500.25 && x.certificati[0].importo===70000 && rifiutata && pronto, dettaglio: gruppi+' gruppi · '+JSON.stringify(x) }`)
+    await passo('Documenti: la pagina dei dati, come si vede', `
+      const Dw=()=>[...document.querySelectorAll('iframe')].find(x=>x.dataset.app==='documenti')?.contentWindow; Dw().dcApri('dati-documenti:cre'); await w(700); return { ok: /Stato finale/.test(Do()||''), dettaglio: '' }`)
+    await foto('dati-documenti')
+    await nuovo()
+    await passo('Documenti: un piano particellare da solo, le particelle scritte in tabella', `
+      const Dw=()=>[...document.querySelectorAll('iframe')].find(x=>x.dataset.app==='documenti')?.contentWindow, titolo=()=>Dw()?.document.querySelector('.ehb-testata__s')?.textContent||'';
+      const K='esecutivo.espropri|espropri|es-ditte', cella=(r,c)=>[...(Dw()?.document.querySelectorAll('[data-k]')||[])].find(e=>e.dataset.k==='cella:'+K+':'+r+':'+c);
+      const scrivi=async(e,v)=>{ e.value=v; e.dispatchEvent(new (Dw().Event)('change',{bubbles:true})); await w(300) };
+      await unDocumento('esecutivo.espropri'); await finche(()=>/particellare/i.test(titolo())); await w(800);
+      const riga=['Rossi Mario','12','345','seminativo','100','150','','','non edificabile','10','','']; for(let c=0;c<riga.length;c++) if(riga[c]) await scrivi(await finche(()=>cella(0,c)),riga[c]);
+      const avviso=/supera quella catastale/.test(Do()||''); await scrivi(cella(0,4),'1.000'); const tolto=!/supera quella catastale/.test(Do()||'');
+      const t=[...Dw().document.querySelectorAll('textarea')].find(e=>e.dataset.k==='testo:'+K); await scrivi(t, t.value+String.fromCharCode(10)+['Verdi srl','12','346','prato','400','20','','','edificabile','100'].join(String.fromCharCode(9)));
+      return { ok: avviso && tolto && cella(1,0)?.value==='Verdi srl' && cella(2,0)?.value==='' && cella(0,9)?.value==='10', dettaglio: [0,1,2].map(r=>cella(r,0)?.value).join(' / ') }`)
+    await passo('Documenti: la tabella delle particelle, come si vede', `
+      const Dw=[...document.querySelectorAll('iframe')].find(x=>x.dataset.app==='documenti').contentWindow; Dw.document.querySelector('.dc-griglia').scrollIntoView({block:'center'}); await w(400); return { ok: true, dettaglio: '' }`)
+    await foto('parti-espropri')
+    await nuovo()
+    await passo('Documenti: le interferenze da sole, e il totale nel quadro economico', `
+      const Dw=()=>[...document.querySelectorAll('iframe')].find(x=>x.dataset.app==='documenti')?.contentWindow, titolo=()=>Dw()?.document.querySelector('.ehb-testata__s')?.textContent||'';
+      const K='esecutivo.interferenze|interferenze|if-tabella', area=()=>[...Dw().document.querySelectorAll('textarea')].find(e=>e.dataset.k==='testo:'+K);
+      const scrivi=async(v)=>{ const e=area(); e.value=v; e.dispatchEvent(new (Dw().Event)('change',{bubbles:true})); await w(400) };
+      const porta=async()=>{ const b=[...Dw().document.querySelectorAll('button')].find(x=>/quadro economico$/.test(x.textContent.trim())); b?.click(); await w(500) };
+      await unDocumento('esecutivo.interferenze'); await finche(()=>/interferenze/i.test(titolo())); await w(800);
+      const riga=(costo)=>['Gasdotto','Gas Prova','tav. 3','ricevuto','spostamento','nuovo tratto','10',costo].join(' | ');
+      await scrivi(riga('1.500,50')); await porta(); const v=()=>(L().contabilita?.importiAtti?.qe?.righeB||[]).map(x=>x.descrizione+' '+x.valore).join('; '), prima=v();
+      await scrivi(riga('2.000')); const indietro=/Nel quadro economico c'è/.test(Do()||''); await porta(); const dopo=v(); Dw().document.querySelector('.dc-griglia')?.scrollIntoView({block:'center'}); await w(300);
+      return { ok: prima==='Risoluzione delle interferenze 1500.5' && indietro && dopo==='Risoluzione delle interferenze 2000', dettaglio: prima+' → '+dopo }`)
+    await foto('parti-interferenze')
+    await nuovo()
+    await passo('Documenti: una procura da sola chiede la pratica, e resta sola nell\'elenco', `
+      const Dw=()=>[...document.querySelectorAll('iframe')].find(x=>x.dataset.app==='documenti')?.contentWindow, titolo=()=>Dw()?.document.querySelector('.ehb-testata__s')?.textContent||'';
+      await unDocumento('pratica.procura'); await finche(()=>/pratica edilizia/i.test(modale()?.textContent||'') && [...document.querySelectorAll('iframe')].length && /Titolo edilizio/.test(modale().textContent)); campo('titolo','pdc'); await premi(/^Continua/);
+      await finche(()=>/procura/i.test(titolo())); await w(800);
+      const pr=(L().contabilita?.pratiche||[]).map(x=>x.tipo).join(), solo=!/Relazione tecnica/.test(Do()||'');
+      return { ok: pr==='pdc' && !!L().contabilita.privato && solo && /trasmettere la pratica/.test(Do()||''), dettaglio: pr+' · '+titolo() }`)
+    await foto('parti-procura')
+    const conPratica = `
+      const pratica=async(t)=>{ window.apriTrova({modo:'tipo',tipo:'t:'+t}); await w(300); const cc=[...trova().querySelectorAll('[data-doc]')], tolto=cc.find(c=>c.checked), messo=cc.find(c=>!c.checked&&!c.disabled); tolto.click(); messo.click(); document.getElementById('cmd-aggiungi').click(); await w(400); return { tolto:tolto.dataset.doc, messo:messo.dataset.doc } };
+      const esito=async(t,x)=>{ const p=await finche(()=>(L().contabilita?.pratiche||[]).find(y=>y.tipo===t)); const D2=()=>[...document.querySelectorAll('iframe')].find(f=>f.dataset.app==='documenti')?.contentWindow; await finche(()=>D2().dcStato().pagina==='fase:pratica:'+p.id); await w(500);
+        const st=D2().dcStato(), sc=(st.stato||st.S||st).schede||{}; return { ok: st.pagina==='fase:pratica:'+p.id && sc[x.tolto+'@'+p.id]?.incluso===false && sc[x.messo+'@'+p.id]?.incluso===true, dettaglio: st.pagina+' · senza '+x.tolto+' · con '+x.messo } };`
+    await passo('Trova: una sanatoria si aggiunge al lavoro privato coi documenti spuntati', conPratica + `
+      const x=await pratica('pdc-sanatoria'), r=await esito('pdc-sanatoria',x); return { ...r, ok: r.ok && L().contabilita.pratiche.length===2 }`)
+    await nuovo()
+    await passo('Trova: in un file vuoto la pratica avvia il lavoro privato', conPratica + `
+      const x=await pratica('scia'); await finche(()=>modale()); campo('oggetto','Casa di prova'); await premi(/^Avvia/); const r=await esito('scia',x); return { ...r, ok: r.ok && !!L().contabilita.privato && L().dati.oggetto==='Casa di prova' }`)
+    await foto('trova-pratica')
+    await nuovo()
+    await passo('Documenti: un collaudo da solo, la verifica finale e il PFTE semplificato', `
+      const Dw=()=>[...document.querySelectorAll('iframe')].find(x=>x.dataset.app==='documenti')?.contentWindow, titolo=()=>Dw()?.document.querySelector('.ehb-testata__s')?.textContent||'';
+      const spunte=(re)=>[...Dw().document.querySelectorAll('tr')].filter(t=>t.querySelector('input[type=checkbox]:checked')&&re.test(t.textContent)).length;
+      await unDocumento('chiusura.collaudo-certificato'); await finche(()=>/Dati per i documenti/.test(titolo())); await w(800);
+      const solo=/Certificato di collaudo/.test(Do()||'');
+      const sel=()=>Dw().document.querySelector('select[aria-label="Verifica finale"]'); await finche(()=>{ if(!sel()) Dw().dcApri('fase:chiusura'); return sel() }); await w(500);
+      if(!sel()) return { ok:false, dettaglio:'niente scelta: '+titolo()+' · '+JSON.stringify(Dw().dcStato().pagina)+' · '+(Do()||'').slice(0,200) };
+      sel().value='collaudo'; sel().dispatchEvent(new (Dw().Event)('change',{bubbles:true})); await w(500); const si=spunte(/Verbale di visita di collaudo/)===1 && spunte(/regolare esecuzione/)===0 && sel().value==='collaudo';
+      sel().value='cre'; sel().dispatchEvent(new (Dw().Event)('change',{bubbles:true})); await w(500); const no=spunte(/Verbale di visita di collaudo/)===0;
+      Dw().dcApri('fase:pfte'); await w(500); const c=Dw().dcPfteSemplificato(true); await w(400);
+      const b=[...document.querySelectorAll('button'),...Dw().document.querySelectorAll('button')].find(x=>/^Usa il semplificato/.test(x.textContent.trim())); b?.click(); await c; await w(500);
+      return { ok: solo && si && no && /PFTE semplificato/.test(Do()||'') && spunte(/Elenco dei prezzi|Elenco prezzi/i)===1, dettaglio: [solo,si,no,!!b].join(' · ')+' · '+titolo() }`)
+    await foto('parti-collaudo')
+    await nuovo()
+    await passo('Documenti: il registro delle prove da solo, il verbale che lo legge, i beni culturali', `
+      const Dw=()=>[...document.querySelectorAll('iframe')].find(x=>x.dataset.app==='documenti')?.contentWindow, titolo=()=>Dw()?.document.querySelector('.ehb-testata__s')?.textContent||'';
+      const spunte=(re)=>[...Dw().document.querySelectorAll('tr')].filter(t=>t.querySelector('input[type=checkbox]:checked')&&re.test(t.textContent)).length;
+      await unDocumento('esecuzione.prove-registro'); await finche(()=>/Registro dei prelievi/.test(titolo())||/I prelievi/.test(Do()||'')); await w(800);
+      const R='esecuzione.prove-registro', V='esecuzione.prelievo'; Dw().dcApri('doc:'+R); await finche(()=>/I prelievi/.test(Do()||''));
+      Dw().dcCmp(R+'|prove-registro|pr-materiali','calcestruzzo | C25/30 | 30 | 400'); await w(300);
+      Dw().dcCmp(R+'|prove-registro|pr-registro','1 | 02/03/2026 | C25/30 | plinti | | 2 | P1\\n2 | 05/03/2026 | C25/30 | travi | | 2 | P2'); await finche(()=>/2 prelievi su 6/.test(Do()||''));
+      const conta=/2 prelievi su 6/.test(Do()||''); Dw().dcIncluso(V,true); await w(300); Dw().dcApri('doc:'+V); await finche(()=>/da un altro documento/.test(Do()||'')); const legge=/da un altro documento/.test(Do()||'') && /travi/.test(Do()||'');
+      Dw().dcApri('fase:pfte'); await w(500); const c=Dw().dcBeniCulturali(); await w(400);
+      const b=[...document.querySelectorAll('button'),...Dw().document.querySelectorAll('button')].find(x=>/^Progetto di restauro/.test(x.textContent.trim())); b?.click(); await c; await w(500);
+      const beni=/All. II.18 art. 13/.test(Do()||'') && spunte(/Scheda tecnica del bene/)===1 && spunte(/Relazione di sostenibilit/)===0;
+      return { ok: conta && legge && beni, dettaglio: [conta,legge,!!b,beni].join(' · ')+' · '+titolo() }`)
+    await foto('parti-prove')
+    await nuovo()
+    await passo('Documenti: un quadro economico a mano, e quello della perizia accanto', `
+      const Dw=()=>[...document.querySelectorAll('iframe')].find(x=>x.dataset.app==='documenti')?.contentWindow, titolo=()=>Dw()?.document.querySelector('.ehb-testata__s')?.textContent||'';
+      const campoD=(k)=>[...(Dw()?.document.querySelectorAll('[data-k]')||[])].find(e=>e.dataset.k===k), scrivi=async(k,v)=>{ const e=await finche(()=>campoD(k)); e.value=v; e.dispatchEvent(new (Dw().Event)('change',{bubbles:true})); await w(350) };
+      const clic=async(t,sel)=>{ const b=await finche(()=>[...Dw().document.querySelectorAll((sel||'')+' button')].find(x=>x.textContent.trim()===t)); b.click(); await w(400) };
+      await unDocumento('esecutivo.qe'); await finche(()=>/quadro economico/i.test(titolo())); await w(800); Dw().dcApri('dati-documenti'); await w(500); // tutti i dati: anche la base di gara
+      await scrivi('dd:contratto:base:','100.000'); await scrivi('dd:contratto:sicurezza:','5.000'); await scrivi('dd:contratto:ribassoPct:','10');
+      await clic('＋ Riga','#dd-qe'); await scrivi('qe::0:descrizione','IVA sui lavori'); await scrivi('qe::0:tipo','percentuale'); await scrivi('qe::0:valore','10');
+      await clic('＋ Riga','#dd-qe'); await scrivi('qe::1:descrizione','Spese tecniche'); await scrivi('qe::1:valore','8.000,00');
+      await scrivi('qe::fisso','130.000'); await clic('＋ Imprevisti per differenza','#dd-qe');
+      const progetto=/130\\.000,00/.test(Dw().document.querySelector('#dd-qe')?.textContent||'');
+      Dw().dcImportiNuovo('perizia'); const p=await finche(()=>L().contabilita?.importiAtti?.perizie?.[0]); await w(400); Dw().dcApri('dati-documenti:perizia'); await w(600);
+      await scrivi('dd:perizia:lavori:'+p.id,'95.000'); await scrivi('qe:'+p.id+':1:valore','9.500,00');
+      const a=L().contabilita.importiAtti; return { ok: progetto && a.qe.righeB[1].valore===8000 && a.perizie[0].qe.righeB[1].valore===9500 && a.qe.totaleFisso===130000, dettaglio: JSON.stringify({ progetto: a.qe, perizia: a.perizie[0].qe }).slice(0,400) }`)
+    await passo('Documenti: il quadro della perizia, come si vede', `
+      const Dw=[...document.querySelectorAll('iframe')].find(x=>x.dataset.app==='documenti').contentWindow; [...Dw.document.querySelectorAll('.dc-griglia')].pop().scrollIntoView({block:'center'}); await w(400); return { ok: true, dettaglio: '' }`)
+    await foto('parti-quadro-perizia')
+    await passo('Documenti: lavori per categoria, e in perizia solo quella che cambia', `
+      const Dw=()=>[...document.querySelectorAll('iframe')].find(x=>x.dataset.app==='documenti')?.contentWindow, A=()=>L().contabilita.importiAtti;
+      const campoD=(k)=>[...(Dw()?.document.querySelectorAll('[data-k]')||[])].find(e=>e.dataset.k===k), scrivi=async(k,v)=>{ const e=await finche(()=>campoD(k)); if(!e) throw new Error('manca il campo '+k); e.value=v; e.dispatchEvent(new (Dw().Event)('change',{bubbles:true})); await w(350) };
+      const clic=async(t,sel)=>{ const b=await finche(()=>[...Dw().document.querySelectorAll((sel||'')+' button')].find(x=>x.textContent.trim()===t)); b.click(); await w(400) };
+      Dw().dcApri('dati-documenti:perizia'); await w(500); const p=A().perizie[0].id;
+      await clic('＋ Categoria','#dd-qe'); await clic('＋ Categoria','#dd-qe'); const [a,b]=A().categorie.map(x=>x.id);
+      await scrivi('dd:categoria:nome:'+a,'Area esterna'); await scrivi('dd:categoria:importo:'+a,'60.000'); await scrivi('dd:categoria:nome:'+b,'Edificio'); await scrivi('dd:categoria:importo:'+b,'40.000');
+      await scrivi('dd:categoria-perizia:importo:'+p+'|'+a,'70.000');
+      const t=(Dw().document.querySelector('#dd-perizie')?.textContent||'').replace(/\u00a0/g,' '), ok=/110\.000,00/.test(t)&&/99\.000,00/.test(t)&&!campoD('dd:perizia:lordo:'+p);
+      campoD('dd:categoria-perizia:importo:'+p+'|'+a).scrollIntoView({block:'center'}); await w(400);
+      return { ok, dettaglio: ok ? '' : t.slice(0,600) }`)
+    await foto('parti-perizia-categorie')
+    await passo('Documenti: consegna parziale, giorni in più della perizia e termine', `
+      const Dw=()=>[...document.querySelectorAll('iframe')].find(x=>x.dataset.app==='documenti')?.contentWindow;
+      const campoD=(k)=>[...(Dw()?.document.querySelectorAll('[data-k]')||[])].find(e=>e.dataset.k===k), scrivi=async(k,v)=>{ const e=await finche(()=>campoD(k)); if(!e) throw new Error('manca il campo '+k); e.value=v; e.dispatchEvent(new (Dw().Event)('change',{bubbles:true})); await w(350) };
+      const p=L().contabilita.importiAtti.perizie[0]; await scrivi('dd:perizia:giorniAggiuntivi:'+p.id,'20'); await scrivi('dd:perizia:casoArt120:'+p.id,'1c3'); const cita=/comma 1, lettera c\\), numero 3/.test([...Dw().document.querySelectorAll('.dc-nota')].map(x=>x.textContent).join(' ')); await scrivi('dd:perizia:approvataIl:'+p.id,'01/05/2026'); await scrivi('dd:contabilita.segretarioRogante','Ada Bruni');
+      Dw().dcApri('dati-documenti:consegna'); await w(500); await scrivi('dd:contabilita.dataConsegna','01/03/2026'); await scrivi('dd:contabilita.giorniUtili','100'); await scrivi('ct:consegnaMod','parziale'); await scrivi('ct:areeConsegnate','ala nord');
+      const senza=/il termine non si calcola ancora/i.test(Dw().document.body.textContent); await scrivi('dd:chiusura:dataUltimaConsegna:','01/04/2026');
+      const con=/30\\/07\\/2026/.test(Dw().document.body.textContent), c=L().contabilita; campoD('ct:consegnaMod').scrollIntoView({block:'center'}); await w(300);
+      return { ok: senza && con && cita && c.importiAtti.perizie[0].casoArt120==='1c3' && c.consegnaMod==='parziale' && c.segretarioRogante==='Ada Bruni', dettaglio: JSON.stringify({ senza, con, mod: c.consegnaMod, giorni: c.importiAtti.perizie[0].giorniAggiuntivi }) }`)
+    await foto('parti-consegna-parziale')
+    await passo('Documenti: la proroga con la sua istanza', `
+      const Dw=()=>[...document.querySelectorAll('iframe')].find(x=>x.dataset.app==='documenti')?.contentWindow, campoD=(k)=>[...(Dw()?.document.querySelectorAll('[data-k]')||[])].find(e=>e.dataset.k===k), scrivi=async(k,v)=>{ const e=await finche(()=>campoD(k)); if(!e) throw new Error('manca il campo '+k); e.value=v; e.dispatchEvent(new (Dw().Event)('change',{bubbles:true})); await w(350) };
+      Dw().dcTempiNuovo('proroga'); const p=await finche(()=>L().contabilita.proroghe[0]); Dw().dcApri('dati-documenti:proroga'); await w(500);
+      await scrivi('dd:prg:data:'+p.id,'20/06/2026'); await scrivi('dd:prg:giorni:'+p.id,'10'); await scrivi('dd:prg:dataIstanza:'+p.id,'01/05/2026'); await scrivi('dd:prg:giorniRichiesti:'+p.id,'15');
+      const avviso=/passano 50 giorni/.test(Dw().document.body.textContent), x=L().contabilita.proroghe[0]; return { ok: avviso && x.giorniRichiesti===15 && x.dataIstanza==='01/05/2026', dettaglio: JSON.stringify(x) }`)
+    await foto('parti-proroga')
+    await passo('Documenti: la perizia col caso della variante, come si vede', `
+      const Dw=[...document.querySelectorAll('iframe')].find(x=>x.dataset.app==='documenti').contentWindow; Dw.dcApri('dati-documenti:perizia'); await w(600); const e=[...Dw.document.querySelectorAll('[data-k]')].find(x=>x.dataset.k.startsWith('dd:perizia:casoArt120')); e.scrollIntoView({block:'center'}); await w(300); return { ok: e.value==='1c3', dettaglio: e.selectedOptions[0].textContent }`)
+    await foto('parti-perizia-caso')
     await nuovo()
     await passo('Documenti: solo CSP, la notifica si può preparare; il CSE è un altro incarico', `
-      const Dw=()=>[...document.querySelectorAll('iframe')].find(x=>x.dataset.app==='documenti')?.contentWindow, titoli=()=>[...document.querySelectorAll('.lv-sez__t')].map(x=>x.textContent.trim()).join(' | '), nodi=()=>[...document.querySelectorAll('.lv-nodo .rev-name')].map(x=>x.textContent.trim()).join(' | ');
+      const Dw=()=>[...document.querySelectorAll('iframe')].find(x=>x.dataset.app==='documenti')?.contentWindow, titoli=()=>[...document.querySelectorAll('.lv-fase .rev-name')].map(x=>x.textContent.trim()).join(' | '), nodi=()=>[...document.querySelectorAll('.lv-nodo .rev-name')].map(x=>x.textContent.trim()).join(' | ');
       void W.lvIniziaSicurezza(); await finche(()=>modale()); await premi(/^Crea$/); await w(600); const ruoli=L().contabilita.incarico.ruoli.join();
       window.launchApp('documenti'); await finche(()=>Dw()?.dcApri&&/progettazione/i.test(titoli())); Dw().dcApri('fase:esecutivo');
-      const posso=await finche(()=>/Posso prepararli per il committente/.test(Do()||'')), prima=titoli(); Dw().dcIncluso('sicurezza.notifica',true);
+      const posso=await finche(()=>/Posso prepararli per il committente/.test(Do()||'')), prima=titoli(), conta=()=>Number(/\\/(\\d+)/.exec([...document.querySelectorAll('.lv-fase .lv-fase__n')].at(-1).textContent)[1]), quanti=conta(); Dw().dcIncluso('sicurezza.notifica',true); const contata=await finche(()=>conta()===quanti+1); Dw().dcApri('doc:sicurezza.notifica');
       const c=await finche(()=>/Notifica preliminare/.test(nodi()));
-      return { ok: ruoli==='csp' && !!posso && !!c && !/in esecuzione/i.test(prima+titoli()), dettaglio: ruoli+' · '+titoli()+' · '+nodi() }`)
+      return { ok: ruoli==='csp' && !!posso && !!contata && !!c && !/in esecuzione/i.test(prima+titoli()), dettaglio: ruoli+' · '+titoli()+' · '+nodi() }`)
     await foto('parti-csp')
   }
   app.exit(esiti.every((e) => e.ok) ? 0 : 1)

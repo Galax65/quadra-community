@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { accendiCioCheNasce, aggiungiArticolo, aggiungiVoce, alberoLavoro, apreCon, chiudi, contratto, haParte, impostaParti, normalizzaParti, nuovoComputo, nuovoLavoro, partiNascoste, promuoviAContratto, soloParcelle, controllaLavoro, type Lavoro } from '../../src/shared/lavoro'
 import { azioniTappa } from '../../src/tools/lavoro/azioni'
-import { paginaVuota } from '../../src/tools/lavoro/schermata'
 import { cartelleDaCreare } from '../../src/hub/studio-cartelle'
 import { prossimoPasso } from '../../src/shared/aiuto/prossimo-passo'
 import { CON_DOCUMENTI } from '../edizione'
@@ -86,19 +85,5 @@ describe('aprire e salvare', () => {
     const c = (l: Lavoro): number => cartelleDaCreare(JSON.stringify({ tools: { lavoro: l } }), { creaCartelle: true }).length
     expect(c(conComputo())).toBeGreaterThan(1)
     expect(c(impostaParti(conComputo(), ['computo']))).toBe(0)
-  })
-})
-
-describe('la pagina iniziale', () => {
-  it('offre solo quello che serve alla scelta', () => {
-    const p = (parti?: Parameters<typeof impostaParti>[1], doc = true): string => paginaVuota(impostaParti(nuovoLavoro(), parti), [], doc)
-    expect(p()).toMatch(/is-on" aria-pressed="true" onclick="lvScegliParti\('completo'\)/)
-    expect(p()).toContain('lvContabilitaLibera')
-    expect(p(['computo'])).toContain('lvNuovoComputo()')
-    expect(p(['computo'])).not.toContain('lvContabilitaLibera')
-    expect(p(['documenti'])).not.toContain('lvNuovoComputo(')
-    expect(p()).toContain('lvUnDocumento()')
-    // community: niente Documenti fra le scelte, e «completo» resta la scelta di partenza
-    expect(p(undefined, false)).not.toMatch(/lvUnDocumento|'documenti'/)
   })
 })

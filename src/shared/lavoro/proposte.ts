@@ -19,6 +19,7 @@
  *
  * PURO: niente DOM, niente bus. Un pacchetto non valido lancia, col perché.
  */
+import { CASI_VARIANTE, type CasoVariante, eCasoVariante } from './casi-variante'
 import type { MisurazioneRiga } from '../compositore/misurazioni'
 import { calcolaRigaMisurazione } from '../compositore/misurazioni'
 import { valutaFormula } from '../xpwe/xpwe'
@@ -258,11 +259,14 @@ export interface PropostaCompleta {
   statoLavori?: string
   cautele?: string
   concessaCon?: string
+  dataIstanza?: string
+  giorniRichiesti?: number
   nuovaData?: string
   oggetto?: string
   testo?: string
   motivazione?: string
   attoApprovazione?: string
+  casoArt120?: CasoVariante
   nota?: string
 }
 
@@ -438,6 +442,9 @@ export interface PropostaAtto {
   /** Proroga: i giorni concessi; e l'atto che la concede. */
   giorni?: number
   atto?: string
+  /** Proroga: l'istanza dell'impresa. */
+  dataIstanza?: string
+  giorniRichiesti?: number
   /** Sospensione: parziale, le lavorazioni sospese, lo stato dei lavori e le cautele (per il verbale). */
   parziale?: boolean
   lavorazioniSospese?: string
@@ -698,6 +705,16 @@ function leggiCantiere(o: Record<string, unknown>, id: string): Pick<PacchettoPr
     const nota = str(p['nota'], 1000, 'nota'); if (nota) out.nota = nota
     return out
   })
+  const data = (v: unknown, cosa: string): string => {
+    const d = str(v, 20, 'data')?.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1')
+    if (!d || !/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(d)) throw new Error(`${cosa}: serve la data, gg/mm/aaaa`)
+    return d
+  }
+  const istanza = (p: Record<string, unknown>, dove: string): { dataIstanza?: string; giorniRichiesti?: number } => {
+    const g = num(p['giorniRichiesti'])
+    if (g != null && !(g > 0)) throw new Error(`${dove}: i giorni richiesti sono un numero intero`)
+    return { ...(p['dataIstanza'] != null ? { dataIstanza: data(p['dataIstanza'], `${dove}, istanza`) } : {}), ...(g != null ? { giorniRichiesti: Math.round(g) } : {}) }
+  }
   const atti = lista(o['atti'], 100, 'atti').map((p, i): PropostaAtto => {
     const tipo = p['tipo'] as TipoAttoProposto, data = str(p['data'], 20, 'data')
     if (!(tipo in TIPI_ATTO_PROPOSTO)) throw new Error(`Atto ${i + 1}: tipo «${String(tipo)}» sconosciuto (${Object.keys(TIPI_ATTO_PROPOSTO).join(', ')})`)
@@ -708,15 +725,11 @@ function leggiCantiere(o: Record<string, unknown>, id: string): Pick<PacchettoPr
     const t = str(p['testo'], 20000, 'testo'); if (t) out.testo = t
     const g = num(p['giorni']); if (g != null) out.giorni = Math.round(g)
     if (p['parziale'] === true) out.parziale = true
+    if (tipo === 'proroga') Object.assign(out, istanza(p, `Atto ${i + 1}`))
     if (tipo === 'proroga' && !(out.giorni && out.giorni > 0)) throw new Error(`Atto ${i + 1}: la proroga vuole i giorni`)
     if ((tipo === 'ordine' || tipo === 'accertamento' || tipo === 'relazioneRup') && !out.oggetto && !out.testo) throw new Error(`Atto ${i + 1}: servono l'oggetto o il testo`)
     return out
   })
-  const data = (v: unknown, cosa: string): string => {
-    const d = str(v, 20, 'data')?.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1')
-    if (!d || !/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(d)) throw new Error(`${cosa}: serve la data, gg/mm/aaaa`)
-    return d
-  }
   const giornale = lista(o['giornale'], 400, 'giornale').map((p, i): PropostaGiorno => {
     const out: PropostaGiorno = { id: str(p['id'], 100, 'id') ?? `${id}-g${i + 1}`, data: data(p['data'], `Giorno ${i + 1}`) }
     for (const k of ['meteo', 'manodopera', 'mezzi', 'lavorazioni', 'note', 'nota'] as const) { const v = str(p[k], 4000, k); if (v) out[k] = v }
@@ -834,6 +847,11 @@ function leggiCantiere(o: Record<string, unknown>, id: string): Pick<PacchettoPr
     for (const k of ['revisione', 'motivo', 'lavorazioniSospese', 'statoLavori', 'cautele', 'concessaCon', 'oggetto', 'attoApprovazione', 'nota'] as const) { const v = str(p[k], 2000, k); if (v) out[k] = v }
     for (const k of ['testo', 'motivazione'] as const) { const v = str(p[k], 20000, k); if (v) out[k] = v }
     if (typeof p['parziale'] === 'boolean') out.parziale = p['parziale']
+    if (atto === 'proroga') Object.assign(out, istanza(p, `Completamento ${i + 1}`))
+    if (atto === 'perizia' && p['casoArt120'] != null) {
+      if (!eCasoVariante(p['casoArt120'])) throw new Error(`Completamento ${i + 1}: casoArt120 è uno fra ${CASI_VARIANTE.map((c) => c.id).join(', ')}`)
+      out.casoArt120 = p['casoArt120']
+    }
     const chi = { sospensione: out.data, proroga: out.data, atto: out.tipoAtto && out.numero, perizia: out.revisione }[atto]
     if (!chi) throw new Error(`Completamento ${i + 1}: quale ${atto}? ${{ sospensione: 'la data del verbale di sospensione («data»)', proroga: 'la data della proroga («data»)', atto: '«tipoAtto» e «numero»', perizia: 'la «revisione»' }[atto]}`)
     const campi = Object.keys(out).filter((k) => !['id', 'atto', 'data', 'tipoAtto', 'numero', 'revisione', 'nota'].includes(k))

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { paginaRevisione, paginaVuota, vociVisibili, type Vista } from '../../src/tools/lavoro/schermata'
 import { daXpwe } from '../../src/tools/lavoro/xpwe'
-import { nuovoLavoro, nuovoComputo, aggiungiArticolo, aggiungiVoce, modificaVoce, chiudi, revisione, impostaContabilita, aggiungiPratica, aggiungiFaseProgetto, type Lavoro } from '../../src/shared/lavoro'
+import { nuovoLavoro, nuovoComputo, aggiungiArticolo, aggiungiVoce, modificaVoce, chiudi, revisione, type Lavoro } from '../../src/shared/lavoro'
 
 /**
  * LA SCHERMATA UNICA (tappa 2 di Docs/07-Un-lavoro-un-modulo.md): ogni tappa
@@ -76,57 +76,30 @@ describe('la stessa pagina per ogni tappa', () => {
   })
 
   it('un lavoro si avvia dall\'opera, privata o pubblica, senza computo; il computo è una scorciatoia', () => {
-    const h = paginaVuota(nuovoLavoro({}), [], true)
+    const h = paginaVuota([], true)
     expect(h).toContain('lvAvviaPrivato()')
     expect(h).toContain('lvAvviaPubblico()')
-    expect(h).toContain('(L.R. 19/2009)'); expect(h).toContain('D.P.R. 380/2001')
-    // le scorciatoie di chi parte da qualcosa che ha già
-    expect(h).toContain('lvNuovoComputo()')
-    expect(h).toContain('lvNuovoComputo(undefined,{perXpwe:true,fase:&#39;esecutivo&#39;})')
-    expect(h).toContain('lvContabilitaLibera()')
-    expect(h).toContain('lvUnDocumento()')
-    expect(h).toContain('lvApri(&#39;pagina:tecnico&#39;)')
-    expect(h).toContain('lvApriDati()')
-    // l'avvio non è più «progetto l'opera» col computo
-    expect(h.indexOf('lvAvviaPrivato()')).toBeLessThan(h.indexOf('lvNuovoComputo()'))
-  })
-
-  it('avviato senza computo, la pagina è del lavoro: il percorso privato nell\'ordine scelto, ogni tappa ai suoi documenti', () => {
-    let l = impostaContabilita(nuovoLavoro({ oggetto: 'Casa Rossi', committente: 'Mario Rossi' }), { privato: true, percorso: [] })
-    l = aggiungiPratica(l, 'pdc-sanatoria').lavoro
-    l = aggiungiFaseProgetto(l, 'pfte')
-    const h = paginaVuota(l, [], true)
-    expect(h).toContain('Casa Rossi')
-    expect(h).toContain('Il percorso del lavoro')
-    expect(h.indexOf('in sanatoria')).toBeLessThan(h.indexOf('Studio di fattibilità'))
-    expect(h).toContain("lvDocumenti(&#39;fase:pfte&#39;)")
-    expect(h).toContain("lvDocumenti(&#39;percorso&#39;)")
-    expect(h).not.toContain('lvAvviaPrivato()')
-    // l'opera pubblica avviata: le fasi del Codice
-    const p = paginaVuota(nuovoLavoro({ oggetto: 'Scuola' }), [], true)
-    expect(p).toContain("Le fasi dell'opera")
-    expect(p).toContain("lvDocumenti(&#39;fase:affidamento&#39;)")
+    expect(h).toContain('lvSoloComputo()'); expect(h).toContain('lvUnDocumento()'); expect(h).toContain('lvTrova()')
+    // prima i lavori che ci sono, poi una domanda sola; sei cose in vista, non di più
+    expect(h.indexOf('I tuoi lavori')).toBeLessThan(h.indexOf('Che cosa devi fare?'))
+    expect(h.match(/<button/g)).toHaveLength(6)
   })
 
   it('senza Documenti (edizione community) gli avvii restano, senza rimandi né «Un documento solo»', () => {
-    const h = paginaVuota(nuovoLavoro({}), [], false)
+    const h = paginaVuota([], false)
     expect(h).toContain('lvAvviaPrivato()')
-    expect(h).toContain('lvNuovoComputo()')
-    expect(h).toContain('lvContabilitaLibera()')
-    expect(h).toContain('lvIniziaSicurezza()')
+    expect(h).toContain('lvSoloComputo()')
     expect(h).not.toContain('lvDocumenti(')
     expect(h).not.toContain('lvUnDocumento()')
     expect(h).not.toContain('in Documenti')
-    expect(h).toContain('lv-strade--senza-documenti')
-    expect(paginaVuota(nuovoLavoro({ oggetto: 'Scuola' }), [], false)).not.toContain('lvDocumenti(')
   })
 
   it('la pagina iniziale apre un lavoro, l\'esempio e i recenti', () => {
-    const senza = paginaVuota(nuovoLavoro({}))
+    const senza = paginaVuota()
     expect(senza).toContain('lvApriLavoro()')
-    expect(senza).toContain('lvApriEsempio(true)')
+    expect(readFileSync(resolve(__dirname, '../..', 'src/tools/lavoro/comandi-parti.ts'), 'utf8')).toContain('lvApriEsempio(true)') // l'esempio è fra i computi
     expect(senza).not.toContain('Lavori recenti')
-    const h = paginaVuota(nuovoLavoro({}), [{ percorso: "/Lavori/Scuola d'infanzia.quadra", nome: "Scuola d'infanzia", cartella: '/Lavori', modificato: Date.now() }])
+    const h = paginaVuota([{ percorso: "/Lavori/Scuola d'infanzia.quadra", nome: "Scuola d'infanzia", cartella: '/Lavori', modificato: Date.now() }])
     expect(h).toContain('Lavori recenti')
     expect(h).toContain('oggi alle')
     // il percorso con l'apostrofo resta una stringa JS valida dentro onclick
@@ -154,7 +127,7 @@ describe('lo strumento è registrato e la sidebar lo segue', () => {
   })
   it("l'hub disegna l'albero a sezioni che lo strumento pubblica, e la card «Lavoro» apre lui", () => {
     expect(leggi('src/hub/ui/bus.js')).toContain('setSezioniLavoro(msg.project.sezioni')
-    expect(leggi('src/hub/ui/revisioni-nav.js')).toContain('if (sezioni) { renderSezioni(')
+    expect(leggi('src/hub/ui/revisioni-nav.js')).toContain('renderBarra(list, label, count)')
     expect(leggi('src/hub/ui/navigazione.js')).toContain("await launchApp('lavoro')")
     expect(leggi('src/tools/lavoro/main.ts')).toContain('sezioni: alberoLavoro(L)')
   })

@@ -152,7 +152,9 @@ const PRE = `
   const campo=(nome,val)=>{ const e=modale().querySelector('[name="'+nome+'"]'); if(!e) throw new Error('campo '+nome); e.value=val; e.dispatchEvent(new L.Event('input',{bubbles:true})); e.dispatchEvent(new L.Event('change',{bubbles:true})) };
   const scrivi=async(el,val)=>{ el.focus(); el.value=val; el.dispatchEvent(new L.Event('input',{bubbles:true})); el.dispatchEvent(new L.Event('change',{bubbles:true})); el.blur(); await w(350) };
   const chiudi=async()=>{ const m=modale(); if(!m) return; const b=[...m.querySelectorAll('button')].find(b=>/^(Annulla|Chiudi|✕)$/.test(b.textContent.trim())); if(b) b.click(); await w(400) };
-  const nodo=async(re)=>{ const n=[...document.querySelectorAll('.lv-nodo')].find(e=>re.test((e.textContent||'').replace(/\\s+/g,' ').trim().replace(/^[·▸▾•\\s]+/,''))); if(!n) throw new Error('nodo '+re); n.click(); await w(900) };
+  const nodo=async(re)=>{ const cerca=()=>[...document.querySelectorAll('.lv-nodo')].find(e=>re.test((e.textContent||'').replace(/\\s+/g,' ').trim().replace(/^[·▸▾•\\s]+/,'')));
+    let n=cerca(); for(const t of n?[]:[...document.querySelectorAll('.ehb-tab[data-tab]')].map(b=>b.dataset.tab)){ apriTab(t); await w(500); for(const g of document.querySelectorAll('.lv-gruppo[aria-expanded="false"]')) toggleGruppo(g.dataset.gruppo); n=cerca(); if(n) break }
+    if(!n) throw new Error('nodo '+re+' fra: '+[...document.querySelectorAll('.lv-nodo')].map(e=>(e.textContent||'').trim().slice(0,40)).join(' | ')); n.click(); await w(900) };
   const attendiAnteprima=async()=>{ for(let k=0;k<80;k++){ const a=LD.getElementById('ehb-anteprima'); if(a&&a.dataset.tipo&&(a.dataset.tipo!=='pdf'||a.querySelector('.ehb-anteprima__pagina'))) break; await w(200) } await w(1500) };
   /** dove sta un elemento nella finestra dell'hub (anche se è dentro un iframe) */
   const rettangolo=(el)=>{ const r=el.getBoundingClientRect(); let x=r.left,y=r.top; const v=el.ownerDocument.defaultView; if(v!==window){ const fe=[...document.querySelectorAll('iframe')].find(f=>f.contentWindow===v); const o=fe.getBoundingClientRect(); x+=o.left; y+=o.top } return {x,y,w:r.width,h:r.height} };

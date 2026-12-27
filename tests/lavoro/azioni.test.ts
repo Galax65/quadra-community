@@ -44,7 +44,7 @@ describe('le azioni di ogni tappa, per il suo stato', () => {
     expect(azioni(l, s.id)).toEqual(['apri', 'stampa', 'confronta', 'sal', 'sal-finale', 'riapri'])
     expect(azioni(l, c.id)).not.toContain('ribasso')    // c'è un SAL emesso: l'offerta non si cambia più
     const p = nuovaPerizia(l, { data: D })
-    expect(azioni(p.lavoro, p.id)).toEqual(['apri', 'stampa', 'elenco', 'confronta-rev', 'struttura', 'voce', 'xpwe', 'ribasso-np', 'consegna', 'descrivi'])
+    expect(azioni(p.lavoro, p.id)).toEqual(['apri', 'stampa', 'elenco', 'confronta-rev', 'struttura', 'qe', 'voce', 'xpwe', 'ribasso-np', 'consegna', 'descrivi'])
   })
 
   it('i nodi dei dati e dei prezzari: aprire', () => {
@@ -93,15 +93,5 @@ describe('il tasto destro è collegato ovunque', () => {
     expect(nav).toContain("oncontextmenu=\"menuDocLavoro(event,")
     // un solo menu: nessun menu locale nello strumento
     expect(leggi('src/tools/lavoro/main.ts')).not.toContain("'lv-menu'")
-  })
-})
-
-describe('⊞ ⊟ nella sidebar', () => {
-  it("lavorano sull'albero di «Lavoro»: sezioni e documenti", () => {
-    const nav = readFileSync(resolve(__dirname, '../..', 'src/hub/ui/revisioni-nav.js'), 'utf8')
-    const f = nav.slice(nav.indexOf('export function espandiRami'))
-    expect(f).toContain('if (sezioni)')
-    expect(f).toContain('sezChiuse.clear()')
-    expect(f).toContain('docAperti.clear()')
   })
 })

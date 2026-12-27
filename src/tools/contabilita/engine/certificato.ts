@@ -115,7 +115,7 @@ export function certificatoHTML(appalto: Appalto, partite: Partita[], sals: Sal[
     <p class="prose"><i>Diconsi euro ${escHtml(importoInLettere(credito))} oltre IVA.</i></p>
 
     <p class="prose" style="margin-top:6mm">${escHtml(appalto.comune || '')}${appalto.comune ? ', ' : ''}${escHtml(sals.find((x) => x.numero === numero)?.dataCertificato || res?.data || '')}</p>
-    ${firmeHTML(appalto.privato ? [{ ruolo: ilDirettore(appalto), nome: appalto.direttoreLavori }] : [{ ruolo: ilDirettore(appalto), nome: appalto.direttoreLavori }, { ruolo: 'Il Responsabile Unico del Procedimento', nome: appalto.rup }])}
+    ${firmeHTML(appalto.privato ? [{ ruolo: ilDirettore(appalto), nome: appalto.direttoreLavori }] : [{ ruolo: ilDirettore(appalto), nome: appalto.direttoreLavori }, { ruolo: 'Il Responsabile unico del progetto', nome: appalto.rup }])}
   `
   return renderDocPage({
     tool: 'contabilita', brand: 'none', enteHeader: enteDi(appalto),

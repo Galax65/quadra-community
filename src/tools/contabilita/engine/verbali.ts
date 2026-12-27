@@ -104,7 +104,9 @@ const primaDi = (a: string | undefined, b: string | undefined, ancheStesso: bool
 function tempiAl(appalto: Appalto, verbali: Verbale[], data: string | undefined, ancheStesso: boolean, escludi?: string) {
   const sub = verbali.filter((v) => v.id !== escludi && v.tipo !== 'ultimazione' && primaDi(v.data, data, ancheStesso))
   const { nuovaDataUltimazione: _n, ...senzaForzatura } = appalto as Appalto & { nuovaDataUltimazione?: string }
-  return tempi(senzaForzatura as Appalto, sub)
+  // il maggior tempo di una perizia vale da quando è approvata
+  const perizie = (senzaForzatura as Appalto).perizie?.filter((p) => primaDi(p.dataApprovazione || p.data, data, ancheStesso))
+  return tempi({ ...(senzaForzatura as Appalto), ...(perizie ? { perizie } : {}) }, sub)
 }
 
 /** Le premesse: consegna, tempo utile, e ogni proroga, sospensione e ripresa prima dell'atto. */
@@ -114,13 +116,17 @@ function premesseTempi(appalto: Appalto, verbali: Verbale[], v: Verbale): string
   const t0 = tempiAl(appalto, [], undefined, true)
   const voci: string[] = []
   voci.push(`che con verbale in data ${dl(consegna)} sono stati consegnati i lavori in oggetto, che hanno avuto inizio ${inizio && inizio !== consegna ? `il ${dl(inizio)}` : 'il giorno medesimo'};`)
+  if (appalto.consegnaParziale) voci.push(`che la consegna è stata parziale${appalto.consegnaParziale.ultima ? `, e si è completata con il verbale in data ${dl(appalto.consegnaParziale.ultima)}, da cui decorrono i termini` : ''};`)
   voci.push(`che i lavori dovevano essere ultimati entro ${t0.giorniUtili != null ? `<b>${escHtml(String(t0.giorniUtili))}</b>` : orTodo('')} giorni naturali e consecutivi, e cioè non oltre il ${dl(t0.termineContrattuale)};`)
   const precedenti = verbali
     .filter((x) => x.id !== v.id && (x.tipo === 'proroga' || x.tipo === 'sospensione' || x.tipo === 'ripresa') && primaDi(x.data, v.data, false))
     // la ripresa dello stesso numero dell'atto (ripresa n. k) non è un precedente della ripresa n. k
     .filter((x) => !(v.tipo === 'ripresa' && x.tipo === 'sospensione' && x.numero === v.numero))
     .sort((a, b) => (giorniTraIt(b.data, a.data) ?? 0))
+  const perizie = tempiAl(appalto, [], v.data, false).perizie
+  const diPerizia = (p: (typeof perizie)[number]): string => `che con l'approvazione della perizia di variante n. ${p.numero}${p.data ? ` in data ${dl(p.data)}` : ''} il tempo utile è stato aumentato di <b>${p.giorni}</b> giorni, portando il termine per l'ultimazione dei lavori al ${dl(tempiAl(appalto, verbali, p.data, true).termineVigente)};`
   for (const x of precedenti) {
+    while (perizie.length && primaDi(perizie[0]!.data, x.data, false)) voci.push(diPerizia(perizie.shift()!))
     const t = tempiAl(appalto, verbali, x.data, true)
     if (x.tipo === 'proroga') {
       voci.push(`che ${x.atto ? `con ${escHtml(x.atto)}` : 'con atto del Responsabile unico del progetto'}${x.data ? ` in data ${dl(x.data)}` : ''} è stata concessa una proroga di <b>${escHtml(String(x.giorniProroga ?? 0))}</b> giorni${x.oggetto ? ` (${escHtml(x.oggetto)})` : ''}, portando così il termine per l'ultimazione dei lavori al ${dl(t.termineVigente)};`)
@@ -130,6 +136,7 @@ function premesseTempi(appalto: Appalto, verbali: Verbale[], v: Verbale): string
       voci.push(`che con verbale di ripresa dei lavori n. ${escHtml(String(x.numero ?? ''))} del ${dl(x.data)} i lavori sono stati ripresi, con termine per l'ultimazione fissato al ${dl(t.termineVigente)};`)
     }
   }
+  voci.push(...perizie.map(diPerizia))
   return `<p class="prose"><b>Premesso:</b></p><ul class="excl">${voci.map((x) => `<li>${x}</li>`).join('')}</ul>`
 }
 
@@ -169,7 +176,8 @@ function corpoDi(appalto: Appalto, v: Verbale, verbali: Verbale[], partite?: Par
       const p = parti(v.data)
       const inizioDiverso = verbali.some((x) => x.tipo === 'inizio' && x.data && x.data !== v.data) || (appalto.dataInizio && appalto.dataInizio !== v.data)
       const t = tempiAl(appalto, [], undefined, true)
-      const mod = v.consegnaMod === 'parziale' ? ' in via parziale' : v.consegnaMod === 'urgenza' ? " in via d'urgenza, sotto le riserve di legge," : ''
+      const urgenza = v.consegnaMod === 'urgenza', parziale = v.consegnaMod === 'parziale', aperta = parziale && !v.ultimaConsegna
+      const mod = v.consegnaMod === 'parziale' ? ' in via parziale' : urgenza ? " in via d'urgenza" : ''
       return `
         <p class="prose">L'anno <b>${p ? p[2] : '____'}</b>, il giorno <b>${p ? p[0] : '___'}</b> del mese di <b>${p ? MESI[p[1] - 1] : '__________'}</b>, in ${orTodo(appalto.comune)}, si sono trovati sul posto:</p>
         <ol class="prose">
@@ -183,15 +191,23 @@ function corpoDi(appalto: Appalto, v: Verbale, verbali: Verbale[], partite?: Par
           ${appalto.approvazioneProgetto ? `<li>visto il progetto esecutivo, approvato con ${escHtml(appalto.approvazioneProgetto)}${appalto.progettista ? `, redatto da ${escHtml(appalto.progettista)}` : ''};</li>` : ''}
           ${!pub ? '' : `<li>vista l'aggiudicazione${appalto.aggiudicazione ? ` disposta con ${escHtml(appalto.aggiudicazione)}` : ''} all'impresa ${impresa}${partite?.length ? ` ${importoContrattoTesto(appalto, partite)}` : ''};</li>`}
           ${appalto.dataStipula ? `<li>visto il contratto stipulato in data ${dl(appalto.dataStipula)}${appalto.numeroContratto ? `, ${escHtml(appalto.numeroContratto)}` : ''};</li>` : ''}
+          ${appalto.cse && !v.ultimaConsegna ? `<li>visto il piano operativo di sicurezza dell'impresa, verificato dal coordinatore per la sicurezza in fase di esecuzione, ${escHtml(appalto.cse)}, in data ${dl(v.posVerificatoIl)} (art. 92 c. 1 lett. b D.Lgs. 81/2008);</li>` : ''}
+          ${urgenza ? (pub ? "<li>considerato che il Responsabile unico del progetto ha autorizzato l'esecuzione dei lavori in via d'urgenza prima della stipula del contratto, ricorrendone i presupposti (art. 17 c. 8 e 9 D.Lgs. 36/2023);</li>" : '<li>considerato che il committente ha chiesto di eseguire subito i lavori urgenti;</li>') : ''}
+          ${aperta ? `<li>considerato che le aree e gli immobili non sono ancora tutti disponibili, e che si procede quindi alla consegna parziale${pub ? ' (art. 3 c. 9 All. II.14)' : ''};</li>` : ''}
+          ${v.ultimaConsegna ? `<li>visto il precedente verbale di consegna parziale in data ${dl(verbali.find((x) => x.tipo === 'consegna' && !x.ultimaConsegna)?.data)}, e considerato che le aree allora non disponibili lo sono ora;</li>` : ''}
         </ul>
         <p class="prose">rilevato che le parti risultano presenti e che si può quindi procedere alla consegna,</p>
         <p class="prose" style="text-align:center"><b>IL DIRETTORE DEI LAVORI</b></p>
         <p class="prose">alla continua presenza delle parti, procede${mod} alla consegna dei lavori all'impresa affidataria, attenendosi alle prescrizioni ${pub ? "del capitolato speciale d'appalto e del D.Lgs. 36/2023" : 'del contratto'}. Riscontra le misure, i tracciamenti e le altre circostanze di fatto relative ai lavori, e fornisce le spiegazioni richieste e quelle ritenute opportune.</p>
         <p class="prose">Indica all'esecutore i capisaldi e i tracciamenti di riferimento, e le aree, i locali, le cave e le discariche a sua disposizione per l'esecuzione dei lavori: ${orTodo('')}.</p>
-        <p class="prose">Con la sottoscrizione del presente verbale le parti dichiarano che l'area su cui devono eseguirsi i lavori è libera da persone e cose e che lo stato dei luoghi è tale da non impedire l'avvio e la prosecuzione dei lavori.</p>
-        <p class="prose">L'esecutore dichiara di essere pienamente edotto delle circostanze di fatto e di luogo che possono influire sull'esecuzione dei lavori e degli obblighi assunti ${pub ? 'con la partecipazione alla gara' : 'con il contratto'}, e accetta la consegna come sopra effettuata${v.consegnaMod === 'urgenza' ? '' : ', senza avanzare riserve o eccezioni'}.</p>
-        ${inizioDiverso ? '' : "<p class=\"prose\">L'esecutore dà inizio ai lavori in data odierna.</p>"}
-        <p class="prose">Dalla data del presente verbale decorre il tempo utile per dare compiuti i lavori, stabilito in ${t.giorniUtili != null ? `<b>${escHtml(String(t.giorniUtili))}</b>` : orTodo('')} giorni naturali e consecutivi, cosicché l'ultimazione dovrà avvenire entro il ${dl(t.termineContrattuale)}.</p>
+        ${urgenza ? `<p class="prose"><b>Consegna in via d'urgenza.</b> L'esecutore deve eseguire immediatamente le seguenti lavorazioni, comprese le opere provvisionali: ${orTodo(v.lavorazioniUrgenti)}.${pub ? " Se il contratto non viene stipulato, l'esecutore ha diritto al rimborso delle spese sostenute per i lavori ordinati dal direttore dei lavori: di quanto predisposto e somministrato si tiene conto a questo fine (art. 50 c. 6 D.Lgs. 36/2023)." : ''}</p>` : ''}
+        ${aperta ? `<p class="prose"><b>Consegna parziale.</b> Si consegnano le seguenti aree o parti: ${orTodo(v.areeConsegnate)}. Non sono ancora disponibili: ${orTodo(v.areeNonDisponibili)}.</p>
+        ${pub ? '<p class="prose">L\'esecutore presenta un programma di esecuzione che realizza per prime le lavorazioni sulle aree disponibili, a pena di decadenza dalla possibilità di iscrivere riserve per ritardi. Se, eseguiti quei lavori, le aree non sono ancora disponibili, si applica la disciplina della sospensione.</p>' : ''}` : ''}
+        ${v.ultimaConsegna ? `<p class="prose"><b>Completamento della consegna.</b> Si consegnano le aree o parti rimaste: ${orTodo(v.areeConsegnate)}. Con il presente verbale la consegna dei lavori è completa.</p>` : ''}
+        <p class="prose">Con la sottoscrizione del presente verbale le parti dichiarano che l'area ${aperta ? 'consegnata' : 'su cui devono eseguirsi i lavori'} è libera da persone e cose e che lo stato dei luoghi è tale da non impedire l'avvio e la prosecuzione dei lavori.</p>
+        <p class="prose">L'esecutore dichiara di essere pienamente edotto delle circostanze di fatto e di luogo che possono influire sull'esecuzione dei lavori e degli obblighi assunti ${pub ? 'con la partecipazione alla gara' : 'con il contratto'}, e accetta la consegna come sopra effettuata${urgenza || parziale ? '' : ', senza avanzare riserve o eccezioni'}.</p>
+        ${inizioDiverso || v.ultimaConsegna ? '' : "<p class=\"prose\">L'esecutore dà inizio ai lavori in data odierna.</p>"}
+        ${aperta ? `<p class="prose">Il tempo utile per dare compiuti i lavori è di ${appalto.giorniUtili ? `<b>${escHtml(String(appalto.giorniUtili))}</b>` : orTodo('')} giorni naturali e consecutivi. La data di consegna, a tutti gli effetti di legge, è quella dell'ultimo verbale di consegna parziale: da quella data decorre il termine.</p>` : `<p class="prose">Dalla data del presente verbale decorre il tempo utile per dare compiuti i lavori, stabilito in ${t.giorniUtili != null ? `<b>${escHtml(String(t.giorniUtili))}</b>` : orTodo('')} giorni naturali e consecutivi, cosicché l'ultimazione dovrà avvenire entro il ${dl(t.termineContrattuale)}.</p>`}
         <p class="prose">Letto, approvato e sottoscritto.</p>`
     }
     case 'inizio': {
@@ -247,9 +263,9 @@ function corpoDi(appalto: Appalto, v: Verbale, verbali: Verbale[], partite?: Par
       const dopo = tempiAl(appalto, verbali, v.data, true)
       return `
         ${premesseTempi(appalto, verbali, v)}
-        <p class="prose">${pub ? `Il Responsabile unico del progetto${appalto.ufficioRup ? `, ${escHtml(appalto.ufficioRup)}` : ''}` : `Il committente${appalto.ente?.denominazione ? `, ${escHtml(appalto.ente.denominazione)}` : ''}`}, vista l'istanza motivata dell'esecutore${v.oggetto ? ` (${escHtml(v.oggetto)})` : ''}, sentito il direttore dei lavori e ritenuto che il ritardo non sia imputabile all'esecutore,</p>
+        <p class="prose">${pub ? `Il Responsabile unico del progetto${appalto.ufficioRup ? `, ${escHtml(appalto.ufficioRup)}` : ''}` : `Il committente${appalto.ente?.denominazione ? `, ${escHtml(appalto.ente.denominazione)}` : ''}`}, vista l'istanza motivata dell'esecutore${v.dataIstanza ? ` in data ${dl(v.dataIstanza)}` : ''}${v.giorniRichiesti ? `, con la quale è stata chiesta una proroga di <b>${v.giorniRichiesti}</b> giorni` : ''}${v.oggetto ? ` (${escHtml(v.oggetto)})` : ''}, sentito il direttore dei lavori e ritenuto che il ritardo non sia imputabile all'esecutore,</p>
         <p class="prose" style="text-align:center"><b>CONCEDE</b></p>
-        <p class="prose">all'impresa ${impresa} una proroga di <b>${escHtml(String(v.giorniProroga ?? 0))} giorni</b> sul termine per l'ultimazione dei lavori, che passa dal ${dl(prima.termineVigente)} al <b>${dopo.termineVigente ? dataLunga(dopo.termineVigente) : orTodo('')}</b>${pub ? ' (art. 121 c. 8 D.Lgs. 36/2023)' : ''}.</p>
+        <p class="prose">all'impresa ${impresa} una proroga di <b>${escHtml(String(v.giorniProroga ?? 0))} giorni</b> sul termine per l'ultimazione dei lavori, che passa dal ${dl(prima.termineVigente)} al <b>${dopo.termineVigente ? dataLunga(dopo.termineVigente) : orTodo('')}</b>${pub ? ' (art. 121 c. 8 D.Lgs. 36/2023)' : ''}.${v.giorniRichiesti && v.giorniProroga && v.giorniProroga < v.giorniRichiesti ? ` L'istanza è accolta per ${v.giorniProroga} dei ${v.giorniRichiesti} giorni richiesti.` : ''}</p>
         <p class="prose">La proroga non comporta oneri a carico ${pub ? 'della stazione appaltante' : 'del committente'} e lascia impregiudicata ogni valutazione sulle penali per l'eventuale ritardo oltre il nuovo termine.</p>`
     }
     case 'ultimazione': {
@@ -290,6 +306,8 @@ function corpoDi(appalto: Appalto, v: Verbale, verbali: Verbale[], partite?: Par
 export function titoloVerbale(appalto: Appalto, v: Verbale, verbali: Verbale[] = []): string {
   if (v.tipo === 'consegna') {
     const inizioDiverso = verbali.some((x) => x.tipo === 'inizio' && x.data && x.data !== v.data) || (appalto.dataInizio && appalto.dataInizio !== v.data)
+    if (v.ultimaConsegna) return 'Ultimo verbale di consegna parziale dei lavori'
+    if (v.consegnaMod) return `Verbale di consegna ${v.consegnaMod === 'parziale' ? 'parziale dei lavori' : "dei lavori in via d'urgenza"}`
     return inizioDiverso ? VERBALE_LABEL.consegna : "Verbale di consegna ed inizio dei lavori"
   }
   if (v.tipo === 'sospensione' && v.parziale) return `Verbale di sospensione parziale dei lavori${v.numero != null ? ` n. ${v.numero}` : ''}`

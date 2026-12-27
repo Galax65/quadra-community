@@ -9,7 +9,7 @@ import { marcaBozza, renderDocPage } from '../../shared/doc/doc'
 import { fondiAtti } from '../../shared/doc/fascicolo'
 import { applicaStileStampa } from '../../shared/doc/stile-stampa'
 import { fascicoloAnalisiHTML } from '../computo/engine/analisi-prezzi-report'
-import { misurePerStampa, type Avanzamento, type Revisione, analisiDaStampare, datiContabilita, diSicurezza, quantitaVoce, registraConsegna, sigla, strutturaDi, contabilitaXpwe, qeRevisione } from '../../shared/lavoro'
+import { misurePerStampa, type Avanzamento, type Revisione, analisiDaStampare, datiContabilita, diSicurezza, quantitaVoce, registraConsegna, sigla, strutturaDi, contabilitaXpwe, qeRevisione, quadriPeriziaDi, quadroDi } from '../../shared/lavoro'
 import { ordinaVoci } from '../../shared/ordine-computo'
 import { type OpzioniComputoPdf, computoPdf } from '../../shared/stampa/computo-pdf'
 import { elencoPrezziPdf, incidenzaManodoperaPdf, incidenzaSicurezzaPdf, listaLavorazioniPdf, quadroComparativoOffertePdf, quadroEconomicoPdf, stimaLavoriPdf, verbaleNuoviPrezziPdf } from '../../shared/stampa/progetto-pdf'
@@ -30,7 +30,7 @@ import { consuntivoHTML } from '../contabilita/engine/consuntivo'
 import { datiContrattoHTML } from '../contabilita/engine/dati-contratto'
 import { enteDi, footerFieldsDi, headMetaDi, kickerDi } from '../contabilita/engine/doc-common'
 import { penale, penaleHTML } from '../contabilita/engine/penali'
-import { type QuadriPerizia } from '../contabilita/engine/perizia-atto'
+import { type QuadriPerizia } from '../../shared/quadro-economico'
 import { corpiConSottoComputo, librettoSottoComputiHTML } from '../contabilita/engine/sotto-computo'
 import { statoSvincolo, svincoloHTML } from '../contabilita/engine/svincolo'
 import { tempi as tempiMotore } from '../contabilita/engine/tempi'
@@ -40,7 +40,7 @@ import { lvListaDaCompilare } from './comandi-offerte'
 import { vociConsuntivo } from './consuntivo'
 import { opzioniXpwe, versoXpwe } from './xpwe'
 import { finestra, scelta } from './finestre'
-import { contabilitaMotore, quadriPeriziaDi } from './motore-contabilita'
+import { contabilitaMotore } from './motore-contabilita'
 import { titoloAvanzamento } from './schermata'
 import { lvVerificaStampa } from './comandi-verifica'
 import { L, av, impostaL, oggi, pubblica, rev, revDiAv, toast } from './stato'
@@ -453,7 +453,7 @@ export async function pdfRevisione(r: Revisione, tipo: string, titolo = DOC_STAM
     if (tipo === 'elenco-np') { if (!np.length) throw new Error('Questa revisione non ha nuovi prezzi'); return elencoPrezziPdf(lib, np, dg, { ...d, titolo: 'ELENCO DEI NUOVI PREZZI' }) }
     if (tipo === 'verbale-np-computo') { if (!np.length) throw new Error('Questa revisione non ha nuovi prezzi'); return verbaleNuoviPrezziPdf(lib, np, dg, d) }
     if (tipo === 'lista-lavorazioni') return listaLavorazioniPdf(lib, voci, dg, d)
-    if (tipo === 'quadro-economico') { return quadroEconomicoPdf(lib, qeRevisione(L, r), dg, !!datiContabilita(L).privato) }
+    if (tipo === 'quadro-economico') { return quadroEconomicoPdf(lib, quadroDi(L, r) ?? qeRevisione(L, r), dg, !!datiContabilita(L).privato) }
     if (tipo === 'quadro-offerte') { if (!(r.offerte || []).length) throw new Error('Nessuna offerta registrata su questa revisione: «⌸ Offerte…»'); return quadroComparativoOffertePdf(lib, voci, r.offerte!, dg) }
     return computoPdf(lib, voci, dg, { ...opzComputo(), wbsNodi: strutturaDi(r).wbsNodi })
   }
@@ -524,7 +524,7 @@ export async function lvStampa(): Promise<void> {
   const titolo = a ? titoloAvanzamento(a) : sigla(r!.numero)
   const v = await finestra(`Stampa — ${titolo}`, `
     <p class="lv-nota">Le stampe di questa tappa. Si guardano in anteprima, dove si sceglie anche l'aspetto del foglio e da dove si stampano o si esportano (PDF e, per gli atti, Word e OpenDocument).${(a && a.stato === 'bozza') || (r?.tipo === 'perizia' && r.stato === 'aperta') ? ' La tappa non è ancora chiusa: le stampe escono marcate come <b>bozza</b>.' : ''}</p>
-    ${a?.tipo === 'cre' || r?.tipo === 'perizia' ? `<p class="lv-nota">${a?.tipo === 'cre' ? 'Il certificato di regolare esecuzione e la relazione sul conto finale' : 'La relazione di perizia, il verbale dei nuovi prezzi e l\'atto di sottomissione'} sono atti: si preparano in <a href="#" onclick="lvDocumenti();return false">Documenti →</a></p>` : ''}
+    ${a?.tipo === 'cre' || r?.tipo === 'perizia' ? `<p class="lv-nota">${a?.tipo === 'cre' ? 'Il certificato di regolare esecuzione e la relazione sul conto finale' : 'La relazione di perizia, il verbale dei nuovi prezzi e l\'atto di sottomissione'} sono atti: si preparano in <a href="#" onclick="lvDocumenti('fase:${a?.tipo === 'cre' ? 'chiusura' : 'perizia'}');return false">${a?.tipo === 'cre' ? 'Chiusura' : 'Documenti delle perizie'} →</a></p>` : ''}
     ${scelta('tipo', 'Documento', elenco)}
   `, 'Continua')
   if (v) await stampaDocumento(v.tipo)

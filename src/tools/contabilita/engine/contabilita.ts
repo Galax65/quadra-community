@@ -278,7 +278,7 @@ export function calcolaSals(appalto: Appalto, partite: Partita[], sals: Sal[], l
     // credito negativo non si applica — arrotondare per difetto un −50 vorrebbe
     // dire certificare −100, cioè trattenere più di quanto dovuto.
     // lo stato finale è il saldo: si paga tutto, al centesimo (l'arrotondamento vale per le rate)
-    const importoSal = arr && creditoSal > 0 && !sal.finale ? round2(Math.floor((creditoSal + 1e-9) / arr) * arr) : creditoSal
+    const importoSal = sal.importoCertificato != null ? round2(sal.importoCertificato) : arr && creditoSal > 0 && !sal.finale ? round2(Math.floor((creditoSal + 1e-9) / arr) * arr) : creditoSal
     const ivaImporto = round2(importoSal * (iva / 100))
     out.push({
       numero: sal.numero, data: sal.data, righe,

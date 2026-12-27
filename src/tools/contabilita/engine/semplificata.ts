@@ -105,7 +105,7 @@ export function vistoFatturaHTML(appalto: Appalto, f: Fattura, partite: Partita[
     <h2 class="sec-h">Visto</h2>
     <p class="prose">DICHIARA che i lavori fatturati sono stati eseguiti a regola d'arte ed entro i termini contrattuali, e che l'importo fatturato corrisponde ai lavori effettivamente eseguiti; appone pertanto il proprio <b>VISTO</b> sulla fattura sopra indicata${f.vistoData ? `, in data <b>${escHtml(f.vistoData)}</b>` : ''}.</p>
     ${f.sostituisceCre ? `<p class="prose">Ai sensi dell'articolo 12, comma 11-bis, dell'Allegato II.14 al D.Lgs. 36/2023, il presente visto <b>sostituisce il certificato di regolare esecuzione</b>.</p>` : `<p class="prose">Il presente visto attiene al pagamento della fattura e <b>non sostituisce</b> il certificato di regolare esecuzione, che resta da emettere.</p>`}
-    ${firmeHTML([{ ruolo: ilDirettore(appalto), nome: appalto.direttoreLavori }, { ruolo: 'Il Responsabile Unico del Procedimento', nome: appalto.rup }])}
+    ${firmeHTML([{ ruolo: ilDirettore(appalto), nome: appalto.direttoreLavori }, { ruolo: 'Il Responsabile unico del progetto', nome: appalto.rup }])}
   `
   return renderDocPage({
     tool: 'contabilita', brand: 'none', enteHeader: enteDi(appalto),

@@ -60,7 +60,7 @@ export async function finestraVoce(r: Revisione, a: Partial<Articolo>, v: Partia
       ${scelta('categoria', 'Categoria', opzioniStruttura(sc.categorie, v.categoria, 'nessuna categoria'), v.categoria || '')}
       ${scelta('wbs', 'WBS', opzioniStruttura(sc.wbs, v.wbs, 'nessuna WBS'), v.wbs || '')}
     </div>
-    <p class="lv-nota">Categorie e nodi WBS si scelgono dall'elenco: si creano e si ordinano nella pagina «Categorie e WBS» (sidebar, DATI DEL LAVORO).</p>
+    <p class="lv-nota">Categorie e nodi WBS si scelgono dall'elenco: si creano e si ordinano nella pagina «Categorie e WBS» (nella barra laterale, sotto COMPUTO).</p>
     <div class="lv-righe">${spunta('sicurezza', soloArticolo ? 'Oneri della sicurezza, per le voci nuove con questo articolo (ogni voce lo può cambiare)' : 'Oneri della sicurezza (non soggetti a ribasso): vale per questa voce', sicPrima)}${soloArticolo ? '' : spunta('corpo', 'Lavoro a corpo', !!v.corpo)}</div>
     ${conRibasso ? scelta('ribasso', "Ribasso d'asta", [
       ['', `come da contratto: ${regolaRibasso()}`],

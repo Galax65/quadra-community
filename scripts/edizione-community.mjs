@@ -53,6 +53,8 @@ const VIA = [
   /^Docs\/tutorial\/img\/(documenti|privato)-/,
   /^scripts\/tutorial\/copioni\/(7-documenti|8-privato)\.cjs$/,
   /^scripts\/manuale\//,
+  /^elenco-lavori\.js$/,                      // l'elenco dei lavori dello studio (con la rubrica) è della completa
+  /^tests\/shared\/elenco-lavori\.test\.ts$/,
   /^scripts\/e2e\/tabelle\.(mjs|cjs)$/,      // le tabelle impaginate: le genera tabelle-genera.ts, che legge Documenti
   /^scripts\/genera-modelli\//,
   /^scripts\/modelli-guidati\.ts$/,
@@ -158,6 +160,7 @@ if (VERSIONE) {
 // package.json: niente comandi di Documenti, descrizione dell'edizione
 const pj = JSON.parse(readFileSync(join(DEST, 'package.json'), 'utf8'))
 if (VERSIONE) pj.version = VERSIONE
+pj.build = { ...pj.build, files: (pj.build?.files ?? []).filter((f) => f !== 'elenco-lavori.js') }
 pj.description = 'Quadra community: computo metrico e contabilità dei lavori pubblici e privati, offline-first'
 // un'app distinta dalla completa: si installano tutte e due senza pestarsi (cartella dei dati compresa)
 pj.build = { ...pj.build, appId: `${pj.build?.appId ?? 'it.galax65.quadra'}.community`, productName: 'Quadra Community' }

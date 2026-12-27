@@ -14,10 +14,11 @@ import {
   FASE_PROGETTO, FASE_CONTRATTO, FASE_SAL, FASE_PERIZIA, OPZ_ORDINE, type StrutturaFase, grigliaHtml, nascosteDi, senzaNascoste, rigaDettaglioHtml, righeFoglioHtml, piedeFaseHtml, piedeHtml, testataHtml, barraVoci,
   type RigaGriglia, type RigaVoce, type Cella, type AzioniMisure,
 } from '../../shared/griglia'
-import { SCELTE_FILE, haParte, normalizzaParti, partiDi, nomeSolo,
-  nomeTappa, percorsoDi, datiContabilita, importiRevisione, importiContratto, importiAvanzamento, diSicurezza, prezzoVoce, quantitaVoce, quantitaEseguita, rigaDi, misurata, contratto,
+import { haParte, nomeSolo,
+  datiContabilita, importiRevisione, importiContratto, importiAvanzamento, diSicurezza, prezzoVoce, quantitaVoce, quantitaEseguita, rigaDi, misurata, contratto,
   numeriVoci, numeroDi, revisione, sigla, strutturaDi, vociEccedenti, totaleSotto, quotaDaSotto, importiPerizia, primoSuperato, contoFinale, vigente, offertaModificabile, ribassoArticolo, type ImportiPerizia, type Lavoro, type Revisione, type Voce, type Articolo, type Avanzamento, importoEseguito } from '../../shared/lavoro'
 import type { LavoroRecente } from '../../shared/bus'
+import { elencoStudioHtml, quando, type ElencoStudio } from './elenco-studio'
 import { importoQta } from '../../shared/importo'
 import { CAT_SEP } from '../../shared/xpwe/xpwe'
 import { CON_DOCUMENTI } from './ponte-documenti'
@@ -396,36 +397,13 @@ export function paginaRevisione(l: Lavoro, r: Revisione, vista: Vista, selbar = 
 /** Il prossimo passo, sotto la testata: una riga che c'è solo se c'è qualcosa da dire (comandi-aiuto.ts la tiene aggiornata). */
 const PASSO = (v: Vista): string => `<div class="lv-passo" id="lv-passo" role="status">${v.passo ?? ''}</div>`
 
-/** Data e ora di un file, all'italiana: «oggi alle 10:42», «ieri…», «03/12/2026». */
-function quando(ms: number, adesso = Date.now()): string {
-  const d = new Date(ms), g = (x: Date): string => x.toLocaleDateString('it-IT')
-  const ora = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
-  if (g(d) === g(new Date(adesso))) return `oggi alle ${ora}`
-  if (g(d) === g(new Date(adesso - 864e5))) return `ieri alle ${ora}`
-  return g(d)
-}
-
 /**
- * LA PAGINA INIZIALE: il lavoro senza tappe di computo, anche all'avvio del programma.
- *
- * Un lavoro non comincia dal computo: comincia dall'opera e da quello che fa lo
- * studio. Si AVVIA un lavoro privato (le pratiche edilizie, FVG o nazionali, in fila
- * come le si fa: sanatoria, studio di fattibilità, pratica, esecutivo) o un'opera
- * pubblica (le fasi del Codice); il computo si aggiunge dopo, se e dove serve.
- * Accanto, le scorciatoie di chi parte da qualcosa che ha già (un computo, un XPWE
- * di contratto, la contabilità senza computo, i costi della sicurezza, un documento
- * solo) e «Riprendi» (un lavoro salvato, i recenti, l'esempio).
- *
- * Avviato il lavoro, finché non c'è un computo la pagina è la sua: il percorso,
- * ogni tappa che apre i suoi documenti, e quello che si può aggiungere.
+ * LA PAGINA INIZIALE, di un file ancora da cominciare: prima i lavori che ci sono (i recenti o
+ * l'elenco dello studio), poi «Che cosa devi fare?», con «Trova» e quattro strade. Cominciato il
+ * lavoro, al suo posto c'è il Riepilogo (riepilogo-pagina.ts).
  */
-export function paginaVuota(l: Lavoro, recenti: LavoroRecente[] = [], nellEdizione = CON_DOCUMENTI): string {
-  // le parti usate in questo file (shared/lavoro/parti.ts): la pagina offre solo quello che serve
-  const conDocumenti = nellEdizione && haParte(l, 'documenti'), conComputo = haParte(l, 'computo'), conContabilita = haParte(l, 'contabilita')
-  const dc = datiContabilita(l)
-  const avviato = !!l.dati.oggetto || Array.isArray(dc.percorso)
-  const privato = !!dc.privato
-  const elenco = recenti.length ? `
+export function paginaVuota(recenti: LavoroRecente[] = [], nellEdizione = CON_DOCUMENTI, studio: ElencoStudio | null = null): string {
+  const elenco = nellEdizione && studio?.lavori.length ? elencoStudioHtml(studio) : recenti.length ? `
           <h4 class="lv-vuoto__h">Lavori recenti</h4>
           <ul class="lv-recenti">${recenti.map((x) => `
             <li><button class="lv-recenti__b" onclick="lvApriLavoro(${esc(q(x.percorso))})" title="${esc(x.percorso)}">
@@ -434,99 +412,25 @@ export function paginaVuota(l: Lavoro, recenti: LavoroRecente[] = [], nellEdizio
               <span class="lv-recenti__t">${esc(quando(x.modificato))}</span>
             </button></li>`).join('')}
           </ul>` : ''
-  const b = (onclick: string, testo: string, titolo: string, stile = 'ghost'): string =>
-    `<button class="ehb-btn ehb-btn--${stile} ehb-btn--sm" onclick="${esc(onclick)}" title="${esc(titolo)}">${testo}</button>`
-  const doc = (pagina: string, testo: string, titolo: string, stile = 'ghost'): string => !conDocumenti ? '' : b(`lvDocumenti(${q(pagina)})`, testo, titolo, stile)
-  // le scorciatoie: si parte da qualcosa che c'è già
-  const scorciatoie = [
-    ...(conComputo ? [b('lvNuovoComputo()', '＋ Nuovo computo…', 'Un computo dal prezzario, in una fase qualunque: il lavoro nasce da lì')] : []),
-    ...(conComputo && !conContabilita ? [b("lvNuovoComputo(undefined,{perXpwe:true})", '⇪ Computo da XPWE…', 'Un computo preparato con un altro programma, da un file XPWE')] : []),
-    ...(conContabilita ? [
-      b("lvNuovoComputo(undefined,{perXpwe:true,fase:'esecutivo'})", '⇪ Computo di contratto da XPWE…', 'Il computo esecutivo di contratto, preparato con un altro programma: per dirigere i lavori'),
-      b('lvContabilitaLibera()', 'Contabilità senza computo…', 'Un contratto a misura in vigore da subito: l\'elenco prezzi cresce dal SAL'),
-    ] : []),
-    ...(conComputo ? [b('lvIniziaSicurezza()', '＋ Costi della sicurezza…', 'Sono il CSP di un\'opera progettata da altri: il computo dei soli costi della sicurezza, poi PSC e fascicolo')] : []),
-    ...(conDocumenti && avviato ? [b('lvUnDocumento()', '＋ Un documento solo…', 'Solo un capitolato, una relazione CAM, un PSC, un piano di manutenzione: anche senza computo')] : []),
-    b('lvApriDati()', 'Dati del lavoro →', 'Oggetto, committente, impresa, chi firma, il contratto: una pagina sola'),
-    b("lvApri('pagina:tecnico')", 'Tecnico →', 'Chi firma: per le asseverazioni e gli atti, salvato su questo computer'),
-  ].join('')
-  const riprendi = `
-        <article class="lv-strada lv-riprendi">
-          <h3>Riprendi</h3>
-          <div class="lv-strada__az">
-            <button class="ehb-btn ehb-btn--sm" onclick="lvApriLavoro()" title="Un lavoro salvato (.quadra): computo, contratto, contabilità e documenti insieme">⇪ Apri un lavoro…</button>
-            <button class="ehb-btn ehb-btn--ghost ehb-btn--sm" onclick="lvApriEsempio(true)" title="Un computo dimostrativo di 10 voci, per provare il programma: non tocca niente di tuo">◇ Apri l'esempio</button>
-          </div>${elenco}
-        </article>`
-
-  if (avviato) {
-    // il lavoro c'è, il computo no: il suo percorso, e quello che si aggiunge
-    const tappe = privato ? percorsoDi(l) : []
-    const fasiPub: [string, string][] = [['fase:pfte', 'PFTE'], ['fase:esecutivo', 'Progetto esecutivo'], ['fase:affidamento', 'Affidamento e contratto'], ['fase:esecuzione', 'Consegna ed esecuzione'], ['fase:chiusura', 'Conto finale e CRE']]
-    const voci = privato
-      ? tappe.map((t) => `<li>${conDocumenti ? `<a href="#" onclick="lvDocumenti(${esc(q(`fase:${t}`))});return false">${esc(nomeTappa(l, t))}</a>` : esc(nomeTappa(l, t))}</li>`).join('')
-      : fasiPub.map(([p, t]) => `<li>${conDocumenti ? `<a href="#" onclick="lvDocumenti(${esc(q(p))});return false">${esc(t)}</a>` : esc(t)}</li>`).join('')
-    const percorso = conDocumenti ? `
-        <article class="lv-strada lv-strada--grande">
-          <h3>${privato ? 'Il percorso del lavoro' : 'Le fasi dell\'opera'}</h3>
-          <p>${privato ? 'Le tappe nell\'ordine in cui le fai: ognuna apre i suoi documenti in Documenti. Si spostano, si tolgono e se ne aggiungono dal percorso, o trascinando le sezioni nell\'albero.' : 'Le fasi del Codice dei contratti, nel loro ordine: ognuna apre i suoi documenti in Documenti.'}</p>
-          ${voci ? `<ol class="lv-strada__tappe lv-strada__tappe--percorso">${voci}</ol>` : '<p><i>Il percorso è vuoto: edilizia libera, nessuna fase di progetto.</i></p>'}
-          <div class="lv-strada__az">${privato ? doc('percorso', 'Il percorso: sposta, aggiungi →', 'Le tappe del lavoro privato, nell\'ordine che vuoi', 'accent-soft') : doc('mappa', 'Tutte le fasi e i documenti →', 'Il percorso intero, fase per fase', 'accent-soft')}${b('lvApriDati()', 'Dati del lavoro →', 'Oggetto, committente, intestatari, pratiche, incarico')}</div>
-        </article>` : `
-        <article class="lv-strada lv-strada--grande">
-          <h3>Il lavoro</h3>
-          <p>${privato ? 'Opera privata' : 'Opera pubblica'}${l.dati.committente ? ` · ${esc(String(l.dati.committente))}` : ''}${l.dati.comune ? ` · ${esc(String(l.dati.comune))}` : ''}</p>
-          <div class="lv-strada__az">${b('lvApriDati()', 'Dati del lavoro →', 'Oggetto, committente, incarico', 'accent-soft')}</div>
-        </article>`
-    return `<section class="lv-page lv-vuoto">
-    <div class="lv-vuoto__box lv-vuoto__box--strade">
-      <h1>${esc([l.dati.codice, String(l.dati.oggetto || 'Lavoro senza oggetto')].filter(Boolean).join(' · '))}</h1>
-      <p>${privato ? 'Lavoro privato' : 'Opera pubblica'}${l.dati.committente ? ` · ${esc(String(l.dati.committente))}` : ''}. Non c'è ancora un computo: ${privato ? 'è facoltativo, e si aggiunge quando una tappa lo chiede' : 'si aggiunge quando la fase lo chiede'}.</p>
-      <div class="lv-strade lv-strade--avviato">${percorso}
-        <article class="lv-strada">
-          <h3>Aggiungi al lavoro</h3>
-          <p>${conContabilita ? 'Un computo (anche da un altro programma), la contabilità, i costi della sicurezza.' : conComputo ? 'Un computo (anche da un altro programma), i costi della sicurezza.' : 'Un altro documento, i dati del lavoro.'}</p>
-          <div class="lv-strada__az lv-strada__az--scorciatoie">${scorciatoie}</div>
-        </article>${riprendi}
-      </div>
-    </div>
-  </section>`
-  }
-
-  // la scelta del file: di partenza c'è tutto; il resto della pagina segue
-  const scelta = [...(partiDi(l) ?? [])].join()
-  const scelte = SCELTE_FILE.filter((x) => nellEdizione || x.id !== 'documenti').map((x) => {
-    const on = (normalizzaParti(x.parti) ?? []).join() === scelta
-    return `<button type="button" class="lv-scelta${on ? ' is-on' : ''}" aria-pressed="${on}" onclick="lvScegliParti('${x.id}')" title="${esc(x.nota)}"><b>${esc(x.titolo)}</b><span>${esc(x.nota)}</span></button>`
-  })
-  // da solo in questo file; lo stesso documento si unisce a un lavoro già cominciato (ponte-documenti.ts)
-  if (nellEdizione) scelte.splice(1, 0, `<button type="button" class="lv-scelta" onclick="lvUnDocumento()" title="Un PSC, un capitolato, una relazione CAM…: si apre solo quello, senza computo né fasi"><b>Un documento solo…</b><span>un PSC, un capitolato, una relazione</span></button>`)
+  /* Un file nuovo: prima i lavori che ci sono, poi una domanda sola. Sei cose in vista, non di più. */
+  const strada = (onclick: string, titolo: string, nota: string): string => `<button type="button" class="lv-scelta" onclick="${onclick}" title="${esc(nota)}"><b>${titolo}</b><span>${nota}</span></button>`
   return `<section class="lv-page lv-vuoto">
-    <div class="lv-vuoto__box lv-vuoto__box--strade">
-      <h1>Quadra — lavori pubblici e privati</h1>
-      <p>Un lavoro comincia dall'opera e da quello che fai tu. ${conDocumenti ? 'Le tappe e i loro documenti vengono dopo, in Documenti; il computo si aggiunge quando serve, in qualunque tappa.' : conContabilita ? 'Il computo, il contratto e la contabilità si aggiungono quando servono.' : 'Le altre parti si aggiungono quando servono, dalla barra laterale.'}</p>
-      <div class="lv-scelte" role="group" aria-label="Che cosa ti serve in questo file">
-        <h2>Che cosa ti serve in questo file?</h2>
-        <div class="lv-scelte__b">${scelte.join('')}</div>
-      </div>
-      <div class="lv-strade lv-strade--avvio${conDocumenti ? '' : ' lv-strade--senza-documenti'}">
-        <article class="lv-strada lv-strada--grande">
-          <h3>Lavoro privato</h3>
-          <p>${conDocumenti ? 'Senza gara, con le pratiche edilizie del Friuli Venezia Giulia (L.R. 19/2009) o del Testo unico nazionale (D.P.R. 380/2001). Le tappe le scegli tu, nell\'ordine in cui le fai, e si spostano quando vuoi; il computo è facoltativo in ognuna.' : conContabilita ? 'Senza gara: il contratto fra privati, la contabilità a misura, il collaudo. Il computo è facoltativo.' : 'Senza gara: il computo per il committente, coi prezzi e le analisi.'}</p>
-          <ol class="lv-strada__tappe">${(conDocumenti ? ['Sanatoria', 'Studio di fattibilità', 'Pratica edilizia', 'Esecutivo', 'Cantiere', 'Agibilità'] : !conContabilita ? ['Dati', 'Computo', 'Quadro economico'] : ['Dati', 'Computo o contabilità', 'SAL', 'Collaudo']).map((t) => `<li>${t}</li>`).join('')}</ol>
-          <div class="lv-strada__az">${b('lvAvviaPrivato()', '＋ Avvia un lavoro privato…', 'Opera privata: oggetto, committente e intestatari, incarico, e le prime tappe del percorso. Senza computo', 'accent-soft')}</div>
-        </article>
-        <article class="lv-strada lv-strada--grande">
-          <h3>Opera pubblica</h3>
-          <p>${conDocumenti ? 'Il Codice dei contratti (D.Lgs. 36/2023): le fasi nel loro ordine, ognuna con gli elaborati e gli atti che chiede. Si comincia dalla fase dell\'incarico.' : conContabilita ? 'Il Codice dei contratti (D.Lgs. 36/2023): computo, quadro economico, contratto, contabilità e CRE.' : 'Il Codice dei contratti (D.Lgs. 36/2023): computo e quadro economico.'}</p>
-          <ol class="lv-strada__tappe">${(conDocumenti ? ['PFTE', 'Esecutivo', 'Affidamento', 'Esecuzione', 'Conto finale'] : !conContabilita ? ['Dati', 'Computo', 'Quadro economico'] : ['Dati', 'Computo', 'Contratto', 'SAL', 'CRE']).map((t) => `<li>${t}</li>`).join('')}</ol>
-          <div class="lv-strada__az">${b('lvAvviaPubblico()', "＋ Avvia un'opera pubblica…", 'Opera pubblica: oggetto, stazione appaltante, incarico, e la fase da cui si comincia. Senza computo', 'accent-soft')}</div>
+    <div class="lv-vuoto__box">
+      <div class="lv-strade">
+        <article class="lv-strada lv-riprendi">
+          <h2>I tuoi lavori</h2>${elenco || '\n          <p>Qui compaiono i lavori che salvi.</p>'}
+          <div class="lv-strada__az"><button class="ehb-btn ehb-btn--sm" onclick="lvApriLavoro()" title="Un lavoro salvato (.quadra): computo, contratto, contabilità e documenti insieme">⇪ Apri un lavoro…</button></div>
         </article>
         <article class="lv-strada">
-          <h3>Oppure parti da…</h3>
-          <p>Qualcosa che hai già, o un pezzo solo del lavoro.</p>
-          <div class="lv-strada__az lv-strada__az--scorciatoie">${scorciatoie}</div>
-        </article>${riprendi}
+          <h2>Che cosa devi fare?</h2>
+          <button type="button" class="ehb-input lv-trova" onclick="lvTrova()" title="Cerca un documento, una pratica, una pagina o un comando">${nellEdizione ? 'Trova: un PSC, una CILA, un verbale…' : 'Trova: un computo, un SAL, un comando…'}</button>
+          <div class="lv-scelte__b" role="group" aria-label="Che cosa devi fare">
+            ${strada('lvAvviaPubblico()', 'Un\'opera pubblica…', nellEdizione ? 'Codice dei contratti: dal PFTE al collaudo, fase per fase' : 'Codice dei contratti: computo, contratto, SAL e CRE')}
+            ${strada('lvAvviaPrivato()', 'Un lavoro privato…', nellEdizione ? 'le pratiche edilizie, il progetto, il cantiere: nell\'ordine che vuoi' : 'senza gara: computo, contratto fra privati, contabilità')}
+            ${strada('lvSoloComputo()', 'Solo computo o parcella…', 'anche da un file XPWE, la contabilità, i costi della sicurezza')}
+            ${nellEdizione ? strada('lvUnDocumento()', 'Un documento solo…', 'un PSC, un capitolato, una relazione') : ''}
+          </div>
+        </article>
       </div>
     </div>
   </section>`

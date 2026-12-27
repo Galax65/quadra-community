@@ -4,6 +4,7 @@
 import { schedaLavoro } from '../../shared/aiuto/lavori-studio'
 import { parseProgettoQuadra } from '../../shared/progetto-quadra'
 import { percorsoCorrente } from './progetto.js'
+import { hubToast } from './shell.js'
 
 const _schede = new Map(); // percorso → { modificato, scheda | null }
 let _corsa = null;
@@ -38,4 +39,19 @@ export async function mandaLavoriStudio(verso) {
   _corsa = _corsa || leggiLavori().catch(e => ({ schede: [], nonLetti: 0, disponibile: true, errore: String((e && e.message) || e) })).finally(() => { _corsa = null; });
   const r = await _corsa;
   try { verso.postMessage({ type: 'hub:lavori-studio', ...r }, '*'); } catch (e) { /* frame chiuso */ }
+}
+
+/** L'elenco dei lavori (elenco-lavori.js): subito l'ultima lettura, poi quella nuova. */
+export async function mandaElencoLavori(verso, m = {}) {
+  const n = window.ehubNative; if (!n || !n.elencoLavori) return;
+  const manda = (r) => { try { verso.postMessage({ type: 'hub:elenco-lavori', ...r }, '*'); } catch (e) { /* frame chiuso */ } };
+  if (m.percorso) {
+    const r = await n.elencoLavori('chiudi', { percorso: m.percorso, chiuso: !!m.chiuso });
+    hubToast(r.error ? `Non segnato: ${r.error}` : m.chiuso ? 'Segnato come chiuso: si ritrova con il filtro «Chiusi»' : 'Segnato di nuovo in corso', r.error ? { warn: true } : {});
+  } else { const u = await n.elencoLavori('ultimo'); if (u) manda({ lavori: u.lavori, letto: u.letto, inLettura: true }); }
+  const arrivato = (r) => manda(r && Array.isArray(r.lavori) ? { lavori: r.lavori, letto: r.letto, ferma: !!r.ferma, troppi: !!r.troppi } : { lavori: [], letto: null, errore: (r && r.error) || 'non si legge' });
+  const r = await n.elencoLavori('leggi');
+  if (!r || !r.continua) return arrivato(r);
+  if (r.lavori.length) manda({ lavori: r.lavori, letto: r.letto, inLettura: true }); // il giro di tutte le cartelle dura di più
+  arrivato(await n.elencoLavori('completo'));
 }

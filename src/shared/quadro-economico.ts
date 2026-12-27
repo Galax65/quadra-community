@@ -62,13 +62,15 @@ export interface RisultatoQE {
   /** I controlli sull'IVA, se il quadro ha righe di IVA: che cosa non torna, in chiaro. */
   controlliIva?: string[]
   /** I riferimenti che non tornano, riga per riga. */
-  avvisi: { codice: string; testo: string }[]
+  avvisi: { codice: string; testo: string; /** Un consiglio per chi compila: non va sulla carta. */ consiglio?: true }[]
 }
 
 /** I dati fuori dal quadro a cui una riga può rimandare. */
 export interface ContestoQE {
   /** Importo di ogni categoria del computo (lavori e sicurezza), per nome. */
   categorie?: Record<string, number>
+  /** I lavori al lordo del ribasso, dove A1 è al netto (una perizia): per la base «A lordo». */
+  lavoriLordi?: number
   /** Altri valori con nome, da usare come base. */
   valori?: Record<string, number>
   /** Le parcelle del lavoro: nome e totale di oggi, per dire se una riga presa da una parcella è rimasta indietro. */
@@ -90,7 +92,7 @@ export function righeBTipiche(): RigaQE[] {
     { codice: 'B2', descrizione: 'Spese tecniche (progettazione, direzione lavori, sicurezza)', tipo: 'importo', valore: 0 },
     { codice: 'B3', descrizione: 'Contributo previdenziale sulle spese tecniche', tipo: 'percentuale', valore: 4, base: 'B2' },
     { codice: 'B4', descrizione: 'IVA sulle spese tecniche e contributi', tipo: 'percentuale', valore: 22, base: 'B2+B3' },
-    { codice: 'B5', descrizione: 'Incentivi per funzioni tecniche (art. 45 D.Lgs. 36/2023)', tipo: 'percentuale', valore: 2, base: 'A' },
+    { codice: 'B5', descrizione: 'Incentivi per funzioni tecniche (art. 45 D.Lgs. 36/2023)', tipo: 'percentuale', valore: 2, base: 'A lordo' },
     { codice: 'B6', descrizione: 'Contributo ANAC', tipo: 'importo', valore: 0 },
     { codice: 'B7', descrizione: 'Accantonamento per la revisione dei prezzi (art. 60 c. 5 D.Lgs. 36/2023)', tipo: 'importo', valore: 0 },
     { codice: 'B8', descrizione: 'Imprevisti e arrotondamenti', tipo: 'differenza', valore: 0 },
@@ -250,6 +252,7 @@ export function righeIvaPerCategoria(categorie: Record<string, number>, aliquota
 export function basiDisponibili(q: QuadroEconomico, i: number, ctx: ContestoQE = {}): { valore: string; etichetta: string }[] {
   return [
     { valore: 'A', etichetta: 'A — totale lavori' }, { valore: 'A1', etichetta: 'A1 — lavori senza sicurezza' }, { valore: 'A2', etichetta: 'A2 — oneri della sicurezza' },
+    { valore: 'A lordo', etichetta: 'A lordo — lavori prima del ribasso, e sicurezza' },
     ...q.righeB.slice(0, i).map(r => ({ valore: r.codice, etichetta: `${r.codice} — ${r.descrizione || 'riga B'}` })),
     ...Object.keys(ctx.categorie || {}).map(c => ({ valore: `${PREFISSO_CAT}${c}`, etichetta: `categoria «${c}»` })),
     ...Object.keys(ctx.valori || {}).map(k => ({ valore: k, etichetta: k })),
@@ -265,7 +268,7 @@ export function calcolaQE(q: QuadroEconomico, lavori: number, sicurezza = 0, ctx
   const a2 = r2(sicurezza + (q.sicurezzaExtra ?? 0))
   const a1 = r2(lavori - sicurezza)
   const a = r2(a1 + a2)
-  const val = new Map<string, number>([['A', a], ['A1', a1], ['A2', a2]])
+  const val = new Map<string, number>([['A', a], ['A1', a1], ['A2', a2], ['A LORDO', r2((ctx.lavoriLordi ?? a1) + a2)]])
   for (const [k, v] of Object.entries(ctx.valori || {})) val.set(k.toUpperCase(), v)
   const cat = new Map(Object.entries(ctx.categorie || {}).map(([k, v]) => [k.trim().toLowerCase(), v]))
   const codici = new Set(q.righeB.map(r => r.codice.toUpperCase()))
@@ -280,7 +283,7 @@ export function calcolaQE(q: QuadroEconomico, lavori: number, sicurezza = 0, ctx
       for (const t of riferimentiBase(r.base)) {
         if (t.toLowerCase().startsWith(PREFISSO_CAT)) {
           const v = cat.get(t.slice(PREFISSO_CAT.length).trim().toLowerCase())
-          if (v == null) mancanti.push(`la categoria «${t.slice(PREFISSO_CAT.length).trim()}» non è nel computo`); else base += v
+          if (v == null) mancanti.push(`la categoria «${t.slice(PREFISSO_CAT.length).trim()}» non è fra quelle dei lavori`); else base += v
           continue
         }
         if (perDifferenza.has(t.toUpperCase())) { mancanti.push(`${t} è per differenza: non può fare da base`); continue }
@@ -301,7 +304,7 @@ export function calcolaQE(q: QuadroEconomico, lavori: number, sicurezza = 0, ctx
   // la riga per differenza: quello che manca al totale fisso, esatto; una sola
   const fisso = q.totaleFisso != null && q.totaleFisso > 0 ? q.totaleFisso : undefined
   const idxDiff = righeB.map((r, i) => (r.tipo === 'differenza' ? i : -1)).filter(i => i >= 0)
-  const segna = (i: number, testo: string): void => { righeB[i].avviso = righeB[i].avviso ? `${righeB[i].avviso}; ${testo}` : testo; avvisi.push({ codice: righeB[i].codice, testo }) }
+  const segna = (i: number, testo: string, consiglio = false): void => { righeB[i].avviso = righeB[i].avviso ? `${righeB[i].avviso}; ${testo}` : testo; avvisi.push({ codice: righeB[i].codice, testo, ...(consiglio ? { consiglio: true as const } : {}) }) }
   idxDiff.slice(1).forEach(i => segna(i, 'una sola riga per differenza: questa vale zero'))
   if (idxDiff.length) {
     const i = idxDiff[0]
@@ -312,7 +315,7 @@ export function calcolaQE(q: QuadroEconomico, lavori: number, sicurezza = 0, ctx
       if (imp < 0) segna(i, `il totale fisso non basta: mancano € ${euroTesto(-imp)}`)
       else if (a > 0 && /imprevist/i.test(righeB[i].descrizione)) {
         const pc = imp / a * 100
-        if (pc < 5 || pc > 10) segna(i, `gli imprevisti sono il ${pc.toFixed(1).replace('.', ',')}% dei lavori: di solito fra il 5% e il 10%`)
+        if (pc < 5 || pc > 10) segna(i, `gli imprevisti sono il ${pc.toFixed(1).replace('.', ',')}% dei lavori: di solito fra il 5% e il 10%`, true)
       }
     }
   }
@@ -358,4 +361,40 @@ function controllaIva(righe: RisultatoQE['righeB'], lav: { a: number; a1: number
   const senza = righe.filter(r => r.tipo !== 'differenza' && !iva.includes(r) && r.importo !== 0 && !prese.has(r.codice.toUpperCase()) && !ivaDentro(r.descrizione) && !senzaPerLegge(r.descrizione))
   if (senza.length) out.push(`Senza IVA: ${senza.map(r => `${r.codice} ${r.descrizione || '(senza descrizione)'}`).join(', ')}. Controlla che sia giusto.`)
   return out
+}
+
+/* ── In perizia: il quadro di progetto e quello della perizia ─────────── */
+
+export interface QuadriPerizia {
+  /** Il quadro economico di progetto e quello della perizia. */
+  progetto?: RisultatoQE
+  perizia?: RisultatoQE
+  /** Il ribasso con cui sono al netto i lavori della perizia; a prezzi di elenco, se si conoscono. */
+  periziaRibasso?: { pct: number; lordo?: number }
+  /** I lavori al lordo del ribasso, divisi per categoria: null dove quel quadro la categoria non ce l'ha. */
+  categorie?: CategoriaQuadri[]
+}
+export interface CategoriaQuadri { nome: string; progetto: number | null; perizia: number | null }
+/** Una riga del raffronto: null dove quel quadro la riga non ce l'ha. */
+export interface RigaRaffronto { codice: string; codiceProgetto?: string; descrizione: string; progetto: number | null; perizia: number | null; differenza: number; avviso?: string }
+/**
+ * Le somme a disposizione dei due quadri, riga per riga. Le righe si riconoscono dalla descrizione,
+ * non dal codice, che si rinumera; quelle tolte in perizia restano al posto che avevano.
+ */
+export function raffrontoSomme(progetto: RisultatoQE, perizia: RisultatoQE): RigaRaffronto[] {
+  const chiave = (d: string): string => d.trim().toLowerCase().replace(/\s+/g, ' ')
+  const libere = progetto.righeB.map((x) => ({ x, preso: false }))
+  const out = perizia.righeB.map((y): RigaRaffronto & { _p?: number } => {
+    const k = libere.findIndex((z) => !z.preso && chiave(z.x.descrizione) === chiave(y.descrizione)), p = libere[k]
+    if (p) p.preso = true
+    return { codice: y.codice, descrizione: y.descrizione, progetto: p?.x.importo ?? null, perizia: y.importo, differenza: r2(y.importo - (p?.x.importo ?? 0)),
+      ...(p && p.x.codice !== y.codice ? { codiceProgetto: p.x.codice } : {}), ...(y.avviso ? { avviso: y.avviso } : {}), ...(p ? { _p: k } : {}) }
+  })
+  libere.forEach(({ x, preso }, k) => {
+    if (preso) return
+    let dopo = out.length
+    while (dopo && !((out[dopo - 1]!._p ?? Infinity) < k)) dopo--
+    out.splice(dopo, 0, { codice: x.codice, descrizione: x.descrizione, progetto: x.importo, perizia: null, differenza: r2(-x.importo), _p: k })
+  })
+  return out.map(({ _p: _, ...y }) => y)
 }

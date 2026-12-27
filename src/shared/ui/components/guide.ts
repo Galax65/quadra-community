@@ -38,7 +38,8 @@ export function closeGuide(): void {
  * Apre il visore sull'intero registro. Se `focusSection` è passata, scorre a
  * quella sezione. Se il registro è vuoto non fa nulla.
  */
-export function openGuide(opts: { focusSection?: string } = {}): void {
+/** `capitolo`: si apre già su quello («sezione/capitolo»), come premendolo nell'indice. */
+export function openGuide(opts: { focusSection?: string; capitolo?: string } = {}): void {
   if (openEl) closeGuide()
   const allSections = getGuide()
   if (!allSections.length) return
@@ -288,6 +289,10 @@ export function openGuide(opts: { focusSection?: string } = {}): void {
     scrollTo(document.getElementById(`guide-sec-${uid(initialId)}`), { block: 'start' })
   }
   spy()
+  if (opts.capitolo) {
+    const [sez, cap] = opts.capitolo.split('/')
+    navItems.find((it) => it.dataset.target === `guide-ch-${uid(sez!)}--${uid(cap!)}`)?.click()
+  }
 }
 
 /** Apre/chiude il visore (bottone «Guida»). */

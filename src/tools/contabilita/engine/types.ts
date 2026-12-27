@@ -50,7 +50,13 @@ export interface Appalto {
   /** Giorni concessi nel certificato di ultimazione per lavorazioni di piccola entità. */
   giorniCompletamento?: number | null
   /** Dichiarazioni di chiusura (fatti che la contabilità non registra), per CRE e relazione: vuote = da completare. */
-  dichiarazioni?: { infortuni?: string; occupazioniDanni?: string; cessioniCredito?: string; avvisiCreditori?: string }
+  dichiarazioni?: { infortuni?: string; occupazioniDanni?: string; cessioniCredito?: string; avvisiCreditori?: string; svincoloGaranzie?: string }
+  /** Le posizioni previdenziali e camerali dell'impresa, per la relazione sul conto finale. */
+  posizioni?: { inps?: string; inail?: string; cassaEdile?: string; cciaa?: string; rea?: string }
+  /** Chi roga l'atto di sottomissione in forma pubblica amministrativa. */
+  segretarioRogante?: string
+  /** Consegna parziale: l'ultimo verbale, da cui decorrono i termini (assente: manca ancora). */
+  consegnaParziale?: { ultima?: string }
   /* Dati del PROGETTO: gli stessi che il Computo chiama «dati generali». Stanno
      qui perché il lavoro ha una sola anagrafica, scritta da qualunque strumento
      e letta da tutti — nelle intestazioni di stampa servono a entrambi. */
@@ -74,6 +80,11 @@ export interface Appalto {
    * ribasso è solo «risultante» (base − offerta) e NON si applica di nuovo nel SAL.
    */
   prezziUnitari?: boolean
+  /**
+   * Gli importi sono totali scritti a mano (tools/documenti/motore-a-mano.ts), non voci: gli atti
+   * non parlano di lavorazioni, quantità e quadro comparativo, né del SAL da cui vale una perizia.
+   */
+  importiAMano?: boolean
   /** Aliquota IVA % (default 10 nei lavori pubblici; verificare per appalto). */
   ivaPct?: number | null
   dataStipula?: string
@@ -324,6 +335,8 @@ export interface NuovoPrezzo {
   /** Perizia che lo introduce; assente finché la perizia non c'è. */
   periziaN?: number | null
   origine: OrigineNuovoPrezzo
+  /** Scritto a mano col solo prezzo: da dove nasce non si sa, e l'atto non lo dice. */
+  aMano?: boolean
   /** Da dove nasce il prezzo: voce contrattuale assimilata o riga di prezzario. */
   base?: {
     codice?: string
@@ -451,6 +464,8 @@ export interface Sal {
   dataPagamento?: string
   /** Numero del certificato di pagamento, se diverso dal numero del SAL. */
   numeroCertificato?: number | null
+  /** L'importo del certificato quando si conosce solo quello (scritto a mano): vale al posto del calcolo. */
+  importoCertificato?: number | null
 }
 
 /** Firma dell'esecutore sul registro: senza riserve, con riserva, o rifiutata. */
@@ -495,6 +510,10 @@ export interface Perizia {
   dataApprovazione?: string
   /** Atto con cui la stazione appaltante approva la perizia («determinazione n. 702 del 22/04/2026»). */
   attoApprovazione?: string
+  /** Giorni in più per le lavorazioni di perizia: da approvata spostano il termine. */
+  giorniAggiuntivi?: number
+  /** Il caso dell'art. 120 in cui rientra (shared/lavoro/casi-variante.ts). */
+  casoArt120?: string
 }
 
 /** Riga del giornale dei lavori (art. 12): annotazione giornaliera. */
@@ -581,12 +600,22 @@ export interface Verbale {
   // ── campi per-tipo (usati solo dai tipi pertinenti) ──
   /** consegna: modalità della consegna. */
   consegnaMod?: 'unica' | 'parziale' | 'urgenza'
+  /** consegna d'urgenza: che cosa eseguire subito; parziale: che cosa si consegna, che cosa manca, e se è l'ultima. */
+  lavorazioniUrgenti?: string
+  areeConsegnate?: string
+  areeNonDisponibili?: string
+  ultimaConsegna?: boolean
   /** sospensione: durata stimata in giorni · ripresa: giorni residui contrattuali. */
   giorniDurata?: number | null
   /** sospensione: motivo/causa della sospensione. */
   motivo?: string
   /** proroga: giorni concessi sul termine contrattuale. */
   giorniProroga?: number | null
+  /** proroga: di quando è l'istanza, e quanti giorni chiede. */
+  dataIstanza?: string
+  giorniRichiesti?: number
+  /** consegna: quando il coordinatore ha verificato il POS dell'impresa. */
+  posVerificatoIl?: string
   /** proroga: l'atto che la concede («nota del RUP del 24/02/2026»). */
   atto?: string
   /** sospensione PARZIALE: solo alcune lavorazioni (art. 121 c. 7); quali. */

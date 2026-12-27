@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { calcolaCorrispettivi, nuoviCorrispettivi, parametroP, ripartizione, spesePropostePct, type Corrispettivi } from '../../src/shared/corrispettivi/calcolo'
+import { calcolaCorrispettivi, nuoviCorrispettivi, parametroP, perOpera, qContabilita, ripartizione, spesePropostePct, type Corrispettivi } from '../../src/shared/corrispettivi/calcolo'
+import { comandiParcelle } from '../../src/shared/corrispettivi/comandi'
+import { type Parcella } from '../../src/shared/corrispettivi/parcelle'
 import { TAVOLA_Z1, TAVOLA_Z2 } from '../../src/shared/corrispettivi/tavole'
 import { nuovoLavoro, nuovoComputo, aggiungiArticolo, aggiungiVoce, modificaVoce, impostaQE, qeRevisione, nuovaParcella, impostaParcella, definisciParcella, riapriParcella, togliParcella, esitoParcella, parcella, righeParcellaQE, aggiornaRigaParcella, convertiCorrispettivi, chiudi, raffrontoVariante, type Lavoro } from '../../src/shared/lavoro'
 import { normalizzaQE } from '../../src/shared/quadro-economico'
@@ -22,7 +24,7 @@ describe('le tavole', () => {
     expect(TAVOLA_Z2.find((p) => p.codice === 'QcI.12')?.q.E).toBe(0.25)
     expect(TAVOLA_Z2.find((p) => p.codice === 'QbIII.07')?.q.E).toBe(0.1)
     for (const p of TAVOLA_Z2) for (const v of Object.values(p.q)) expect(v, p.codice).toBeGreaterThan(0)
-    // a scaglioni: il Q non è unico, si scrive a mano
+    // a scaglioni: il Q non è unico
     expect(TAVOLA_Z2.find((p) => p.codice === 'QcI.09')).toMatchObject({ q: {}, scaglioni: expect.stringMatching(/500000/) })
   })
 })
@@ -58,13 +60,87 @@ describe('il calcolo', () => {
   })
 
   it('una sola opera senza valore prende il totale del computo; Q mancante o a scaglioni lo dice', () => {
-    const c: Corrispettivi = { ...nuoviCorrispettivi(), prestazioni: [{ codice: 'QbII.16' }, { codice: 'QcI.09' }, { codice: 'QcI.10', qManuale: 0.05 }] }
+    const c: Corrispettivi = { ...nuoviCorrispettivi(), prestazioni: [{ codice: 'QbII.16' }, { codice: 'QbI.17' }, { codice: 'QcI.10', qManuale: 0.05 }] }
     const e = calcolaCorrispettivi(c, 300_000)
     expect(e.opere[0].v).toBe(300_000)
     expect(e.righe[0]).toMatchObject({ compenso: 0, avviso: expect.stringMatching(/non prevista/) }) // QbII.16 è solo delle strutture
     expect(e.righe[1]).toMatchObject({ compenso: 0, avviso: expect.stringMatching(/scaglioni/) })
     expect(e.righe[2].q).toBe(0.05)
     expect(e.righe[2].compenso).toBeGreaterThan(0)
+  })
+})
+
+describe('la contabilità dei lavori, a scaglioni', () => {
+  const uno = (idOpera: string, valore: number, codice: string, x: Partial<Corrispettivi> = {}): ReturnType<typeof calcolaCorrispettivi>['righe'][number] =>
+    calcolaCorrispettivi({ opere: [{ id: 'a', idOpera, valore }], prestazioni: [{ codice }], ...x }).righe[0]!
+  it('fino a 500.000 € il primo Q; il limite è compreso', () => {
+    expect(uno('E.20', 250_000, 'QcI.09')).toMatchObject({ q: 0.06, compenso: r2(250_000 * 0.95 * 0.06 * parametroP(250_000)) })
+    expect(uno('E.20', 500_000, 'QcI.09').scaglioni).toHaveLength(1)
+    expect(uno('IA.03', 40_000, 'QcI.09').q).toBe(0.045)
+    expect(uno('IA.03', 40_000, 'QcI.10').q).toBe(0.035)
+    expect(uno('E.20', 250_000, 'QcI.09').avviso).toBeUndefined()
+  })
+  it('oltre, ogni scaglione ha il suo Q; V, G e P restano quelli dell\'opera', () => {
+    const P = parametroP(1_200_000)
+    expect(uno('E.20', 1_200_000, 'QcI.09').compenso).toBe(r2((500_000 * 0.06 + 700_000 * 0.012) * 0.95 * P))
+    expect(uno('E.20', 1_200_000, 'QcI.10').compenso).toBe(r2((500_000 * 0.045 + 700_000 * 0.09) * 0.95 * P))
+    expect(uno('IA.03', 1_200_000, 'QcI.09').compenso).toBe(r2((500_000 * 0.045 + 700_000 * 0.09) * 1.15 * P))
+  })
+  it('lo 0,12 del D.M. 143/2013 solo a richiesta, solo per E e S, solo a misura', () => {
+    expect(qContabilita('QcI.09', 'S', 1_000_000, true)!.q).toBeCloseTo(0.09, 10)
+    expect(qContabilita('QcI.09', 'S', 1_000_000)!.q).toBeCloseTo(0.036, 10)
+    expect(qContabilita('QcI.09', 'IA', 1_000_000, true)).toEqual(qContabilita('QcI.09', 'IA', 1_000_000))
+    expect(qContabilita('QcI.10', 'E', 1_000_000, true)).toEqual(qContabilita('QcI.10', 'E', 1_000_000))
+  })
+  it('il Q a mano vince; il territorio non ce l\'ha', () => {
+    expect(uno('E.20', 1_200_000, 'QcI.09', { prestazioni: [{ codice: 'QcI.09', qManuale: 0.05 }] })).toMatchObject({ q: 0.05 })
+    expect(uno('U.01', 1_200_000, 'QcI.09')).toMatchObject({ compenso: 0, avviso: expect.stringMatching(/non prevista/) })
+  })
+  it('la scelta compare solo quando serve, e la stampa dice gli scaglioni', () => {
+    const fai = (valore: number, x: Partial<Corrispettivi> = {}): [string, string] => {
+      const n = nuovaParcella(nuovoLavoro(), { motivo: 'gara' }), l = impostaParcella(n.lavoro, n.id, { opere: [{ id: 'a', idOpera: 'E.20', valore }], prestazioni: [{ codice: 'QcI.09' }], ...x }), p = parcella(l, n.id)
+      return [paginaCorrispettivi(l, p), corrispettiviHTML(l, p, esitoParcella(l, p), '01/02/2026')]
+    }
+    expect(fai(300_000)[0]).not.toContain('contabilita143')
+    expect(fai(800_000)[0]).toContain('contabilita143')
+    expect(fai(800_000)[1]).toMatch(/0,06 fino a € 500\.000,00, 0,012 sull&#39;eccedenza di € 300\.000,00/)
+    expect(fai(800_000)[1]).not.toContain('D.M. 143/2013')
+    expect(fai(800_000, { contabilita143: true })[1]).toContain('Q 0,12 del D.M. 143/2013')
+  })
+  it('la spunta dello 0,12 si accende e si spegne', () => {
+    let pp: Parcella[] = [{ id: 'p', nome: 'P', motivo: 'gara', opere: [{ id: 'a', idOpera: 'E.20', valore: 800_000 }], prestazioni: [{ codice: 'QcI.09' }] }]
+    const { comandi } = comandiParcelle({ parcelle: () => pp, cambia: (f) => { pp = f(pp) }, nuova: () => '', valuta: () => ({ valore: 0, spiega: '' }), conRevisioni: () => false, stampa: () => {}, render: () => {}, toast: () => {}, oggi: () => '01/01/2026' })
+    comandi.lvCoSet('contabilita143', '1'); expect(pp[0]!.contabilita143).toBe(true)
+    comandi.lvCoSet('contabilita143', ''); expect(pp[0]!.contabilita143).toBeUndefined()
+  })
+})
+
+describe('diviso per categoria d\'opera', () => {
+  const c: Corrispettivi = { opere: [{ id: 'a', idOpera: 'E.20', valore: 333_333.33 }, { id: 'b', idOpera: 'S.03', valore: 77_777.77 }, { id: 'c', idOpera: 'IA.01', valore: 25_000 }, { id: 'd', idOpera: 'IA.02', valore: 10_000 }],
+    prestazioni: ['QbI.01', 'QbII.01', 'QbIII.01', 'QcI.01'].map((codice) => ({ codice, opere: ['a', 'b', 'c'] })), bim: true, scontoPct: 13.37 }
+  it('le categorie sommano al centesimo; quella senza prestazioni non c\'è', () => {
+    const e = calcolaCorrispettivi(c), x = perOpera(e)
+    expect(x.map((q) => q.opera.idOpera)).toEqual(['E.20', 'S.03', 'IA.01'])
+    for (const k of ['compenso', 'bim', 'spese', 'sconto', 'totale'] as const) expect(r2(x.reduce((s, q) => s + q[k], 0)), k).toBe(e[k])
+    for (const f of e.perFase) expect(r2(x.reduce((s, q) => s + (q.perFase[f.fase] ?? 0), 0)), f.fase).toBe(f.importo)
+  })
+  it('l\'aliquota esclusa dall\'appalto integrato non entra nel compenso della categoria', () => {
+    const e = calcolaCorrispettivi({ ...c, appaltoIntegrato: true, prestazioni: [{ codice: 'QbII.08', qManuale: 0.1 }, { codice: 'QbIII.01' }] })
+    expect(r2(perOpera(e).reduce((s, q) => s + q.compenso, 0))).toBe(e.compenso)
+  })
+  it('senza prestazioni, o a zero: niente NaN', () => {
+    expect(perOpera(calcolaCorrispettivi({ ...c, prestazioni: [] }))).toEqual([])
+    expect(perOpera(calcolaCorrispettivi({ ...c, prestazioni: [{ codice: 'QbI.17' }] })).every((q) => q.totale === 0 && q.spese === 0)).toBe(true)
+  })
+  it('la stampa: prima tutte le prestazioni di una categoria, poi le altre, e il prospetto per categoria', () => {
+    const { l: vuoto } = { l: nuovoLavoro() }
+    const n = nuovaParcella(vuoto, { motivo: 'gara' }), l = impostaParcella(n.lavoro, n.id, c), p = parcella(l, n.id)
+    const s = corrispettiviHTML(l, p, esitoParcella(l, p), '01/02/2026')
+    const posti = ['E.20 — Edilizia', 'Compenso E.20', 'S.03 — Strutture', 'Compenso S.03', 'IA.01 — Impianti', 'Compenso IA.01', 'Compenso per categoria e fase', 'Corrispettivo per categoria', 'Prospetto generale'].map((x) => s.indexOf(x))
+    expect(posti.every((x) => x > 0)).toBe(true)
+    expect(posti).toEqual([...posti].sort((a, b) => a - b))
+    const mano = impostaParcella(l, n.id, { importoManuale: 50_000 }), pm = parcella(mano, n.id)
+    expect(corrispettiviHTML(mano, pm, esitoParcella(mano, pm), '01/02/2026')).not.toContain('Corrispettivo per categoria')
   })
 })
 

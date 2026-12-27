@@ -3,7 +3,8 @@
  * codice fiscale, partita IVA, ordine e iscrizione, studio. Lo chiedono le
  * asseverazioni, le lettere di trasmissione, le intestazioni.
  *
- * Sta su QUESTO DISPOSITIVO (localStorage) e vale per tutti i lavori: sono dati
+ * Sta su QUESTO DISPOSITIVO (localStorage) e vale per i lavori dove non è scelto un altro
+ * tecnico dello studio (tecnico-lavoro.ts): sono dati
  * della persona, non del lavoro, e nel file .quadra non entrano. Niente default
  * inventati: un campo vuoto resta uno spazio da completare sull'atto.
  */

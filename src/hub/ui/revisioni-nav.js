@@ -20,6 +20,12 @@ import { TITOLO_RAMO, perCapitoliAlbero, siglaRevisione, unisciAlberi } from '..
 import { escHtml } from './shell.js';
 import { APP_REGISTRY } from '../data/registry';
 import { statoDocumenti } from './ia.js';
+import { conAperto, inCorso } from '../engine/barra';
+import { componiTab, eNodo, nodiDi, tabDi } from '../engine/tab';
+import { nonCominciato } from '../../shared/lavoro/parti';
+import { alberoDi } from '../indice-documenti';
+import { condiviso, hubState } from './bus.js';
+import { pendingRestore, percorsoCorrente } from './progetto.js';
 import { apriMenuContestuale } from '../../shared/ui/components/menu';
 
 let albero = [];
@@ -53,9 +59,11 @@ export function setAlberoLavoro(rami, nuoveAzioni, tool = 'contabilita') {
 
 /** Ricomincia da zero: un progetto nuovo o appena aperto non ha ancora rami. */
 export function azzeraAlbero() {
+  paginaDiPrima = String(correnti.documenti || '').slice(1) || null;
   for (const k of Object.keys(perTool)) delete perTool[k];
   for (const k of Object.keys(sezioniPerTool)) delete sezioniPerTool[k];
-  sezioni = null; azioniSezioni = []; correnteLavoro = null;
+  ultimi = []; chiaveUltimi = null; ultimaPagina = {}; tabOra = 'riepilogo'; attesa = null;
+  for (const k of Object.keys(correnti)) correnti[k] = null;
   albero = []; azioni = []; aperti.clear(); corrente = ''; primaVolta = true;
   renderRevisioni();
 }
@@ -76,11 +84,6 @@ export function setRevisioni(rev) {
    l'hub lo disegna e basta. Le sezioni si chiudono; sotto ogni tappa, chiusi,
    i suoi documenti. Quando c'è, prende il posto dell'albero dei due strumenti
    vecchi. */
-let sezioni = null;
-let azioniSezioni = [];
-let correnteLavoro = null;
-let toolLavoro = 'lavoro';
-const sezChiuse = new Set();
 const docAperti = new Set();
 
 /* UN ALBERO PER STRUMENTO: Lavoro pubblica le sue tappe, Documenti le sue fasi.
@@ -101,7 +104,7 @@ export function setTestaLavoro(p) {
   testaLavoro = { oggetto: typeof p?.oggetto === 'string' ? p.oggetto : '', tempi: typeof p?.tempi === 'string' ? p.tempi : '' };
 }
 
-const conDocumenti = () => APP_REGISTRY.some(a => a.id === 'documenti');
+export const conDocumenti = () => APP_REGISTRY.some(a => a.id === 'documenti');
 /** Documenti si offre? Se il file lo usa, se è aperto adesso, o se ci sono proposte da rivedere. */
 export function documentiInVista() {
   return !(parti && Array.isArray(parti.scelte)) || parti.scelte.includes('documenti') || toolVisibile === 'documenti' || statoDocumenti().proposte;
@@ -116,103 +119,218 @@ function partiHTML() {
 }
 
 /** Apre i dati del lavoro, da qualunque strumento si sia. */
-export function apriDatiLavoro() { alTool('lavoro', { type: 'hub:vai-a', fase: 'dati' }); }
+export function apriDatiLavoro() { vaiA('lavoro', 'dati', '§dati'); }
 
 /** Apre la pagina «Tecnico»: chi firma. */
-export function apriTecnico() { alTool('lavoro', { type: 'hub:vai-a', fase: 'pagina:tecnico' }); }
+export function apriTecnico() { vaiA('lavoro', 'pagina:tecnico', '§tecnico'); }
 
-/** Tutto l'albero, anche i rami chiusi, per la ricerca dei comandi: Lavoro e Documenti. */
+/** Tutto l'albero, anche i rami chiusi, per «Trova» (ui/trova.js): Lavoro e Documenti. */
 export function nodiPerRicerca() {
-  const out = [];
-  for (const tool of STRUMENTI_ALBERO) {
-    const x = sezioniPerTool[tool];
-    if (!x || !x.sezioni || (tool === 'documenti' && !documentiInVista())) continue;
-    const vai = (fase) => () => alTool(tool, { type: 'hub:vai-a', fase });
-    for (const s of x.sezioni) {
-      for (const n of s.nodi) out.push({
-        etichetta: `${n.etichetta}${n.sigla ? ' ' + n.sigla : ''}`, dove: s.titolo, titolo: n.nota || '',
-        fai: vai(n.apre.cosa === 'tappa' ? n.apre.id : n.apre.id ? `${n.apre.cosa}:${n.apre.id}` : n.apre.cosa),
-      });
-      for (const a of x.azioni) if (a.sezione === s.id && !a.trascina) out.push({ etichetta: a.etichetta, dove: s.titolo, titolo: a.titolo || '', fai: () => comandoAlbero(a.comando, tool) });
+  const out = [], tab = composte().tab;
+  for (const t of tab) {
+    for (const v of t.voci) for (const n of nodiDi(v)) {
+      const fase = faseDi(n.apre);
+      out.push({ tool: v.tool, fase, etichetta: n.etichetta, dove: [t.titolo, n.sigla].filter(Boolean).join(' '), titolo: n.nota || '', fai: () => vaiA(v.tool, fase, correnteDi(n.apre)) });
     }
+    for (const a of t.azioni) out.push({ tool: a.tool, etichetta: a.etichetta, dove: t.titolo, titolo: a.titolo || '', fai: () => comandoAlbero(a.comando, a.tool) });
   }
+  // quello che non sta nella barra (i modelli dello studio)
+  for (const s of sezioniDocumenti() || []) if (s.fuoriBarra) for (const n of s.nodi) out.push({ tool: 'documenti', fase: faseDi(n.apre), etichetta: n.etichetta, dove: s.titolo, titolo: n.nota || '', fai: () => vaiA('documenti', faseDi(n.apre), correnteDi(n.apre)) });
   return out;
 }
 
 function renderDatiLavoro() {
   const host = document.getElementById('dati-lavoro');
   if (!host) return;
-  const corrente = sezioniPerTool.lavoro && sezioniPerTool.lavoro.corrente;
+  const corrente = correnti.lavoro;
   const attiva = toolVisibile === 'lavoro' && PAGINE_DATI.includes(corrente);
   const nota = [testaLavoro.oggetto || 'nessun oggetto', testaLavoro.tempi].filter(Boolean).join(' · ');
-  host.innerHTML = `<button type="button" class="dati-lavoro${attiva ? ' active' : ''}" onclick="apriDatiLavoro()" title="Dati generali, tecnico, contratto tempi e pagamenti: una pagina sola, per Lavoro e per Documenti">
+  host.innerHTML = `<button type="button" class="dati-lavoro${attiva ? ' active' : ''}" onclick="apriDatiLavoro()" title="Dati generali, tecnico, contratto tempi e pagamenti: una pagina sola, per computo, contabilità e documenti">
       <span class="dati-lavoro__i" aria-hidden="true">⚙</span>
       <span class="dati-lavoro__t"><b>Dati del lavoro</b><span>${escHtml(nota)}</span></span>
     </button>${partiHTML()}`;
 }
 
-/** Gli strumenti che hanno un albero, nell'ordine del selettore in testa alla sidebar. */
+/** Gli strumenti che hanno un albero: le loro voci si dividono fra le tab. */
 const STRUMENTI_ALBERO = ['lavoro', 'documenti'];
 let toolVisibile = 'lavoro';
 
-function scegliAlbero() {
-  const ha = (t) => !!(sezioniPerTool[t] && sezioniPerTool[t].sezioni);
-  const t = ha(toolVisibile) ? toolVisibile : ha('lavoro') ? 'lavoro' : Object.keys(sezioniPerTool).find(ha);
-  const x = t ? sezioniPerTool[t] : null;
-  sezioni = x ? x.sezioni : null;
-  azioniSezioni = x ? x.azioni : [];
-  correnteLavoro = x ? x.corrente : null;
-  toolLavoro = t || 'lavoro';
+/* GLI ULTIMI DOCUMENTI APERTI, per «In corso»: su questo computer, per file (col percorso, o con
+   l'identità finché non è salvato). Non vanno nel .quadra: dicono che cosa stava facendo chi è qui. */
+const CHIAVE_ULTIMI = 'hub:documenti-aperti';
+let ultimi = [], chiaveUltimi = null;
+/* La pagina rimasta aperta del file di prima: ripubblicata col nuovo, non è un documento che qui si è aperto. */
+let paginaDiPrima = null;
+function leggiUltimi() {
+  const k = percorsoCorrente() || hubState.id;
+  if (!k || k === chiaveUltimi) return;
+  // il file si è salvato con un altro nome, o si è appena aperto: quelli di adesso, poi quelli ricordati
+  let m = {}; try { m = JSON.parse(localStorage.getItem(CHIAVE_ULTIMI) || '{}') || {}; } catch { /* si riparte da vuoto */ }
+  chiaveUltimi = k;
+  ultimi = [...new Set([...ultimi, ...(Array.isArray(m[k]) ? m[k] : [])])];
+}
+function segnaAperto(id) {
+  if (id === paginaDiPrima) return;
+  paginaDiPrima = null;
+  leggiUltimi();
+  const nuovi = conAperto(ultimi, id, visti);
+  if (nuovi.join() === ultimi.join()) return;
+  ultimi = nuovi;
+  if (!chiaveUltimi) return;
+  try {
+    const { [chiaveUltimi]: _, ...altri } = JSON.parse(localStorage.getItem(CHIAVE_ULTIMI) || '{}') || {};
+    localStorage.setItem(CHIAVE_ULTIMI, JSON.stringify(Object.fromEntries([...Object.entries(altri).slice(-59), [chiaveUltimi, ultimi]])));
+  } catch { /* best-effort */ }
+}
+
+/* ── LE TAB PER AREA (engine/tab.ts) ───────────────────────────────────────
+   Le voci dei due alberi divise per momento del lavoro: la tab dice dove si è, la barra che
+   cosa c'è lì, la pagina ci lavora sopra. Lo strumento giusto si apre da solo, senza dirlo. */
+/** L'albero di Documenti: quello che pubblica, o finché non è aperto quello ricavato dal lavoro. */
+function sezioniDocumenti() {
+  if (!documentiInVista()) return null;
+  return sezioniPerTool.documenti?.sezioni || alberoDi(condiviso('lavoro'), condiviso('documenti')?.stato || pendingRestore.documenti || null);
+}
+const composte = () => componiTab(
+  { sezioni: sezioniPerTool.lavoro?.sezioni || null, azioni: sezioniPerTool.lavoro?.azioni },
+  { sezioni: sezioniDocumenti(), azioni: sezioniPerTool.documenti?.azioni });
+
+/** La pagina aperta di ogni strumento, come la pubblica («§fase:esecutivo», l'id di una tappa). */
+const correnti = {};
+/* La pagina appena chiesta: finché lo strumento non ci arriva (si sta caricando) vale lei. */
+let attesa = null;
+let tabOra = 'riepilogo', ultimaPagina = {}, visti = [];
+const gruppiAperti = new Set();
+
+/** Un file appena nato, sulla pagina iniziale: non c'è ancora un lavoro da dividere. */
+function daIniziare() {
+  const l = condiviso('lavoro');
+  return toolVisibile === 'lavoro' && !correnti.lavoro && (!l || nonCominciato(l));
+}
+
+/** Al Riepilogo di Lavoro (riepilogo-pagina.ts): i documenti pronti fase per fase, e gli ultimi aperti. */
+let mandato = '', aChi = null;
+function mandaRiepilogo(docs) {
+  const finestra = document.querySelector('iframe[data-app="lavoro"]')?.contentWindow;
+  if (!finestra || !sezioniPerTool.lavoro) return;
+  const documenti = {
+    fasi: docs.filter(s => s.riga).map(s => ({ pagina: s.nodi[0]?.apre.id || `fase:${s.id}`, etichetta: s.riga.etichetta, fatti: s.riga.fatti, conta: s.riga.conta })),
+    aperti: inCorso(docs, ultimi, 0).map(x => ({ pagina: x.id, titolo: x.nodo.etichetta, fase: x.fase })),
+  };
+  const j = JSON.stringify(documenti);
+  if (j === mandato && finestra === aChi) return;
+  mandato = j; aChi = finestra;
+  finestra.postMessage({ type: 'hub:riepilogo', documenti }, '*');
 }
 
 export function setSezioniLavoro(nuove, azioni, corrente, tool = 'lavoro') {
-  sezioniPerTool[tool] = {
-    sezioni: Array.isArray(nuove) ? nuove : null,
-    azioni: Array.isArray(azioni) ? azioni : [],
-    corrente: corrente || null,
-  };
-  scegliAlbero();
-  renderRevisioni();
-}
-
-/** Lo strumento aperto è cambiato: la sidebar passa al suo albero. */
-export function mostraSezioniDi(tool) {
-  toolVisibile = tool || 'lavoro';
-  scegliAlbero();
-  renderRevisioni();
-}
-
-function renderSezioni(list, label, count) {
-  label.hidden = false;
-  /* il titolo dice di chi è l'albero, ed è anche il modo di passare all'altro:
-     la lista degli strumenti non è più a schermo, e senza questo selettore
-     Documenti si raggiungeva solo dai collegamenti dentro le pagine di Lavoro. */
-  const titolo = label.querySelector('span');
-  if (titolo) {
-    const strumenti = STRUMENTI_ALBERO.map(id => APP_REGISTRY.find(a => a.id === id)).filter(a => a && (a.id === 'documenti' ? documentiInVista() : a.id === toolLavoro || !(sezioniPerTool.lavoro && sezioniPerTool.lavoro.sezioni) || sezioniPerTool.lavoro.sezioni.length > 0));
-    titolo.className = strumenti.length > 1 ? 'ehb-seg rev-strumenti' : '';
-    titolo.innerHTML = strumenti.length > 1
-      ? strumenti.map(a => `<button type="button" class="ehb-seg__b${a.id === toolLavoro ? ' is-on' : ''}" aria-pressed="${a.id === toolLavoro}"
-          onclick="launchApp('${escHtml(a.id)}')" title="Apri ${escHtml(a.name)}">${escHtml(a.name)}</button>`).join('')
-      : escHtml((strumenti[0] || APP_REGISTRY.find(a => a.id === toolLavoro) || {}).name || 'Lavoro');
+  sezioniPerTool[tool] = { sezioni: Array.isArray(nuove) ? nuove : null, azioni: Array.isArray(azioni) ? azioni : [] };
+  /* Mentre si carica, lo strumento dice prima la sua pagina di partenza; quella dopo è quella chiesta,
+     anche se si chiama in un altro modo («anche:esecutivo.psc» apre «doc:esecutivo.psc»). */
+  if (attesa?.tool === tool && attesa.prima === undefined && attesa.corrente !== corrente) attesa.prima = corrente;
+  if (!attesa || attesa.tool !== tool || corrente !== attesa.prima || Date.now() > attesa.fino) {
+    if (attesa?.tool === tool) attesa = null;
+    correnti[tool] = corrente || null;
+    if (tool === 'documenti' && String(corrente).startsWith('§doc:')) segnaAperto(corrente.slice(1));
   }
-  // Lavoro conta le sue tappe; uno strumento senza tappe (Documenti) i suoi nodi
-  const diTappe = sezioni.filter(s => ['computo', 'contratto', 'contabilita'].includes(s.id));
-  const tappe = (diTappe.length ? diTappe : sezioni).reduce((n, s) => n + s.nodi.length, 0);
-  if (count) count.textContent = tappe;
-  list.innerHTML = sezioni.map(s => {
-    const chiusa = sezChiuse.has(s.id);
-    // le azioni «solo menu» stanno nel menu della sezione; quella «trascina» rende la sezione spostabile
-    const azioni = azioniSezioni.filter(a => a.sezione === s.id && !a.soloMenu && !a.trascina);
-    const trascina = azioniSezioni.find(a => a.sezione === s.id && a.trascina);
-    const dnd = trascina ? ` draggable="true" data-trascina="${escHtml(trascina.comando)}" ondragstart="trascinaSezione(event)" ondragover="sopraSezione(event)" ondragleave="fuoriSezione(event)" ondrop="lasciaSezione(event)" ondragend="fineTrascina()"` : '';
-    return `<div class="lv-sez" data-sez="${escHtml(s.id)}">
-      <button type="button" class="nav-group-title lv-sez__t${trascina ? ' is-spostabile' : ''}" aria-expanded="${!chiusa}"${trascina ? ' title="Trascina per spostarla nel percorso; tasto destro per gli altri comandi"' : ''}${dnd}
-        onclick="toggleSezioneLavoro('${escHtml(s.id)}')" oncontextmenu="menuSezioneLavoro(event,'${escHtml(s.id)}')"><span class="lv-sez__tw">${chiusa ? '▸' : '▾'}</span>${escHtml(s.titolo)}${s.nodi.length && ['computo', 'contabilita', 'prezzi'].includes(s.id) ? `<span class="lv-sez__n">${s.nodi.length}</span>` : ''}</button>
-      ${chiusa ? '' : s.nodi.map(nodoHTML).join('') + azioni.map(a => azioneHTML({ ...a, tool: toolLavoro })).join('')}
-    </div>`;
-  }).join('');
+  renderRevisioni();
+}
+
+/** Lo strumento aperto è cambiato. */
+export function mostraSezioniDi(tool) { toolVisibile = tool || 'lavoro'; renderRevisioni(); }
+
+/** Va a una pagina, dovunque stia: `fase` è quella di hub:vai-a, `corrente` come la dirà lo strumento. */
+function vaiA(tool, fase, corrente) {
+  // uno strumento che si sta caricando dice prima la sua pagina di partenza: non è quella chiesta
+  attesa = document.querySelector(`iframe[data-app="${tool}"]`) ? null : { tool, corrente, fino: Date.now() + 6000 };
+  correnti[tool] = corrente;
+  alTool(tool, { type: 'hub:vai-a', fase });
+  renderRevisioni();
+}
+const correnteDi = (apre) => (apre.cosa === 'tappa' ? apre.id : apre.cosa === 'prezzario' ? `§prezzario:${apre.id}` : apre.cosa === 'pagina' ? `§${apre.id}` : `§${apre.cosa}`);
+const faseDi = (apre) => (apre.cosa === 'tappa' ? apre.id : apre.cosa === 'prezzario' ? `prezzario:${apre.id}` : apre.cosa === 'pagina' ? `pagina:${apre.id}` : apre.cosa);
+
+/** Una tab: la pagina dove ci si era fermati, o la sua prima voce. */
+export function apriTab(id) {
+  const t = composte().tab.find((x) => x.id === id), u = ultimaPagina[id];
+  if (!t) return;
+  tabOra = id;
+  if (u) { const k = u.corrente.replace(/^§/, ''); vaiA(u.tool, !u.corrente.startsWith('§') || ['dati', 'contabilita', 'analisi'].includes(k) || k.startsWith('prezzario:') ? k : `pagina:${k}`, u.corrente); return; }
+  const v = t.voci[0], n = v && nodiDi(v)[0];
+  if (n) vaiA(v.tool, faseDi(n.apre), correnteDi(n.apre)); else renderRevisioni();
+}
+
+function renderTab(c, vuoto) {
+  const host = document.getElementById('tab-lavoro');
+  if (!host) return;
+  host.hidden = vuoto || !c.conTab || !STRUMENTI_ALBERO.includes(toolVisibile);
+  if (host.hidden) { host.innerHTML = ''; return; }
+  const nome = testaLavoro.oggetto;
+  host.innerHTML = `<div class="ehb-tabs">${c.tab.map(t => `<button type="button" class="ehb-tab${t.id === tabOra ? ' is-active' : ''}" data-tab="${t.id}"${t.id === tabOra ? ' aria-current="true"' : ''} onclick="apriTab('${t.id}')">${escHtml(t.titolo)}</button>`).join('')}</div>${nome ? `<span class="tab-lavoro__nome" title="${escHtml(nome)}">${escHtml(nome)}</span>` : ''}`;
+}
+
+function renderBarra(list, label, count) {
+  const c = composte(), vuoto = daIniziare(), corrente = correnti[toolVisibile];
+  const qui = tabDi(c.tab, toolVisibile, corrente);
+  if (qui) { tabOra = qui; ultimaPagina[qui] = { tool: toolVisibile, corrente }; }
+  if (!c.tab.some(t => t.id === tabOra)) tabOra = c.tab[0]?.id || 'riepilogo';
+  renderTab(c, vuoto);
+  // i dati del lavoro stanno nel Riepilogo; senza tab sono sempre in vista
+  const dati = document.getElementById('dati-lavoro');
+  if (dati) dati.hidden = !vuoto && c.conTab && tabOra !== 'riepilogo';
+  for (const x of [label.querySelector('.rev-tools'), count]) if (x) x.hidden = true;
+  const t = vuoto ? null : c.tab.find(x => x.id === tabOra);
+  label.hidden = !t || !t.voci.length;
+  if (!t) { list.innerHTML = ''; return; }
+  const titolo = label.querySelector('span');
+  if (titolo) { titolo.className = ''; titolo.textContent = c.conTab ? t.titolo : 'In questo file'; }
+
+  leggiUltimi();
+  const attivo = (n, tool) => tool === toolVisibile && eNodo(n, corrente);
+  const docs = sezioniDocumenti() || [];
+  mandaRiepilogo(docs);
+  const occupate = t.voci.reduce((n, v) => n + 1 + (v.tipo === 'gruppo' ? (gruppiAperti.has(v.id) ? v.nodi.length : v.nodi.some(x => attivo(x, v.tool)) ? 1 : 0) : 0), dati && !dati.hidden ? 1 : 0);
+  const corso = inCorso(docs, ultimi, occupate);
+  visti = corso.map(x => x.id);
+  const inCima = corso.some(x => attivo(x.nodo, 'documenti')); // si accende una voce sola: il documento, o la sua fase
+  list.innerHTML = t.voci.map(v => {
+    const dentro = v.tipo === 'fase' ? faseHTML(v.sezione, !inCima && v.sezione.nodi.some(n => attivo(n, v.tool)))
+      : v.tipo === 'gruppo' ? gruppoHTML(v, attivo)
+      : nodoHTML(v.nodo, v.tool, attivo(v.nodo, v.tool));
+    return `<div class="lv-sez" data-sez="${escHtml(v.tipo === 'fase' ? v.sezione.id : v.sez)}">${dentro}</div>`;
+  }).join('') + azioniHTML(t)
+    + (corso.length ? `<div class="lv-sez" data-sez="in-corso"><div class="nav-group-title">In corso</div>${corso.map(x => nodoHTML({ ...x.nodo, nota: x.fase }, 'documenti', attivo(x.nodo, 'documenti'))).join('')}</div>` : '');
   mostraAttivo(list);
+}
+
+/** Quello che si può far nascere in quest'area: un comando solo, o un menu. */
+function azioniHTML(t) {
+  if (!t.azioni.length) return '';
+  if (t.azioni.length <= 2) return t.azioni.map(azioneHTML).join('');
+  return `<div class="rev-azione" role="button" tabindex="0" aria-haspopup="menu" title="${escHtml(t.azioni.map(a => a.etichetta).join(' · '))}" onclick="menuAggiungi(event)" onkeydown="if(event.key==='Enter')menuAggiungi(event)">＋ Aggiungi o importa…</div>`;
+}
+export function menuAggiungi(ev) {
+  const t = composte().tab.find(x => x.id === tabOra), r = ev.currentTarget.getBoundingClientRect();
+  if (t) apriMenuContestuale(r.left, r.bottom, t.azioni.map(a => ({ etichetta: a.etichetta, titolo: a.titolo, azione: () => comandoAlbero(a.comando, a.tool) })), { titolo: t.titolo });
+}
+
+function gruppoHTML(v, attivo) {
+  const aperto = gruppiAperti.has(v.id), nodi = aperto ? v.nodi : v.nodi.filter(n => attivo(n, v.tool));
+  return `<div class="rev-item lv-gruppo" role="button" tabindex="0" aria-expanded="${aperto}" data-gruppo="${escHtml(v.id)}" title="${escHtml(v.nodi.map(n => n.etichetta).join(' · '))}"
+      onclick="toggleGruppo('${escHtml(v.id)}')" onkeydown="if(event.key==='Enter')toggleGruppo('${escHtml(v.id)}')"><span class="rev-tw">${aperto ? '▾' : '▸'}</span><span class="rev-name">${escHtml(v.etichetta)}</span><span class="lv-fase__n">${v.nodi.length}</span></div>
+    ${nodi.length ? `<div class="lv-gruppo__n">${nodi.map(n => nodoHTML(n, v.tool, attivo(n, v.tool))).join('')}</div>` : ''}`;
+}
+export function toggleGruppo(id) { if (gruppiAperti.has(id)) gruppiAperti.delete(id); else gruppiAperti.add(id); renderRevisioni(); }
+
+function faseHTML(s, attiva) {
+  const { etichetta, fatti, conta } = s.riga, apre = s.nodi[0].apre, finita = conta > 0 && fatti === conta;
+  const trascina = (sezioniPerTool.documenti?.azioni || []).find(a => a.sezione === s.id && a.trascina);
+  const dnd = trascina ? ` draggable="true" data-trascina="${escHtml(trascina.comando)}" ondragstart="trascinaSezione(event)" ondragover="sopraSezione(event)" ondragleave="fuoriSezione(event)" ondrop="lasciaSezione(event)" ondragend="fineTrascina()"` : '';
+  const titolo = `${etichetta}: ${conta ? `${fatti} di ${conta} pronti o consegnati` : 'nessun documento'}${trascina ? '. Trascina per spostarla nel percorso; tasto destro per gli altri comandi' : ''}`;
+  return `<div class="rev-item lv-nodo lv-fase${attiva ? ' is-attivo' : ''}" role="button" tabindex="0" title="${escHtml(titolo)}"${attiva ? ' aria-current="page"' : ''}${dnd}
+      onclick="apriNodoLavoro('${escHtml(apre.cosa)}','${escHtml(apre.id || '')}','documenti')"
+      onkeydown="if(event.key==='Enter')apriNodoLavoro('${escHtml(apre.cosa)}','${escHtml(apre.id || '')}','documenti')"
+      oncontextmenu="menuSezioneLavoro(event,'${escHtml(s.id)}')"><span class="rev-name">${escHtml(etichetta)}</span><span class="lv-fase__n${finita ? ' is-fatta' : ''}">${finita ? '✓ fatto' : conta ? `${fatti}/${conta}` : ''}</span></div>`;
 }
 
 /* La voce aperta si vede: quando cambia (un'altra pagina, l'altro strumento) la lista
@@ -220,24 +338,21 @@ function renderSezioni(list, label, count) {
 let attivoVisto = '';
 function mostraAttivo(list) {
   const el = list.querySelector('.lv-nodo.is-attivo');
-  const chiave = `${toolLavoro}|${correnteLavoro || ''}`;
+  const chiave = `${toolVisibile}|${correnti[toolVisibile] || ''}`;
   if (!el || chiave === attivoVisto) return;
   attivoVisto = chiave;
   el.scrollIntoView({ block: 'nearest' });
 }
 
-function nodoHTML(n) {
+function nodoHTML(n, tool, attivo) {
   const id = n.apre.id || n.apre.cosa;
   const docs = Array.isArray(n.documenti) ? n.documenti : [];
   const apertiDoc = docAperti.has(id);
-  const attivo = correnteLavoro && (n.apre.id === correnteLavoro || (n.apre.cosa === 'pagina' && `§${n.apre.id}` === correnteLavoro)
-    || ((n.apre.cosa === 'dati' || n.apre.cosa === 'contabilita') && `§${n.apre.cosa}` === correnteLavoro)
-    || (n.apre.cosa === 'prezzario' && `§prezzario:${n.apre.id}` === correnteLavoro));
   return `
     <div class="rev-item lv-nodo${n.stato === 'aperta' ? ' is-bozza' : ''}${attivo ? ' is-attivo' : ''}" role="button" tabindex="0"
-         onclick="apriNodoLavoro('${escHtml(n.apre.cosa)}','${escHtml(n.apre.id || '')}')"
-         onkeydown="if(event.key==='Enter')apriNodoLavoro('${escHtml(n.apre.cosa)}','${escHtml(n.apre.id || '')}')"
-         oncontextmenu="menuNodoLavoro(event,'${escHtml(chiaveNodo(n.apre))}')"
+         onclick="apriNodoLavoro('${escHtml(n.apre.cosa)}','${escHtml(n.apre.id || '')}','${tool}')"
+         onkeydown="if(event.key==='Enter')apriNodoLavoro('${escHtml(n.apre.cosa)}','${escHtml(n.apre.id || '')}','${tool}')"
+         oncontextmenu="menuNodoLavoro(event,'${escHtml(chiaveNodo(n.apre))}','${tool}')"
          title="${escHtml(n.etichetta)}${n.nota ? ' — ' + escHtml(n.nota) : ''}">
       <span class="rev-tw">${docs.length ? `<button type="button" class="lv-doc-tw" aria-expanded="${apertiDoc}" title="${apertiDoc ? 'Nascondi' : 'Mostra'} i documenti"
         onclick="event.stopPropagation();toggleDocLavoro('${escHtml(id)}')">${apertiDoc ? '▾' : '▸'}</button>` : '·'}</span>
@@ -260,40 +375,38 @@ function nodoHTML(n) {
    nodo le pubblica lo strumento con l'albero, e il comando scelto torna a lui. */
 const chiaveNodo = (a) => (a.cosa === 'tappa' ? a.id || '' : a.cosa === 'prezzario' ? `prezzario:${a.id}` : a.cosa === 'pagina' ? `pagina:${a.id}` : a.cosa);
 
-function nodoPerChiave(k) {
-  for (const s of sezioni || []) for (const n of s.nodi) if (chiaveNodo(n.apre) === k) return n;
+function nodoPerChiave(k, tool) {
+  for (const s of (tool === 'documenti' ? sezioniDocumenti() : sezioniPerTool.lavoro?.sezioni) || []) for (const n of s.nodi) if (chiaveNodo(n.apre) === k) return n;
   return null;
 }
-const aComando = (v) => (v === 'sep' ? 'sep' : {
+const aComando = (tool) => (v) => (v === 'sep' ? 'sep' : {
   etichetta: v.etichetta, titolo: v.titolo, pericolo: v.pericolo,
-  azione: () => alTool(toolLavoro, { type: 'hub:comando', comando: v.comando }),
+  azione: () => alTool(tool, { type: 'hub:comando', comando: v.comando }),
 });
 
-export function menuNodoLavoro(ev, k) {
+export function menuNodoLavoro(ev, k, tool) {
   ev.preventDefault();
-  const n = nodoPerChiave(k);
+  const n = nodoPerChiave(k, tool);
   if (!n) return;
   const menu = Array.isArray(n.menu) ? n.menu : [];
   const docs = Array.isArray(n.documenti) ? n.documenti : [];
   const id = n.apre.id || n.apre.cosa;
   apriMenuContestuale(ev.clientX, ev.clientY, [
-    ...(menu.length ? menu.map(aComando) : [{ etichetta: 'Apri', azione: () => apriNodoLavoro(n.apre.cosa, n.apre.id || '') }]),
+    ...(menu.length ? menu.map(aComando(tool)) : [{ etichetta: 'Apri', azione: () => apriNodoLavoro(n.apre.cosa, n.apre.id || '', tool) }]),
     ...(docs.length ? ['sep', { etichetta: docAperti.has(id) ? '▾ Nascondi i documenti' : '▸ Mostra i documenti', azione: () => toggleDocLavoro(id) }] : []),
   ], { titolo: `${n.etichetta}${n.sigla ? ' ' + n.sigla : ''}` });
 }
 
+/** Il menu di una fase (tasto destro sulla sua riga). */
 export function menuSezioneLavoro(ev, sezId) {
   ev.preventDefault();
-  const s = (sezioni || []).find((x) => x.id === sezId);
+  const s = (sezioniDocumenti() || []).find((x) => x.id === sezId);
   if (!s) return;
-  const chiusa = sezChiuse.has(sezId);
+  const a = s.nodi[0].apre;
   apriMenuContestuale(ev.clientX, ev.clientY, [
-    ...azioniSezioni.filter((a) => a.sezione === sezId && !a.trascina).map((a) => ({ etichetta: a.etichetta, titolo: a.titolo, azione: () => comandoAlbero(a.comando, toolLavoro) })),
-    'sep',
-    { etichetta: chiusa ? '▾ Apri la sezione' : '▸ Chiudi la sezione', azione: () => toggleSezioneLavoro(sezId) },
-    { etichetta: '▾ Apri tutte le sezioni', azione: () => { sezChiuse.clear(); renderRevisioni(); } },
-    { etichetta: '▸ Chiudi le altre', azione: () => { for (const x of sezioni) if (x.id !== sezId) sezChiuse.add(x.id); sezChiuse.delete(sezId); renderRevisioni(); } },
-  ], { titolo: s.titolo });
+    { etichetta: 'Apri', azione: () => apriNodoLavoro(a.cosa, a.id || '', 'documenti') },
+    ...(sezioniPerTool.documenti?.azioni || []).filter((x) => x.sezione === sezId && !x.trascina).map((x) => ({ etichetta: x.etichetta, titolo: x.titolo, azione: () => comandoAlbero(x.comando, 'documenti') })),
+  ], { titolo: s.riga?.etichetta || s.titolo });
 }
 
 /* Le sezioni spostabili (il percorso del privato in Documenti): si trascinano una sull'altra,
@@ -317,7 +430,7 @@ export function lasciaSezione(ev) {
   const al = t.closest('.lv-sez')?.dataset.sez;
   if (!trascinata || !al || !t.dataset.trascina || t.dataset.trascina === trascinata) return;
   ev.preventDefault();
-  comandoAlbero(`${trascinata}>${al}`, toolLavoro);
+  comandoAlbero(`${trascinata}>${al}`, 'documenti');
   trascinata = null;
 }
 export function fineTrascina() { trascinata = null; }
@@ -329,15 +442,9 @@ export function menuDocLavoro(ev, id, tipo, titolo) {
   ], { titolo });
 }
 
-export function toggleSezioneLavoro(id) { if (sezChiuse.has(id)) sezChiuse.delete(id); else sezChiuse.add(id); renderRevisioni(); }
 export function toggleDocLavoro(id) { if (docAperti.has(id)) docAperti.delete(id); else docAperti.add(id); renderRevisioni(); }
-export function apriNodoLavoro(cosa, id) {
-  correnteLavoro = cosa === 'tappa' ? id : correnteLavoro;
-  if (sezioniPerTool[toolLavoro]) sezioniPerTool[toolLavoro].corrente = correnteLavoro;
-  alTool(toolLavoro, { type: 'hub:vai-a', fase: cosa === 'tappa' ? id : cosa === 'prezzario' ? `prezzario:${id}` : cosa === 'pagina' ? `pagina:${id}` : cosa });
-  renderRevisioni();
-}
-export function apriDocumentoLavoro(id, tipo) { alTool(toolLavoro, { type: 'hub:apri-documento', fase: id, tipo }); }
+export function apriNodoLavoro(cosa, id, tool = 'lavoro') { vaiA(tool, faseDi({ cosa, id }), correnteDi({ cosa, id })); }
+export function apriDocumentoLavoro(id, tipo) { alTool('lavoro', { type: 'hub:apri-documento', fase: id, tipo }); }
 
 export function renderRevisioni() {
   const list = document.getElementById('rev-list');
@@ -345,7 +452,7 @@ export function renderRevisioni() {
   const count = document.getElementById('rev-count');
   if (!list || !label) return;
   renderDatiLavoro();
-  if (sezioni) { renderSezioni(list, label, count); return; }
+  if (sezioniPerTool.lavoro || sezioniPerTool.documenti) { renderBarra(list, label, count); return; }
   if (!albero.length) { list.innerHTML = ''; label.hidden = true; return; }
   label.hidden = false;
   if (count) count.textContent = albero.length;
@@ -444,7 +551,7 @@ function alTool(tool, msg) {
 }
 
 /** Apre uno strumento su una sua pagina (i ponti dalla pagina iniziale di Lavoro a Documenti). */
-export function apriPaginaDi(tool, pagina) { alTool(tool, { type: 'hub:vai-a', fase: `pagina:${pagina}` }); }
+export function apriPaginaDi(tool, pagina) { vaiA(tool, `pagina:${pagina}`, `§${pagina}`); }
 
 /** Un ramo: apre o chiude gli atti, e intanto porta alla tappa. */
 export function apriRamo(tool, fase, apribile, apre) {
@@ -456,20 +563,6 @@ export function apriRamo(tool, fase, apribile, apre) {
 
 /** Apri tutto / chiudi tutto, come la coppia di pulsanti sopra un albero. */
 export function espandiRami(tutti) {
-  /* L'albero di «Lavoro»: ⊞ apre tutte le sezioni e i documenti di ogni tappa;
-     ⊟ chiude prima i documenti e, al clic dopo, anche le sezioni. */
-  if (sezioni) {
-    if (tutti) {
-      sezChiuse.clear();
-      for (const s of sezioni) for (const n of s.nodi) if (Array.isArray(n.documenti) && n.documenti.length) docAperti.add(n.apre.id || n.apre.cosa);
-    } else if (docAperti.size) {
-      docAperti.clear();
-    } else {
-      for (const s of sezioni) sezChiuse.add(s.id);
-    }
-    renderRevisioni();
-    return;
-  }
   aperti.clear();
   if (tutti) for (const r of albero) if (r.atti.length) aperti.add(r.fase);
   renderRevisioni();

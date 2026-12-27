@@ -37,6 +37,10 @@ export interface ComandiDatiGenerali {
   faseUnica?: string
   /** L'incarico: un ruolo acceso o spento, un profilo, tutte le fasi (assente: la sezione non c'è). */
   incarico?: { ruolo: (r: Ruolo) => string; profilo: string; tutte: string }
+  /** La riga della rubrica in un riquadro, «Committente» o «Impresa» (assente: la rubrica non c'è). */
+  rubrica?: (gruppo: 'Committente' | 'Impresa') => string
+  /** Il lavoro chiuso o in corso, per l'elenco dei lavori (`this.checked`). Assente: la scelta non c'è. */
+  chiuso?: string
   /** L'intervento: un tipo o una destinazione accesi o spenti (`this.checked`), vincolato, in uso (assente: la sezione non c'è). */
   intervento?: { voce: (campo: 'interventi' | 'destinazioni', id: string) => string; spunta: (campo: 'vincolato' | 'inUso') => string }
 }
@@ -60,6 +64,8 @@ const NOTA_GRUPPO: Record<string, string> = {
 const PARTI: Record<string, { chiave: CampoContabilitaDocumenti; etichetta: string; segnaposto: string; largo?: boolean; soloPubblico?: boolean }[]> = {
   Committente: [
     { chiave: 'ufficioRup', etichetta: 'Ufficio del RUP', segnaposto: 'Responsabile del Servizio Tecnico', largo: true, soloPubblico: true },
+    { chiave: 'committenteCF', etichetta: 'Codice fiscale', segnaposto: '', soloPubblico: true },
+    { chiave: 'segretarioRogante', etichetta: 'Segretario che roga l\'atto di sottomissione', segnaposto: 'vuoto = atto senza ufficiale rogante', largo: true, soloPubblico: true },
     { chiave: 'pecCommittente', etichetta: 'PEC', segnaposto: 'protocollo@pec…' },
     { chiave: 'comuniAvviso', etichetta: 'Comuni per l\'avviso ai creditori', segnaposto: 'vuoto = il comune dei lavori', largo: true, soloPubblico: true },
     { chiave: 'approvazioneProgetto', etichetta: 'Progetto approvato con', segnaposto: 'delibera della Giunta n. … del gg/mm/aaaa', largo: true, soloPubblico: true },
@@ -74,6 +80,11 @@ const PARTI: Record<string, { chiave: CampoContabilitaDocumenti; etichetta: stri
     { chiave: 'rappresentante', etichetta: 'Rappresentante', segnaposto: 'nome e cognome' },
     { chiave: 'rappresentanteQualita', etichetta: 'In qualità di', segnaposto: 'legale rappresentante' },
     { chiave: 'rappresentanteNascita', etichetta: 'Nato (per l\'atto di sottomissione)', segnaposto: 'a … il gg/mm/aaaa', largo: true, soloPubblico: true },
+    { chiave: 'inps', etichetta: 'INPS', segnaposto: 'matricola …, sede di …', soloPubblico: true },
+    { chiave: 'inail', etichetta: 'INAIL', segnaposto: 'codice ditta …, sede di …', soloPubblico: true },
+    { chiave: 'cassaEdile', etichetta: 'Cassa edile', segnaposto: 'codice …, sede di …', soloPubblico: true },
+    { chiave: 'cciaa', etichetta: 'Camera di commercio', segnaposto: 'iscrizione n. …, sede di …', soloPubblico: true },
+    { chiave: 'rea', etichetta: 'REA', segnaposto: 'n. …, sede di …', soloPubblico: true },
   ],
 }
 
@@ -98,7 +109,7 @@ function sezionePratiche(l: Lavoro, c: NonNullable<ComandiDatiGenerali['pratiche
   const azioni = (t: string, i: number): string => `<span class="dg-pratica__azioni">
           <button class="ehb-icon-btn" title="Prima" aria-label="Sposta prima"${i ? '' : ' disabled'} onclick="${esc(c.sposta(t, -1))}">↑</button>
           <button class="ehb-icon-btn" title="Dopo" aria-label="Sposta dopo"${i < tappe.length - 1 ? '' : ' disabled'} onclick="${esc(c.sposta(t, 1))}">↓</button>
-          <button class="ehb-icon-btn" title="Togli dal percorso (gli elaborati in Documenti restano, nascosti)" aria-label="Togli dal percorso" onclick="${esc(c.togli(t))}">✕</button>
+          <button class="ehb-icon-btn" title="Togli dal percorso (i suoi elaborati restano, nascosti)" aria-label="Togli dal percorso" onclick="${esc(c.togli(t))}">✕</button>
         </span>`
   const righe = tappe.map((t, i) => {
     const pid = idPraticaDi(t)
@@ -120,7 +131,7 @@ function sezionePratiche(l: Lavoro, c: NonNullable<ComandiDatiGenerali['pratiche
   }).join('')
   const manca = FASI_PROGETTO_PRIVATO.filter((f) => !tappe.includes(f))
   return `<h3>Il percorso: progetto e pratiche edilizie (${esc(ambito.legge)})</h3>
-      <p class="dg-nota">In fila, nell'ordine in cui le fai: per esempio prima una sanatoria di quello che c'è già, poi lo studio di fattibilità, poi la pratica dell'intervento, poi il progetto esecutivo e le varianti. Ognuna ha in Documenti il suo elenco di elaborati e le sue emissioni, e lì le sezioni seguono quest'ordine. Il computo è facoltativo: la legge sull'edilizia non lo chiede, e senza computo i documenti escono senza importi. Senza pratiche il lavoro è in edilizia libera (${esc(titoliPer(ambito.id).find((t) => t.id === 'libera')!.norma)}).</p>
+      <p class="dg-nota">In fila, nell'ordine in cui le fai: per esempio prima una sanatoria di quello che c'è già, poi lo studio di fattibilità, poi la pratica dell'intervento, poi il progetto esecutivo e le varianti. Ognuna ha il suo elenco di elaborati e le sue emissioni, e lì le sezioni seguono quest'ordine. Il computo è facoltativo: la legge sull'edilizia non lo chiede, e senza computo i documenti escono senza importi. Senza pratiche il lavoro è in edilizia libera (${esc(titoliPer(ambito.id).find((t) => t.id === 'libera')!.norma)}).</p>
       ${righe || '<p class="dg-nota"><i>Il percorso è vuoto: edilizia libera, nessuna fase di progetto.</i></p>'}
       <div class="dg-righe"><label class="dg-f dg-f--largo"><span>＋ Aggiungi una tappa</span><select class="ehb-select" data-k="pratica:nuova" onchange="${esc(c.aggiungi)}"><option value="" selected>— scegli —</option>${manca.length ? `<optgroup label="Progetto">${manca.map((f) => `<option value="${f}">${esc(NOME_FASE_PRIVATO[f])}</option>`).join('')}</optgroup>` : ''}${opzioni('')}</select></label></div>`
 }
@@ -149,7 +160,7 @@ export function corpoDatiGenerali(l: Lavoro, cmd: ComandiDatiGenerali): string {
   const prof = profiloDi(inc)
   const incarico = cmd.incarico ? `<section class="dg-sez dg-sez--natura">
       <h2>Il mio incarico</h2>
-      <p class="dg-nota">Che cosa fa lo studio in questo lavoro. Documenti prepara gli elaborati e gli atti dei tuoi ruoli; quelli degli altri restano nell'elenco, da allegare se servono. Lavoro mostra contratto, contabilità e cantiere solo a chi dirige o collauda. Cambiare l'incarico non cancella niente.</p>
+      <p class="dg-nota">Che cosa fa lo studio in questo lavoro. Quadra prepara gli elaborati e gli atti dei tuoi ruoli; quelli degli altri restano nell'elenco, da allegare se servono. Contratto, contabilità e cantiere compaiono solo a chi dirige o collauda. Cambiare l'incarico non cancella niente.</p>
       <div class="dg-righe">
         <label class="dg-f dg-f--largo"><span>Incarico</span><select class="ehb-select" onchange="${esc(cmd.incarico.profilo)}">${PROFILI.map((p) => `<option value="${p.id}"${prof?.id === p.id ? ' selected' : ''}>${esc(p.titolo)}</option>`).join('')}${prof ? '' : '<option value="" selected>su misura (i ruoli spuntati qui sotto)</option>'}</select></label>
       </div>
@@ -185,7 +196,8 @@ export function corpoDatiGenerali(l: Lavoro, cmd: ComandiDatiGenerali): string {
     return `<section class="dg-sez">
         <h2>${esc(g)}</h2>
         ${nota ? `<p class="dg-nota">${esc(nota)}</p>` : ''}
-        <div class="dg-righe">${campi}</div>${altri}
+        ${cmd.rubrica && (g === 'Committente' || g === 'Impresa') ? cmd.rubrica(g) : ''}
+        <div class="dg-righe">${campi}</div>${altri}${g === 'Opera' && cmd.chiuso ? `<label class="dg-f dg-f--spunta"><input type="checkbox"${l.chiuso ? ' checked' : ''} onchange="${esc(cmd.chiuso)}"><span><b>Lavoro chiuso</b>: nell'elenco della pagina iniziale sta fra i chiusi. Si può sempre modificare.</span></label>` : ''}
       </section>`
   }).join('')
   return `<p class="dg-nota dg-nota--testa">Scritti una volta, valgono per tutto il lavoro: il computo, la contabilità, le stampe e ogni documento. Ogni campo si salva da solo uscendone.</p>
@@ -197,12 +209,12 @@ export const sottotitoloDatiGenerali = (l: Lavoro): string =>
   `${normalizzaDatiGenerali(l.dati).codice ? `${normalizzaDatiGenerali(l.dati).codice} · ` : ''}dati generali · ${datiContabilita(l).privato ? 'opera privata' : 'opera pubblica'} · ${descriviIncarico(incaricoDi(l))} · si salvano da soli`
 
 /**
- * La scheda del tecnico: chi firma. Sta su questo dispositivo e vale per tutti i
- * lavori (src/shared/studio/profilo.ts): nel file del lavoro non entra.
+ * La scheda di un tecnico: di questo computer (studio/profilo.ts) o dello studio
+ * (studio/tecnici.ts). Nel file del lavoro non entra. `prefisso` distingue i campi
+ * quando nella pagina le schede sono due.
  */
-export function corpoTecnico(p: ProfiloTecnico, comando: (chiave: CampoProfilo) => string): string {
+export function corpoTecnico(p: ProfiloTecnico, comando: (chiave: CampoProfilo) => string, prefisso = 'tec'): string {
   const gruppi = [...new Set(CAMPI_PROFILO.map((c) => c.gruppo))]
-  return `<p class="dg-nota dg-nota--testa">I dati di chi firma: vanno nelle asseverazioni, nelle lettere di trasmissione, nelle intestazioni e negli atti. Restano su questo computer e valgono per tutti i lavori; nel file del lavoro non entrano.</p>
-    <div class="dg-colonne">${gruppi.map((g) => `<section class="dg-sez"><h2>${esc(g)}</h2><div class="dg-righe">${CAMPI_PROFILO.filter((c) => c.gruppo === g).map((c) =>
-      campo(c.etichetta, p[c.chiave] || '', comando(c.chiave), { segnaposto: c.segnaposto, largo: c.largo, chiave: `tec:${c.chiave}` })).join('')}</div></section>`).join('')}</div>`
+  return `<div class="dg-colonne">${gruppi.map((g) => `<section class="dg-sez"><h2>${esc(g)}</h2><div class="dg-righe">${CAMPI_PROFILO.filter((c) => c.gruppo === g).map((c) =>
+      campo(c.etichetta, p[c.chiave] || '', comando(c.chiave), { segnaposto: c.segnaposto, largo: c.largo, chiave: `${prefisso}:${c.chiave}` })).join('')}</div></section>`).join('')}</div>`
 }

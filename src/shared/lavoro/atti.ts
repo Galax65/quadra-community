@@ -46,7 +46,17 @@ export interface Verbale {
   oggetto?: string
   testo?: string
   motivo?: string
+  consegnaMod?: 'parziale' | 'urgenza'
+  /** consegna d'urgenza: che cosa eseguire subito; parziale: che cosa si consegna, che cosa manca, e se è l'ultima. */
+  lavorazioniUrgenti?: string
+  areeConsegnate?: string
+  areeNonDisponibili?: string
+  ultimaConsegna?: boolean
   giorniProroga?: number | null
+  dataIstanza?: string
+  giorniRichiesti?: number
+  /** consegna: quando il coordinatore ha verificato il POS. */
+  posVerificatoIl?: string
   atto?: string
   parziale?: boolean
   lavorazioniSospese?: string
@@ -159,14 +169,20 @@ export const togliAtto = (l: Lavoro, id: string): Lavoro => conAtti(l, (a) => ({
 export function verbaliDi(l: Lavoro): Verbale[] {
   const d = datiContabilita(l)
   const out: Verbale[] = []
-  if (d.dataConsegna) out.push({ id: 'v-consegna', tipo: 'consegna', data: d.dataConsegna, numero: 1, ricavato: true })
+  const mod = d.consegnaMod
+  const consegna = { ...(d.posVerificatoIl ? { posVerificatoIl: d.posVerificatoIl } : {}), ...(mod ? { consegnaMod: mod } : {}), ...(mod === 'urgenza' && d.lavorazioniUrgenti ? { lavorazioniUrgenti: d.lavorazioniUrgenti } : {}) }
+  if (d.dataConsegna) out.push({ id: 'v-consegna', tipo: 'consegna', data: d.dataConsegna, numero: 1, ...consegna,
+    ...(mod === 'parziale' && d.areeConsegnate ? { areeConsegnate: d.areeConsegnate } : {}), ...(mod === 'parziale' && d.areeNonDisponibili ? { areeNonDisponibili: d.areeNonDisponibili } : {}), ricavato: true })
+  // la consegna parziale si chiude con un altro verbale: da quello decorrono i termini
+  if (d.dataConsegna && mod === 'parziale' && d.dataUltimaConsegna) out.push({ id: 'v-consegna-ultima', tipo: 'consegna', data: d.dataUltimaConsegna, numero: 2, consegnaMod: mod, ultimaConsegna: true,
+    ...(d.areeNonDisponibili ? { areeConsegnate: d.areeNonDisponibili } : {}), ricavato: true })
   if (d.dataInizioLavori && d.dataInizioLavori !== d.dataConsegna) out.push({ id: 'v-inizio', tipo: 'inizio', data: d.dataInizioLavori, numero: 1, ricavato: true })
   d.sospensioni.forEach((s, i) => {
     const extra = { ...(s.parziale ? { parziale: true } : {}), ...(s.lavorazioniSospese ? { lavorazioniSospese: s.lavorazioniSospese } : {}), ...(s.statoLavori ? { statoLavori: s.statoLavori } : {}), ...(s.cautele ? { cautele: s.cautele } : {}) }
     out.push({ id: `v-sosp-${s.id}`, tipo: 'sospensione', data: s.dal, numero: i + 1, motivo: s.motivo, ...extra, ricavato: true })
     if (s.al) out.push({ id: `v-ripr-${s.id}`, tipo: 'ripresa', data: s.al, numero: i + 1, motivo: s.motivo, ...extra, ricavato: true })
   })
-  d.proroghe.forEach((p, i) => out.push({ id: `v-prg-${p.id}`, tipo: 'proroga', data: p.data, numero: i + 1, giorniProroga: p.giorni, ...(p.motivo ? { oggetto: p.motivo } : {}), ...(p.atto ? { atto: p.atto } : {}), ricavato: true }))
+  d.proroghe.forEach((p, i) => out.push({ id: `v-prg-${p.id}`, tipo: 'proroga', data: p.data, numero: i + 1, giorniProroga: p.giorni, ...(p.dataIstanza ? { dataIstanza: p.dataIstanza } : {}), ...(p.giorniRichiesti ? { giorniRichiesti: p.giorniRichiesti } : {}), ...(p.motivo ? { oggetto: p.motivo } : {}), ...(p.atto ? { atto: p.atto } : {}), ricavato: true }))
   if (d.dataUltimazione) out.push({ id: 'v-ultimazione', tipo: 'ultimazione', data: d.dataUltimazione, numero: 1, ricavato: true })
   for (const a of attiDi(l).liberi) out.push({ id: a.id, tipo: a.tipo, data: a.data, numero: a.numero, oggetto: a.oggetto, testo: a.testo })
   return out.sort(perData)

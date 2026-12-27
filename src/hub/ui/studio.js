@@ -10,6 +10,7 @@ import { quandoDetto } from '../../shared/lavoro-condiviso'
 import { leggiProfilo, firmaDi } from '../../shared/studio/profilo'
 import { aggiornato, conTecnico, leggiTecnici, schedaDi, scriviTecnici, usaTecnico } from '../../shared/studio/tecnici'
 import { leggiPredefiniti, proponiCommessa, schemaCommessaNo, scriviPredefiniti } from '../../shared/studio/predefiniti'
+import { GENERI, campiDi, cercaContatti, leggiRubrica, scriviRubrica } from '../../shared/studio/rubrica'
 import { leggiSchemi, scriviSchemi } from '../../shared/stampe/schemi'
 import { leggiScelte } from '../../shared/revisore/taratura-studio'
 import { openModal } from '../../shared/ui/components/modal'
@@ -18,9 +19,10 @@ import { cambiaCartelle, cartelleHtml } from '../studio-cartelle'
 import { broadcastCompany, renderAuthProfile } from './auth.js'
 import { bkCompanyId, bkStudio, openBackup } from './backup.js'
 import { launchApp } from './frames.js'
+import { inviaRecenti } from './progetto.js'
 import { fotografiaSalvataggio } from './ia.js'
 import { openRegole } from './regole.js'
-import { apriTecnico } from './revisioni-nav.js'
+import { apriPaginaDi, apriTecnico, conDocumenti } from './revisioni-nav.js'
 import { hubToast } from './shell.js'
 import { closeSettings } from './tema.js'
 
@@ -154,14 +156,64 @@ const ridisegna = () => { if (aperta()) carica(); };
 const opzioni = (voci, val, vuota) => `<option value="">${esc(vuota)}</option>` + voci.map(([v, t]) => `<option value="${esc(v)}" ${v === val ? 'selected' : ''}>${esc(t)}</option>`).join('');
 const riga = (etichetta, controllo, nota = '') => `<label class="ms-riga"><span>${esc(etichetta)}</span>${controllo}${nota ? `<small>${nota}</small>` : ''}</label>`;
 
+/* La cartella comune (cartella-unica.js) e quella dei lavori: due scelte, una volta per computer. */
+function sezUnica() {
+  if (!stato || !window.ehubNative.cartellaUnica) return '';
+  const u = stato.unica, l = stato.lavori, fuori = u ? u.parti.filter((p) => !p.dentro) : [];
+  const b = (fa, testo, no) => `<button class="ehb-btn ehb-btn--ghost" data-fa="${fa}" ${no ? 'disabled' : ''}>${testo}</button>`;
+  return `<h4>La cartella comune</h4>
+    <p>Dati dello studio${conRubrica ? ', rubrica' : ''} e modelli, di solito su un NAS: si sceglie una volta per computer, la stessa per tutti.</p>
+    ${u && u.manca ? '<p class="bk-warn">La cartella adesso non risponde. Si lavora con la copia dei dati che sta su questo computer.</p>' : ''}
+    ${u ? `<p class="st-dove">${esc(u.cartella)}</p>` : ''}
+    ${fuori.length ? `<p>${fuori.map((p) => `${esc(p.nome)}: ${esc(p.cartella)}.`).join(' ')}</p>` : ''}
+    <div class="bk-acts"><button class="ehb-btn" data-fa="unica-scegli">${u ? 'Cambia' : 'Scegli la'} cartella…</button>${u ? b('unica-prova', 'Prova la cartella') + b('unica-apri', 'Apri', u.manca) : ''}</div>
+    <h4>La cartella dei lavori</h4>
+    <p>Quella che contiene i lavori, ognuno nella sua cartella. ${conRubrica ? 'Qui dentro si cercano i lavori dell\'elenco, e da' : 'Da'} qui partono «Apri» e il primo «Salva»: dove mettere il file lo dici tu.</p>
+    ${l && l.manca ? '<p class="bk-warn">La cartella adesso non risponde.</p>' : ''}
+    ${l ? `<p class="st-dove">${esc(l.cartella)}</p>` : ''}
+    <div class="bk-acts"><button class="ehb-btn" data-fa="unica-scegli-lavori">${l ? 'Cambia' : 'Scegli la'} cartella…</button>${l ? b('unica-prova-lavori', 'Prova la cartella') + b('unica-apri-lavori', 'Apri', l.manca) + b('unica-lascia-lavori', 'Non usarla') : ''}</div>`;
+}
+const esitoProva = (pp) => pp.every((p) => p.ok) ? 'Si legge, si scrive, e un lavoro lo prende uno alla volta.'
+  : pp.filter((p) => !p.ok).map((p) => `Non si riesce a ${p.che}: ${p.errore}`).join(' ');
+async function unica(fa) {
+  const n = window.ehubNative, azione = fa.slice('unica-'.length);
+  const r = await n.cartellaUnica(azione);
+  if (r.canceled) return;
+  if (r.error) { hubToast(r.error, { warn: true }); return; }
+  if (azione.startsWith('apri')) return;
+  if (azione.endsWith('-lavori') && r.ok) {
+    await carica(); inviaRecenti(); // la pagina iniziale rilegge i lavori da lì
+    if (azione === 'lascia-lavori') { hubToast('L\'elenco torna ai lavori recenti e alle loro cartelle'); return; }
+    if (r.prova.every((p) => p.ok)) { hubToast('Cartella dei lavori scelta'); return; }
+    await openModal({ title: 'Cartella scelta, con un avviso', message: `${r.radice}. ${esitoProva(r.prova)} Se nelle cartelle dei singoli lavori si può scrivere, va bene così.`, actions: [{ label: 'Ho capito', variant: 'accent', value: true }] });
+    return;
+  }
+  if (!r.parti) { // la prova da sola, o una cartella che non va bene
+    await openModal({ title: r.prova.every((p) => p.ok) ? 'La cartella va bene' : 'La cartella non va bene', message: `${r.radice}. ${esitoProva(r.prova)}`, actions: [{ label: 'Chiudi', variant: 'accent', value: true }] });
+    await carica(); return;
+  }
+  const body = document.createElement('div');
+  body.innerHTML = `<p class="st-dove">${esc(r.radice)}</p><p>${esc(esitoProva(r.prova))}</p>
+    ${r.parti.map((p) => p.uguale ? `<p><b>${esc(p.nome)}</b>: già qui.</p>` : `<label class="ms-riga"><span>${esc(p.nome)}</span><select class="ehb-select" data-parte="${p.id}">
+      <option value="usa">${p.cE ? 'Usa quella della cartella' : 'Creala nella cartella'}</option>${p.oggi ? `<option value="tieni" ${p.tieni ? 'selected' : ''}>Lascia ${esc(p.oggi)}</option>` : ''}</select></label>`).join('')}
+    <p class="hub-guide-note">Niente si sposta, e i lavori restano dove sono. I dati dello studio di questo computer si uniscono a quelli della cartella; i modelli si copiano, se la cartella non ne ha.</p>`;
+  const v = await openModal({ title: 'La cartella comune', body, largo: true, actions: [{ label: 'Annulla', variant: 'ghost', value: false }, { label: 'Usa questa cartella', variant: 'accent', value: true }] });
+  if (v !== true) return;
+  const u = await n.cartellaUnica('usa', { tieni: [...body.querySelectorAll('select')].filter((x) => x.value === 'tieni').map((x) => x.dataset.parte) });
+  if (u.error) { hubToast(`La cartella non si è preparata: ${u.error}`, { warn: true }); return; }
+  await allineaStudio(); await carica(); inviaRecenti(); // la pagina iniziale rilegge i lavori da lì
+  hubToast(esito?.errore ? `Cartella scelta, ma i dati dello studio non sono allineati: ${esito.errore}` : 'Cartella comune scelta', esito?.errore ? { warn: true } : {});
+}
 function sezCartella() {
   if (!stato) return '<p>I dati dello studio stanno in questo browser. Nell\'app desktop hanno una cartella loro, e una copia automatica.</p>';
   const e = esito || {}, b = stato.backup, vecchio = b.scelta && (!b.ultimo || (b.controllato || b.ultimo) < Date.now() - VECCHIO);
   const guaio = stato.manca || e.errore ? `<p class="bk-warn">${stato.manca ? 'La cartella adesso non risponde' : `Non allineata: ${esc(e.errore)}`}. Si lavora con la copia di questo computer; quando torna, i cambiamenti si riuniscono.</p>` : '';
-  return `<p>Libreria delle voci, modelli, regole, tecnici e predefiniti stanno in una cartella, un file per parte. Mettila su un disco condiviso e scegli la stessa sugli altri computer: tutti hanno gli stessi dati.</p>
+  // dentro la cartella unica si cambia quella, non questa
+  const dentro = !!stato.unica && stato.unica.parti.some((p) => p.dentro && p.cartella === stato.cartella);
+  return `<h4>Dati dello studio</h4><p>${dentro ? 'Libreria delle voci, modelli, regole, tecnici e predefiniti, uguali per tutti i computer.' : `Libreria delle voci, modelli, regole, tecnici e predefiniti stanno in una cartella, un file per parte. Mettila su un disco condiviso e scegli la stessa sugli altri computer: tutti hanno gli stessi dati.`}</p>
     ${guaio}${e.illeggibili ? `<p class="bk-warn">Non si leggono, e non li tocco: ${esc(e.illeggibili.join(', '))}. Forse la cartella si sta ancora sincronizzando.</p>` : ''}
-    <p class="st-dove">${esc(stato.cartella)}${e.ts ? ` · allineata ${esc(quandoDetto(new Date(e.ts).toISOString()))}` : ''}</p>
-    <div class="bk-acts"><button class="ehb-btn" data-fa="cartella">Cambia cartella…</button><button class="ehb-btn ehb-btn--ghost" data-fa="apri-cartella">Apri</button><button class="ehb-btn ehb-btn--ghost" data-fa="allinea">Allinea adesso</button>${stato.scelta ? '<button class="ehb-btn ehb-btn--ghost" data-fa="cartella-predefinita">Di nuovo in Documenti</button>' : ''}</div>
+    <p class="st-dove">${dentro ? 'Studio di Quadra' : esc(stato.cartella)}${e.ts ? ` · allineata ${esc(quandoDetto(new Date(e.ts).toISOString()))}` : ''}</p>
+    <div class="bk-acts">${dentro ? '' : '<button class="ehb-btn" data-fa="cartella">Cambia cartella…</button>'}<button class="ehb-btn ehb-btn--ghost" data-fa="apri-cartella">Apri</button><button class="ehb-btn ehb-btn--ghost" data-fa="allinea">Allinea adesso</button>${stato.scelta && !dentro ? '<button class="ehb-btn ehb-btn--ghost" data-fa="cartella-predefinita">Di nuovo in Documenti</button>' : ''}</div>
     <h4>Backup automatico</h4>
     <p>${b.ultimo ? `Ultima copia ${esc(quandoDetto(new Date(b.ultimo).toISOString()))}${b.controllato && b.controllato - b.ultimo > 60000 ? `; da allora niente è cambiato (controllato ${esc(quandoDetto(new Date(b.controllato).toISOString()))})` : ''}.` : 'Nessuna copia ancora: si fa da sola quando c\'è qualcosa da salvare.'}</p>
     ${b.manca ? '<p class="bk-warn">La cartella dei backup non risponde: finché non torna, le copie vanno su questo computer.</p>' : vecchio ? '<p class="bk-warn">Il backup in questa cartella è vecchio: controlla che si possa scrivere.</p>' : b.scelta ? '' : '<p class="bk-warn">Le copie sono su questo stesso computer: se si rompe si perdono. Scegli un altro disco, o una cartella sincronizzata.</p>'}
@@ -176,6 +228,50 @@ function sezStudio() {
     ${tt.map((t) => `<div class="st-riga"><span><b>${esc(firmaDi(t.profilo))}</b><small>${esc([t.profilo.ordine, t.profilo.iscrizione && `n. ${t.profilo.iscrizione}`].filter(Boolean).join(' · ') || 'iscrizione da scrivere')}${t === mia ? ' · lavora su questo computer' : ''}</small></span>${t === mia ? '' : `<button class="ehb-btn ehb-btn--ghost" data-fa="usa-tecnico" data-id="${esc(t.id)}">Lavora qui</button>`}<button class="ehb-btn ehb-btn--ghost" data-fa="togli-tecnico" data-id="${esc(t.id)}">Togli</button></div>`).join('')}</div>
     <div class="bk-acts"><button class="ehb-btn" data-fa="scheda">La mia scheda…</button>${io.nome && !(mia && aggiornato(mia, io)) ? `<button class="ehb-btn" data-fa="metti-tecnico" title="Entra nella cartella dello studio, con codice fiscale e recapiti">${mia ? `Aggiorna ${esc(firmaDi(io))} nell'elenco` : `＋ Aggiungi ${esc(firmaDi(io))} ai tecnici`}</button>` : ''}</div>`;
 }
+/* La rubrica dei committenti e delle imprese (edizione completa): si corregge qui, si sceglie in «Dati del lavoro». */
+const conRubrica = PARTI.some((p) => p.id === 'rubrica');
+function sezRubrica() {
+  if (!conRubrica) return '';
+  const n = leggiRubrica().length;
+  return `<h4>Rubrica</h4><div class="st-elenco"><div class="st-riga"><span><b>Committenti, enti e imprese</b><small>${n ? `${n} ${n === 1 ? 'scheda' : 'schede'}` : 'si riempie da «Dati del lavoro», o da qui'}</small></span><button class="ehb-btn ehb-btn--ghost" data-fa="rubrica">Apri…</button></div></div>`;
+}
+async function apriRubrica(cercato = '') {
+  const body = document.createElement('div');
+  body.innerHTML = `<p>Scelti in «Dati del lavoro», i dati si copiano nel lavoro: correggere una scheda non cambia i lavori già fatti.</p>
+    <input class="ehb-input" type="search" placeholder="Cerca: nome, comune, codice fiscale" aria-label="Cerca nella rubrica"><div class="st-elenco ms-rubrica"></div>`;
+  const cerca = body.querySelector('input'), box = body.querySelector('.ms-rubrica'); let scelta = null;
+  const riempi = () => {
+    const cc = cercaContatti(leggiRubrica(), cerca.value);
+    box.innerHTML = cc.map((c) => `<div class="st-riga"><span><b>${esc(c.nome)}</b><small>${esc([GENERI.find((g) => g.id === c.genere).nome, c.indirizzo, c.pec].filter(Boolean).join(' · '))}</small></span><button class="ehb-btn ehb-btn--ghost" data-id="${esc(c.id)}">Apri…</button></div>`).join('') || '<div class="st-riga"><span><small>Nessuna scheda.</small></span></div>';
+  };
+  cerca.value = cercato; cerca.oninput = riempi; riempi();
+  // «Apri…» sulla riga chiude questa finestra e apre la scheda
+  box.onclick = (e) => { const b = e.target.closest('button[data-id]'); if (!b) return; scelta = b.dataset.id; [...body.closest('.ehb-modal').querySelectorAll('button')].find((x) => x.textContent === 'Chiudi').click(); };
+  const v = await openModal({ title: 'Rubrica', body, largo: true, actions: [{ label: 'Chiudi', variant: 'ghost', value: 'chiudi' }, { label: '＋ Nuova scheda…', value: 'nuova' }] });
+  if (!scelta && v !== 'nuova') { disegna(); return; }
+  await schedaRubrica(leggiRubrica().find((c) => c.id === scelta) || null);
+  await apriRubrica(cerca.value);
+}
+async function schedaRubrica(c) {
+  const body = document.createElement('div'); let bozza = { genere: 'ente', ...(c || {}) };
+  const raccogli = () => { for (const i of body.querySelectorAll('[data-c]')) bozza[i.dataset.c] = i.value.trim(); return bozza; };
+  const riempi = () => {
+    body.innerHTML = `<label class="ms-riga"><span>Che cos'è</span><select class="ehb-select" data-c="genere">${GENERI.map((g) => `<option value="${g.id}" ${g.id === bozza.genere ? 'selected' : ''}>${esc(g.nome)}</option>`).join('')}</select></label>
+      ${campiDi(bozza.genere).map((x) => `<label class="ms-riga"><span>${esc(x.etichetta)}</span><input class="ehb-input" data-c="${x.campo}" value="${esc(bozza[x.campo])}"></label>`).join('')}`;
+    body.querySelector('select').onchange = () => { raccogli(); riempi(); };
+  };
+  riempi();
+  const v = await openModal({ title: c ? c.nome : 'Nuova scheda', body, largo: true, actions: [{ label: 'Annulla', variant: 'ghost', value: null }, ...(c ? [{ label: 'Togli dalla rubrica', value: 'togli' }] : []), { label: 'Salva', variant: 'accent', value: 'salva' }] });
+  const cc = leggiRubrica();
+  if (v === 'togli' && await chiedi(`Togliere ${c.nome} dalla rubrica?`, 'I lavori che hanno i suoi dati non cambiano.', 'Togli')) scriviRubrica(cc.filter((x) => x.id !== c.id));
+  else if (v === 'salva') {
+    raccogli();
+    if (!bozza.nome) { hubToast('Senza nome la scheda non si salva', { warn: true }); return; }
+    const nuova = { ...bozza, id: c ? c.id : `c${Date.now().toString(36)}` };
+    if (!scriviRubrica(cc.some((x) => x.id === nuova.id) ? cc.map((x) => (x.id === nuova.id ? nuova : x)) : [...cc, nuova])) hubToast('Non riesco a salvare: la memoria di questo computer è piena', { warn: true });
+  } else return;
+  studioCambiato();
+}
 function sezNuovi() {
   const p = leggiPredefiniti(), no = p.commessa ? null : '';
   return `<h4>Un lavoro nuovo parte da qui</h4><p>Si propongono all'avvio, e si possono cambiare. I lavori che ci sono già restano come sono.</p>
@@ -188,6 +284,7 @@ function sezAltro() {
   const s = leggiScelte(), n = (s.spente || []).length + Object.keys(s.parametri || {}).length, ss = leggiSchemi();
   return `<h4>Modelli, regole e stampe</h4><div class="st-elenco">
     ${nativo() ? '<div class="st-riga"><span><b>Carta intestata e modelli</b><small>carta intestata, testi ricorrenti e modelli dei documenti</small></span><button class="ehb-btn ehb-btn--ghost" data-fa="modelli">Apri la cartella</button></div>' : ''}
+    ${conDocumenti() ? '<div class="st-riga"><span><b>Lettere e modelli da compilare</b><small>coi dati del lavoro aperto</small></span><button class="ehb-btn ehb-btn--ghost" data-fa="compila">Apri…</button></div>' : ''}
     <div class="st-riga"><span><b>Modelli di struttura</b><small>categorie e WBS da riusare</small></span><button class="ehb-btn ehb-btn--ghost" data-fa="azienda">Apri…</button></div>
     <div class="st-riga"><span><b>Regole dei controlli</b><small>${n ? `${n} ${n === 1 ? 'cambiata' : 'cambiate'} dallo studio` : 'quelle di Quadra'}</small></span><button class="ehb-btn ehb-btn--ghost" data-fa="regole">Apri…</button></div>
     ${ss.map((x) => `<div class="st-riga"><span><b>${esc(x.nome)}</b><small>schema di stampa</small></span><button class="ehb-btn ehb-btn--ghost" data-fa="togli-schema" data-id="${esc(x.id)}">Togli</button></div>`).join('')}</div>
@@ -197,7 +294,7 @@ function sezAltro() {
 function disegna() {
   const box = document.getElementById('ms-body'); if (!box) return;
   const alto = box.scrollTop, fuoco = document.activeElement?.closest?.('#ms-body') ? document.activeElement.getAttribute('data-pre') || document.activeElement.getAttribute('data-ca') : null;
-  box.innerHTML = sezCartella() + sezStudio() + sezNuovi() + cartelleHtml(leggiPredefiniti()) + sezAltro();
+  box.innerHTML = sezUnica() + sezCartella() + sezStudio() + sezRubrica() + sezNuovi() + cartelleHtml(leggiPredefiniti()) + sezAltro();
   box.scrollTop = alto;
   if (fuoco) [...box.querySelectorAll('[data-pre],[data-ca]')].find((x) => (x.getAttribute('data-pre') || x.getAttribute('data-ca')) === fuoco)?.focus();
 }
@@ -242,16 +339,19 @@ async function premi(e) {
   const fa = b.dataset.fa, id = b.dataset.id, n = nativo();
   const vai = (f) => { closeStudio(); f(); };
   if (fa === 'azienda') return vai(() => launchApp('amministrazione'));
+  if (fa === 'compila') return vai(() => apriPaginaDi('documenti', 'modelli'));
   if (fa === 'regole') return vai(openRegole);
   if (fa === 'scheda') return vai(apriTecnico);
+  if (fa === 'rubrica') return apriRubrica();
   if (fa === 'backup-dati') return vai(openBackup);
   if (fa === 'modelli') { const r = await n.modelli('apri-cartella'); if (r.error) hubToast(r.error, { warn: true }); return; }
-  if (fa === 'usa-tecnico') { const t = leggiTecnici().find((x) => x.id === id); if (t && await chiedi(`Su questo computer lavora ${firmaDi(t.profilo)}?`, 'La sua scheda prende il posto di quella di adesso: firma gli elaborati nuovi.', 'Sì, lavora qui')) { usaTecnico(t); renderAuthProfile(); } disegna(); return; }
+  if (fa === 'usa-tecnico') { const t = leggiTecnici().find((x) => x.id === id); if (t && await chiedi(`Su questo computer lavora ${firmaDi(t.profilo)}?`, 'La sua scheda prende il posto di quella di adesso. Firma i lavori dove non è scelto un tecnico.', 'Sì, lavora qui')) { usaTecnico(t); renderAuthProfile(); } disegna(); return; }
   if (fa === 'metti-tecnico') { scriviTecnici(conTecnico(leggiTecnici(), leggiProfilo(), `t${Date.now().toString(36)}`)); studioCambiato(); disegna(); return; }
-  if (fa === 'togli-tecnico') { const t = leggiTecnici().find((x) => x.id === id); if (t && await chiedi(`Togliere ${firmaDi(t.profilo)}?`, 'Si toglie dall\'elenco dello studio. I lavori e le schede sui computer non cambiano.', 'Togli')) { scriviTecnici(leggiTecnici().filter((x) => x.id !== id)); studioCambiato(); } disegna(); return; }
+  if (fa === 'togli-tecnico') { const t = leggiTecnici().find((x) => x.id === id); if (t && await chiedi(`Togliere ${firmaDi(t.profilo)}?`, 'Si toglie dall\'elenco dello studio. Nei lavori che firma resta il nome: iscrizione, codice fiscale e PEC saranno da completare.', 'Togli')) { scriviTecnici(leggiTecnici().filter((x) => x.id !== id)); studioCambiato(); } disegna(); return; }
   if (fa === 'togli-schema') { const s = leggiSchemi().find((x) => x.id === id); if (s && await chiedi(`Togliere lo schema «${s.nome}»?`, 'Le stampe già fatte non cambiano.', 'Togli')) { scriviSchemi(leggiSchemi().filter((x) => x.id !== id)); studioCambiato(); } disegna(); return; }
   if (b.dataset.ca) { salvaPredefiniti(cambiaCartelle(leggiPredefiniti(), b.dataset.ca, true)); return; }
   if (fa === 'allinea') { await allineaStudio(); hubToast(esito?.errore ? `Non allineata: ${esito.errore}` : 'Dati dello studio allineati', esito?.errore ? { warn: true } : {}); return; }
+  if (fa.startsWith('unica-')) return unica(fa);
   if (fa === 'riprendi') return riprendi();
   const r = await n.studio(fa === 'cartella' ? 'scegli-cartella' : fa);
   if (r.error) hubToast(r.error, { warn: true });

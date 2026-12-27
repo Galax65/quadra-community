@@ -7,6 +7,7 @@
  * (voci, analisi prezzi, testi per i documenti) che l'utente rivede e accetta.
  * Gli strumenti di Documenti arrivano dal ponte strumenti-documenti.ts.
  */
+import { CASI_VARIANTE } from '../../src/shared/lavoro/casi-variante'
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { extname, join, resolve, sep } from 'node:path'
 import { gunzipSync } from 'node:zlib'
@@ -762,6 +763,7 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
         oggetto: { type: 'string' }, testo: { type: 'string', description: 'Il testo dell\'atto (ordine, accertamento, relazione): paragrafi separati da una riga vuota' },
         motivo: { type: 'string', description: 'Sospensione e proroga: il perché (art. 121 del Codice)' },
         giorni: { type: 'number', description: 'Proroga: i giorni' }, atto: { type: 'string', description: 'Proroga: l\'atto che la concede («nota del RUP prot. 1234»)' },
+        dataIstanza: { type: 'string', description: 'Proroga: la data dell\'istanza dell\'impresa' }, giorniRichiesti: { type: 'number', description: 'Proroga: i giorni chiesti dall\'impresa' },
         parziale: { type: 'boolean' }, lavorazioniSospese: { type: 'string' }, statoLavori: { type: 'string', description: 'Sospensione: lo stato dei lavori' }, cautele: { type: 'string', description: 'Sospensione: le cautele adottate' },
         nota: { type: 'string' },
       }, required: ['tipo', 'data'] } },
@@ -772,6 +774,8 @@ export const STRUMENTI_BASE: StrumentoMcp[] = [
         revisione: { type: 'string', description: 'Perizia: la sigla («rev.02») o l\'id' },
         motivo: { type: 'string' }, parziale: { type: 'boolean' }, lavorazioniSospese: { type: 'string' }, statoLavori: { type: 'string' }, cautele: { type: 'string' },
         concessaCon: { type: 'string', description: 'Proroga: l\'atto che la concede' },
+        dataIstanza: { type: 'string', description: 'Proroga: la data dell\'istanza dell\'impresa' }, giorniRichiesti: { type: 'number', description: 'Proroga: i giorni chiesti dall\'impresa' },
+        casoArt120: { type: 'string', enum: CASI_VARIANTE.map((c) => c.id), description: `Perizia: il caso dell'art. 120 in cui rientra. ${CASI_VARIANTE.map((c) => `${c.id} = ${c.perche}`).join('; ')}` },
         nuovaData: { type: 'string', description: 'Atto: la data giusta, gg/mm/aaaa' }, oggetto: { type: 'string' }, testo: { type: 'string', description: 'Paragrafi separati da una riga vuota' },
         motivazione: { type: 'string', description: 'Perizia: la motivazione della variante (art. 120 del Codice), che la relazione di perizia riporta' },
         attoApprovazione: { type: 'string', description: 'Perizia: «determinazione n. … del …»' },
