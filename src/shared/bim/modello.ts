@@ -691,6 +691,24 @@ export function daRiprendere(m: ModelloBim, mis: Map<string, Set<string>>): DaRi
   return [...g.values()]
 }
 
+/**
+ * LE VOCI CHE STANNO SOLO NEL MODELLO (GUID → voci): memorizzate su un elemento, e che
+ * il computo non ha né ha avuto (`noti`: «guid|strato|codice» già visti nel computo).
+ * Scrivere il computo sul modello le cancellerebbe. Quelle note, invece, le ha tolte
+ * chi computa: dal modello devono sparire. Gli strati che non ci sono più non contano.
+ */
+export function vociSoloNelModello(elementi: ElementoBim[], nelModello: Map<string, AssegnazioneBim[]>, mis: Map<string, Set<string>>, noti: Set<string>): Map<string, AssegnazioneBim[]> {
+  const out = new Map<string, AssegnazioneBim[]>()
+  for (const e of elementi) {
+    const l = (nelModello.get(e.guid) ?? []).filter((a) => {
+      const k = `${e.guid}|${a.strato ?? ''}`
+      return (!a.strato || e.strati.some((s) => s.chiave === a.strato)) && !mis.get(k)?.has(a.codice) && !noti.has(`${k}|${a.codice}`)
+    })
+    if (l.length) out.set(e.guid, l)
+  }
+  return out
+}
+
 /* ── Le voci agli elementi simili ───────────────────────────────────────── */
 
 /** Che cosa vuol dire «simile», oltre a stesso tipo e stessa descrizione (struttura composta, profilo, oggetto). */

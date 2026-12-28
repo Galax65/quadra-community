@@ -95,13 +95,26 @@ BIM», sotto Computo.
   «doppione» del § 4 non ci sono.
 - **Archicad 29 e 30.** Il 30 (build 4000) è stato provato il 28 dicembre 2026 in
   lettura, sul progetto già letto col 29: stesse porte, stessi comandi, stesse
-  quantità sugli elementi confrontati. Funziona anche la scrittura, provata sullo
-  «Stato computo» di un muro.
+  quantità sugli elementi confrontati. Funziona anche «⇧ Scrivi le voci in
+  Archicad», provata su una copia del progetto: 90 elementi scritti su 97, gli altri
+  7 saltati e segnalati, e le voci si rileggono.
   Il server MCP di Archicad 30 è in beta e solo per gli abbonamenti Collaborate e
   Max: Quadra non lo usa.
 - **Zone come `IfcSpatialZone`** (i traduttori IFC4 e IFC4x3 di Archicad 30 lo
   permettono): Quadra le legge come i locali. Una zona che raggruppa altri locali
   non si conta, e gli elementi messi dentro una zona restano elementi a sé.
+  In Archicad si ottengono dalla Mappatura Tipo del traduttore (la classificazione
+  delle zone → `IfcSpatialZone`), con il layer delle zone acceso. Provato su un file
+  IFC4 vero: le 9 zone arrivano con numero e nome, ma **senza piano e senza superfici**,
+  perché in quel file Archicad non le lega al piano e non ne scrive le quantità. Quadra
+  li ricava dalla forma (`zonaDaGeometria` in ifc.ts): il piano dalla quota, il
+  pavimento dal fondo del solido. Sul file di prova il fondo dava l'area di Archicad per
+  tutte e 9. Perimetro e pareti restano al collegamento diretto con Archicad.
+- **Più Archicad aperti**: si sceglie quale; ogni lettura ricorda la sua porta e non
+  passa mai a un'altra. Archicad non dice il nome del file: si riconoscono dal numero di
+  elementi, da quanti sono selezionati e da quanti coincidono col modello letto.
+- **Le voci già nel modello**: prima di scrivere Quadra le rilegge; quelle che il
+  computo non ha mai avuto non si cancellano senza chiedere.
 
 **Non ancora fatto** (le voci aperte della ROADMAP)
 

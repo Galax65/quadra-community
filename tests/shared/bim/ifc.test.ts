@@ -197,6 +197,70 @@ END-ISO-10303-21;
   })
 })
 
+describe('le zone IfcSpatialZone senza piano e senza quantità (come le esporta Archicad 30)', () => {
+  // un locale 4 × 3 m, alto 2,6, in millimetri; `corpo` cambia la forma
+  const PUNTI = '((0.,0.,0.),(4000.,0.,0.),(4000.,3000.,0.),(0.,3000.,0.),(0.,0.,2600.),(4000.,0.,2600.),(4000.,3000.,2600.),(0.,3000.,2600.))'
+  const FACCE = ['1,2,3,4', '5,6,7,8', '1,2,6,5', '2,3,7,6', '3,4,8,7', '4,1,5,8']
+  const file = (quota: number, o: { punti?: string; facce?: string[]; asse?: string; altro?: string } = {}) => {
+    const facce = o.facce ?? FACCE
+    return leggiIfc(`ISO-10303-21;
+HEADER;FILE_SCHEMA(('IFC4'));ENDSEC;
+DATA;
+#1=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);
+#2=IFCUNITASSIGNMENT((#1));
+#3=IFCCARTESIANPOINT((0.,0.,150.));
+#4=IFCCARTESIANPOINT((0.,0.,3150.));
+#5=IFCAXIS2PLACEMENT3D(#3,$,$);
+#6=IFCAXIS2PLACEMENT3D(#4,$,$);
+#7=IFCLOCALPLACEMENT($,#5);
+#8=IFCLOCALPLACEMENT($,#6);
+#9=IFCBUILDINGSTOREY('st2',$,'Primo',$,$,#8,$,$,.ELEMENT.,3150.);
+#10=IFCBUILDINGSTOREY('st1',$,'Terra',$,$,#7,$,$,.ELEMENT.,150.);
+#11=IFCCARTESIANPOINT((500.,900.,${quota}.));
+#12=IFCDIRECTION((${o.asse ?? '0.,0.,1.'}));
+#13=IFCDIRECTION((0.,-1.,0.));
+#14=IFCAXIS2PLACEMENT3D(#11,#12,#13);
+#15=IFCLOCALPLACEMENT($,#14);
+#16=IFCCARTESIANPOINTLIST3D(${o.punti ?? PUNTI});
+${facce.map((f, i) => `#${30 + i}=IFCINDEXEDPOLYGONALFACE((${f}));`).join('\n')}
+#17=IFCPOLYGONALFACESET(#16,.T.,(${facce.map((_, i) => `#${30 + i}`).join(',')}),$);
+#18=IFCSHAPEREPRESENTATION($,'Body','Tessellation',(#17));
+#19=IFCPRODUCTDEFINITIONSHAPE($,$,(#18));
+#20=IFCSPATIALZONE('z1',$,'0-04',$,$,#15,#19,'Stanza',.NOTDEFINED.);
+${o.altro ?? ''}
+ENDSEC;
+END-ISO-10303-21;
+`)
+  }
+  it('piano dalla quota, pavimento dal fondo del solido, in metri; e si dice da dove viene', () => {
+    const m = file(150)
+    expect(m.elementi[0]).toMatchObject({ id: '0-04 Stanza', piano: 'Terra', q: { pavimento: 12 } })
+    expect(m.elementi[0]!.q.perimetro).toBeUndefined()
+    expect(m.avvisi?.join(' ')).toMatch(/1 zona .*ricavato dalla forma/)
+    expect(file(3150).elementi[0]!.piano).toBe('Primo')
+  })
+  it('il pavimento ribassato resta del suo piano; sotto tutti i piani non si indovina', () => {
+    expect(file(3000).elementi[0]!.piano).toBe('Primo')
+    expect(file(-2000).elementi[0]!.piano).toBe('')
+  })
+  it('un fondo a gradini o un asse inclinato: niente superficie inventata', () => {
+    // metà del fondo è 40 cm più in alto
+    const punti = '((0.,0.,0.),(2000.,0.,0.),(2000.,3000.,0.),(0.,3000.,0.),(2000.,0.,400.),(4000.,0.,400.),(4000.,3000.,400.),(2000.,3000.,400.),(0.,0.,2600.),(4000.,0.,2600.),(4000.,3000.,2600.),(0.,3000.,2600.))'
+    const gradini = file(150, { punti, facce: ['1,2,3,4', '5,6,7,8', '2,5,8,3', '9,10,11,12', '1,2,5,6,10,9', '4,3,8,7,11,12', '1,4,12,9', '6,7,11,10'] })
+    expect(gradini.elementi[0]!.q.pavimento).toBeUndefined()
+    expect(gradini.elementi[0]!.piano).toBe('Terra')
+    expect(file(150, { asse: '0.,1.,0.' }).elementi[0]).toMatchObject({ piano: '', q: {} })
+  })
+  it('se il file dà piano e superficie, valgono quelli', () => {
+    const m = file(150, { altro: `#50=IFCRELAGGREGATES('r2',$,$,$,#9,(#20));
+#51=IFCQUANTITYAREA('NetFloorArea',$,$,11.5);
+#52=IFCELEMENTQUANTITY('q1',$,'Qto_SpatialZoneBaseQuantities',$,$,(#51));
+#53=IFCRELDEFINESBYPROPERTIES('r1',$,$,$,(#20),#52);` })
+    expect(m.elementi[0]).toMatchObject({ piano: 'Primo', q: { pavimento: 11.5 } })
+    expect(m.avvisi).toBeUndefined()
+  })
+})
+
 describe('le assegnazioni nel file IFC', () => {
   it('le stringhe STEP vanno e tornano', () => {
     for (const t of ['Intonaco è calce', "l'arco", 'a\\b', '[["A.01","strato-area","Gesso#1"]]']) {

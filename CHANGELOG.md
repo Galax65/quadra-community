@@ -3,7 +3,9 @@
 ## In arrivo
 
 - **Archicad 30**: il collegamento diretto funziona anche col 30, in lettura e in scrittura, con le stesse quantità del 29.
-- **Le zone esportate come `IfcSpatialZone`**, possibile con Archicad 30, si leggono come locali: nome, piano e quantità. Una zona che ne raggruppa altre non si conta due volte.
+- **Le zone esportate come `IfcSpatialZone`**, possibile con Archicad 30, si leggono come locali. Se il file non dice piano e superficie, Quadra li ricava dalla forma della zona, e lo segnala; perimetro e pareti li dà solo il collegamento diretto. Una zona che ne raggruppa altre non si conta due volte.
+- **Le voci già memorizzate in Archicad non si perdono più**: se il modello porta voci che il computo non ha, prima di scrivere Quadra chiede se riprenderle, lasciarle o toglierle. Prima, con un computo nuovo, la prima voce assegnata le cancellava tutte.
+- **Due Archicad aperti**: Quadra chiede quale usare, e se quello scelto si chiude non passa all'altro.
 - **Il ferro delle armature**: su una voce a kg clicca «ferro?», o tasto destro › «Ø Voce del ferro». Poi scrivi «#16 staffe» nella misura (o «d16», «fi 16»): diventa «Ø 16 staffe» e il peso al metro si compila da solo, e si può correggere. Vale nel computo e nei SAL, anche col contratto già stipulato.
 - **Libretto dei ferri**, fra le stampe del SAL: diametro, metri e chili, coi totali per diametro. Ha lo stesso totale del libretto delle misure.
 - **Il Revisore guarda il ferro**: diametri che non esistono, righe senza peso, pesi che non sono quelli del diametro.
