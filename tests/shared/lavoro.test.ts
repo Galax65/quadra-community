@@ -78,7 +78,7 @@ describe('la catena di un lavoro, dal PFTE al CRE', () => {
   it('le tappe chiuse sono in sola lettura, e lo dicono', () => {
     const computo = albero.find((s) => s.id === 'computo')!.nodi[0]
     expect(computo.stato).toBe('chiusa')
-    expect(computo.nota).toContain('consegnata')
+    expect(computo.nota).toContain('chiusa')
     expect(albero.find((s) => s.id === 'contratto')!.nodi[0].nota).toContain('ribasso 12,35%')   // in vigore: la sidebar dice l'offerta
     const cre = albero.find((s) => s.id === 'contabilita')!.nodi.at(-1)!
     expect(cre.stato).toBe('aperta')
@@ -159,9 +159,9 @@ describe('chiudere e riaprire', () => {
     expect(() => riapri(l, c.id)).toThrow(/SAL n. 1 emesso/)
   })
 
-  it('il contratto nasce da un computo consegnato, una volta sola, con ribasso o prezzi offerti', () => {
+  it('il contratto nasce da un computo chiuso, una volta sola, con ribasso o prezzi offerti', () => {
     let { l, id } = base()
-    expect(() => promuoviAContratto(l, id, { data: D })).toThrow(/Prima si consegna/)
+    expect(() => promuoviAContratto(l, id, { data: D })).toThrow(/Prima si chiude/)
     l = chiudi(l, id, D)
     expect(() => promuoviAContratto(l, id, { data: D, ribassoPct: 10, prezziOfferti: { a1: 18 } })).toThrow(/due volte/)
     expect(() => promuoviAContratto(l, id, { data: D, ribassoPct: 100 })).toThrow()
@@ -249,8 +249,8 @@ describe('le voci si scrivono solo in una revisione aperta', () => {
     expect(revisione(l, r.id).articoli).toHaveLength(1) // l'articolo resta nell'elenco
     // consegnata: niente si scrive più, qualunque cosa arrivi
     l = chiudi(l, r.id, D)
-    expect(() => m.modificaVoce(l, r.id, v.id, { quantita: 1 })).toThrow(/consegnata: si legge/)
-    expect(() => m.aggiungiArticolo(l, r.id, { codice: 'X', descrizione: 'x', um: 'm', prezzo: 1, origine: 'manuale' })).toThrow(/consegnata/)
+    expect(() => m.modificaVoce(l, r.id, v.id, { quantita: 1 })).toThrow(/chiusa: si legge/)
+    expect(() => m.aggiungiArticolo(l, r.id, { codice: 'X', descrizione: 'x', um: 'm', prezzo: 1, origine: 'manuale' })).toThrow(/chiusa/)
     expect(() => m.eliminaVoce(l, r.id, v.id)).toThrow()
   })
 

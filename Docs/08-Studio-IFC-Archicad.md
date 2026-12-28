@@ -25,8 +25,8 @@ BIM», sotto Computo.
   elementi, strati e quantità hanno gli stessi nomi.
 - **Vista per materiali e per elementi**, con filtri per stato, struttura e
   materiale; i piani nell'ordine della proprietà espressione «Quadra / Piano
-  Ospite» (numero e nome), perché l'interfaccia JSON di Archicad 29 non dà
-  l'elenco dei piani.
+  Ospite» (numero e nome), perché l'interfaccia JSON di Archicad (29 e 30) non
+  dice il piano di un elemento.
 - **Assegnazione**: si spuntano elementi o materiali (anche quelli selezionati
   in Archicad) e si assegna una voce dall'elenco prezzi; ogni elemento o strato
   diventa una riga di misura che ricorda da dove viene (`bim` sulla riga).
@@ -65,7 +65,7 @@ BIM», sotto Computo.
   con la regola da completare (anche come matrice Excel con le righe senza codice).
 - **Confronto fra due letture** (`confronto.ts`, § 4.1): per GUID, solo fra
   letture della stessa fonte; nuovi, spariti, cambiati (con che cosa), le righe
-  del computo che cambiano, «Nuova revisione…» se il computo è consegnato. Le
+  del computo che cambiano, «Nuova revisione…» se il computo è chiuso. Le
   novità restano nel lavoro (`bimNovita`) finché non si segnano viste. Provato
   sul modello vero: due letture di fila danno zero novità, dal vivo e dall'IFC.
 - **Regole nella libreria dello studio** (`libreria-regole.ts`, § 3.3): «★ Nella
@@ -85,15 +85,23 @@ BIM», sotto Computo.
 
 **Diverso dallo studio**
 
-- **Niente Tapir**, per scelta: in Archicad 29 l'API ufficiale non seleziona né
+- **Niente Tapir**, per scelta: in Archicad 29 e 30 l'API ufficiale non seleziona né
   evidenzia, quindi gli elementi si vedono in Archicad con le proprietà di
   Quadra e le sostituzioni grafiche (o «Trova e seleziona»).
-- **Le proprietà non le crea Quadra**: in Archicad 29 `CreatePropertyGroups` e
+- **Le proprietà non le crea Quadra**: in Archicad 29 e 30 `CreatePropertyGroups` e
   `CreatePropertyDefinitions` non esistono. Il gruppo «Quadra» si importa da
   Gestione proprietà; Quadra dice quali mancano.
 - **Stati**: computato, parziale, da computare. «Escluso», «da rivedere» e
   «doppione» del § 4 non ci sono.
-- **Si resta su Archicad 29**, non sul 30 e il suo MCP (in beta).
+- **Archicad 29 e 30.** Il 30 (build 4000) è stato provato il 28 dicembre 2026 in
+  lettura, sul progetto già letto col 29: stesse porte, stessi comandi, stesse
+  quantità sugli elementi confrontati. Funziona anche la scrittura, provata sullo
+  «Stato computo» di un muro.
+  Il server MCP di Archicad 30 è in beta e solo per gli abbonamenti Collaborate e
+  Max: Quadra non lo usa.
+- **Zone come `IfcSpatialZone`** (i traduttori IFC4 e IFC4x3 di Archicad 30 lo
+  permettono): Quadra le legge come i locali. Una zona che raggruppa altri locali
+  non si conta, e gli elementi messi dentro una zona restano elementi a sé.
 
 **Non ancora fatto** (le voci aperte della ROADMAP)
 
@@ -273,7 +281,7 @@ un **resoconto**: elementi nuovi (non computati), spariti, cambiati (quantità
 diverse). Poi:
 
 - in una **revisione aperta** si aggiornano le righe, con il resoconto da accettare;
-- in una **revisione consegnata** si propone una **revisione nuova**, come già
+- in una **revisione chiusa** si propone una **revisione nuova**, come già
   fa «Aggiorna prezzi».
 
 ### 4.2 Salvataggio

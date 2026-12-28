@@ -3,7 +3,7 @@
  * (comandi «API.*», senza Tapir). Chi chiama passa `chiama`: nell'app è il
  * ponte di Electron (main.js, «ehub:archicad»), nei test una finta.
  *
- * Provato su Archicad 29: elementi e tipi, quantità native, strati
+ * Provato su Archicad 29 e 30: elementi e tipi, quantità native, strati
  * (componenti) con materiale e quantità, il piano da una proprietà
  * espressione «Quadra / Piano Ospite», numero e nome del piano (l'interfaccia
  * non dà quello nativo).

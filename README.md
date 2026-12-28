@@ -75,7 +75,7 @@ in formato XPWE e un **modello IFC** di una piccola casa (tutti con dati inventa
 
 1. Nella pagina iniziale scegli **Solo computo o parcella…** → **Un computo da XPWE**
    → `Computo-dimostrativo.xpwe` (oppure **Il computo d'esempio**, già pronto).
-2. **✓ Consegna il progetto…**, poi **→ Contratto…** con un ribasso (per esempio 12,35%).
+2. **✓ Chiudi la revisione…**, poi **→ Contratto…** con un ribasso (per esempio 12,35%).
 3. Nella tab **Cantiere**, **⇩ Importa una contabilità XPWE…** → `Contabilita-dimostrativa.xpwe`:
    le misure datate diventano i SAL.
 4. **⎙ Stampa…** su un SAL: libretto, registro, sommario, stato d'avanzamento, certificato
@@ -128,7 +128,7 @@ pulsante **?** in cima alla pagina, o **F1**.
 - **Aggiornamento al prezzario nuovo** (il comune chiede il computo ai prezzi del prezzario
   regionale appena uscito): gli articoli si abbinano per codice e prima di cambiare qualcosa
   si vede che cosa cambia, che cosa il prezzario nuovo non ha più e dove cambia l'unità di
-  misura. Il prezzo di prima resta nello storico dell'articolo; un computo già consegnato
+  misura. Il prezzo di prima resta nello storico dell'articolo; un computo già chiuso
   non si tocca, si aggiorna la revisione nuova.
 
 **Computo**
@@ -139,7 +139,7 @@ pulsante **?** in cima alla pagina, o **F1**.
   della sicurezza.
 - **Più voci insieme**: si selezionano col clic sul numero (⇧ per un tratto, ⌘/Ctrl una per
   una) e in un gesto si assegnano categoria e WBS, si spostano, si tolgono.
-- **Voci copiate con le misure**: da un computo all'altro, anche da una revisione consegnata
+- **Voci copiate con le misure**: da un computo all'altro, anche da una revisione chiusa
   o da un altro lavoro (⌘/Ctrl+C, ⌘/Ctrl+V), per esempio per riprendere voci intere del
   computo esecutivo in una perizia. Un computo nuovo può partire da uno che c'è già: di questo
   lavoro, di un altro file Quadra o da un XPWE.
@@ -175,13 +175,13 @@ pulsante **?** in cima alla pagina, o **F1**.
   economico, cronoprogramma, SAL oltre il contratto.
 - Ogni avviso **spiega perché** e si può chiudere con una nota, che resta nel lavoro; se i dati
   cambiano, torna. Quadra segnala e basta: non corregge niente da sé.
-- **Prima di consegnare** un riepilogo dice che cosa resta aperto.- **Confronto fra due revisioni**, voce per voce, con l'effetto in euro.- Lo studio **accende, spegne e tara** le regole, e può cambiare la tabella delle lavorazioni collegate.
+- **Prima di chiudere una revisione** un riepilogo dice che cosa resta aperto.- **Confronto fra due revisioni**, voce per voce, con l'effetto in euro.- Lo studio **accende, spegne e tara** le regole, e può cambiare la tabella delle lavorazioni collegate.
 
 ![Il computo di un lavoro in Quadra: in alto le tab, a sinistra le pagine, al centro le voci, a destra l'elenco prezzi](Docs/screenshots/lavoro-computo.png)
 
 **Computo dal modello BIM**
 - Il modello arriva da un **file IFC** (da qualunque programma BIM) o **direttamente da
-  Archicad 29**, collegato mentre è aperto, senza esportare niente. Nella pagina *Modello BIM*
+  Archicad (29 e 30)**, collegato mentre è aperto, senza esportare niente. Nella pagina *Modello BIM*
   si vedono gli elementi **per materiali** (gli strati di muri, solai e coperture, raggruppati
   per materiale, con gli elementi a cui appartengono) o **per elementi**, filtrati per piano e per tipo
   (per esempio il calcestruzzo dei soli pilastri dell'interrato),
@@ -218,7 +218,7 @@ pulsante **?** in cima alla pagina, o **F1**.
 ![Le righe nate dal modello nel computo: il volume di ogni elemento in PAR.UG. e il correttivo in H/PESO](Docs/screenshots/modello-computo.png)
 
 **Contratto e contabilità**
-- Il contratto nasce da un computo consegnato, **a ribasso** o **a prezzi unitari**, ed è
+- Il contratto nasce da un computo chiuso, **a ribasso** o **a prezzi unitari**, ed è
   subito in vigore. Si può anche aprire una **contabilità senza computo**.
 - **SAL** con l'eseguito a tutto il SAL; le voci che superano la quantità di contratto si
   vedono in blu. Importi in calce **lordi**, il ribasso a parte.
@@ -237,7 +237,7 @@ pulsante **?** in cima alla pagina, o **F1**.
   anche riserve e scadenziario di legge. Firma dei SAL con l'**impronta** del documento.
 **Stampe ed export**
 - PDF in **PDF/A-2b**: computo, computo consuntivo, elenco prezzi, stima dei lavori, analisi;
-  **libretto delle misure, registro di contabilità, sommario, stato d'avanzamento,
+  **libretto delle misure, libretto dei ferri, registro di contabilità, sommario, stato d'avanzamento,
   certificato di pagamento**, perizia, quadro comparativo, verbale dei nuovi prezzi, stato
   finale, conto finale, CRE, SAL revisionale. **Anteprima** con foglio, margini e carattere
   regolabili e le **opzioni di contenuto**: descrizione intera o accorciata, misure o solo
@@ -291,9 +291,9 @@ pulsante **?** in cima alla pagina, o **F1**.
 
 | | |
 |---|---|
-| ✅ Fatto | Computo, contratto, SAL, perizie, stato finale e CRE nella stessa schermata; opera pubblica o privata; incarico per una parte sola del lavoro; tutte le stampe contabili con i riferimenti dell'art. 12 All. II.14; quadro economico, corrispettivi e cronoprogramma; revisione prezzi (art. 60); preventivi da file e confronto voce per voce; voci in gruppo e copiate con le misure, aggiornamento al prezzario nuovo; computo dal modello BIM (IFC e Archicad 29) con misure composte e correttivi; **il Revisore** (controlli mentre si lavora, confronto fra revisioni, regole regolabili); validità dei prezzari e registro delle norme citate; **versioni precedenti** e controllo del file all'apertura; misure da PDF con scala e taratura e da DXF per layer; computo da Excel; XPWE in lettura e scrittura; PDF/A; guida nel programma; assistente IA facoltativo (server MCP locale: legge il lavoro e il modello BIM, controlla e propone, si accetta in Quadra); Mac, Windows e Linux. |
+| ✅ Fatto | Computo, contratto, SAL, perizie, stato finale e CRE nella stessa schermata; opera pubblica o privata; incarico per una parte sola del lavoro; tutte le stampe contabili con i riferimenti dell'art. 12 All. II.14; quadro economico, corrispettivi e cronoprogramma; revisione prezzi (art. 60); preventivi da file e confronto voce per voce; voci in gruppo e copiate con le misure, aggiornamento al prezzario nuovo; computo dal modello BIM (IFC e Archicad 29 e 30) con misure composte e correttivi; **il Revisore** (controlli mentre si lavora, confronto fra revisioni, regole regolabili); validità dei prezzari e registro delle norme citate; **versioni precedenti** e controllo del file all'apertura; misure da PDF con scala e taratura e da DXF per layer; computo da Excel; XPWE in lettura e scrittura; PDF/A; guida nel programma; assistente IA facoltativo (server MCP locale: legge il lavoro e il modello BIM, controlla e propone, si accetta in Quadra); Mac, Windows e Linux. |
 | 🔜 Prossimo | Un'interfaccia più leggibile. Un'opera reale condotta per intero in Quadra e le correzioni che ne escono; prova dell'installatore su Windows (la prova dell'app vera ci gira già in automatico); backup dei dati provato su un secondo computer; validazione PDF/A; schermate e manuale rifatti. |
-| 🌱 Più avanti | Firma del codice, libretto dei ferri, versione iPad. |
+| 🌱 Più avanti | Firma del codice, versione iPad. |
 
 Per collegare un assistente IA (facoltativo) c'è
 [L'assistente IA](Docs/11-Assistente-IA.md). Il dettaglio è nella [roadmap](ROADMAP.md); le novità di ogni versione nel

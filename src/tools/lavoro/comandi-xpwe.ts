@@ -47,7 +47,7 @@ export async function lvImportaXpwe(): Promise<void> {
   // nessun computo ancora: la finestra «Nuova revisione» con «Parti da: un computo XPWE»
   // già scelto; con «Crea» apre lei il selettore del file
   if (!r || r.tipo !== 'computo') { await lvNuovoComputo(undefined, { perXpwe: true }); return }
-  if (!r || !modificabile(L, r.id)) { toast('La revisione è consegnata: per importare, fanne una nuova'); return }
+  if (!r || !modificabile(L, r.id)) { toast('La revisione è chiusa: per importare, fanne una nuova'); return }
   ;($('lv-file') as HTMLInputElement | null)?.click()
 }
 /* ── Una contabilità XPWE nei SAL (un lavoro avviato con un altro programma) ── */

@@ -82,7 +82,7 @@ describe('le offerte e il contratto dall\'offerta', () => {
     expect(h).toContain('ribasso 15,0000%')
   })
 
-  it('a computo consegnato, l\'offerta migliore fa il contratto (prezzi per articolo)', () => {
+  it('a computo chiuso, l\'offerta migliore fa il contratto (prezzi per articolo)', () => {
     const { l: l0, id, voci } = computo()
     let l = chiudi(l0, id, D)
     l = impostaOfferte(l, id, [{ id: 'o1', nome: 'Rossi Srl', prezzi: { 'A.01': 18 } }])

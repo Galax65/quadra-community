@@ -12,6 +12,7 @@
  *
  * Modulo puro: usa `creaRegistroPdf` con pdf-lib iniettato.
  */
+import { decimaliPeso } from '../compositore/ferri'
 import { titoloETesto } from './titolo-voce'
 import { creaRegistroPdf, fmtEuro, fmtNum, type RigaTabella } from './registro-pdf'
 import type { VoceComputo } from '../xpwe/xpwe'
@@ -172,7 +173,7 @@ export function righeComputo(voci: VoceComputo[], nodiWbs: Record<string, string
       righe.push({
         richiamo,
         celle: {
-          desc: m.descrizione ?? '', pu: fq(m.n), lu: fq(m.l1), la: fq(m.l2), hp: fq(m.h), qta: fq(m.quantita),
+          desc: m.descrizione ?? '', pu: fq(m.n), lu: fq(m.l1), la: fq(m.l2), hp: fq(m.h, decimaliPeso(v.um)), qta: fq(m.quantita),
         },
         corsivo: true, legaASeguente: true,
       })

@@ -1,5 +1,5 @@
 /**
- * LA BARRA CORTA (puro): le fasi in una riga ciascuna, col conteggio, e «In corso»,
+ * LA BARRA CORTA (puro): le fasi in una riga ciascuna, col conteggio, e «Aperti di recente»,
  * gli ultimi documenti aperti e non finiti. L'albero intero resta sotto: lo leggono
  * «Trova» e i menu; qui si decide solo che cosa si vede.
  */
@@ -23,6 +23,9 @@ export function inCorso(sezioni: readonly SezioneBarra[], aperti: readonly strin
   return aperti.flatMap((id) => { const x = nodi.get(id); return x && !x.nodo.fatto ? [{ id, ...x }] : [] })
     .slice(0, Math.max(0, Math.min(MAX_IN_CORSO, MAX_VOCI - occupate)))
 }
+
+/** Tolto con la ✕: esce dall'elenco, e ci torna se si riapre. Il documento non cambia. */
+export const senzaAperto = (aperti: readonly string[], id: string): string[] => aperti.filter((x) => x !== id)
 
 /** Un documento aperto va in cima; se si vede già resta dov'è, perché la voce non scappi da sotto il puntatore. */
 export function conAperto(aperti: readonly string[], id: string, visti: readonly string[]): string[] {

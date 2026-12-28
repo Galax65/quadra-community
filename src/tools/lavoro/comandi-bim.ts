@@ -348,7 +348,7 @@ export async function lvBimNovita(): Promise<void> {
     ${c.spariti.length ? `<h4>Spariti</h4>${elenco(c.spariti, (x) => `<b>${esc(x.id)}</b> · ${esc(x.nome || NOME_CATEGORIA[x.categoria])}`)}${righeSparite ? `<p class="lv-bim-avvisi">⚠ ${pl(righeSparite, `riga del computo ${c.spariti.length === 1 ? 'lo' : 'li'} misura`, `righe del computo ${c.spariti.length === 1 ? 'lo' : 'li'} misurano`)}: con «Aggiorna il computo» restano con la quantità di prima, segnate ⚠, da togliere o correggere.</p>` : ''}` : ''}
     <p class="lv-nota">${daAggiornare
       ? r ? (cambiano ? `<b>${pl(cambiano, 'riga', 'righe')} di ${esc(sigla(r.numero))}</b> nate dal modello ${cambiano === 1 ? 'cambia' : 'cambiano'} quantità: «⟳ Aggiorna il computo».` : 'Le quantità delle righe nate dal modello non cambiano.')
-        : `${rif ? esc(sigla(rif.numero)) : 'Il computo'} è consegnato: ${pl(daAggiornare, 'riga nata dal modello cambierebbe', 'righe nate dal modello cambierebbero')}. Per aggiornarle serve una revisione nuova, come per i prezzi.`
+        : `${rif ? esc(sigla(rif.numero)) : 'Il computo'} è chiuso: ${pl(daAggiornare, 'riga nata dal modello cambierebbe', 'righe nate dal modello cambierebbero')}. Per aggiornarle serve una revisione nuova, come per i prezzi.`
       : 'Le righe del computo nate dal modello non cambiano.'}</p>`
   const azioni: { label: string; variant: 'ghost' | 'accent'; value: string }[] = [{ label: 'Chiudi', variant: 'ghost', value: '' }, { label: '✓ Viste', variant: 'ghost', value: 'viste' }]
   if (nuoviSenza.length) azioni.push({ label: 'Spunta i nuovi', variant: 'ghost', value: 'spunta' })
@@ -412,7 +412,7 @@ export async function lvBimArchicad(): Promise<void> {
 export async function lvBimSelezioneArchicad(): Promise<void> {
   const m = L.bim; if (!m) return
   try {
-    // Archicad 29 risponde { elements: [...] } (la documentazione dice selectedElements: si accettano tutte e due)
+    // Archicad risponde { elements: [...] } (la documentazione dice selectedElements: si accettano tutte e due)
     const r = await chiama('API.GetSelectedElements') as { elements?: { elementId: { guid: string } }[]; selectedElements?: { elementId: { guid: string } }[] }
     const guid = new Set((r?.elements ?? r?.selectedElements ?? []).map((x) => x.elementId.guid.toUpperCase()))
     const trovati = m.elementi.filter((e) => guid.has(e.guid))
@@ -454,7 +454,7 @@ function collegatoArchicad(): boolean {
 /**
  * «IN ASSEGNAZIONE»: «sì» sugli elementi scelti, vuoto sugli altri. Con una
  * sostituzione grafica su «Quadra / In assegnazione» li si vede in Archicad
- * (l'interfaccia di Archicad 29 non sa selezionarli né evidenziarli).
+ * (l'interfaccia di Archicad, 29 e 30, non sa selezionarli né evidenziarli).
  */
 export async function lvBimMostraInArchicad(silenzioso = false, nessuno = false): Promise<void> {
   const m = L.bim; if (!m) return

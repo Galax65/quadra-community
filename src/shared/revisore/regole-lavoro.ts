@@ -12,6 +12,8 @@ const r = (id: string, livello: Regola['livello'], titolo: string, che: string, 
 /** Dal registro delle norme: la citazione e il giorno in cui è stata letta. */
 const VALIDITA = { norma: `${cita('D.Lgs. 36/2023', 'All. I.14 art. 4 cc. 2 e 3')}`, verificata: lettaIl('D.Lgs. 36/2023', 'All. I.14 artt. 1–6') }
 
+const FERRI = { norma: cita('D.M. 17/01/2018', '§ 11.3.2.4'), verificata: lettaIl('D.M. 17/01/2018', '§ 11.3.2.4') }
+
 export const REGOLE_LAVORO: readonly Regola[] = [
   r('dati.campo-necessario', 'errore', 'Manca un dato necessario',
     'Un dato del lavoro è vuoto, e per la fase in cui è il lavoro serve già.', 'Sta nelle stampe o negli atti: senza, escono incompleti.', 'Scrivilo nella scheda del campo.'),
@@ -57,6 +59,13 @@ export const REGOLE_LAVORO: readonly Regola[] = [
     'Quello che si detrae supera quello da cui si detrae.', 'La voce ha una quantità negativa e abbassa il totale.', 'Controlla le detrazioni, o la riga che manca.'),
   r('computo.misura-diversa-dalla-descrizione', 'avviso', 'La descrizione dice un\'altra misura',
     'La descrizione riporta uno spessore, un\'altezza o un\'altra dimensione che nei fattori è diversa.', 'Una delle due è sbagliata.', 'Correggi la misura o la descrizione.'),
+  r('computo.ferro-diametro', 'avviso', 'Diametro che non esiste',
+    'In una voce del ferro c\'è un diametro fuori da quelli delle barre per cemento armato, da 5 a 40 mm.', 'Di solito è un errore di battitura; il peso non si compila da solo.', 'Correggi il diametro nella descrizione della riga.', { fonte: FERRI }),
+  r('computo.ferro-senza-peso', 'errore', 'Ferro senza peso',
+    'Una riga di una voce del ferro ha il diametro e le lunghezze, ma non il peso al metro.', 'I metri entrano nel totale come se fossero chili.', 'Scrivi il peso in H/peso, o riscrivi il diametro nella descrizione: il peso si compila da solo.'),
+  r('computo.ferro-peso', 'avviso', 'Peso diverso da quello del diametro',
+    'Il peso al metro di una riga non è quello teorico del diametro scritto nella descrizione.', 'O il diametro o il peso è sbagliato, e la quantità cambia.', 'Correggi il peso o il diametro. Se il peso è voluto (una pesatura, un profilo), va bene così.',
+    { fonte: FERRI, parametri: [{ id: 'scarto', etichetta: 'Scarto ammesso dal peso teorico', valore: 1, min: 0, max: 20, um: '%' }] }),
   r('computo.voci-doppie', 'avviso', 'Voci doppie',
     'Più voci hanno lo stesso articolo e le stesse misure, nella stessa categoria.', 'La stessa lavorazione può essere contata due volte.', 'Elimina quella in più. Se sono due posti diversi, scrivilo nella descrizione delle righe.'),
   r('computo.articoli-quasi-uguali', 'avviso', 'Articoli quasi uguali',

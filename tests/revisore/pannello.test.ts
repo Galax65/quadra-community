@@ -65,12 +65,12 @@ describe('pannello', () => {
   })
 })
 
-describe('il riepilogo prima di consegnare', () => {
+describe('il riepilogo prima di chiudere', () => {
   it('solo quello che riguarda la tappa, senza i promemoria', () => {
     const c2 = nuovoComputo(due.l, { fase: 'esecutivo', data: '03/12/2026' }), cc = esame(c2.lavoro).aperti
     expect(controlliPer(c2.lavoro, c2.id, cc).some((c) => c.dove === due.rev)).toBe(false)
     expect(controlliPer(c2.lavoro, due.rev, cc).some((c) => c.regola === R)).toBe(true)
-    const h = riepilogoHtml(cc, 'Puoi consegnare lo stesso.', true)
+    const h = riepilogoHtml(cc, 'Puoi chiuderla lo stesso.', true)
     expect(h).toMatch(/Controlli aperti: .* da guardare/); expect(h).toContain('non sono ancora stati confrontati'); expect(h).not.toContain('ℹ')
     expect(riepilogoHtml([], 'x')).toContain('✓')
   })

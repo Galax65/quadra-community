@@ -153,6 +153,50 @@ describe('leggiIfc', () => {
   })
 })
 
+describe('le zone come IfcSpatialZone (Archicad 30, IFC4 e IFC4x3)', () => {
+  const zone = (righe: string) => leggiIfc(`ISO-10303-21;
+HEADER;FILE_SCHEMA(('IFC4X3_ADD2'));ENDSEC;
+DATA;
+#1=IFCBUILDINGSTOREY('st1',$,'Primo',$,$,$,$,$,.ELEMENT.,3.);
+#10=IFCSPATIALZONE('z1',$,'1',$,$,$,$,'Soggiorno',.OCCUPANCY.);
+#11=IFCQUANTITYAREA('NetFloorArea',$,$,24.);
+#12=IFCELEMENTQUANTITY('q1',$,'BaseQuantities',$,$,(#11));
+#13=IFCRELDEFINESBYPROPERTIES('r1',$,$,$,(#10),#12);
+${righe}
+ENDSEC;
+END-ISO-10303-21;
+`)
+  it('è un locale, col piano e il pavimento', () => {
+    for (const legame of ["IFCRELAGGREGATES('r2',$,$,$,#1,(#10))", "IFCRELREFERENCEDINSPATIALSTRUCTURE('r2',$,$,$,(#10),#1)"]) {
+      const m = zone(`#20=${legame};`)
+      expect(m.elementi).toHaveLength(1)
+      expect(m.elementi[0]).toMatchObject({ guid: 'z1', id: '1 Soggiorno', categoria: 'zona', nome: 'Soggiorno', piano: 'Primo', q: { pavimento: 24 } })
+    }
+  })
+  it('se raggruppa altri locali non si conta: il pavimento non raddoppia', () => {
+    const m = zone(`#20=IFCRELAGGREGATES('r2',$,$,$,#1,(#10));
+#30=IFCSPACE('s1',$,'2',$,$,$,$,'Cucina',.ELEMENT.,.INTERNAL.,$);
+#31=IFCRELDEFINESBYPROPERTIES('r3',$,$,$,(#30),#12);
+#32=IFCRELREFERENCEDINSPATIALSTRUCTURE('r4',$,$,$,(#30),#10);`)
+    expect(m.elementi.map((e) => [e.id, e.piano, e.q.pavimento])).toEqual([['2 Cucina', 'Primo', 24]])
+  })
+  it('un muro messo dentro la zona resta un elemento, col piano della zona', () => {
+    const muro = "#30=IFCWALL('w1',$,'M001',$,$,$,$,$,$);\n"
+    for (const legame of ["IFCRELCONTAINEDINSPATIALSTRUCTURE('r4',$,$,$,(#30),#10)", "IFCRELAGGREGATES('r4',$,$,$,#10,(#30))"]) {
+      const m = zone(`${muro}#20=IFCRELAGGREGATES('r2',$,$,$,#1,(#10));\n#32=${legame};`)
+      expect(m.elementi.map((e) => [e.id, e.piano]).sort()).toEqual([['1 Soggiorno', 'Primo'], ['M001', 'Primo']])
+    }
+  })
+  it('il piano proprio di un elemento vince su quello della zona', () => {
+    const m = zone(`#2=IFCBUILDINGSTOREY('st2',$,'Terra',$,$,$,$,$,.ELEMENT.,0.);
+#20=IFCRELAGGREGATES('r2',$,$,$,#1,(#10));
+#30=IFCWALL('w1',$,'M001',$,$,$,$,$,$);
+#31=IFCRELREFERENCEDINSPATIALSTRUCTURE('r3',$,$,$,(#30),#10);
+#32=IFCRELCONTAINEDINSPATIALSTRUCTURE('r4',$,$,$,(#30),#2);`)
+    expect(m.elementi.find((e) => e.id === 'M001')!.piano).toBe('Terra')
+  })
+})
+
 describe('le assegnazioni nel file IFC', () => {
   it('le stringhe STEP vanno e tornano', () => {
     for (const t of ['Intonaco è calce', "l'arco", 'a\\b', '[["A.01","strato-area","Gesso#1"]]']) {

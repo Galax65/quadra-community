@@ -110,7 +110,7 @@ module.exports = {
       segna: [`B(/Aggiorna computo/)`],
       testo: [
         'Rileggendo il modello (un IFC nuovo, o di nuovo da Archicad), Quadra lo confronta elemento per elemento con la lettura di prima: **nuovi**, **spariti**, **cambiati**, e che cosa è cambiato.',
-        '**⟳ Aggiorna computo** riallinea le righe; quelle degli elementi spariti restano, segnate ⚠. I nuovi senza voce: **Applica le regole ai nuovi…**. Se il computo è consegnato, **Nuova revisione…** ne apre una e la aggiorna.',
+        '**⟳ Aggiorna computo** riallinea le righe; quelle degli elementi spariti restano, segnate ⚠. I nuovi senza voce: **Applica le regole ai nuovi…**. Se il computo è chiuso, **Nuova revisione…** ne apre una e la aggiorna.',
       ],
     },
   ],

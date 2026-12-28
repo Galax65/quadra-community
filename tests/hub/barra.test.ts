@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_VOCI, type SezioneBarra, conAperto, eCorta, inCorso, vociFisse } from '../../src/hub/engine/barra'
+import { MAX_VOCI, type SezioneBarra, conAperto, eCorta, inCorso, senzaAperto, vociFisse } from '../../src/hub/engine/barra'
 
 /** La barra corta: che cosa si vede (engine/barra.ts). */
 const fase = (id: string, docs: [string, boolean?][]): SezioneBarra => ({
@@ -15,7 +15,7 @@ describe('la barra corta', () => {
     expect(eCorta(s)).toBe(true)
     expect(eCorta([s[3]!])).toBe(false)
   })
-  it('in corso: gli ultimi aperti non finiti, non quelli tolti dall\'elenco, cinque al massimo', () => {
+  it('aperti di recente: gli ultimi aperti non finiti, non quelli tolti dall\'elenco, cinque al massimo', () => {
     const s = [fase('f', [['a'], ['b', true], ['c'], ['d'], ['e'], ['g'], ['h']])]
     expect(inCorso(s, ['h', 'b', 'tolto', 'a', 'c', 'd', 'e', 'g']).map((x) => x.id)).toEqual(['h', 'a', 'c', 'd', 'e'])
     expect(inCorso(s, ['a'])[0]!.fase).toBe('f')
@@ -30,5 +30,10 @@ describe('la barra corta', () => {
     expect(conAperto(['a', 'b', 'c'], 'b', ['a', 'b'])).toEqual(['a', 'b', 'c'])
     expect(conAperto(['a', 'b', 'c'], 'c', ['a', 'b'])).toEqual(['c', 'a', 'b'])
     expect(conAperto(Array.from({ length: 20 }, (_, i) => `x${i}`), 'n', [])).toHaveLength(20)
+  })
+  it('uno tolto con la ✕ esce, e torna in cima se si riapre', () => {
+    expect(senzaAperto(['a', 'b', 'c'], 'b')).toEqual(['a', 'c'])
+    expect(senzaAperto(['a'], 'x')).toEqual(['a'])
+    expect(conAperto(senzaAperto(['a', 'b'], 'b'), 'b', ['a'])).toEqual(['b', 'a'])
   })
 })

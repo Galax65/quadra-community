@@ -31,7 +31,7 @@ describe('prossimo passo', () => {
     const p = computoPulito()
     expect(prossimoPasso(p.l, { r: rev(p.l, p.rev) }, null)).toBeNull()
   })
-  it('dal computo consegnato al SAL emesso', () => {
+  it('dal computo chiuso al SAL emesso', () => {
     const p = computoPulito()
     let l = chiudi(p.l, p.rev, D)
     expect(cosa(l, p.rev)).toBe('promuovi')

@@ -44,8 +44,10 @@ export interface NodoAlbero {
   stato?: 'aperta' | 'chiusa'
   /** Le stampe di questa tappa, collassate sotto il nodo. */
   documenti?: DocumentoNodo[]
-  /** Un documento pronto o consegnato: esce da «In corso» (hub/engine/barra.ts). */
+  /** Un documento pronto o consegnato: esce da «Aperti di recente» (hub/engine/barra.ts). */
   fatto?: boolean
+  /** La fase di un computo («pfte», «esecutivo»): la barra lo mette sotto la riga della sua fase. */
+  fase?: string
 }
 
 export interface SezioneAlbero {
@@ -104,7 +106,7 @@ const DOC: Record<string, DocumentoNodo[]> = {
 const statoRev = (r: Revisione): string =>
   r.stato === 'aperta'
     ? (r.tipo === 'contratto' ? 'in definizione' : r.tipo === 'perizia' ? 'in bozza' : 'in lavorazione')
-    : (r.tipo === 'contratto' ? (r.contratto?.prezziOfferti ? 'prezzi offerti' : `ribasso ${String(r.contratto?.ribassoPct ?? 0).replace('.', ',')}%`) : r.tipo === 'perizia' ? 'approvata' : 'consegnata')
+    : (r.tipo === 'contratto' ? (r.contratto?.prezziOfferti ? 'prezzi offerti' : `ribasso ${String(r.contratto?.ribassoPct ?? 0).replace('.', ',')}%`) : r.tipo === 'perizia' ? 'approvata' : 'chiusa')
 
 function nodoRevisione(r: Revisione, privato = false): NodoAlbero {
   const fase = nomeFase(r.fase, privato), breve = fase === 'PFTE' ? fase : fase.charAt(0).toLowerCase() + fase.slice(1)
@@ -116,16 +118,21 @@ function nodoRevisione(r: Revisione, privato = false): NodoAlbero {
     apre: { cosa: 'tappa', id: r.id }, etichetta, sigla: sigla(r.numero),
     nota: [r.data, statoRev(r)].filter(Boolean).join(' · '),
     stato: r.stato, documenti: DOC[r.tipo],
+    ...(r.tipo === 'computo' ? { fase: (r.fase ?? 'PFTE').toLowerCase() } : {}),
   }
 }
 
 function nodoAvanzamento(l: Lavoro, a: Avanzamento): NodoAlbero {
   const da = l.revisioni.find((r) => r.id === a.leggeDa)
   const etichetta = a.tipo === 'sal' ? `SAL ${a.n}` : a.tipo === 'salFinale' ? 'SAL finale' : 'CRE'
+  // il libretto dei ferri c'è solo dove c'è una voce del ferro
+  const documenti = da?.articoli.some((x) => x.ferro)
+    ? DOC[a.tipo]?.flatMap((d) => (d.tipo === 'libretto' ? [d, { tipo: 'libretto-ferri', titolo: 'Libretto dei ferri' }] : [d]))
+    : DOC[a.tipo]
   return {
     apre: { cosa: 'tappa', id: a.id }, etichetta, sigla: da ? sigla(da.numero) : undefined,
     nota: [a.data, a.stato === 'emesso' ? (a.tipo === 'cre' ? 'approvato' : 'emesso') : 'in bozza'].join(' · '),
-    stato: a.stato === 'emesso' ? 'chiusa' : 'aperta', documenti: DOC[a.tipo],
+    stato: a.stato === 'emesso' ? 'chiusa' : 'aperta', documenti,
   }
 }
 

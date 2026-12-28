@@ -26,9 +26,9 @@ ELENCO PREZZI
    Prezzario Veneto 2026
    Prezzario editoriale 2025
 COMPUTO
-   PFTE        rev.00   consegnata
-   PFTE        rev.01   consegnata
-   Esecutivo   rev.02   consegnata
+   PFTE        rev.00   chiusa
+   PFTE        rev.01   chiusa
+   Esecutivo   rev.02   chiusa
    Esecutivo   rev.05   in lavorazione
 CONTRATTO      rev.06   (dall'Esecutivo rev.05, ribasso 12,35%)
 CONTABILITÀ
@@ -61,7 +61,7 @@ revisioni, il contratto, i SAL, il conto finale.
 
 | Tappa | Aperta | Chiusa |
 |---|---|---|
-| Revisione di computo | in lavorazione — si scrive | **consegnata** — solo lettura |
+| Revisione di computo | in lavorazione — si scrive | **chiusa** — solo lettura |
 | Contratto | in definizione (ribasso) | **stipulato** — solo lettura |
 | SAL | in bozza — si misura | **emesso** — solo lettura |
 | Perizia | in bozza | **approvata** — solo lettura |
@@ -129,7 +129,7 @@ alla sidebar, sopra ANALISI PREZZI.
    (testata, barra, griglia con le misure inline, piede, tutti condivisi);
    voci libere e da XPWE, misure con le formule, categorie e WBS, sicurezza e
    a corpo; consegna in sola lettura e riapertura; revisione nuova da una
-   consegnata, in qualunque fase, col numero proposto e modificabile; stampe
+   chiusa, in qualunque fase, col numero proposto e modificabile; stampe
    del computo (computo metrico, elenco prezzi, stima) con anteprima e PDF/A;
    tasto destro sulle voci. La sidebar dell'hub disegna l'albero a sezioni che
    lo strumento pubblica, e la card «Lavoro» in home apre lui. Computo e

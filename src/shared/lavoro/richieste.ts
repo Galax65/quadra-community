@@ -14,7 +14,7 @@
  */
 import { type CasoVariante, eCasoVariante } from './casi-variante'
 import { CAMPI_DATI_GENERALI, type CampoDatiGenerali } from '../dati-generali'
-import { type Lavoro, descrivi, impostaDati, riapri } from './modello'
+import { type Lavoro, chiudi, descrivi, impostaDati, riapri } from './modello'
 import { type DatiContabilita, aggiungiProroga, aggiungiSospensione, datiContabilita, impostaContabilita, modificaProroga, modificaSospensione, togliProroga, togliSospensione } from './contabilita'
 import { campoLavoro, impostaCampo, leggiData } from './campi-lavoro'
 import { CON_RIGHE, type DoveImporti, type RigaImporti, aggiungiRigaImporti, campoImportiValido, importiAtti, impostaImporto, impostaQuadroAMano, quadroPeriziaDaProgetto, togliRigaImporti } from './importi-atti'
@@ -94,6 +94,8 @@ export type RichiestaLavoro =
   | { cosa: 'atto-togli'; id: string }
   /** Un'emissione riaperta in Documenti, col computo da cui viene. */
   | { cosa: 'riapri-computo'; id: string }
+  /** Un'emissione fatta in Documenti: si chiude il computo da cui viene, così resta quello emesso. */
+  | { cosa: 'chiudi-computo'; id: string; data: string }
   /** Un atto stampato da una tappa chiusa: entra nel registro degli atti, con la sua impronta. */
   | { cosa: 'consegna'; tipo: string; label: string; data: string; salNumero?: number; impronta?: string }
   /**
@@ -184,6 +186,7 @@ export function leggiRichiesta(x: unknown): RichiestaLavoro | null {
     case 'parcella': return parcellaValida(r.parcella) ? { cosa: 'parcella', parcella: r.parcella } : null
     case 'parcella-togli': return id ? { cosa: 'parcella-togli', id } : null
     case 'parcella-qe': return id && testo(r.revisione) ? { cosa: 'parcella-qe', id, revisione: testo(r.revisione) } : null
+    case 'chiudi-computo': return id && dataValida(testo(r.data)) ? { cosa: 'chiudi-computo', id, data: testo(r.data) } : null
     case 'riapri-computo': return id ? { cosa: 'riapri-computo', id } : null
     case 'consegna': return typeof r.tipo === 'string' && r.tipo && typeof r.label === 'string' && r.label && dataValida(testo(r.data))
       ? { cosa: 'consegna', tipo: r.tipo, label: r.label, data: testo(r.data), ...(typeof r.salNumero === 'number' ? { salNumero: r.salNumero } : {}), ...(typeof r.impronta === 'string' && r.impronta ? { impronta: r.impronta } : {}) }
@@ -308,6 +311,10 @@ export function applicaRichiesta(l: Lavoro, r: RichiestaLavoro): Lavoro {
     case 'parcella': return mettiParcella(l, r.parcella)
     case 'parcella-togli': return togliParcella(l, r.id)
     case 'parcella-qe': return portaParcellaNelQE(l, r.id, r.revisione)
+    case 'chiudi-computo': {
+      if (!l.revisioni.some((x) => x.id === r.id && x.tipo === 'computo')) throw new Error('Computo non trovato')
+      return chiudi(l, r.id, r.data)
+    }
     case 'riapri-computo': {
       if (!l.revisioni.some((x) => x.id === r.id && x.tipo === 'computo')) throw new Error('Computo non trovato')
       return riapri(l, r.id)

@@ -719,7 +719,8 @@ body.is-ridimensiona #sidebar{transition:none;}
 .tab-lavoro__nome{flex:1;min-width:0;text-align:right;color:var(--muted);font-size:var(--fs-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .lv-gruppo{align-items:baseline;}
 .lv-gruppo .rev-name{flex:1;}
-.lv-gruppo__n{margin-left:12px;}
+.lv-gruppo__n,.lv-sez--sotto{margin-left:12px;}
+.lv-togli{flex:none;margin-left:auto;width:24px;height:24px;font-size:11px;color:var(--muted);}
 
 /* Assistente IA (ui/ia.js): gli assistenti da collegare, come le righe del backup */
 .ia-list { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 14px; }

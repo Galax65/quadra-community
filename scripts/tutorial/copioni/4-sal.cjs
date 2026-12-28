@@ -21,7 +21,7 @@ module.exports = {
     'Per un lavoro senza computo (un privato, una manutenzione) c\'è invece «Contabilità senza computo…»: l\'elenco prezzi cresce dal SAL.',
   ],
   percorso: [
-    'Il computo esecutivo si **consegna**: da lì è in sola lettura.',
+    'Il computo esecutivo si **chiude**: da lì è in sola lettura.',
     'I **dati del contratto**: date, giorni utili, ritenute, anticipazione, importo minimo dei SAL.',
     'Il computo **diventa contratto** con il ribasso; il SAL n. 1 si apre da solo.',
     'Si **misura l\'eseguito**, con le righe di misura come nel computo: sono il libretto.',
@@ -31,18 +31,18 @@ module.exports = {
     L.lvNuovoComputo(undefined,{perXpwe:true,fase:'esecutivo'}); await w(900); L.__file=new L.File([${JSON.stringify(xpwe)}],'Computo-dimostrativo.xpwe'); await premi(/^Crea$/); await w(2500);`,
   passi: [
     {
-      titolo: 'Il computo esecutivo si consegna',
+      titolo: 'Il computo esecutivo si chiude',
       azione: `L.lvConsegna(); await w(800);`,
       zona: 'modale',
-      segna: [`B(/^Consegna$/)`],
+      segna: [`B(/^Chiudi la revisione$/)`],
       testo: [
-        'Aperto il computo esecutivo, **✓ Consegna il progetto…** lo chiude con la data di consegna degli elaborati: da lì si legge e si stampa, non si modifica più.',
-        'È la base del contratto: quello che si consegna è quello che si appalta.',
+        'Aperto il computo esecutivo, **✓ Chiudi la revisione…** lo chiude con la data: da lì si legge e si stampa, non si modifica più.',
+        'È la base del contratto: quello che si chiude è quello che si appalta.',
       ],
     },
     {
       titolo: 'I dati del contratto',
-      azione: `await premi(/^Consegna$/); await w(600); if (modale()) await premi(/^Più tardi$/); await w(300); L.lvApriDati(); await w(900); LD.querySelectorAll('.lv-schede-dati .ehb-seg__b')[2].click(); await w(800);
+      azione: `await premi(/^Chiudi la revisione$/); await w(600); if (modale()) await premi(/^Più tardi$/); await w(300); L.lvApriDati(); await w(900); LD.querySelectorAll('.lv-schede-dati .ehb-seg__b')[2].click(); await w(800);
         L.lvCt('numeroContratto','12/2026'); L.lvCt('dataStipula','15/02/2026'); L.lvCt('dataConsegna','02/03/2026'); L.lvCt('giorniUtili','180');
         L.lvCt('ritenutaPct','0,5'); L.lvCt('anticipazionePct','20'); L.lvCt('penalePerMille','1'); L.lvCt('ivaPct','10'); L.lvCt('importoMinimoSal','20000'); await w(800);`,
       zona: [`LD.querySelector('.lv-schede-dati')`, `${ct('importoMinimoSal')}`, `${ct('giorniUtili')}`],
@@ -58,7 +58,7 @@ module.exports = {
       zona: 'modale',
       segna: [`modale().querySelector('[name="offerta"]')`, `modale().querySelector('[name="ribasso"]')`, `B(/Crea il contratto/)`],
       testo: [
-        'Nel computo consegnato, **→ Contratto…** nella barra in alto: scegli il computo, (1) il tipo di offerta, (2) il **ribasso d\'asta** (mai sugli oneri della sicurezza), (3) **Crea il contratto**.',
+        'Nel computo chiuso, **→ Contratto…** nella barra in alto: scegli il computo, (1) il tipo di offerta, (2) il **ribasso d\'asta** (mai sugli oneri della sicurezza), (3) **Crea il contratto**.',
         'Il contratto è una revisione nuova, subito in vigore, e il **SAL n. 1** si apre da solo. Offerta a prezzi unitari: si scrive il prezzo offerto di ogni articolo.',
       ],
     },

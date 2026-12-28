@@ -49,10 +49,10 @@ describe('categorie e WBS', () => {
     expect(strutturaDi(revisione(l2, r2.id)).dichiarate).toEqual(['Edile · Scavi', 'Edile · Murature', 'Impianti · Elettrico'])
   })
 
-  it('a revisione consegnata la struttura si legge soltanto', () => {
+  it('a revisione chiusa la struttura si legge soltanto', () => {
     const { l: l0, rev } = conCategorie()
     const l = chiudi(l0, rev, D)
-    expect(() => cambiaStruttura(l, rev, () => undefined)).toThrow(/consegnata/)
+    expect(() => cambiaStruttura(l, rev, () => undefined)).toThrow(/chiusa/)
     expect(paginaStruttura(revisione(l, rev), [])).toContain('sola lettura')
   })
 })

@@ -1,5 +1,5 @@
 /**
- * LETTURA DI UN FILE IFC (IFC2x3 e IFC4, formato testo STEP) → ModelloBim.
+ * LETTURA DI UN FILE IFC (IFC2x3, IFC4 e IFC4x3, formato testo STEP) → ModelloBim.
  *
  * Universale: non dipende dal programma che ha esportato il file. Legge
  *  - gli elementi costruttivi (muri, solai, travi, porte, zone…), con il piano;
@@ -115,11 +115,14 @@ const CATEGORIA: [RegExp, CategoriaBim][] = [
   [/^IFCWALL/, 'muro'], [/^IFCSLAB$/, 'solaio'], [/^IFCROOF$/, 'copertura'], [/^IFCBEAM/, 'trave'],
   [/^IFCCOLUMN/, 'pilastro'], [/^IFC(FOOTING|PILE)$/, 'fondazione'], [/^IFCDOOR$/, 'porta'],
   [/^IFCWINDOW$/, 'finestra'], [/^IFC(STAIR|STAIRFLIGHT|RAMP|RAMPFLIGHT)$/, 'scala'], [/^IFCRAILING$/, 'parapetto'],
-  [/^IFCCURTAINWALL$/, 'facciata'], [/^IFCSPACE$/, 'zona'], [/^IFC(FURNISHINGELEMENT|BUILDINGELEMENTPROXY)$/, 'oggetto'],
+  [/^IFCCURTAINWALL$/, 'facciata'], [/^IFC(SPACE|SPATIALZONE)$/, 'zona'], [/^IFC(FURNISHINGELEMENT|BUILDINGELEMENTPROXY)$/, 'oggetto'],
   [/^IFC(FLOW|DISTRIBUTION|ENERGYCONVERSION)/, 'impianto'], [/^IFC(PLATE|MEMBER|COVERING|CHIMNEY|SHADINGDEVICE)$/, 'altro'],
 ]
 /** La categoria di una classe IFC; i TIPI (IfcWallType, IfcFlowTerminalType…) non sono elementi da computo. */
 const categoriaDi = (tipo: string): CategoriaBim | null => (/TYPE$/.test(tipo) ? null : CATEGORIA.find(([re]) => re.test(tipo))?.[1] ?? null)
+
+/** Un locale: IfcSpace, o IfcSpatialZone (Archicad 30 può esportare così le zone). Il nome esteso è lo stesso argomento, e il Tag non c'è. */
+const eZona = (tipo: string): boolean => tipo === 'IFCSPACE' || tipo === 'IFCSPATIALZONE'
 
 /** Le quantità IFC (e quelle italiane di Archicad) → le quantità di Quadra, in ordine di preferenza. */
 const QUANTITA: [QuantitaElemento, string[]][] = [
@@ -225,6 +228,26 @@ export function leggiIfc(testo: string, nomeFile = 'modello.ifc', geometria?: Ma
     const p = nomePiano(g)
     for (const x of refs(a[5])) { genitore.set(x, g); if (p) piano.set(x, p) } // le zone stanno nel piano per aggregazione
   }
+  // IfcSpatialZone: che cosa contiene (aggregato, contenuto o solo richiamato), e il piano che passa a chi non ne ha uno
+  const dentro = new Map<number, number[]>()
+  if (di('IFCSPATIALZONE').length) {
+    const legami: [number, number[]][] = [
+      ...di('IFCRELAGGREGATES').map((r): [number, number[]] => [ref(args(r)[4]) ?? -1, refs(args(r)[5])]),
+      ...['IFCRELCONTAINEDINSPATIALSTRUCTURE', 'IFCRELREFERENCEDINSPATIALSTRUCTURE'].flatMap(di).map((r): [number, number[]] => [ref(args(r)[5]) ?? -1, refs(args(r)[4])]),
+    ]
+    for (const [g, l] of legami) {
+      const p = nomePiano(g)
+      if (p) for (const x of l) if (E.get(x)?.tipo === 'IFCSPATIALZONE' && !piano.has(x)) piano.set(x, p)
+      if (E.get(g)?.tipo === 'IFCSPATIALZONE') dentro.set(g, [...(dentro.get(g) ?? []), ...l])
+    }
+    const scendi = (z: number, visti: Set<number>): void => {
+      if (visti.has(z)) return
+      visti.add(z)
+      const p = piano.get(z)
+      for (const x of dentro.get(z) ?? []) { if (p && !piano.has(x)) piano.set(x, p); if (dentro.has(x)) scendi(x, visti) }
+    }
+    for (const z of dentro.keys()) if (piano.has(z)) scendi(z, new Set())
+  }
   // le quote dei piani (Elevation), per metterli in ordine dal basso
   const quotePiani: Record<string, number> = {}
   for (const id of di('IFCBUILDINGSTOREY')) {
@@ -310,8 +333,14 @@ export function leggiIfc(testo: string, nomeFile = 'modello.ifc', geometria?: Ma
 
   const arrotonda = (x: number): number => Math.round(x * 1e6) / 1e6
   const candidati = [...perTipo.keys()].filter((t) => categoriaDi(t))
-  const ids = candidati.flatMap((t) => di(t))
-  const insiemeIds = new Set(ids)
+  // una IfcSpatialZone che raggruppa altri locali, o altri elementi senza quantità sue, non è un locale: contarla raddoppierebbe
+  const raggruppa = (id: number): boolean => {
+    const l = E.get(id)?.tipo === 'IFCSPATIALZONE' ? dentro.get(id) ?? [] : []
+    return l.some((x) => eZona(E.get(x)?.tipo ?? '')) || (l.length > 0 && !quantita(id).size)
+  }
+  const ids = candidati.flatMap((t) => di(t)).filter((id) => !raggruppa(id))
+  // chi sta in una IfcSpatialZone resta un elemento a sé: la zona non è un assieme
+  const insiemeIds = new Set(ids.filter((id) => E.get(id)?.tipo !== 'IFCSPATIALZONE'))
   // figli di un elemento: le parti (strati) e i pezzi di un assieme, che non si contano a parte
   const figli = new Map<number, number[]>()
   for (const [x, g] of genitore) if (insiemeIds.has(g)) { const l = figli.get(g) ?? []; l.push(x); figli.set(g, l) }
@@ -328,7 +357,7 @@ export function leggiIfc(testo: string, nomeFile = 'modello.ifc', geometria?: Ma
     const categoria: CategoriaBim = categoria0 === 'solaio' && predef && typeof predef === 'object' && 'e' in predef && predef.e === 'ROOF' ? 'copertura' : categoria0
     const globalId = testoDi(a[0])
     const nomeIfc = testoDi(a[2])
-    const tag = e.tipo === 'IFCSPACE' ? '' : testoDi(a[7])
+    const tag = eZona(e.tipo) ? '' : testoDi(a[7])
     const guidElemento = GUID_ARCHICAD.test(tag) ? tag.toUpperCase() : globalId
     geometria?.set(id, { guid: guidElemento })
     const pr = proprieta(id)
@@ -389,7 +418,7 @@ export function leggiIfc(testo: string, nomeFile = 'modello.ifc', geometria?: Ma
       }
     }
 
-    const nome = pr.get('Struttura Composta') || pr.get('Profilo') || tipoOggetto.get(id) || testoDi(a[4]) || (e.tipo === 'IFCSPACE' ? testoDi(a[7]) : '') || nomeMateriale(materiale.get(id)) || e.tipo.replace(/^IFC/, '').toLowerCase()
+    const nome = pr.get('Struttura Composta') || pr.get('Profilo') || tipoOggetto.get(id) || testoDi(a[4]) || (eZona(e.tipo) ? testoDi(a[7]) : '') || nomeMateriale(materiale.get(id)) || e.tipo.replace(/^IFC/, '').toLowerCase()
     const p = piano.get(id) ?? (g !== undefined ? piano.get(g) : undefined) ?? ''
     if (!p) senzaPiano++
     // le voci assegnate, se il file le porta (Pset «Quadra»: da Archicad, o salvato da Quadra)
@@ -398,7 +427,7 @@ export function leggiIfc(testo: string, nomeFile = 'modello.ifc', geometria?: Ma
     const stato = STATO[stato0.toLowerCase()] ?? (stato0 || undefined)
     elementi.push({
       guid: guidElemento,
-      id: e.tipo === 'IFCSPACE' ? [nomeIfc, testoDi(a[7])].filter(Boolean).join(' ') : nomeIfc || globalId,
+      id: eZona(e.tipo) ? [nomeIfc, testoDi(a[7])].filter(Boolean).join(' ') : nomeIfc || globalId,
       categoria, tipo: e.tipo, nome, piano: p, ...(stato ? { stato } : {}), ...(classi.get(id)?.length ? { classificazione: classi.get(id)! } : {}), q, strati, ...(assegnazioni.length ? { assegnazioni } : {}),
     })
   }
@@ -453,7 +482,7 @@ export function scriviAssegnazioniIfc(testo: string, dati: Map<string, DatiIfcEl
   for (const [id, e] of E) {
     if (!categoriaDi(e.tipo)) continue
     const a = args(id)
-    const tag = e.tipo === 'IFCSPACE' ? '' : testoDi(a[7])
+    const tag = eZona(e.tipo) ? '' : testoDi(a[7])
     idDi.set(GUID_ARCHICAD.test(tag) ? tag.toUpperCase() : testoDi(a[0]), id)
   }
   // i Pset «Quadra» di prima, con le loro proprietà e relazioni: via

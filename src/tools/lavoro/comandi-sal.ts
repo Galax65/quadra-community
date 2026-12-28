@@ -23,7 +23,7 @@ import { L, aggiorna, av, esc, oggi, render, rev, toast, vista } from './stato'
 
 export async function lvPromuovi(): Promise<void> {
   const consegnati = L.revisioni.filter((r) => r.tipo === 'computo' && r.stato === 'chiusa').sort((a, b) => a.ordine - b.ordine)
-  if (!consegnati.length) { toast('Prima si consegna un computo: diventa contratto un computo consegnato'); return }
+  if (!consegnati.length) { toast('Prima si chiude un computo: diventa contratto un computo chiuso'); return }
   const cur = rev()
   const src = cur && cur.tipo === 'computo' && cur.stato === 'chiusa' ? cur : consegnati[consegnati.length - 1]
   const v = await finestra('Il computo diventa contratto', `

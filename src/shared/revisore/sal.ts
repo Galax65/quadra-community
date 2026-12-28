@@ -6,6 +6,8 @@
 import type { Posto, Trovato } from '../lavoro/controlli'
 import { leggiData } from '../lavoro/campi-lavoro'
 import { importiAvanzamento, misurata, quantitaEseguita, revisione, vociEccedenti, type Avanzamento, type Lavoro, type RigaAvanzamento } from '../lavoro/modello'
+import { controlliFerri } from './ferri'
+import type { Taratura } from './regole'
 import { DUE, TRE } from './testo'
 
 const nome = (a: Avanzamento): string => (a.tipo === 'sal' ? `SAL n. ${a.n}` : a.tipo === 'salFinale' ? 'SAL finale' : 'Certificato di regolare esecuzione')
@@ -13,7 +15,7 @@ const fatto = (r: RigaAvanzamento | undefined, corpo: boolean): number => (!r ? 
 const primi = (xx: string[], n = 4): string => `${xx.slice(0, n).join('; ')}${xx.length > n ? `; e altre ${xx.length - n}` : ''}`
 const piu = (n: number, una: string, tante: string): string => (n === 1 ? una : `${n} ${tante}`)
 
-export function controlliSal(l: Lavoro): Trovato[] {
+export function controlliSal(l: Lavoro, t?: Taratura): Trovato[] {
   const out: Trovato[] = []
   const tutti = [...l.avanzamenti].sort((a, b) => a.ordine - b.ordine)
   let prima: Avanzamento | undefined
@@ -37,6 +39,10 @@ export function controlliSal(l: Lavoro): Trovato[] {
       if (fuori.length) mette('sal.voce-non-prevista', 'errore', `${piu(fuori.length, 'una riga misurata è di una voce', 'righe misurate sono di voci')} che il contratto da cui legge non ha. ${fuori.length === 1 ? 'Non entra' : 'Non entrano'} negli importi.`, { dati: fuori.map((x) => `${x.voce} ${fatto(x, false)}`).join('|') })
       // le quantità sono a tutto il SAL: conta l'ultimo, che comprende gli altri
       if (!tutti.some((x) => x.ordine > a.ordine && x.tipo !== 'cre')) {
+        for (const x of a.righe) {
+          const v = voci.get(x.voce), ar = art.get(v?.articolo ?? '')
+          if (v && ar?.ferro && !v.corpo) out.push(...controlliFerri(x.voce, `${nome(a)}: ${codice(x.voce)}`, x.misure, { dove: a.id, area: 'contabilità' }, t))
+        }
         const ecc = vociEccedenti(l, a)
         if (ecc.length) mette('sal.oltre-il-contratto', 'avviso', `${piu(ecc.length, 'una voce supera', 'voci superano')} la quantità di contratto: ${primi(ecc.map((x) => `${x.codice} ${TRE.format(x.eseguito)} su ${TRE.format(x.contratto)} ${x.um}`))}.`, { posti: posti(ecc.map((x) => x.voce)), dati: ecc.map((x) => `${x.voce} ${x.eseguito} ${x.contratto}`).join('|') })
       }

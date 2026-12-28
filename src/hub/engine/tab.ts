@@ -9,14 +9,15 @@ export const TAB = { riepilogo: 'Riepilogo', pratiche: 'Pratiche', progetto: 'Pr
 export type IdTab = keyof typeof TAB
 export type Strumento = 'lavoro' | 'documenti'
 
-export interface NodoTab extends NodoBarra { sigla?: string; stato?: string }
+export interface NodoTab extends NodoBarra { sigla?: string; stato?: string; fase?: string }
 export interface SezioneTab extends SezioneBarra { nodi: NodoTab[] }
 export interface AzioneTab { sezione: string; etichetta: string; comando: string; titolo?: string; soloMenu?: boolean; trascina?: boolean }
+/** `sotto`: la voce sta sotto la riga della sua fase (i computi). */
 export type Voce =
   | { tipo: 'fase'; tool: Strumento; sezione: SezioneTab }
-  | { tipo: 'nodo'; tool: Strumento; sez: string; nodo: NodoTab }
+  | { tipo: 'nodo'; tool: Strumento; sez: string; nodo: NodoTab; sotto?: boolean }
   /** Più voci dietro una riga: si apre con un clic. */
-  | { tipo: 'gruppo'; tool: Strumento; sez: string; id: string; etichetta: string; nodi: NodoTab[] }
+  | { tipo: 'gruppo'; tool: Strumento; sez: string; id: string; etichetta: string; nodi: NodoTab[]; sotto?: boolean }
 export interface Tab { id: IdTab; titolo: string; voci: Voce[]; azioni: (AzioneTab & { tool: Strumento })[] }
 export interface Albero { sezioni: SezioneTab[] | null; azioni?: AzioneTab[] }
 
@@ -40,6 +41,14 @@ function piega(voci: Voce[], sez: string, quante: number, id: string, etichetta:
   const prima = voci.indexOf(vecchie[0]!), resto = voci.filter((v) => !vecchie.includes(v as never))
   resto.splice(prima, 0, { tipo: 'gruppo', tool: 'lavoro', sez, id, etichetta, nodi: vecchie.map((v) => v.nodo) })
   return resto
+}
+/** Ogni computo sotto la riga della sua fase; dove la riga non c'è (niente Documenti, un definitivo) resta in fila. */
+function sottoLeFasi(voci: Voce[]): Voce[] {
+  const fasi = new Set(voci.flatMap((v) => (v.tipo === 'fase' ? [v.sezione.id] : [])))
+  const di = (v: Voce): string | undefined => (v.tipo === 'nodo' && v.sez === 'computo' && v.nodo.fase && fasi.has(v.nodo.fase) ? v.nodo.fase : undefined)
+  const resto = piega(voci.filter((v) => !di(v)), 'computo', 1, 'computi', 'Computi precedenti')
+  return resto.flatMap((v): Voce[] => (v.tipo !== 'fase' ? [v]
+    : [v, ...piega(voci.filter((x) => di(x) === v.sezione.id), 'computo', 1, `computi:${v.sezione.id}`, 'Computi precedenti').map((x) => (x.tipo === 'fase' ? x : { ...x, sotto: true }))]))
 }
 /** Le voci che si aprono di rado, insieme dietro una riga. */
 function raccogli(voci: Voce[], quali: (v: Extract<Voce, { tipo: 'nodo' }>) => boolean, sez: string, id: string, etichetta: string): Voce[] {
@@ -66,7 +75,7 @@ export function componiTab(lavoro: Albero, documenti: Albero): { conTab: boolean
     dove(SEZIONI[a.sezione] ?? 'progetto').azioni.push({ ...a, tool })
   }
   const pr = per.get('progetto')!, ca = per.get('cantiere')!
-  pr.voci = piega(pr.voci, 'computo', 1, 'computi', 'Computi precedenti')
+  pr.voci = sottoLeFasi(pr.voci)
   pr.voci = raccogli(pr.voci, (v) => v.sez === 'prezzi' || v.sez === 'analisi', 'prezzi', 'prezzi', 'Prezzi e analisi')
   pr.voci = raccogli(pr.voci, (v) => ['struttura', 'modello', 'tavole'].includes(chiave(v.nodo)), 'computo', 'misure', 'Misure, categorie e modello BIM')
   ca.voci = piega(ca.voci, 'contabilita', 2, 'sal', 'SAL e perizie precedenti')

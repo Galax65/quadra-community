@@ -1,6 +1,6 @@
 /**
  * L'EFFETTO DELLE PROPOSTE SUGLI IMPORTI: quanto fa il computo se si accettano, e quanto si
- * scosta dalla revisione consegnata prima. Il conto non è una stima: si accetta davvero, su una
+ * scosta dalla revisione chiusa prima. Il conto non è una stima: si accetta davvero, su una
  * copia del lavoro, con la stessa funzione del pulsante «Accetta tutto» (accettaSopra); così la
  * cifra prevista è quella che si ottiene, al centesimo.
  *

@@ -27,11 +27,11 @@ describe('elimina revisione', () => {
     expect(dopo.revisioni[0]).toEqual(l.revisioni[0])
   })
 
-  it('consegnata, copiata da un\'altra o diventata contratto: non si elimina', () => {
+  it('chiusa, copiata da un\'altra o diventata contratto: non si elimina', () => {
     let l = nuovoLavoro()
     const r0 = nuovoComputo(l, { fase: 'esecutivo', data: D }); l = conVoce(r0.lavoro, r0.id)
     l = chiudi(l, r0.id, D)
-    expect(motivoNonSiElimina(l, r0.id)).toMatch(/consegnata/)
+    expect(motivoNonSiElimina(l, r0.id)).toMatch(/chiusa/)
     l = riapri(l, r0.id)
     const r1 = nuovoComputo(l, { fase: 'esecutivo', data: D, da: r0.id }); l = r1.lavoro
     expect(motivoNonSiElimina(l, r0.id)).toMatch(/copiata/)
