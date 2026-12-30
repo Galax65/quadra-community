@@ -195,7 +195,7 @@ function rigaMisuraFoglio(f: Fase, o: OpzioniFoglio, i: number): string {
       return `<td class="${c}${unita ? ' is-larga' : ''}"${unita ? ' colspan="2"' : ''}>${vv}${campoMisuraHtml(o, i, 'descrizione')}${cmd}</td>`
     }
     const mis = COLONNE_MISURA.find((x) => x.id === id)
-    if (mis) return `<td class="${c}">${campoMisuraHtml(o, i, mis.campo)}</td>`
+    if (mis) return `<td class="${c}${o.soloLettura || (mis.campo === 'l1' && m.vediVoce) ? '' : ' is-scrivi'}">${campoMisuraHtml(o, i, mis.campo)}</td>`
     if (id === 'quantita') return `<td class="${c} ehb-gr-mis-qt" data-mis-qt>${esc(o.fmt(m.quantita || 0))}</td>`
     return `<td class="${c}"></td>`
   }

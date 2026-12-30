@@ -876,6 +876,16 @@ body.is-ridimensiona iframe { pointer-events: none; }
 .ehb-gr tr.ehb-gr-mis:hover > td { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); }
 .ehb-gr tr.ehb-gr-mis:focus-within > td { background: color-mix(in srgb, var(--accent) 20%, var(--panel)); }
 .ehb-gr .ehb-gr-mis-cmd { background: transparent; }
+/* I campi da scrivere si vedono come campi: fondo pieno e riquadro, anche vuoti. Quello che si
+   calcola (la quantità) o che non si scrive (sola lettura, vedi voce) resta senza riquadro. */
+.ehb-gr tr.ehb-gr-mis input.ehb-mis-in { height: 22px; }
+.ehb-gr tr.ehb-gr-mis td.ehb-gr-num input.ehb-mis-in { padding: 0 4px; }
+.ehb-gr tr.ehb-gr-mis input.ehb-mis-in:not([readonly]):not(:focus) { border-color: color-mix(in srgb, var(--text) 55%, var(--panel)); background: var(--panel); }
+.ehb-gr tr.ehb-gr-mis input.ehb-mis-in:not([readonly]):not(:focus):hover { border-color: var(--accent); }
+.ehb-gr > tbody > tr.ehb-gr-mis > td.ehb-gr-num.is-scrivi { border-left-color: transparent; }
+/* i comandi della riga hanno il fondo del campo: la descrizione ci sfuma sotto, non si legge attraverso.
+   Solo colore: cambiare il margine del campo a ogni passaggio reimpaginava tutto il foglio (80 ms a 400 voci). */
+.ehb-gr .ehb-gr-mis-cmd { right: 4px; padding-left: 14px; background: linear-gradient(to right, transparent, var(--panel) 12px) center / 100% 18px no-repeat; }
 
 /* SOMMANO: chiude la fascia, ben staccato dalla voce dopo */
 .ehb-gr > tbody > tr.ehb-gr-sommano > td {

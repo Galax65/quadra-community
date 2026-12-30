@@ -42,6 +42,8 @@ body { font: 450 var(--fs-base)/1.4 var(--sans); background: var(--bg); color: v
 .ehb-gr tr.lv-voce > td.ehb-gr-c--designazione { position: relative; }
 .lv-voce-az { position: absolute; top: 3px; right: 2px; display: inline-flex; gap: 2px; padding-left: 8px; background: linear-gradient(to right, transparent, var(--bg) 8px); visibility: hidden; }
 tr.lv-voce:hover .lv-voce-az, tr.lv-voce:focus-within .lv-voce-az { visibility: visible; }
+/* le etichette (ferro?, da guardare…) si leggono e si cliccano anche coi comandi a vista: il loro posto è tenuto */
+.lv-page:not(.is-chiusa) .ehb-gr tr.lv-voce:not(.lv-voce--sal) .ehb-gr-meta { padding-right: 84px; }
 .lv-voce-az .ehb-icon-btn { width: 24px; height: 24px; min-width: 0; padding: 0; font-size: 12px; }
 .lv-voce-az .ehb-icon-btn.is-pericolo:hover { color: var(--bad, var(--danger)); }
 
@@ -51,6 +53,9 @@ tr.lv-voce:hover .lv-voce-az, tr.lv-voce:focus-within .lv-voce-az { visibility: 
 
 /* I dati della voce sotto la designazione. */
 .lv-chip { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; padding: 0 6px; border: 1px solid var(--line2); border-radius: 999px; font-size: 11px; line-height: 16px; color: var(--muted); white-space: nowrap; }
+/* un'etichetta che si clicca (ferro?): senza il fondo del browser, bianco anche nei temi scuri */
+button.lv-chip { background: transparent; font-family: inherit; cursor: pointer; }
+button.lv-chip:hover { background: var(--panel3); color: var(--text); }
 .lv-chip.is-sic { color: var(--warn, var(--accent)); border-color: currentColor; }
 .lv-chip.is-wbs { font-family: var(--mono); }
 .lv-chip.is-var { color: var(--accent-text, var(--accent)); border-color: currentColor; }
@@ -134,6 +139,20 @@ tr.lv-voce:hover .lv-voce-az, tr.lv-voce:focus-within .lv-voce-az { visibility: 
    progetto. Mai più di un terzo dello schermo; la riga va su due piani —
    codice, unità, prezzo e comandi sopra, la descrizione sotto. */
 .lv-prezzi { position: relative; flex: 0 0 var(--pz-w, clamp(260px, 21vw, 320px)); min-width: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line2); background: var(--panel); }
+/* Il foglio non perde mai le sue colonne. Accanto a lui il pannello (prezzi o controlli) prende solo quel
+   che avanza da 740 px, anche se allargato a mano; quando non ci stanno tutti e due (740 + 260) va SOTTO,
+   a tutta larghezza. In una finestra bassa resta di lato: sotto non lascerebbe righe da leggere.
+   «ha-foglio» la mette aggiorna() (main.ts) quando nella pagina c'è la griglia. */
+.lv-app.ha-foglio > .lv-prezzi { max-width: max(220px, calc(100% - 740px)); }
+@media (max-width: 1000px) and (min-height: 640px) {
+  .lv-app.ha-foglio { flex-direction: column; }
+  .lv-app.ha-foglio > .lv-prezzi { flex: 0 0 32%; min-height: 0; max-width: none; border-left: 0; border-top: 2px solid var(--line2); }
+  .lv-app.ha-foglio > .lv-prezzi > .ehb-ridim { display: none; }
+}
+/* stretta e bassa: le colonne non ci stanno comunque, quindi vale la larghezza scelta a mano (se no la maniglia non fa nulla) */
+@media (max-width: 1000px) and (max-height: 639.98px) {
+  .lv-app.ha-foglio > .lv-prezzi { max-width: max(var(--pz-w, 220px), calc(100% - 740px)); }
+}
 .lv-pz-hd { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .lv-pz-t { flex: 1; min-width: 0; font: 650 var(--fs-sm)/1.25 var(--sans); color: var(--text); }
 .lv-pz-t > span { display: block; font-weight: 400; font-size: var(--fs-xs); color: var(--muted); }
