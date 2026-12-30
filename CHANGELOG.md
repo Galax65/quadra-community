@@ -11,6 +11,10 @@
 - **Il Revisore guarda il ferro**: diametri che non esistono, righe senza peso, pesi che non sono quelli del diametro.
 - **I pesi si stampano con tre decimali** nel computo e nel libretto delle misure (0,395; prima usciva 0,40). Le quantità non cambiano.
 - **«Consegna il progetto» è diventato «Chiudi la revisione»**: fa la stessa cosa, il computo si legge e non si modifica più. «Consegna» resta per i lavori all'impresa. I computi già consegnati risultano chiusi, con la loro data.
+- **Le misure del computo si leggono meglio**: i campi da compilare hanno fondo e bordo ben visibili in tutti gli aspetti, chiari e scuri, e le etichette sotto la voce non finiscono più sotto i pulsanti della riga.
+- **Le colonne non spariscono con la finestra stretta**: l'elenco prezzi e il pannello dei controlli lasciano al foglio lo spazio per arrivare fino all'importo e, se lo spazio non basta, passano sotto. In una finestra stretta e anche bassa (per esempio 1024×680) il pannello resta di lato: per vedere tutte le colonne va chiuso.
+- **Misure da DXF: ellissi e spline**, di @magixx259: un'ellisse intera dà un'area, un arco di ellisse e una spline aperta danno una lunghezza. Le spline chiuse o senza i dati necessari restano fra le entità saltate, e Quadra lo dice.
+- **Prezzario reimportato**, di @magixx259: l'assistente IA usa subito i prezzi nuovi. Prima, se il file aveva la stessa data del precedente, continuava a dare i vecchi.
 
 ## 2.8.1 — 27 dicembre 2026
 
