@@ -45,6 +45,26 @@ describe('le misure da un DXF', () => {
     expect(l.saltate).toEqual({})
   })
 
+  it.each([[0, 6.2831853], [0, 6.283185], [0, 6.283186], [-3.141593, 3.141593]])(
+    'un giro arrotondato da %s a %s resta un’area anche in anteprima', (inizio, fine) => {
+      const testo = dxf(6, coppie(0, 'ELLIPSE', 10, 0, 20, 0, 11, 4, 21, 0, 40, 0.5, 41, inizio, 42, fine))
+      const l = misureDaDxf(testo)
+      expect(l.saltate).toEqual({})
+      const g = l.gruppi[0]!
+      expect(g.tipo).toBe('area')
+      expect(Math.abs(g.totale / (8 * Math.PI) - 1)).toBeLessThan(0.0005)
+      expect(g.pezzi[0]).toHaveLength(144)
+      expect(dxfToScene(testo).stats.segmenti).toBe(144)
+    })
+
+  it('fuori tolleranza il giro incompleto resta un arco e quello in eccesso si scarta', () => {
+    const ellisse = (fine: number) => coppie(0, 'ELLIPSE', 10, 0, 20, 0, 11, 4, 21, 0, 40, 0.5, 41, 0, 42, fine)
+    const l = misureDaDxf(dxf(6, ellisse(2 * Math.PI - 2e-5), ellisse(2 * Math.PI + 2e-5)))
+    expect(l.gruppi).toHaveLength(1)
+    expect(l.gruppi[0]!.tipo).toBe('lunghezza')
+    expect(l.saltate).toEqual({ ELLIPSE: 1 })
+  })
+
   it('un arco d’ellisse attraversa lo zero e rispetta la normale anche se il parametro finale è 0', () => {
     // Un quarto dell’ellisse di semiassi 4 e 2, integrale della velocità, tolleranza 0,1%.
     const l = misureDaDxf(dxf(6, coppie(0, 'ELLIPSE', 8, 'VIA', 10, 0, 20, 0, 11, 4, 21, 0,
@@ -110,6 +130,21 @@ describe('le misure da un DXF', () => {
     expect(righe).toHaveLength(2)
     expect(Math.abs(righe[0]!.quantita / (10 * Math.PI) - 1)).toBeLessThan(0.001)
     expect(righe[1]!.quantita).toBe(5)
+  })
+
+  it('tollera il rumore in Z sui controlli della spline, ma non una deriva o una quota illeggibile', () => {
+    const sp = (z: number | string) => coppie(0, 'SPLINE', 71, 1, 40, 0, 40, 0, 40, 1, 40, 2, 40, 2,
+      10, 0, 20, 0, 30, 0, 10, 3, 20, 0, 30, 6e-10, 10, 3, 20, 4, 30, z)
+    const l = misureDaDxf(dxf(6, sp(1e-12), sp(1.2e-9), sp('x')))
+    expect(l.saltate).toEqual({ SPLINE: 2 })
+    expect(l.gruppi[0]!.totale).toBe(7)
+  })
+
+  it('una spline aperta che torna all’inizio misura la lunghezza del percorso', () => {
+    const l = misureDaDxf(dxf(6, coppie(0, 'SPLINE', 70, 8, 71, 1, 40, 0, 40, 0, 40, 1, 40, 2, 40, 3, 40, 3,
+      10, 0, 20, 0, 10, 3, 20, 0, 10, 3, 20, 4, 10, 0, 20, 0)))
+    expect(l.gruppi[0]!.tipo).toBe('lunghezza')
+    expect(l.gruppi[0]!.totale).toBe(12)
   })
 
   it('le curve non misurabili si contano fra le saltate senza inventare tratti', () => {
