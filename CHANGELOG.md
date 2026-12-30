@@ -1,6 +1,8 @@
 # Novità di Quadra
 
-## In arrivo
+## 2.9.0 — 30 dicembre 2026
+
+Dalla 3.18 di Quadra.
 
 - **Archicad 30**: il collegamento diretto funziona anche col 30, in lettura e in scrittura, con le stesse quantità del 29.
 - **Le zone esportate come `IfcSpatialZone`**, possibile con Archicad 30, si leggono come locali. Se il file non dice piano e superficie, Quadra li ricava dalla forma della zona, e lo segnala; perimetro e pareti li dà solo il collegamento diretto. Una zona che ne raggruppa altre non si conta due volte.
