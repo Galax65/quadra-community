@@ -33,6 +33,7 @@ export function hubToast(msg, opts = {}) {
   const { ms = 8000, variant = opts.warn ? 'warn' : '' } = opts;
   const el = document.getElementById('hub-toast');
   if (!el) return;
+  const doc = el.ownerDocument; // i timer possono scattare a pagina già chiusa (nei test)
   el.textContent = msg;
   el.classList.toggle('bad', variant === 'bad');
   el.classList.toggle('warn', variant === 'warn');
@@ -40,10 +41,10 @@ export function hubToast(msg, opts = {}) {
   const dismiss = () => {
     el.classList.remove('show');
     clearTimeout(_hubToastT);
-    document.removeEventListener('pointerdown', dismiss, true);
+    doc.removeEventListener('pointerdown', dismiss, true);
   };
   clearTimeout(_hubToastT);
   _hubToastT = setTimeout(dismiss, ms);
   // ritardo: evita che il click che ha aperto l'app lo chiuda all'istante
-  setTimeout(() => document.addEventListener('pointerdown', dismiss, true), 60);
+  setTimeout(() => doc.addEventListener('pointerdown', dismiss, true), 60);
 }
