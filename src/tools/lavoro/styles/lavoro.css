@@ -149,6 +149,10 @@ button.lv-chip:hover { background: var(--panel3); color: var(--text); }
   .lv-app.ha-foglio > .lv-prezzi { flex: 0 0 32%; min-height: 0; max-width: none; border-left: 0; border-top: 2px solid var(--line2); }
   .lv-app.ha-foglio > .lv-prezzi > .ehb-ridim { display: none; }
 }
+/* stretta e bassa: le colonne non ci stanno comunque, quindi vale la larghezza scelta a mano (se no la maniglia non fa nulla) */
+@media (max-width: 1000px) and (max-height: 639.98px) {
+  .lv-app.ha-foglio > .lv-prezzi { max-width: max(var(--pz-w, 220px), calc(100% - 740px)); }
+}
 .lv-pz-hd { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .lv-pz-t { flex: 1; min-width: 0; font: 650 var(--fs-sm)/1.25 var(--sans); color: var(--text); }
 .lv-pz-t > span { display: block; font-weight: 400; font-size: var(--fs-xs); color: var(--muted); }
