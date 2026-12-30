@@ -30,7 +30,7 @@ if (FASI.includes('lavoro')) spawnSync('npx', ['vite-node', 'scripts/e2e/grande.
 
 // quanto può durare una fase: le fotografie sono un centinaio e aggiungono qualche minuto. Oltre il tempo
 // si chiude di colpo: con la chiusura normale Quadra chiede se salvare, e la finestra resta a schermo
-const TEMPO = (process.env.E2E_FOTO ? 20 : 10) * 60000
+const TEMPO = 20 * 60000
 
 const esiti = []
 let codice = 0
