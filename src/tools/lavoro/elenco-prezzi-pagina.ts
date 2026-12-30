@@ -18,12 +18,13 @@
 import { testataHtml } from '../../shared/griglia'
 import { nomeSolo, analisiDi, elencoArticoli, quantitaVoce, prezzoIn, sigla, type Lavoro, type Revisione, type Articolo } from '../../shared/lavoro'
 import { importoQta } from '../../shared/importo'
+import { puoEssereFerro, sembraFerro } from '../../shared/compositore/ferri'
 import { eur, fmt } from './schermata'
 
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
 const q = (s: string): string => `'${String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
 
-export type FiltroElenco = 'tutti' | 'usati' | 'inutilizzati' | 'np' | 'sicurezza'
+export type FiltroElenco = 'tutti' | 'usati' | 'inutilizzati' | 'np' | 'sicurezza' | 'ferro'
 
 export interface StatoElenco {
   /** Ricerca: codice o parole della descrizione. */
@@ -73,7 +74,8 @@ export function righeElenco(r: Revisione, filtro: FiltroElenco): (Articolo & { u
       || (filtro === 'usati' && a.usi > 0)
       || (filtro === 'inutilizzati' && a.usi === 0)
       || (filtro === 'np' && (a.origine === 'np' || a.origine === 'analisi'))
-      || (filtro === 'sicurezza' && !!a.sicurezza))
+      || (filtro === 'sicurezza' && !!a.sicurezza)
+      || (filtro === 'ferro' && (a.ferro ?? sembraFerro(a))))
 }
 
 /** Perché una revisione non si modifica, in chiaro (null se si modifica). */
@@ -81,7 +83,7 @@ function percheSolaLettura(r: Revisione): string | null {
   if (r.stato === 'aperta') return null
   if (r.tipo === 'contratto') return 'Il contratto è stipulato: l\'elenco si consulta. Un prezzo nuovo è un nuovo prezzo, cioè una perizia.'
   if (r.tipo === 'perizia') return 'La perizia è approvata: l\'elenco si consulta.'
-  return 'La revisione è consegnata: l\'elenco si consulta. Per cambiarlo, «＋ Nuova revisione da questa» o «↺ Riapri».'
+  return 'La revisione è chiusa: l\'elenco si consulta. Per cambiarlo, «＋ Nuova revisione da questa» o «↺ Riapri».'
 }
 
 export function paginaElencoPrezzi(l: Lavoro, r: Revisione, st: StatoElenco): string {
@@ -92,6 +94,9 @@ export function paginaElencoPrezzi(l: Lavoro, r: Revisione, st: StatoElenco): st
   const righe = righeElenco(r, st.filtro)
   const usati = tutte.filter((a) => a.usi > 0).length
   const totale = righe.reduce((s, a) => s + a.importo, 0)
+
+  // la colonna del ferro c'è solo se l'elenco ha qualcosa che si paga a kg
+  const conFerro = tutte.some(puoEssereFerro)
 
   const cella = (id: string, campo: string, html: string, cls = ''): string => `<td id="el-${esc(id)}-${campo}"${cls ? ` class="${cls}"` : ''}>${html}</td>`
   const input = (a: Articolo, campo: 'codice' | 'descrizione' | 'um', extra = ''): string =>
@@ -125,13 +130,14 @@ export function paginaElencoPrezzi(l: Lavoro, r: Revisione, st: StatoElenco): st
       ${offerti ? `<td class="lv-el-pr">${offerti[a.id] != null ? fmt(offerti[a.id]) : '—'}</td>` : ''}
       <td class="lv-el-or"><span class="ehb-pastiglia" title="${esc(origineArticolo(a).titolo)}">${esc(origineArticolo(a).testo)}</span></td>
       ${cella(a.id, 'sicurezza', `<input type="checkbox"${a.sicurezza ? ' checked' : ''}${scrive ? ` onchange="lvElSet(${q(r.id)},${q(a.id)},'sicurezza',this.checked)"` : ' disabled'} title="Oneri della sicurezza: non soggetti a ribasso">`, 'lv-el-sic')}
+      ${conFerro ? cella(a.id, 'ferro', puoEssereFerro(a) ? `<input type="checkbox"${a.ferro ? ' checked' : ''} onchange="lvElSet(${q(r.id)},${q(a.id)},'ferro',this.checked)" title="Voce del ferro: il peso delle barre si compila dal diametro, e la voce entra nel libretto dei ferri">${a.ferro == null && sembraFerro(a) ? '<span title="Sembra acciaio per armature: spunta per confermare">?</span>' : ''}` : '', 'lv-el-sic') : ''}
       <td class="lv-ct-n">${a.usi || '—'}</td>
       <td class="lv-ct-n">${a.importo ? eur(a.importo) : '—'}</td>
       <td class="lv-str-az">${az}</td>
     </tr>`
   }).join('')
 
-  const filtri: [FiltroElenco, string][] = [['tutti', 'Tutti gli articoli'], ['usati', 'Usati da qualche voce'], ['inutilizzati', 'Non usati'], ['np', 'Nuovi prezzi e analisi'], ['sicurezza', 'Sicurezza']]
+  const filtri: [FiltroElenco, string][] = [['tutti', 'Tutti gli articoli'], ['usati', 'Usati da qualche voce'], ['inutilizzati', 'Non usati'], ['np', 'Nuovi prezzi e analisi'], ['sicurezza', 'Sicurezza'], ['ferro', 'Voci del ferro (anche da confermare)']]
   const revisioni = [...l.revisioni].sort((x, y) => x.ordine - y.ordine)
   const sceltaRev = revisioni.length > 1
     ? `<select class="lv-el-rev" onchange="lvElRev(this.value)" aria-label="Revisione">${revisioni.map((x) => `<option value="${esc(x.id)}"${x.id === r.id ? ' selected' : ''}>${esc(sigla(x.numero))} · ${esc(nomeSolo(x, { ripiego: x.fase || x.tipo }))}</option>`).join('')}</select>`
@@ -165,9 +171,9 @@ export function paginaElencoPrezzi(l: Lavoro, r: Revisione, st: StatoElenco): st
     </div>
     <div class="lv-body lv-el">
       ${righe.length ? `<table class="lv-ct-tab lv-el-tab">
-        <thead><tr><th class="lv-ct-n">N.</th><th>Codice</th><th>Descrizione</th><th>U.M.</th><th class="lv-el-pr">Prezzo €</th>${offerti ? '<th class="lv-el-pr">Offerto €</th>' : ''}<th>Origine</th><th title="Oneri della sicurezza">Sic.</th><th class="lv-ct-n">Voci</th><th class="lv-ct-n">Importo</th><th></th></tr></thead>
+        <thead><tr><th class="lv-ct-n">N.</th><th>Codice</th><th>Descrizione</th><th>U.M.</th><th class="lv-el-pr">Prezzo €</th>${offerti ? '<th class="lv-el-pr">Offerto €</th>' : ''}<th>Origine</th><th title="Oneri della sicurezza">Sic.</th>${conFerro ? '<th title="Voce del ferro">Ferro</th>' : ''}<th class="lv-ct-n">Voci</th><th class="lv-ct-n">Importo</th><th></th></tr></thead>
         <tbody>${corpo}</tbody>
-        <tfoot><tr><td colspan="${offerti ? 9 : 8}">Importo delle voci${st.filtro === 'tutti' ? '' : ' degli articoli mostrati'}, ai prezzi della revisione${r.tipo === 'contratto' && !offerti ? ', prima del ribasso' : ''}</td><td class="lv-ct-n"><b>${eur(totale)}</b></td><td></td></tr></tfoot>
+        <tfoot><tr><td colspan="${(offerti ? 9 : 8) + (conFerro ? 1 : 0)}">Importo delle voci${st.filtro === 'tutti' ? '' : ' degli articoli mostrati'}, ai prezzi della revisione${r.tipo === 'contratto' && !offerti ? ', prima del ribasso' : ''}</td><td class="lv-ct-n"><b>${eur(totale)}</b></td><td></td></tr></tfoot>
       </table>` : `<p class="lv-nota">${tutte.length ? 'Nessun articolo in questo filtro.' : 'L\'elenco è vuoto: gli articoli si pescano dal prezzario (pannello a destra) o si scrivono a mano.'}</p>`}
     </div>
   </section>`

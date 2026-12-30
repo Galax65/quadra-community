@@ -30,7 +30,7 @@ import { closeRegole, openRegole } from './ui/regole.js'
 import { closeStudio, initStudio, openStudio } from './ui/studio.js'
 import { closeStorico, initStorico, openStorico } from './ui/storico.js'
 import { closeSession, goHome, initFolder, launchApp, lavoroDisponibile, reloadApp } from './ui/frames.js'
-import { apriAtto, apriPartiFile, apriTecnico, apriDatiLavoro, apriRamo, apriRevisione, comandoAlbero, espandiRami, renderRevisioni, toggleGruppo, apriTab, menuAggiungi, toggleDocLavoro, apriNodoLavoro, apriDocumentoLavoro, menuNodoLavoro, menuSezioneLavoro, menuDocLavoro, trascinaSezione, sopraSezione, fuoriSezione, lasciaSezione, fineTrascina } from './ui/revisioni-nav.js'
+import { apriAtto, apriPartiFile, apriTecnico, apriDatiLavoro, apriRamo, apriRevisione, comandoAlbero, espandiRami, renderRevisioni, toggleGruppo, togliAperto, apriTab, menuAggiungi, toggleDocLavoro, apriNodoLavoro, apriDocumentoLavoro, menuNodoLavoro, menuSezioneLavoro, menuDocLavoro, trascinaSezione, sopraSezione, fuoriSezione, lasciaSezione, fineTrascina } from './ui/revisioni-nav.js'
 import { closeAppearance, closeCredits, closeGuide, closeLegal, initHubExtras, openAppearance, openCredits, openGuide, openLegal, startHubTour } from './ui/guida.js'
 import { apriLavoro, filterList, renderList, renderWelcomeCards } from './ui/navigazione.js'
 import { newProgettoQuadra, onEhubFile, openProgettoQuadra, renderStatoFile, saveProgettoQuadra, saveProgettoQuadraAs, avviaRecupero, apriFileDelSistema } from './ui/progetto.js'
@@ -129,7 +129,7 @@ Object.assign(window, {
   openAppearance, closeAppearance,
   saveProgettoQuadra, saveProgettoQuadraAs, openProgettoQuadra, onEhubFile, newProgettoQuadra,
   apriAtto, apriPartiFile, apriTrova, apriDatiLavoro, apriTecnico, apriRamo, apriRevisione, comandoAlbero, espandiRami, renderRevisioni, apriLavoro,
-  toggleGruppo, apriTab, menuAggiungi, toggleDocLavoro, apriNodoLavoro, apriDocumentoLavoro, menuNodoLavoro, menuSezioneLavoro, menuDocLavoro,
+  toggleGruppo, togliAperto, apriTab, menuAggiungi, toggleDocLavoro, apriNodoLavoro, apriDocumentoLavoro, menuNodoLavoro, menuSezioneLavoro, menuDocLavoro,
   trascinaSezione, sopraSezione, fuoriSezione, lasciaSezione, fineTrascina,
 });
 

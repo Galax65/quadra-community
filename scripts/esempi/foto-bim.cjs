@@ -44,7 +44,7 @@ const PRE = `
   const f=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.lvBimIfc);
   const D=f.contentDocument, W=f.contentWindow;
   // la barra laterale (l'albero del lavoro) è nell'hub, fuori da Lavoro
-  const lato=async(re)=>{const b=[...document.querySelectorAll('button,[role=button]')].find(x=>re.test(x.textContent)); if(!b) throw new Error('albero '+re); b.click(); await w(600)};
+  const lato=async(re)=>{for(const g of document.querySelectorAll('.lv-gruppo[aria-expanded="false"]')) toggleGruppo(g.dataset.gruppo); await w(300); const b=[...document.querySelectorAll('.lv-nodo')].find(x=>re.test(x.textContent)); if(!b) throw new Error('albero '+re); b.click(); await w(600)};
   const B=(re,doc)=>[...(doc||D).querySelectorAll('button')].find(b=>re.test(b.textContent.trim()));
   const modale=()=>D.querySelector('.ehb-modal, [role=dialog]');
   const campo=async(nome,val)=>{for(let i=0;i<30&&!modale();i++) await w(100); if(!modale()) throw new Error('nessuna finestra per '+nome); const e=modale().querySelector('[name="'+nome+'"]'); if(!e) throw new Error('campo '+nome); e.value=val; e.dispatchEvent(new W.Event('input',{bubbles:true})); e.dispatchEvent(new W.Event('change',{bubbles:true}))};
@@ -79,12 +79,13 @@ async function foto(win) {
 
   // un computo, l'elenco prezzi, il modello
   await js(`
-    await premi(/Nuovo computo/); await premi(/^Crea$/); await w(400);
+    W.lvDato('oggetto','Nuova sede della biblioteca comunale'); W.lvDato('comune','Borgo di Prova'); W.lvDato('committente','Comune di Borgo di Prova'); await w(300);
+    W.lvNuovoComputo(); await w(800); await premi(/^Crea$/); await w(400);
     await lato(/Elenco prezzi del lavoro/);
     const revId=D.querySelector('[onclick^="lvElNuovo"]').getAttribute('onclick').match(/lvElNuovo\\('([^']+)'/)[1]; W.__rev=revId;
     for (const [c,u,p,d] of ${JSON.stringify(ARTICOLI)}) { const x=W.lvElNuovo(revId); await w(300); await campo('codice',c); await campo('um',u); await campo('prezzo',p); await campo('descrizione',d); await premi(/^Salva$/); await x; await w(150) }
-    W.__file=new W.File([${JSON.stringify(ifc)}],'Modello-dimostrativo.ifc'); W.lvBimIfc(); await w(1500);
-    if(!D.querySelector('.lv-bim-tab')) await lato(/Modello BIM/);
+    await lato(/Modello BIM/);
+    W.__file=new W.File([${JSON.stringify(ifc)}],'Modello-dimostrativo.ifc'); W.lvBimIfc(); for(let i=0;i<60&&!D.querySelector('.lv-bim-tab');i++) await w(250); await w(500);
   `)
 
   /** Assegna una voce a un materiale (o a più): spunta, ＋ sull'articolo, la finestra «come si misura». */

@@ -11,7 +11,7 @@ import { lvPrezziDaPrezzario } from './comandi-prezzi'
 import { apri } from './main'
 import { fmt, titoloAvanzamento } from './schermata'
 import { $, L, aggiorna, av, oggi, pz, rev, toast } from './stato'
-import { proponiConsegnaDocumenti } from './ponte-documenti'
+import { proponiEmissione } from './ponte-documenti'
 
 /* ── Comandi: le revisioni ────────────────────────────────────────────── */
 
@@ -71,7 +71,7 @@ export async function lvDescrivi(): Promise<void> {
       ${campo('data', 'Data', r.data)}
     </div>
     ${campo('nome', 'Nome', r.nome || '')}
-    <p class="lv-nota">Si correggono anche a revisione consegnata: non cambiano il contenuto.</p>
+    <p class="lv-nota">Si correggono anche a revisione chiusa: non cambiano il contenuto.</p>
   `, 'Salva')
   if (!v) return
   aggiorna((l) => {
@@ -83,7 +83,7 @@ export async function lvDescrivi(): Promise<void> {
 
 export async function lvConsegna(): Promise<void> {
   const r = rev(); if (!r) return
-  const rp = riepilogoPrima(r.id, r.tipo === 'computo' ? 'Puoi consegnare lo stesso.' : 'Puoi andare avanti lo stesso.')
+  const rp = riepilogoPrima(r.id, r.tipo === 'computo' ? 'Puoi chiuderla lo stesso.' : 'Puoi andare avanti lo stesso.')
   if (r.tipo === 'perizia') {
     const i = importiPerizia(L, r.id)
     const v = await finestra(`Approvazione della perizia ${sigla(r.numero)}`, `
@@ -97,17 +97,17 @@ export async function lvConsegna(): Promise<void> {
   }
   const contr = r.tipo === 'contratto'
   const ic = contr ? importiContratto(r) : null
-  const v = await finestra(contr ? `Contratto ${sigla(r.numero)} in vigore` : `Consegna degli elaborati — ${sigla(r.numero)}`, contr ? `
+  const v = await finestra(contr ? `Contratto ${sigla(r.numero)} in vigore` : `Chiudi la revisione — ${sigla(r.numero)}`, contr ? `
     <p class="lv-nota">Il contratto entra <b>in vigore</b>: da qui si apre il SAL. Importo contrattuale <b>€ ${fmt(ic!.contrattuale)}</b> (base d'asta € ${fmt(ic!.baseAsta)}${ic!.ribassoPct != null ? `, ribasso ${fmt(ic!.ribassoPct, 4)}%` : ''}, sicurezza € ${fmt(ic!.sicurezza)}).</p>
     ${rp.html}
     ${campo('data', 'Data', oggi())}` : `
-    <p class="lv-nota">Si consegna il <b>progetto</b> (gli elaborati), non i lavori: la consegna dei lavori all'impresa si scrive nei tempi, in «Contratto, tempi e pagamenti». La revisione si <b>chiude</b>: da qui si legge e si stampa, non si modifica più. Per cambiarla si fa una revisione nuova; si può anche riaprire, finché niente ci poggia sopra (un contratto stipulato, per esempio).</p>
+    <p class="lv-nota">Da qui il computo si legge e si stampa, non si modifica più. Per cambiarlo si fa una revisione nuova; si può anche riaprire, finché niente ci poggia sopra (un contratto stipulato, per esempio).</p>
     ${rp.html}
-    ${campo('data', 'Data di consegna degli elaborati', oggi())}
-  `, contr ? 'In vigore' : 'Consegna', rp.guarda)
+    ${campo('data', 'Data di chiusura', oggi())}
+  `, contr ? 'In vigore' : 'Chiudi la revisione', rp.guarda)
   if (!v) return
-  aggiorna((l) => chiudi(l, r.id, v.data || oggi()), contr ? `Contratto ${sigla(r.numero)} in vigore: ora si apre il SAL n. 1` : `${sigla(r.numero)} consegnata: ora è in sola lettura`)
-  if (!contr && haParte(L, 'documenti') && L.revisioni.find((x) => x.id === r.id)?.stato === 'chiusa') await proponiConsegnaDocumenti(r.fase)
+  aggiorna((l) => chiudi(l, r.id, v.data || oggi()), contr ? `Contratto ${sigla(r.numero)} in vigore: ora si apre il SAL n. 1` : `${sigla(r.numero)} chiusa: ora è in sola lettura`)
+  if (!contr && haParte(L, 'documenti') && L.revisioni.find((x) => x.id === r.id)?.stato === 'chiusa') await proponiEmissione(r.fase, sigla(r.numero))
 }
 
 export async function lvRiapri(): Promise<void> {
@@ -118,7 +118,7 @@ export async function lvRiapri(): Promise<void> {
     return
   }
   const r = rev(); if (!r) return
-  const ok = await openModal({ title: `Riaprire ${sigla(r.numero)}?`, message: 'Torna in lavorazione e si può modificare. Se la revisione è già stata consegnata a qualcuno, meglio farne una nuova.', actions: [{ label: 'Annulla', variant: 'ghost', value: false }, { label: 'Riapri', variant: 'accent', value: true }] })
+  const ok = await openModal({ title: `Riaprire ${sigla(r.numero)}?`, message: 'Torna in lavorazione e si può modificare. Se il progetto è già stato mandato a qualcuno, meglio farne una nuova.', actions: [{ label: 'Annulla', variant: 'ghost', value: false }, { label: 'Riapri', variant: 'accent', value: true }] })
   if (ok === true) aggiorna((l) => riapri(l, r.id), `${sigla(r.numero)} di nuovo in lavorazione`)
 }
 

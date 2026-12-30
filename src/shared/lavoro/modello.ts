@@ -70,6 +70,11 @@ export interface Articolo {
   /** Oneri della sicurezza: non soggetti a ribasso. */
   sicurezza?: boolean
   /**
+   * VOCE DEL FERRO: acciaio per armature. Le righe con un diametro («Ø 16») prendono il peso al metro
+   * da sole, e la voce entra nel libretto dei ferri. false = Quadra lo aveva proposto e non lo è.
+   */
+  ferro?: boolean
+  /**
    * Il ribasso d'asta su questo articolo, quando non vale la regola del
    * contratto (ribassoArticolo): true = soggetto, false = non soggetto. Serve
    * ai NP: col ribasso unico lo sono per default (come il rigo «PROGETTO» di
@@ -427,11 +432,11 @@ function cheCiPoggia(l: Lavoro, r: Revisione): string | null {
   return null
 }
 
-/** Chiude una revisione: consegna (computo), stipula (contratto), approvazione (perizia). */
+/** Chiude una revisione: chiusura (computo), stipula (contratto), approvazione (perizia). */
 export function chiudi(l: Lavoro, id: string, data: string): Lavoro {
   const r = revisione(l, id)
   if (r.stato === 'chiusa') return l
-  if (!r.voci.length) throw new Error('Una revisione senza voci non si consegna')
+  if (!r.voci.length) throw new Error('Una revisione senza voci non si chiude')
   if (r.tipo === 'perizia') {
     const prima = l.revisioni.find((x) => x.tipo !== 'computo' && x.ordine < r.ordine && x.stato === 'aperta')
     if (prima) throw new Error('Prima va chiusa la revisione che viene prima')
@@ -469,7 +474,7 @@ export function riapri(l: Lavoro, id: string): Lavoro {
 export function motivoNonSiElimina(l: Lavoro, id: string): string | null {
   const r = revisione(l, id)
   if (r.tipo !== 'computo') return 'Si eliminano solo le revisioni di computo'
-  if (r.stato !== 'aperta') return 'La revisione è consegnata: per eliminarla va prima riaperta'
+  if (r.stato !== 'aperta') return 'La revisione è chiusa: per eliminarla va prima riaperta'
   const figlia = l.revisioni.find((x) => x.da === id)
   if (figlia) return `Da questa revisione è stata copiata ${figlia.tipo === 'contratto' ? 'il contratto' : sigla(figlia.numero)}`
   if (l.avanzamenti.some((a) => a.leggeDa === id)) return 'Un SAL ne legge i prezzi'
@@ -495,7 +500,7 @@ export function eliminaRevisione(l: Lavoro, id: string): Lavoro {
 /* ── Il contratto ─────────────────────────────────────────────────────── */
 
 /**
- * Un computo consegnato diventa contratto: le sue voci e i suoi prezzi, più il
+ * Un computo chiuso diventa contratto: le sue voci e i suoi prezzi, più il
  * ribasso d'asta oppure i prezzi offerti (mai entrambi). Il contratto prende un
  * numero nuovo e si apre in definizione; stipulandolo (chiudi) diventa la base
  * della contabilità.
@@ -504,14 +509,14 @@ export function promuoviAContratto(l: Lavoro, daId: string, o: { data: string; n
   if (contratto(l)) throw new Error('Il contratto c\'è già')
   const src = revisione(l, daId)
   if (src.tipo !== 'computo') throw new Error('Diventa contratto un computo')
-  if (src.stato !== 'chiusa') throw new Error('Prima si consegna il computo, poi diventa contratto')
+  if (src.stato !== 'chiusa') throw new Error('Prima si chiude il computo, poi diventa contratto')
   if (o.ribassoPct != null && o.prezziOfferti) throw new Error('O il ribasso o i prezzi offerti: insieme conterebbero il ribasso due volte')
   if (o.ribassoPct != null && (o.ribassoPct < 0 || o.ribassoPct >= 100)) throw new Error('Il ribasso va da 0 a meno di 100')
   const numero = o.numero ?? numeroProposto(l)
   controllaNumero(l, numero, l.prossimoOrdine)
   const id = nuovoId('rev')
   const r: Revisione = {
-    // il contratto nasce IN VIGORE: voci e prezzi sono quelli del computo consegnato,
+    // il contratto nasce IN VIGORE: voci e prezzi sono quelli del computo chiuso,
     // e da subito si può aprire il SAL. Ribasso e prezzi offerti si correggono
     // finché nessun SAL è emesso (impostaRibasso, impostaPrezzoOfferto).
     id, tipo: 'contratto', numero, data: o.data, stato: 'chiusa', chiusaIl: o.data, ordine: l.prossimoOrdine, da: src.id,
@@ -657,7 +662,7 @@ export function importiRevisione(r: Revisione): { lavori: number; sicurezza: num
 
 export function conRevisioneAperta(l: Lavoro, id: string, f: (r: Revisione) => Revisione): Lavoro {
   const r = revisione(l, id)
-  if (r.stato !== 'aperta') throw new Error(`${r.tipo === 'contratto' ? 'Il contratto è stipulato' : r.tipo === 'perizia' ? 'La perizia è approvata' : 'La revisione è consegnata'}: si legge, non si modifica`)
+  if (r.stato !== 'aperta') throw new Error(`${r.tipo === 'contratto' ? 'Il contratto è stipulato' : r.tipo === 'perizia' ? 'La perizia è approvata' : 'La revisione è chiusa'}: si legge, non si modifica`)
   return { ...l, revisioni: l.revisioni.map((x) => (x.id === id ? f(x) : x)) }
 }
 
@@ -684,6 +689,15 @@ export function modificaArticolo(l: Lavoro, revId: string, artId: string, patch:
     } : {}
     return { ...r, articoli: r.articoli.map((a) => (a.id === artId ? { ...a, ...patch, ...traccia } : a)) }
   })
+}
+
+/**
+ * Segna (o toglie) la «voce del ferro». Non tocca prezzi né quantità, quindi si può fare anche col
+ * contratto stipulato: vale per lo stesso articolo in tutte le revisioni, così i SAL lo ritrovano.
+ */
+export function segnaFerro(l: Lavoro, artId: string, ferro: boolean): Lavoro {
+  if (!l.revisioni.some((r) => r.articoli.some((a) => a.id === artId))) throw new Error('Articolo non trovato')
+  return { ...l, revisioni: l.revisioni.map((r) => (r.articoli.some((a) => a.id === artId && a.ferro !== ferro) ? { ...r, articoli: r.articoli.map((a) => (a.id === artId ? { ...a, ferro } : a)) } : r)) }
 }
 
 /**
@@ -1331,14 +1345,14 @@ export function vociEccedenti(l: Lavoro, a: Avanzamento): { voce: string; codice
   return out
 }
 
-/** Il quadro economico di una revisione (un allegato: si scrive anche a revisione consegnata). */
+/** Il quadro economico di una revisione (un allegato: si scrive anche a revisione chiusa). */
 export function impostaQE(l: Lavoro, revId: string, qe: QuadroEconomico): Lavoro {
   revisione(l, revId)
   // normalizzato: i codici B si rinumerano nell'ordine, i rimandi li seguono
   return { ...l, revisioni: l.revisioni.map((x) => (x.id === revId ? { ...x, qe: normalizzaQE(qe) } : x)) }
 }
 
-/** Le offerte di gara su una revisione (un allegato: si scrivono anche a revisione consegnata). */
+/** Le offerte di gara su una revisione (un allegato: si scrivono anche a revisione chiusa). */
 export function impostaOfferte(l: Lavoro, revId: string, offerte: Offerta[]): Lavoro {
   revisione(l, revId)
   return { ...l, revisioni: l.revisioni.map((x) => (x.id === revId ? { ...x, offerte } : x)) }

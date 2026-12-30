@@ -171,7 +171,7 @@ export function paginaOfferte(l: Lavoro, r: Revisione, voci: VoceComputo[]): str
   }
   return pagina(`Offerte — ${sigla(r.numero)}`, `${offerte.length} offert${offerte.length === 1 ? 'a' : 'e'}`, `
     <section class="lv-ct">
-      ${!puoContratto && r.tipo === 'computo' && r.stato !== 'chiusa' ? '<p class="lv-nota">Per fare di un\'offerta il contratto, prima si consegna il computo.</p>' : ''}
+      ${!puoContratto && r.tipo === 'computo' && r.stato !== 'chiusa' ? '<p class="lv-nota">Per fare di un\'offerta il contratto, prima si chiude il computo.</p>' : ''}
       ${offerte.map((_, i) => scheda(i)).join('') || '<p class="lv-nota">Nessuna offerta. Per un lavoro privato: si manda alle ditte la <b>lista da compilare</b>, e i preventivi tornano con «Preventivo da file».</p>'}
     </section>
     ${offerte.length ? confrontoVoci(offerte, voci, esiti) : ''}`, {
@@ -181,6 +181,6 @@ export function paginaOfferte(l: Lavoro, r: Revisione, voci: VoceComputo[]): str
       { etichetta: '＋ Offerta', onclick: `lvOffNuova(${q(id)})` },
     ],
     stampa: { onclick: `lvStampaRev(${q(id)},'quadro-offerte')`, titolo: 'Il quadro comparativo delle offerte' },
-    aiuto: '<p>Le offerte o i preventivi ricevuti su questo computo: a ribasso unico, o a prezzi unitari (dal file del preventivo, o incollati da Excel). La graduatoria è al minor prezzo, tra le offerte complete; la sicurezza non si offre. Dall\'offerta scelta, a computo consegnato, nasce il contratto con «→ Contratto».</p><p>Prezzi in verde: il più basso. «≈» = abbinato per descrizione, da controllare; «—» = prezzo mancante. Gli importi sono calcolati sulle quantità del computo, uguali per tutti.</p>',
+    aiuto: '<p>Le offerte o i preventivi ricevuti su questo computo: a ribasso unico, o a prezzi unitari (dal file del preventivo, o incollati da Excel). La graduatoria è al minor prezzo, tra le offerte complete; la sicurezza non si offre. Dall\'offerta scelta, a computo chiuso, nasce il contratto con «→ Contratto».</p><p>Prezzi in verde: il più basso. «≈» = abbinato per descrizione, da controllare; «—» = prezzo mancante. Gli importi sono calcolati sulle quantità del computo, uguali per tutti.</p>',
   })
 }

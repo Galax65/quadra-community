@@ -3,7 +3,7 @@
  *
  * Una tappa del lavoro si apre sempre qui: testata, barra, griglia delle voci
  * con le misure di dettaglio, piede. Cambia solo quello che si scrive e se si
- * può ancora scrivere: una revisione consegnata si legge e basta. Tutto è fatto
+ * può ancora scrivere: una revisione chiusa si legge e basta. Tutto è fatto
  * con i moduli condivisi (griglia, celle, tabella delle misure, barra, testata,
  * piede): qui si decide solo che cosa ci va.
  *
@@ -20,6 +20,7 @@ import { haParte, nomeSolo,
 import type { LavoroRecente } from '../../shared/bus'
 import { elencoStudioHtml, quando, type ElencoStudio } from './elenco-studio'
 import { importoQta } from '../../shared/importo'
+import { sembraFerro } from '../../shared/compositore/ferri'
 import { CAT_SEP } from '../../shared/xpwe/xpwe'
 import { CON_DOCUMENTI } from './ponte-documenti'
 
@@ -108,7 +109,7 @@ export function titoloRevisione(r: Revisione, privato = false): string {
 }
 export function statoRevisione(r: Revisione): string {
   if (r.stato === 'aperta') return r.tipo === 'contratto' ? 'in definizione' : r.tipo === 'perizia' ? 'in bozza' : 'in lavorazione'
-  return r.tipo === 'contratto' ? 'in vigore' : r.tipo === 'perizia' ? 'approvata' : 'consegnata'
+  return r.tipo === 'contratto' ? 'in vigore' : r.tipo === 'perizia' ? 'approvata' : 'chiusa'
 }
 
 /* ── La griglia ───────────────────────────────────────────────────────── */
@@ -176,6 +177,8 @@ function rigaVoce(r: Revisione, v: Voce, a: Articolo, vista: Vista, n: number, c
   if (a.prezzo == null && a.origine === 'prezzario') meta.push(scrive && r.tipo !== 'perizia'
     ? `<button class="lv-chip is-oltre" onclick="lvSenzaPrezzo(${q(r.id)},${q(a.id)})" title="Il prezzario non ne pubblica il prezzo: scrivine uno con la sua fonte, fanne un'analisi, o scegli un'altra voce">prezzo non pubblicato</button>`
     : '<span class="lv-chip is-oltre">prezzo non pubblicato</span>')
+  if (a.ferro) meta.push('<span class="lv-chip" title="Voce del ferro: il peso delle barre si compila dal diametro (Ø 16) scritto nella misura">ferro</span>')
+  else if (a.ferro == null && !v.corpo && sembraFerro(a)) meta.push(`<button class="lv-chip" onclick="lvFerro(${q(a.id)},true)" title="Sembra acciaio per armature. Clic per confermare: il peso si compila dal diametro e la voce entra nel libretto dei ferri. Se non lo è: tasto destro, «✎ Modifica la voce…»">ferro?</button>`)
   if (v.corpo) meta.push('<span class="lv-chip" title="Lavoro a corpo">a corpo</span>')
   // categoria e WBS non stanno sulla riga della voce: le dice l'intestazione del
   // gruppo, nelle viste per categoria e per WBS; nell'ordine manuale la riga resta libera
@@ -312,9 +315,9 @@ export function paginaRevisione(l: Lavoro, r: Revisione, vista: Vista, selbar = 
       ? [{ etichetta: '✓ In vigore…', titolo: 'Il contratto entra in vigore: da qui si apre il SAL', onclick: 'lvConsegna()', stile: 'accent' as const }]
       : l.avanzamenti.length ? [] : [{ etichetta: '＋ SAL n. 1…', titolo: 'Apre il primo stato di avanzamento: si misura l\'eseguito nella stessa griglia', onclick: 'lvNuovoSal()', stile: 'accent' as const }])
     : scrive
-      ? [{ etichetta: '✓ Consegna il progetto…', titolo: 'Consegna degli elaborati di progetto (non dei lavori): chiude la revisione, da qui si legge e non si modifica più. Si può riaprire finché niente ci poggia sopra.', onclick: 'lvConsegna()', stile: 'accent' as const }]
+      ? [{ etichetta: '✓ Chiudi la revisione…', titolo: 'Il computo è finito: da qui si legge e non si modifica più. Si può riaprire finché niente ci poggia sopra. Prima si chiamava «Consegna il progetto»', onclick: 'lvConsegna()', stile: 'accent' as const }]
       : [
-          ...(r.tipo === 'computo' && !contratto(l) && haParte(l, 'contabilita') ? [{ etichetta: '→ Contratto…', titolo: 'Questo computo consegnato diventa contratto: si fissa il ribasso d\'asta', onclick: 'lvPromuovi()', stile: 'accent' as const }] : []),
+          ...(r.tipo === 'computo' && !contratto(l) && haParte(l, 'contabilita') ? [{ etichetta: '→ Contratto…', titolo: 'Questo computo chiuso diventa contratto: si fissa il ribasso d\'asta', onclick: 'lvPromuovi()', stile: 'accent' as const }] : []),
           ...(r.tipo === 'computo' && !contratto(l) ? [{ etichetta: '＋ Nuova revisione…', titolo: 'Una revisione nuova, copiata da questa: ci si lavora sopra, questa resta com\'è', onclick: 'lvNuovaDaQuesta()', stile: 'ghost' as const }] : []),
           { etichetta: '↺ Riapri', titolo: 'Torna in lavorazione (se niente ci poggia sopra)', onclick: 'lvRiapri()', stile: 'ghost' as const },
         ]

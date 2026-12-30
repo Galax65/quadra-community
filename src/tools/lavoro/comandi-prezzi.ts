@@ -33,7 +33,7 @@ export async function lvVariaPrezzi(): Promise<void> {
  * «⟳ Aggiorna i prezzi…»: l'elenco prezzi della revisione portato a un prezzario
  * (di solito quello regionale dell'anno dopo), per codice. Si vede che cosa
  * cambia e che cosa il prezzario nuovo non ha; ogni prezzo cambiato entra nello
- * storico dell'articolo. Un computo consegnato non si tocca: si fa la revisione
+ * storico dell'articolo. Un computo chiuso non si tocca: si fa la revisione
  * nuova, copiata da quello, e si aggiorna lei.
  */
 export async function lvPrezziDaPrezzario(prezzarioId?: string, revId?: string): Promise<void> {
@@ -42,7 +42,7 @@ export async function lvPrezziDaPrezzario(prezzarioId?: string, revId?: string):
   if (r.tipo === 'contratto') { toast('I prezzi del contratto non cambiano: una variazione si fa con una perizia (i prezzi nuovi sono NP)'); return }
   if (r.stato !== 'aperta') {
     if (r.tipo !== 'computo' || contratto(L)) { toast('La revisione è chiusa: si legge, non si modifica'); return }
-    const ok = await openModal({ title: `${sigla(r.numero)} è consegnata`, message: 'Una revisione consegnata resta com\'è. Per aggiornarne i prezzi si fa una revisione nuova, copiata da questa (voci, misure, categorie e WBS), e si aggiorna quella.', actions: [{ label: 'Annulla', variant: 'ghost', value: false }, { label: 'Nuova revisione…', variant: 'accent', value: true }] })
+    const ok = await openModal({ title: `${sigla(r.numero)} è chiusa`, message: 'Una revisione chiusa resta com\'è. Per aggiornarne i prezzi si fa una revisione nuova, copiata da questa (voci, misure, categorie e WBS), e si aggiorna quella.', actions: [{ label: 'Annulla', variant: 'ghost', value: false }, { label: 'Nuova revisione…', variant: 'accent', value: true }] })
     if (ok !== true) return
     const id = await lvNuovoComputo(r.id, { aggiornaPrezzi: false })
     if (!id) return

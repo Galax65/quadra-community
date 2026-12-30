@@ -4,7 +4,8 @@
  * ripetuta. Stesso motore delle stampe del computo (src/shared/stampa/registro-pdf).
  * Le versioni HTML (libretto.ts, registro.ts) restano per l'anteprima a schermo.
  */
-import { partiteDelLibretto } from '../../../shared/compositore/misurazioni'
+import { partiteDelLibretto, type MisurazioneRiga } from '../../../shared/compositore/misurazioni'
+import { decimaliPeso, diametri, pesoDellaRiga, sommaTotali, sviluppoFerro, totaliFerri, type TotaleFerro } from '../../../shared/compositore/ferri'
 import { creaRegistroPdf,  fmtEuro, fmtNum, type RigaTabella, type OpzioniRegistro } from '../../../shared/stampa/registro-pdf'
 import type { Appalto, Partita, Perizia, Sal, RigaSal, ListaEconomia } from './types'
 import { calcolaSals, round2, eseguitoPartita, importoContrattualePartita, voceSoppressaInSal, voceVisibileInSal } from './contabilita'
@@ -89,7 +90,7 @@ export function righeLibretto(partite: Partita[], sal: Sal): RigaTabella[] {
         const partiteLib = partiteDelLibretto(misure)
         partiteLib.forEach((gruppo, k) => {
           for (const m of gruppo) {
-            out.push({ celle: { desc: descMisura(m), pu: fatt(m.n), lun: fatt(m.l1), lar: fatt(m.l2), h: fatt(m.h), qta: fmtNum(m.quantita) }, corsivo: (m.quantita || 0) < 0, legaASeguente: true })
+            out.push({ celle: { desc: descMisura(m), pu: fatt(m.n), lun: fatt(m.l1), lar: fatt(m.l2), h: m.h == null ? '' : fmtNum(m.h, decimaliPeso(p.um)), qta: fmtNum(m.quantita) }, corsivo: (m.quantita || 0) < 0, legaASeguente: true })
           }
           if (partiteLib.length > 1) {
             const qp = gruppo.reduce((s, m) => s + (m.quantita || 0), 0)
@@ -128,6 +129,88 @@ export async function librettoPdf(lib: unknown, appalto: Appalto, partite: Parti
     senzaRiporti: true,
     piede: `Quadra — libretto delle misure ${nomeSal(sal.numero, [sal])}`,
   }, righeLibretto(pv, sal))
+}
+
+/** Le voci del ferro misurate a tutto il SAL, con le loro righe (una quantità senza misure è una riga sola). */
+export function vociDelFerro(partite: Partita[], sal: Sal): { p: Partita; r: RigaSal; misure: MisurazioneRiga[] }[] {
+  const rigaById = new Map(sal.righe.map((r) => [r.partitaId, r]))
+  return partite.flatMap((p) => {
+    const r = rigaById.get(p.id)
+    if (!p.ferro || p.modalita === 'corpo' || !r || !voceVisibileInSal(p, sal.numero) || voceSoppressaInSal(p, sal.numero)) return []
+    const misure: MisurazioneRiga[] = r.misurazioni?.length ? r.misurazioni : r.quantitaProgressiva ? [{ descrizione: 'quantità senza righe di misura', quantita: r.quantitaProgressiva }] : []
+    return misure.length ? [{ p, r, misure }] : []
+  })
+}
+
+const nomeDiametro = (d: number | null): string => (d == null ? 'vari' : `Ø ${String(d).replace('.', ',')}`)
+const righeTotali = (tt: TotaleFerro[]): RigaTabella[] => tt.map((t, i) => ({
+  celle: { desc: t.diametro == null ? 'Totale ferro vario (reti, profilati, righe senza diametro)' : `Totale ferro ${nomeDiametro(t.diametro)}`, d: nomeDiametro(t.diametro), svil: t.diametro == null ? '' : fmtNum(t.lunghezza), qta: fmtNum(t.peso) },
+  legaASeguente: true, ...(i === 0 ? { lineaSopra: true } : {}),
+}))
+
+/**
+ * Righe del LIBRETTO DEI FERRI: il dettaglio, per le voci del ferro, delle righe del libretto delle
+ * misure, col diametro, il peso al metro e lo sviluppo. Un titolo («Travi 1-5») apre un gruppo, che
+ * chiude col suo parziale; ogni voce chiude coi totali per diametro e col SOMMANO del libretto.
+ */
+export function righeLibrettoFerri(partite: Partita[], sal: Sal): RigaTabella[] {
+  const voci = vociDelFerro(partite, sal), out: RigaTabella[] = []
+  voci.forEach(({ p, r, misure }, k) => {
+    out.push(...righeVoce(k + 1, p))
+    const dataMis = r.dataMisura || sal.data
+    if (dataMis) out.push({ celle: { tariffa: dataMis }, legaASeguente: true })
+    const dd = diametri(misure)
+    const titolo = (m: MisurazioneRiga): boolean => !m.quantita && m.n == null && m.l1 == null && m.l2 == null
+    const gruppi: { da: number; mm: MisurazioneRiga[] }[] = []
+    misure.forEach((m, i) => { if (!gruppi.length || (titolo(m) && !!m.descrizione && !gruppi.at(-1)!.mm.every(titolo))) gruppi.push({ da: i, mm: [] }); gruppi.at(-1)!.mm.push(m) })
+    for (const g of gruppi) {
+      g.mm.forEach((m, j) => {
+        if (titolo(m)) { if (m.descrizione) out.push({ celle: { desc: m.descrizione }, grassetto: true, legaASeguente: true }); return }
+        const d = dd[g.da + j]!, { peso, inLarghezza } = pesoDellaRiga(m, d)
+        out.push({
+          celle: { desc: descMisura(m), d: nomeDiametro(d), pu: fatt(m.n), lun: fatt(m.l1), lar: inLarghezza ? '' : fatt(m.l2), h: peso == null ? '' : fmtNum(peso, 3), svil: d == null ? '' : fmtNum(sviluppoFerro(m, d)), qta: fmtNum(m.quantita) },
+          corsivo: (m.quantita || 0) < 0, legaASeguente: true,
+        })
+      })
+      if (gruppi.length > 1 && !g.mm.every(titolo)) out.push({ celle: { desc: 'Parziale kg', qta: fmtNum(g.mm.reduce((s, m) => s + (m.quantita || 0), 0)) }, corsivo: true, lineaSopra: true, legaASeguente: true })
+    }
+    out.push(...righeTotali(totaliFerri(misure)))
+    out.push({ celle: { desc: `SOMMANO ${p.um || 'kg'}`, qta: fmtNum(misure.reduce((s, m) => s + (m.quantita || 0), 0)) }, grassetto: true, lineaSopra: true, spazioDopo: 2, ref: p.id })
+  })
+  if (voci.length > 1) {
+    const tutti = sommaTotali(voci.map((v) => totaliFerri(v.misure)))
+    out.push({ celle: { tariffa: 'RIEPILOGO DI TUTTE LE VOCI DEL FERRO' }, grassetto: true, evidenzia: true, unisci: { da: 'n', a: 'desc' }, legaASeguente: true })
+    out.push(...righeTotali(tutti))
+    out.push({ celle: { desc: 'TOTALE kg', qta: fmtNum(tutti.reduce((s, t) => s + t.peso, 0)) }, grassetto: true, lineaSopra: true })
+  }
+  return out
+}
+
+/** LIBRETTO DEI FERRI a tutto il SAL n, in PDF. Il codice chiede solo il libretto delle misure: questo ne è il dettaglio. */
+export async function librettoFerriPdf(lib: unknown, appalto: Appalto, partite: Partita[], sal: Sal): Promise<{ bytes: Uint8Array; pagine: number; paginaDi: Record<string, number> }> {
+  const pv = partiteVigenti(partite, appalto.perizie, sal.numero)
+  if (!vociDelFerro(pv, sal).length) throw new Error('In questo SAL non c\'è nessuna voce del ferro misurata. Per segnarne una: tasto destro sulla voce, «Ø Voce del ferro».')
+  return creaRegistroPdf(lib, {
+    titolo: 'LIBRETTO DEI FERRI',
+    intestazione: [...intestazione(appalto, sal), 'Dettaglio del libretto delle misure per l\'acciaio delle armature'],
+    testataPagine: `Libretto dei ferri — ${nomeSal(sal.numero, [sal])}${appalto.oggetto ? ' — ' + appalto.oggetto : ''}`,
+    colonne: [
+      { chiave: 'n', etichetta: 'N.', larghezza: 8, allinea: 'centro' },
+      { chiave: 'tariffa', etichetta: 'TARIFFA / DATA', larghezza: 22 },
+      { chiave: 'desc', etichetta: 'DESIGNAZIONE DEI LAVORI', larghezza: 55 },
+      { chiave: 'd', etichetta: 'Ø mm', larghezza: 12, allinea: 'centro' },
+      { chiave: 'pu', etichetta: 'par.ug.', larghezza: 14, allinea: 'destra', gruppo: 'DIMENSIONI' },
+      { chiave: 'lun', etichetta: 'lung.', larghezza: 14, allinea: 'destra', gruppo: 'DIMENSIONI' },
+      { chiave: 'lar', etichetta: 'larg.', larghezza: 11, allinea: 'destra', gruppo: 'DIMENSIONI' },
+      { chiave: 'h', etichetta: 'kg/m', larghezza: 12, allinea: 'destra', gruppo: 'DIMENSIONI' },
+      { chiave: 'svil', etichetta: 'Metri', larghezza: 16, allinea: 'destra' },
+      { chiave: 'qta', etichetta: 'Peso kg', larghezza: 18, allinea: 'destra' },
+    ],
+    colonnaRiporto: 'qta',
+    colonnaEtichetta: 'desc',
+    senzaRiporti: true,
+    piede: `Quadra — libretto dei ferri ${nomeSal(sal.numero, [sal])}`,
+  }, righeLibrettoFerri(pv, sal))
 }
 
 /**

@@ -5,10 +5,10 @@
  * shared/bim (uguali per le due fonti).
  */
 import { leggiIfc, scriviAssegnazioniIfc, type DatiIfcElemento } from '../../shared/bim/ifc'
-import { leggiArchicad, scriviArchicad } from '../../shared/bim/archicad'
+import { leggiArchicad, leggiAssegnazioniArchicad, scriviArchicad, type EsitoScrittura } from '../../shared/bim/archicad'
 import {
-  METODI, NOME_CATEGORIA, aggiornaDaModello, assegnazioniDaComputo, correttivoRiga, daRiprendere, dimensioneUm, metodiFattore, metodiPer, metodo, misuratoDa, propagaAiSimili, righeDaModello, statoElemento,
-  type DaRiprendere, type MetodoMisura, type ModelloBim, type OpzioniSimili, type RifBim,
+  METODI, NOME_CATEGORIA, aggiornaDaModello, assegnazioniDaComputo, correttivoRiga, daRiprendere, dimensioneUm, metodiFattore, metodiPer, metodo, misuratoDa, propagaAiSimili, righeDaModello, statoElemento, vociSoloNelModello,
+  type AssegnazioneBim, type DaRiprendere, type MetodoMisura, type ModelloBim, type OpzioniSimili, type RifBim,
 } from '../../shared/bim/modello'
 import {
   type Articolo, type Lavoro, type Revisione, aggiungiArticolo, aggiungiVoce, eliminaVoce, revisione, conRevisioneAperta, modificaVoce, registraPrezzario, risolviRichiami, sigla, voceDaArticolo,
@@ -50,17 +50,64 @@ function ricordaPosto3d(): void {
 
 /* ── Il ponte con Archicad (app desktop) ─────────────────────────────── */
 
-type Ponte = (comando: string, parametri?: unknown) => Promise<{ result?: unknown; error?: string }>
+interface RispostaPonte { result?: unknown; error?: string; porta?: number; scegli?: boolean; persa?: boolean }
+type Ponte = (comando: string, parametri?: unknown, porta?: number) => Promise<RispostaPonte>
 function ponteArchicad(): Ponte | null {
   const w = window as unknown as { ehubNative?: { archicad?: Ponte }; top?: { ehubNative?: { archicad?: Ponte } } | null }
   try { return w.ehubNative?.archicad ?? w.top?.ehubNative?.archicad ?? null } catch { return w.ehubNative?.archicad ?? null }
 }
-async function chiama(comando: string, parametri?: unknown): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
+/**
+ * QUALE ARCHICAD: ogni lettura del modello (il suo istante, `letto`) ricorda la porta da
+ * cui viene, finché l'app è aperta. Non si passa mai da sé a un altro: potrebbe essere un
+ * altro progetto, o una copia con gli stessi elementi. `null`: quello letto si è chiuso, e
+ * per scrivere bisogna rileggere.
+ */
+const portaDi = new Map<string, number | null>()
+const lettura = (): string => (L.bim?.fonte === 'archicad' ? L.bim.letto : '')
+
+interface ArchicadAperto { porta: number; versione: number | null; nome: string; elementi: number | null; selezionati: number | null; comuni: number | null }
+let _scelta: Promise<number | null> | null = null
+/** La porta dell'Archicad da usare: l'unico aperto, o quello che si sceglie. null: annullato. */
+function scegliArchicad(): Promise<number | null> {
+  _scelta ??= chiediArchicad().finally(() => { _scelta = null })
+  return _scelta
+}
+async function chiediArchicad(): Promise<number | null> {
   const p = ponteArchicad(); if (!p) throw new Error('Il collegamento con Archicad c\'è nell\'app desktop')
-  const r = await p(comando, parametri)
+  const m = L.bim?.fonte === 'archicad' ? L.bim : null, prima = portaDi.get(lettura())
+  const r = await p('aperti', { guid: m?.elementi.map((e) => e.guid) ?? [] })
   if (r.error) throw new Error(r.error)
+  const aperti = (r.result ?? []) as ArchicadAperto[]
+  if (!aperti.length) throw new Error('Archicad non risponde: aprilo con il progetto, poi riprova.')
+  if (aperti.length === 1) return aperti[0]!.porta
+  const nome = (a: ArchicadAperto): string => [`Archicad${a.versione ? ` ${a.versione}` : ''}`, a.nome && `«${a.nome}»`,
+    ...(a.elementi === null ? ['ha una finestra di dialogo aperta'] : [a.elementi === 1 ? '1 elemento' : `${a.elementi} elementi`,
+      a.selezionati ? (a.selezionati === 1 ? '1 selezionato' : `${a.selezionati} selezionati`) : 'niente di selezionato',
+      m && a.comuni ? `ha ${a.comuni} dei ${m.elementi.length} del modello letto` : '']), `porta ${a.porta}`].filter(Boolean).join(' · ')
+  const v = await finestra('Quale Archicad?', `<p class="lv-nota">Sono aperti ${aperti.length} Archicad. Quadra legge e scrive solo in quello che scegli.</p>
+    ${sceltaHtml('porta', 'Archicad', aperti.map((a) => [String(a.porta), nome(a)]), String(aperti.some((a) => a.porta === prima) ? prima : aperti[0]!.porta))}
+    <p class="lv-nota">Archicad non dice il nome del file. Se non li distingui, annulla, seleziona qualche elemento nel progetto giusto e riprova: qui si vede quanti ne hai selezionati.</p>`, 'Usa questo')
+  return v ? Number(v.porta) : null
+}
+async function chiamaCon(comando: string, parametri: unknown, zitto: boolean): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const p = ponteArchicad(); if (!p) throw new Error('Il collegamento con Archicad c\'è nell\'app desktop')
+  const k = lettura(), porta = portaDi.get(k)
+  if (porta === null) throw new Error('L\'Archicad letto si è chiuso: rileggi con «⟳ Archicad»')
+  let r = await p(comando, parametri, porta)
+  if (r.scegli && !zitto) {
+    const scelta = await scegliArchicad()
+    if (scelta === null) throw new Error('Nessun Archicad scelto')
+    portaDi.set(k, scelta)
+    r = await p(comando, parametri, scelta)
+  }
+  if (r.persa) portaDi.set(k, null)
+  if (r.error) throw new Error(r.error)
+  if (r.porta) portaDi.set(k, r.porta)
   return r.result
 }
+const chiama = (comando: string, parametri?: unknown): Promise<any> => chiamaCon(comando, parametri, false) // eslint-disable-line @typescript-eslint/no-explicit-any
+/** Per quel che si scrive da sé mentre si spunta: se non si sa quale Archicad non chiede niente. */
+const chiamaZitto = (comando: string, parametri?: unknown): Promise<any> => chiamaCon(comando, parametri, true) // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /* ── La pagina ────────────────────────────────────────────────────────── */
 
@@ -77,6 +124,7 @@ function misurati(): Map<string, Set<string>> {
 
 function datiBim(): DatiPaginaBim {
   const mis = misurati()
+  ricordaVoci(mis)
   return {
     vista: vistaBim, mis, destinazione: revAperta(), archicad: !!ponteArchicad(), inAssegnazione: inAssegnazioneBim() ? vistaBim.sel.size : 0,
     daRiprendere: L.bim ? daRiprendere(L.bim, mis) : [],
@@ -348,7 +396,7 @@ export async function lvBimNovita(): Promise<void> {
     ${c.spariti.length ? `<h4>Spariti</h4>${elenco(c.spariti, (x) => `<b>${esc(x.id)}</b> · ${esc(x.nome || NOME_CATEGORIA[x.categoria])}`)}${righeSparite ? `<p class="lv-bim-avvisi">⚠ ${pl(righeSparite, `riga del computo ${c.spariti.length === 1 ? 'lo' : 'li'} misura`, `righe del computo ${c.spariti.length === 1 ? 'lo' : 'li'} misurano`)}: con «Aggiorna il computo» restano con la quantità di prima, segnate ⚠, da togliere o correggere.</p>` : ''}` : ''}
     <p class="lv-nota">${daAggiornare
       ? r ? (cambiano ? `<b>${pl(cambiano, 'riga', 'righe')} di ${esc(sigla(r.numero))}</b> nate dal modello ${cambiano === 1 ? 'cambia' : 'cambiano'} quantità: «⟳ Aggiorna il computo».` : 'Le quantità delle righe nate dal modello non cambiano.')
-        : `${rif ? esc(sigla(rif.numero)) : 'Il computo'} è consegnato: ${pl(daAggiornare, 'riga nata dal modello cambierebbe', 'righe nate dal modello cambierebbero')}. Per aggiornarle serve una revisione nuova, come per i prezzi.`
+        : `${rif ? esc(sigla(rif.numero)) : 'Il computo'} è chiuso: ${pl(daAggiornare, 'riga nata dal modello cambierebbe', 'righe nate dal modello cambierebbero')}. Per aggiornarle serve una revisione nuova, come per i prezzi.`
       : 'Le righe del computo nate dal modello non cambiano.'}</p>`
   const azioni: { label: string; variant: 'ghost' | 'accent'; value: string }[] = [{ label: 'Chiudi', variant: 'ghost', value: '' }, { label: '✓ Viste', variant: 'ghost', value: 'viste' }]
   if (nuoviSenza.length) azioni.push({ label: 'Spunta i nuovi', variant: 'ghost', value: 'spunta' })
@@ -398,12 +446,20 @@ export function lvBimIfc(): void {
 }
 
 export async function lvBimArchicad(): Promise<void> {
-  toast('Lettura da Archicad…', 120_000)
   try {
+    const porta = await scegliArchicad()
+    if (porta === null) return
+    const leggi = async (c: string, p?: unknown): Promise<any> => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      const r = await ponteArchicad()!(c, p, porta)
+      if (r.error) throw new Error(r.error)
+      return r.result
+    }
+    toast('Lettura da Archicad…', 120_000)
     const t = performance.now()
-    const info = await chiama('API.GetProductInfo').catch(() => null) as { version?: number } | null
-    const m = await leggiArchicad(chiama, `Archicad${info?.version ? ' ' + info.version : ''}`)
+    const info = await leggi('API.GetProductInfo').catch(() => null) as { version?: number } | null
+    const m = await leggiArchicad(leggi, `Archicad${info?.version ? ' ' + info.version : ''}`)
     if (!m.elementi.length) throw new Error('Nel progetto aperto non ci sono elementi da computo')
+    portaDi.set(m.letto, porta)
     impostaModello(m, performance.now() - t)
   } catch (e) { toast((e as Error).message || String(e), 6000) }
 }
@@ -412,7 +468,7 @@ export async function lvBimArchicad(): Promise<void> {
 export async function lvBimSelezioneArchicad(): Promise<void> {
   const m = L.bim; if (!m) return
   try {
-    // Archicad 29 risponde { elements: [...] } (la documentazione dice selectedElements: si accettano tutte e due)
+    // Archicad risponde { elements: [...] } (la documentazione dice selectedElements: si accettano tutte e due)
     const r = await chiama('API.GetSelectedElements') as { elements?: { elementId: { guid: string } }[]; selectedElements?: { elementId: { guid: string } }[] }
     const guid = new Set((r?.elements ?? r?.selectedElements ?? []).map((x) => x.elementId.guid.toUpperCase()))
     const trovati = m.elementi.filter((e) => guid.has(e.guid))
@@ -454,14 +510,14 @@ function collegatoArchicad(): boolean {
 /**
  * «IN ASSEGNAZIONE»: «sì» sugli elementi scelti, vuoto sugli altri. Con una
  * sostituzione grafica su «Quadra / In assegnazione» li si vede in Archicad
- * (l'interfaccia di Archicad 29 non sa selezionarli né evidenziarli).
+ * (l'interfaccia di Archicad, 29 e 30, non sa selezionarli né evidenziarli).
  */
 export async function lvBimMostraInArchicad(silenzioso = false, nessuno = false): Promise<void> {
   const m = L.bim; if (!m) return
   const scelti = nessuno ? new Set<string>() : new Set([...vistaBim.sel].map((k) => k.split('|')[0]!))
   clearTimeout(_inAssT); _inAss = firmaScelti(scelti)
   try {
-    const es = await scriviArchicad(chiama, m.elementi.map((e) => ({ guid: e.guid, inAssegnazione: scelti.has(e.guid) })))
+    const es = await scriviArchicad(silenzioso ? chiamaZitto : chiama, m.elementi.map((e) => ({ guid: e.guid, inAssegnazione: scelti.has(e.guid) })))
     if (silenzioso) return
     if (es.senzaInAssegnazione) {
       toast('Per vederli in Archicad serve la proprietà «Quadra / In assegnazione» (Testo, per tutte le classificazioni, in Gestione proprietà), e una sostituzione grafica «In assegnazione è sì»', 9000)
@@ -501,8 +557,10 @@ function scriviDopo(): void {
   if (!collegatoArchicad()) return
   clearTimeout(_scrittura)
   _scrittura = setTimeout(() => {
-    const dati = datiPerElemento()
-    void scriviArchicad(chiama, [...dati].map(([guid, d]) => ({ guid, ...d }))).then((es) => {
+    if (document.querySelector('.ehb-modal')) { scriviDopo(); return } // prima si finisce la finestra aperta
+    void scriviVoci().then((x) => {
+      if (!x) return
+      const { es, dati } = x
       const conVoci = es.falliti.filter((g) => dati.get(g)?.assegnazioni.length).length
       if (conVoci) toast(`In Archicad ${conVoci} elementi con voci non si possono scrivere (layer bloccato, modulo collegato o Teamwork)`, 6000)
     }).catch((e: unknown) => toast(`Archicad non aggiornato: ${(e as Error).message || e}. Si riscrive al prossimo cambio, o con «Scrivi le voci in Archicad».`, 7000))
@@ -783,15 +841,95 @@ function datiPerElemento(): Map<string, DatiIfcElemento> {
   return out
 }
 
+/* Le voci che questo computo ha, o ha avuto da quando è aperto: toglierne una la toglie anche dal modello. */
+const chiaveComputo = (): string => `${lettura()}|${revisioneDiRiferimento()?.id ?? ''}`
+const vociNote = new Set<string>()
+let _noteDi = ''
+function ricordaVoci(mis: Map<string, Set<string>>): void {
+  const k = chiaveComputo()
+  if (k !== _noteDi) { vociNote.clear(); _noteDi = k }
+  for (const [g, codici] of mis) for (const c of codici) vociNote.add(`${g}|${c}`)
+}
+/** Che fare delle voci che stanno solo nel modello: si chiede una volta per computo e per lettura. */
+const deciseVoci = new Map<string, 'conserva' | 'togli'>()
+
+async function chiediVociNelModello(altre: Map<string, AssegnazioneBim[]>): Promise<'riprendi' | 'conserva' | 'togli' | null> {
+  const codici = [...new Set([...altre.values()].flat().map((a) => a.codice))].sort((a, b) => a.localeCompare(b, 'it', { numeric: true }))
+  const r = revisioneDiRiferimento()
+  const v = await openModal({
+    title: 'Il modello ha già delle voci',
+    body: Object.assign(document.createElement('div'), { className: 'lv-form', innerHTML: `
+      <p>In Archicad <b>${altre.size} ${altre.size === 1 ? 'elemento porta' : 'elementi portano'}</b> voci che ${esc(r ? sigla(r.numero) : 'il computo')} non ha: ${esc(codici.slice(0, 8).join(', '))}${codici.length > 8 ? ` e altre ${codici.length - 8}` : ''}.</p>
+      <ul class="lv-bim-lista">
+        ${revAperta() ? '<li><b>Riprendile</b>: entrano nel computo, con le quantità lette adesso.</li>' : ''}
+        <li><b>Lasciale</b>: restano nel modello, accanto a quelle di questo computo.</li>
+        <li><b>Toglile</b>: nel modello resta solo quello che c'è in questo computo. Da Quadra non si torna indietro.</li>
+      </ul>` }),
+    actions: [
+      { label: 'Non scrivere', variant: 'ghost', value: '' },
+      { label: 'Toglile', variant: 'ghost', value: 'togli' },
+      { label: 'Lasciale', variant: revAperta() ? 'ghost' : 'accent', value: 'conserva' },
+      ...(revAperta() ? [{ label: 'Riprendile…', variant: 'accent' as const, value: 'riprendi' }] : []),
+    ],
+  })
+  return v === 'riprendi' || v === 'conserva' || v === 'togli' ? v : null
+}
+
+/**
+ * SCRIVE LE VOCI IN ARCHICAD, senza cancellarne di nascosto: prima rilegge quelle che ci
+ * sono, e se il computo non le ha mai avute chiede che cosa farne. null: non si è scritto.
+ */
+let _scrivendo = false
+async function scriviVoci(): Promise<{ es: EsitoScrittura; dati: Map<string, DatiIfcElemento>; conservati: number } | null> {
+  const m = L.bim; if (!m) return null
+  if (_scrivendo) { scriviDopo(); return null }
+  _scrivendo = true
+  try {
+    const k = chiaveComputo()
+    const nel = await leggiAssegnazioniArchicad(chiama, m.elementi.map((e) => e.guid))
+    if (k !== chiaveComputo()) return null
+    ricordaVoci(misurati())
+    const altre = vociSoloNelModello(m.elementi, nel, misurati(), vociNote)
+    let che = altre.size ? deciseVoci.get(k) : 'togli'
+    if (!che) {
+      const v = await chiediVociNelModello(altre)
+      if (k !== chiaveComputo()) return null
+      if (!v) { toast('In Archicad non è stato scritto niente: si richiede al prossimo cambio', 6000); return null }
+      che = v === 'togli' ? 'togli' : 'conserva' // quel che non si riprende (codici che nessun prezzario ha) resta nel modello
+      deciseVoci.set(k, che)
+      if (v === 'riprendi') {
+        aggiorna((l) => (l.bim ? { ...l, bim: { ...l.bim, elementi: l.bim.elementi.map((e) => {
+          const { assegnazioni: _a, ...resto } = e // eslint-disable-line @typescript-eslint/no-unused-vars
+          return nel.has(e.guid) ? { ...resto, assegnazioni: nel.get(e.guid)! } : resto
+        }) } } : l))
+        await lvBimRiprendi()
+        scriviDopo()
+        return null
+      }
+    }
+    const dati = datiPerElemento()
+    if (che === 'conserva') {
+      for (const [g, l] of altre) {
+        const suo = dati.get(g)
+        // un elemento che il computo non misura resta com'è, stato compreso
+        if (suo?.assegnazioni.length) dati.set(g, { ...suo, assegnazioni: [...suo.assegnazioni, ...l] }); else dati.delete(g)
+      }
+    }
+    const es = await scriviArchicad(chiama, [...dati].map(([guid, d]) => ({ guid, ...d })))
+    return { es, dati, conservati: che === 'conserva' ? altre.size : 0 }
+  } finally { _scrivendo = false }
+}
+
 /** Scrive in Archicad, per tutti gli elementi del modello, le voci assegnate e lo stato. */
 export async function lvBimScriviArchicad(): Promise<void> {
   const m = L.bim; if (!m) return
-  const dati = datiPerElemento()
-  const conVoci = [...dati.values()].filter((d) => d.assegnazioni.length).length
   toast('Scrittura in Archicad…', 120_000)
   try {
-    const es = await scriviArchicad(chiama, [...dati].map(([guid, d]) => ({ guid, ...d })))
-    const fatto = `In Archicad: ${es.scritti} elementi aggiornati, ${conVoci} con voci`
+    const x = await scriviVoci()
+    if (!x) return
+    const { es, dati, conservati } = x
+    const conVoci = [...dati.values()].filter((d) => d.assegnazioni.length).length
+    const fatto = `In Archicad: ${es.scritti} elementi aggiornati, ${conVoci} con voci${conservati ? ` · su ${conservati} restano anche le voci di prima` : ''}`
     if (es.falliti.length) {
       // di solito oggetti su layer bloccati (anche quelli dei componenti aggiuntivi), moduli collegati, elementi non riservati in Teamwork
       const id = new Map(m.elementi.map((e) => [e.guid, e.id]))

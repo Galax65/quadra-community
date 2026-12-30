@@ -3,7 +3,7 @@
  * (comandi «API.*», senza Tapir). Chi chiama passa `chiama`: nell'app è il
  * ponte di Electron (main.js, «ehub:archicad»), nei test una finta.
  *
- * Provato su Archicad 29: elementi e tipi, quantità native, strati
+ * Provato su Archicad 29 e 30: elementi e tipi, quantità native, strati
  * (componenti) con materiale e quantità, il piano da una proprietà
  * espressione «Quadra / Piano Ospite», numero e nome del piano (l'interfaccia
  * non dà quello nativo).
@@ -266,6 +266,24 @@ export interface EsitoScrittura {
   falliti: string[]
   /** «In assegnazione» richiesta, ma il progetto non ha la proprietà. */
   senzaInAssegnazione?: boolean
+}
+
+/** Le voci memorizzate adesso in Archicad, per GUID (maiuscolo): si guardano prima di riscriverle. */
+export async function leggiAssegnazioniArchicad(chiama: ChiamaArchicad, guid: string[]): Promise<Map<string, AssegnazioneBim[]>> {
+  const out = new Map<string, AssegnazioneBim[]>()
+  const prop = proprietaQuadra((await chiama('API.GetAllPropertyNames'))?.properties ?? []).assegnazioni
+  if (!prop) return out
+  const propertyId = (await chiama('API.GetPropertyIds', { properties: [prop] }))?.properties?.[0]?.propertyId
+  if (!propertyId) throw new Error('Archicad non ha dato gli identificativi delle proprietà di Quadra')
+  for (const b of blocchi(guid, 500)) {
+    const r = await chiama('API.GetPropertyValuesOfElements', { elements: b.map((g) => ({ elementId: { guid: g } })), properties: [{ propertyId }] })
+    ;(r?.propertyValuesForElements ?? []).forEach((pe: { propertyValues?: unknown[] }, i: number) => {
+      const v = valore(pe?.propertyValues?.[0])
+      const l = typeof v === 'string' ? leggiAssegnazioni(v) : []
+      if (l.length) out.set(b[i]!.toUpperCase(), l)
+    })
+  }
+  return out
 }
 
 /**

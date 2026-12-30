@@ -80,7 +80,7 @@ export async function lvParti(conDocumenti: boolean): Promise<void> {
     const x = impostaParti(l, [...scelte, ...altre])
     // contratto e SAL sono di chi dirige o collauda (incarico.ts): accesa la contabilità, l'incarico la comprende
     return accesa && i && !i.ruoli.some((r) => r === 'dl' || r === 'collaudatore') ? impostaContabilita(x, { incarico: cambiaRuolo(i, 'dl', true) }) : x
-  }, accesa ? 'Contabilità accesa: il contratto nasce da un computo consegnato' : undefined)
+  }, accesa ? 'Contabilità accesa: il contratto nasce da un computo chiuso' : undefined)
   // la pagina aperta può essere di una parte appena spenta
   if (corrente !== '§dati' && corrente !== '§tecnico' && via.length) apri(apreCon(L))
   else if (!corrente) apri(apreCon(L))

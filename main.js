@@ -594,7 +594,7 @@ comando('ehub:apri-pdf', async (_e, { data, filename }) => {
    apre su 127.0.0.1 (porte 19723–19744) quando è aperto. Niente componenti
    aggiuntivi. Passano i comandi di lettura che servono al computo, e la
    scrittura dei valori delle proprietà (le voci assegnate, nel gruppo «Quadra»)
-   (shared/bim/archicad.ts); la porta trovata si ricorda finché risponde. */
+   (shared/bim/archicad.ts); quale Archicad, se ne sono aperti più d'uno, lo tiene comandi-bim.ts. */
 const ARCHICAD_COMANDI = new Set([
   'API.IsAlive', 'API.GetProductInfo', 'API.GetAllElements', 'API.GetTypesOfElements', 'API.GetSelectedElements',
   'API.GetAllPropertyNames', 'API.GetPropertyIds', 'API.GetPropertyValuesOfElements',
@@ -603,7 +603,6 @@ const ARCHICAD_COMANDI = new Set([
   'API.GetComponentsOfElements', 'API.GetPropertyValuesOfElementComponents',
   'API.GetAllClassificationSystems', 'API.GetAllClassificationsInSystem', 'API.GetClassificationsOfElements',
 ])
-let archicadPorta = null
 async function archicadPost(porta, command, parameters, attesaMs) {
   const ctrl = new AbortController()
   const t = setTimeout(() => ctrl.abort(), attesaMs)
@@ -615,28 +614,51 @@ async function archicadPost(porta, command, parameters, attesaMs) {
     return await r.json()
   } finally { clearTimeout(t) }
 }
-async function archicadTrova() {
+/** Le porte su cui adesso risponde un Archicad (se ne possono aprire più d'uno). */
+async function archicadVive() {
   const porte = Array.from({ length: 22 }, (_, i) => 19723 + i)
   const vive = await Promise.all(porte.map(async (p) => {
     try { const j = await archicadPost(p, 'API.IsAlive', undefined, 800); return j && j.succeeded && j.result && j.result.isAlive ? p : null } catch { return null }
   }))
-  return vive.find((p) => p !== null) ?? null
+  return vive.filter((p) => p !== null)
 }
-comando('ehub:archicad', async (_e, { comando, parametri }) => {
+/* GLI ARCHICAD APERTI, con quel che serve a riconoscerli: Archicad non dice il nome del
+   file, quindi il nome nelle informazioni di progetto, quanti elementi, quanti selezionati
+   adesso, e quanti di quelli del modello già letto (`guid`) ci sono. */
+async function archicadAperti(guid) {
+  const cercati = Array.isArray(guid) ? guid.map((g) => String(g).toUpperCase()) : []
+  return Promise.all((await archicadVive()).map(async (porta) => {
+    const chiedi = async (c, p) => { try { const j = await archicadPost(porta, c, p, 8000); return j && j.succeeded ? j.result : null } catch { return null } }
+    const [info, tutti, scelti, albero] = [await chiedi('API.GetProductInfo'), await chiedi('API.GetAllElements'), await chiedi('API.GetSelectedElements'),
+      await chiedi('API.GetNavigatorItemTree', { navigatorTreeId: { type: 'ProjectMap' } })]
+    const suoi = tutti && new Set((tutti.elements || []).map((e) => String(e.elementId.guid).toUpperCase()))
+    const radice = albero && albero.navigatorTree && albero.navigatorTree.rootItem
+    const primo = radice && radice.children && radice.children[0] && radice.children[0].navigatorItem
+    return { porta, versione: (info && info.version) || null, nome: (primo && primo.name) || '', elementi: suoi ? suoi.size : null,
+      selezionati: scelti ? (scelti.elements || scelti.selectedElements || []).length : null, comuni: suoi ? cercati.filter((g) => suoi.has(g)).length : null }
+  }))
+}
+/* Con `porta` si parla con quell'Archicad e con nessun altro: se non risponde più lo si dice
+   (`persa`), senza passare a un altro progetto. Senza `porta` si usa l'unico aperto; se sono
+   più d'uno la scelta è di chi lavora (`scegli`). */
+comando('ehub:archicad', async (_e, { comando, parametri, porta }) => {
+  if (comando === 'aperti') { try { return { result: await archicadAperti(parametri && parametri.guid) } } catch (e) { return { error: String(e && e.message || e) } } }
   const command = String(comando || '').startsWith('API.') ? String(comando) : 'API.' + comando
   if (!ARCHICAD_COMANDI.has(command)) return { error: 'Comando non ammesso: ' + command }
   try {
-    for (let tentativo = 0; tentativo < 2; tentativo++) {
-      if (archicadPorta === null) archicadPorta = await archicadTrova()
-      if (archicadPorta === null) return { error: 'Archicad non risponde: aprilo con il progetto, poi riprova.', assente: true }
-      let j
-      try { j = await archicadPost(archicadPorta, command, parametri, 120000) } catch { archicadPorta = null; continue }
-      if (j && j.succeeded) return { result: j.result }
-      const code = j && j.error && j.error.code
-      if (code === 4001) return { error: 'Archicad ha una finestra di dialogo aperta: chiudila e riprova.' }
-      return { error: `${command}: ${(j && j.error && j.error.message) || 'errore'} (${code ?? '?'})` }
+    let p = Number.isInteger(porta) && porta >= 19723 && porta <= 19744 ? porta : null
+    if (p === null) {
+      const vive = await archicadVive()
+      if (!vive.length) return { error: 'Archicad non risponde: aprilo con il progetto, poi riprova.', assente: true }
+      if (vive.length > 1) return { error: 'Sono aperti più Archicad: scegli quale con «⟳ Archicad».', scegli: true }
+      p = vive[0]
     }
-    return { error: 'Archicad non risponde: aprilo con il progetto, poi riprova.', assente: true }
+    let j
+    try { j = await archicadPost(p, command, parametri, 120000) } catch { return { error: 'L\'Archicad collegato non risponde più: riaprilo e rileggi con «⟳ Archicad».', persa: true } }
+    if (j && j.succeeded) return { result: j.result, porta: p }
+    const code = j && j.error && j.error.code
+    if (code === 4001) return { error: 'Archicad ha una finestra di dialogo aperta: chiudila e riprova.' }
+    return { error: `${command}: ${(j && j.error && j.error.message) || 'errore'} (${code ?? '?'})` }
   } catch (e) { return { error: String(e && e.message || e) } }
 })
 

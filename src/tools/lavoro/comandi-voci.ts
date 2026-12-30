@@ -4,8 +4,9 @@
  */
 import { leggiNumeroTesto } from '../../shared/campo-numero'
 import { type MisurazioneRiga } from '../../shared/compositore/misurazioni'
+import { diametri, pesoAutomatico, pesoIncollate, puoEssereFerro, scriviDiametro, sembraFerro } from '../../shared/compositore/ferri'
 import { type Fattore, copiaRighe, impostaCampo, leggiCampo, misureATesto, spostaRiga, testoAMisure } from '../../shared/compositore/misure-edit'
-import { nomeConSigla, registraPrezzario, eVerificato, misurePerStampa, scrittaInRichiamo, type Articolo, type Lavoro, type Revisione, type RigaAvanzamento, type Voce, aggiungiArticolo, aggiungiVoce, avanzamento, contratto, duplicaVoce, eliminaVoce, modificaArticolo, modificaRigaAvanzamento, modificaVoce, modificabile, quantitaVoce, revisione, ribassoRisultante, rigaDi, sigla, spostaVoce, voceNelContrattoLibero } from '../../shared/lavoro'
+import { nomeConSigla, registraPrezzario, eVerificato, misurePerStampa, scrittaInRichiamo, type Articolo, type Lavoro, type Revisione, type RigaAvanzamento, type Voce, aggiungiArticolo, aggiungiVoce, avanzamento, contratto, duplicaVoce, eliminaVoce, modificaArticolo, modificaRigaAvanzamento, modificaVoce, modificabile, quantitaVoce, revisione, ribassoRisultante, rigaDi, segnaFerro, sigla, spostaVoce, voceNelContrattoLibero } from '../../shared/lavoro'
 import { type VoceMenu, apriMenuContestuale } from '../../shared/ui/components/menu'
 import { azioniTappa } from './azioni'
 import { passoNascosto, sceltaFinestra } from './comandi-aiuto'
@@ -45,6 +46,8 @@ export async function finestraVoce(r: Revisione, a: Partial<Articolo>, v: Partia
   const sicPrima = soloArticolo ? !!a.sicurezza : (v.sicurezza ?? !!a.sicurezza)
   const usi = a.id ? r.voci.filter((x) => x.articolo === a.id).length : 0
   // la scelta del ribasso serve ai nuovi prezzi (o a un articolo già segnato), dove c'è un contratto
+  // il ferro: su un articolo a kg si può dire, e se sembra acciaio per armature Quadra lo propone
+  const conFerro = puoEssereFerro(a), propostoFerro = a.ferro == null && sembraFerro(a)
   const sc = scelteStruttura(r)
   const conRibasso = !!contratto(L) && r.tipo !== 'computo' && !sicPrima && (a.origine === 'np' || a.origine === 'analisi' || a.soggettoRibasso != null)
   const x = await finestra(titolo, `
@@ -62,6 +65,7 @@ export async function finestraVoce(r: Revisione, a: Partial<Articolo>, v: Partia
     </div>
     <p class="lv-nota">Categorie e nodi WBS si scelgono dall'elenco: si creano e si ordinano nella pagina «Categorie e WBS» (nella barra laterale, sotto COMPUTO).</p>
     <div class="lv-righe">${spunta('sicurezza', soloArticolo ? 'Oneri della sicurezza, per le voci nuove con questo articolo (ogni voce lo può cambiare)' : 'Oneri della sicurezza (non soggetti a ribasso): vale per questa voce', sicPrima)}${soloArticolo ? '' : spunta('corpo', 'Lavoro a corpo', !!v.corpo)}</div>
+    ${conFerro ? `<div class="lv-righe">${spunta('ferro', `Voce del ferro${propostoFerro ? ' (proposta da Quadra: conferma o togli)' : ''}`, a.ferro ?? propostoFerro)}</div><p class="lv-nota">Scrivendo «#16», «d16» o «fi 16» nella descrizione di una misura, compare Ø 16 e il peso al metro si compila da solo; nei SAL la voce entra nel libretto dei ferri.</p>` : ''}
     ${conRibasso ? scelta('ribasso', "Ribasso d'asta", [
       ['', `come da contratto: ${regolaRibasso()}`],
       ['si', 'soggetto a ribasso'],
@@ -77,6 +81,7 @@ export async function finestraVoce(r: Revisione, a: Partial<Articolo>, v: Partia
     art: {
       codice: x.codice.trim(), descrizione: x.descrizione.trim(), estesa: x.estesa.trim() || undefined, um: x.um.trim(), prezzo: prezzo != null && Number.isFinite(prezzo) ? prezzo : null,
       ...(soloArticolo ? { sicurezza: !!x.sicurezza || undefined } : {}),
+      ...(conFerro && (a.ferro != null || propostoFerro || x.ferro) ? { ferro: !!x.ferro } : {}),
       ...(conRibasso ? { soggettoRibasso: x.ribasso === 'si' ? true : x.ribasso === 'no' ? false : undefined } : {}),
     },
     // la voce scrive la sicurezza solo se è diversa da quella dell'articolo
@@ -179,23 +184,33 @@ export function lvElimina(voceId: string): void { const r = rev(); if (r) aggior
  * revisione, quelle a tutto il SAL in un avanzamento. Stessa tabella, stessi
  * tasti; cambia solo dove si scrivono.
  */
-export function misureDi(voceId: string): { v: { misure: MisurazioneRiga[]; quantita?: number }; salva: (l: Lavoro, patch: { misure: MisurazioneRiga[]; quantita?: undefined }) => Lavoro } | null {
+export function misureDi(voceId: string): { /** Voce del ferro: il peso delle barre si compila da solo. */ ferro: boolean; v: { misure: MisurazioneRiga[]; quantita?: number }; salva: (l: Lavoro, patch: { misure: MisurazioneRiga[]; quantita?: undefined }) => Lavoro } | null {
   const a = av()
   if (a) {
-    if (!revDiAv(a).voci.some((x) => x.id === voceId)) return null
+    const r = revDiAv(a), v = r.voci.find((x) => x.id === voceId); if (!v) return null
     const riga: RigaAvanzamento = rigaDi(a, voceId)
-    return { v: riga, salva: (l, patch) => modificaRigaAvanzamento(l, a.id, voceId, patch) }
+    return { ferro: !!articoloDi(r, v)?.ferro, v: riga, salva: (l, patch) => modificaRigaAvanzamento(l, a.id, voceId, patch) }
   }
   const r = rev(); if (!r) return null
   const v = r.voci.find((x) => x.id === voceId)
-  return v ? { v, salva: (l, patch) => modificaVoce(l, r.id, voceId, patch) } : null
+  return v ? { ferro: !!articoloDi(r, v)?.ferro, v, salva: (l, patch) => modificaVoce(l, r.id, voceId, patch) } : null
 }
+/** Segna o toglie la «voce del ferro» (anche a contratto stipulato: prezzi e quantità non cambiano). */
+export function lvFerro(artId: string, ferro: boolean): void {
+  aggiorna((l) => segnaFerro(l, artId, ferro), ferro ? 'Voce del ferro: scrivi «#16» nella descrizione della misura: diventa Ø 16 e il peso si compila da solo' : 'Non è più una voce del ferro: le misure restano come sono')
+}
+const menuFerro = (a: Articolo): VoceMenu[] => (puoEssereFerro(a)
+  ? [{ etichetta: a.ferro ? 'Ø Non è una voce del ferro' : 'Ø Voce del ferro', titolo: a.ferro ? 'Il peso non si compila più da solo, e la voce esce dal libretto dei ferri' : 'Il peso delle barre si compila dal diametro, e la voce entra nel libretto dei ferri', azione: () => lvFerro(a.id, !a.ferro) }]
+  : [])
 export function lvMisSet(voceId: string, i: number, c: string, testo: string): void {
   const x = misureDi(voceId); if (!x) return
-  const misure = x.v.misure.map((m) => ({ ...m, ...(m.formule ? { formule: { ...m.formule } } : {}) }))
+  let misure = x.v.misure.map((m) => ({ ...m, ...(m.formule ? { formule: { ...m.formule } } : {}) }))
   const riga = misure[i]; if (!riga) return
-  if (c === 'descrizione') riga.descrizione = testo
+  const diametroPrima = diametri(misure)[i] ?? null
+  if (c === 'descrizione') riga.descrizione = x.ferro ? scriviDiametro(testo) : testo
   else if (impostaCampo(riga, c as Fattore, testo).errore) { toast('Numero o formula non valida'); render(); return }
+  // il peso del ferro si compila da solo, salvo quando lo si sta scrivendo (o togliendo)
+  if (c !== 'h' && x.ferro) misure = pesoAutomatico(misure, i, diametroPrima)
   aggiorna((l) => x.salva(l, { misure }))
 }
 export function lvMisAggiungi(voceId: string, segno = 1): void {
@@ -247,9 +262,11 @@ export function lvMisIncolla(ev: ClipboardEvent, voceId: string, i: number): voi
   const nuove = testoAMisure(testo); if (!nuove.length) return
   ev.preventDefault()
   const x = misureDi(voceId); if (!x) return
-  const misure = [...x.v.misure]
+  let misure = [...x.v.misure]
   const vuota = (m?: MisurazioneRiga): boolean => !!m && !m.descrizione && !m.quantita && m.l1 == null && m.l2 == null && m.h == null
-  misure.splice(vuota(misure[i]) ? i : i + 1, vuota(misure[i]) ? 1 : 0, ...nuove)
+  const da = vuota(misure[i]) ? i : i + 1
+  misure.splice(da, vuota(misure[i]) ? 1 : 0, ...nuove)
+  if (x.ferro) misure = pesoIncollate(misure, da, nuove.length)
   aggiorna((l) => x.salva(l, { misure, quantita: undefined }), `${nuove.length} righe incollate`)
 }
 export function lvMisCopia(voceId: string): void { const x = misureDi(voceId); if (x?.v.misure.length) { const r = rev(); copia(misureATesto(r ? misurePerStampa(r, x.v.misure) : x.v.misure)) } else toast('Nessuna misura da copiare') }
@@ -258,8 +275,9 @@ export async function lvMisIncollaTutte(voceId: string): Promise<void> {
   try { testo = await navigator.clipboard.readText() } catch { toast('Non riesco a leggere gli appunti: incolla con Ctrl/⌘+V in un campo delle misure'); return }
   const nuove = testoAMisure(testo); if (!nuove.length) { toast('Negli appunti non ci sono righe di misura'); return }
   const x = misureDi(voceId); if (!x) return
+  const tutte = [...x.v.misure, ...nuove], misure = x.ferro ? pesoIncollate(tutte, x.v.misure.length, nuove.length) : tutte
   apriMisure(voceId)
-  aggiorna((l) => x.salva(l, { misure: [...x.v.misure, ...nuove], quantita: undefined }), `${nuove.length} righe incollate`)
+  aggiorna((l) => x.salva(l, { misure, quantita: undefined }), `${nuove.length} righe incollate`)
 }
 /** Misure da un'altra voce: di questo computo, o del progetto aperto in «Altro progetto». */
 export async function lvMisDaVoce(voceId: string): Promise<void> {
@@ -423,6 +441,7 @@ export function lvMenuVoce(ev: MouseEvent, voceId: string): void {
         ...(!riga.misure.length ? [{ etichetta: '= Eseguito come da contratto', titolo: `Scrive l'eseguito a tutto il SAL uguale alla quantità di contratto (${fmt(quantitaVoce(v))} ${ar.um})`, azione: () => aggiorna((l) => modificaRigaAvanzamento(l, a.id, voceId, { quantita: quantitaVoce(v) })) }] : []),
         ...(misurataRiga(riga) ? [{ etichetta: "✕ Azzera l'eseguito", pericolo: true, azione: () => aggiorna((l) => modificaRigaAvanzamento(l, a.id, voceId, { misure: [], quantita: undefined, quotaPct: undefined })) }] : []),
       ] : []),
+      ...menuFerro(ar),
       'sep',
       { etichetta: "≡ Mostra nell'elenco prezzi", azione: () => mostraNelPannello(ar.codice) },
       { etichetta: '⧉ Copia il codice', azione: () => copia(ar.codice) },
@@ -476,6 +495,7 @@ export function lvMenuVoce(ev: MouseEvent, voceId: string): void {
         { etichetta: '↓ Sposta giù', azione: () => lvVoceSposta(voceId, 1) },
       ] : []),
     ] : []),
+    ...menuFerro(ar),
     { etichetta: '★ Salva nella libreria', titolo: 'La descrizione della voce, da riusare in altri lavori', azione: () => lvLibSalvaVoce(voceId) },
     ...(scrive && ar.origine !== 'np' && r.tipo !== 'contratto' ? [{ etichetta: '◆ Rendi nuovo prezzo (NP)', titolo: 'L\'articolo diventa NP.nn e conserva il codice da cui nasce', azione: () => lvRendiNP(voceId) }] : []),
     ...(ar.codice ? [{ etichetta: '⇄ Confronta nei prezzari', azione: () => void lvConfrontaCodice(ar.codice) }] : []),

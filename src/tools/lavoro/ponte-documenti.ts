@@ -19,5 +19,5 @@ export async function lvAggiungiDocumenti(_chiavi: string[]): Promise<void> { /*
 /** L'istanza di liquidazione è di Documenti: qui non c'è. */
 export const lvCoIstanza = (): void => undefined
 
-/** I documenti della fase da consegnare: qui non ci sono. */
-export async function proponiConsegnaDocumenti(_fase: string | undefined): Promise<void> { /* niente Documenti */ }
+/** I documenti della fase da emettere: qui non ci sono. */
+export async function proponiEmissione(_fase: string | undefined, _rev: string): Promise<void> { /* niente Documenti */ }

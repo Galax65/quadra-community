@@ -1,5 +1,5 @@
 /**
- * LETTURA DI UN FILE IFC (IFC2x3 e IFC4, formato testo STEP) → ModelloBim.
+ * LETTURA DI UN FILE IFC (IFC2x3, IFC4 e IFC4x3, formato testo STEP) → ModelloBim.
  *
  * Universale: non dipende dal programma che ha esportato il file. Legge
  *  - gli elementi costruttivi (muri, solai, travi, porte, zone…), con il piano;
@@ -9,7 +9,9 @@
  *    dello stesso tipo aggregati, come esporta Archicad con «esplodi») con le
  *    loro quantità; altrimenti gli strati del materiale (IfcMaterialLayerSet),
  *    con area dell'elemento × spessore.
- * Niente geometria: per le quantità bastano gli insiemi di quantità del file.
+ * Niente geometria: per le quantità bastano gli insiemi di quantità del file. Una sola
+ * eccezione: le zone IfcSpatialZone, che Archicad 30 esporta senza piano e senza
+ * quantità (vedi zonaDaGeometria).
  * Niente quantità inventate: se il file non le ha, l'elemento resta senza.
  * Le UNITÀ sono quelle dichiarate dal file (millimetri, piedi…): il modello è
  * sempre in metri, metri quadrati e metri cubi.
@@ -115,11 +117,14 @@ const CATEGORIA: [RegExp, CategoriaBim][] = [
   [/^IFCWALL/, 'muro'], [/^IFCSLAB$/, 'solaio'], [/^IFCROOF$/, 'copertura'], [/^IFCBEAM/, 'trave'],
   [/^IFCCOLUMN/, 'pilastro'], [/^IFC(FOOTING|PILE)$/, 'fondazione'], [/^IFCDOOR$/, 'porta'],
   [/^IFCWINDOW$/, 'finestra'], [/^IFC(STAIR|STAIRFLIGHT|RAMP|RAMPFLIGHT)$/, 'scala'], [/^IFCRAILING$/, 'parapetto'],
-  [/^IFCCURTAINWALL$/, 'facciata'], [/^IFCSPACE$/, 'zona'], [/^IFC(FURNISHINGELEMENT|BUILDINGELEMENTPROXY)$/, 'oggetto'],
+  [/^IFCCURTAINWALL$/, 'facciata'], [/^IFC(SPACE|SPATIALZONE)$/, 'zona'], [/^IFC(FURNISHINGELEMENT|BUILDINGELEMENTPROXY)$/, 'oggetto'],
   [/^IFC(FLOW|DISTRIBUTION|ENERGYCONVERSION)/, 'impianto'], [/^IFC(PLATE|MEMBER|COVERING|CHIMNEY|SHADINGDEVICE)$/, 'altro'],
 ]
 /** La categoria di una classe IFC; i TIPI (IfcWallType, IfcFlowTerminalType…) non sono elementi da computo. */
 const categoriaDi = (tipo: string): CategoriaBim | null => (/TYPE$/.test(tipo) ? null : CATEGORIA.find(([re]) => re.test(tipo))?.[1] ?? null)
+
+/** Un locale: IfcSpace, o IfcSpatialZone (Archicad 30 può esportare così le zone). Il nome esteso è lo stesso argomento, e il Tag non c'è. */
+const eZona = (tipo: string): boolean => tipo === 'IFCSPACE' || tipo === 'IFCSPATIALZONE'
 
 /** Le quantità IFC (e quelle italiane di Archicad) → le quantità di Quadra, in ordine di preferenza. */
 const QUANTITA: [QuantitaElemento, string[]][] = [
@@ -225,6 +230,26 @@ export function leggiIfc(testo: string, nomeFile = 'modello.ifc', geometria?: Ma
     const p = nomePiano(g)
     for (const x of refs(a[5])) { genitore.set(x, g); if (p) piano.set(x, p) } // le zone stanno nel piano per aggregazione
   }
+  // IfcSpatialZone: che cosa contiene (aggregato, contenuto o solo richiamato), e il piano che passa a chi non ne ha uno
+  const dentro = new Map<number, number[]>()
+  if (di('IFCSPATIALZONE').length) {
+    const legami: [number, number[]][] = [
+      ...di('IFCRELAGGREGATES').map((r): [number, number[]] => [ref(args(r)[4]) ?? -1, refs(args(r)[5])]),
+      ...['IFCRELCONTAINEDINSPATIALSTRUCTURE', 'IFCRELREFERENCEDINSPATIALSTRUCTURE'].flatMap(di).map((r): [number, number[]] => [ref(args(r)[5]) ?? -1, refs(args(r)[4])]),
+    ]
+    for (const [g, l] of legami) {
+      const p = nomePiano(g)
+      if (p) for (const x of l) if (E.get(x)?.tipo === 'IFCSPATIALZONE' && !piano.has(x)) piano.set(x, p)
+      if (E.get(g)?.tipo === 'IFCSPATIALZONE') dentro.set(g, [...(dentro.get(g) ?? []), ...l])
+    }
+    const scendi = (z: number, visti: Set<number>): void => {
+      if (visti.has(z)) return
+      visti.add(z)
+      const p = piano.get(z)
+      for (const x of dentro.get(z) ?? []) { if (p && !piano.has(x)) piano.set(x, p); if (dentro.has(x)) scendi(x, visti) }
+    }
+    for (const z of dentro.keys()) if (piano.has(z)) scendi(z, new Set())
+  }
   // le quote dei piani (Elevation), per metterli in ordine dal basso
   const quotePiani: Record<string, number> = {}
   for (const id of di('IFCBUILDINGSTOREY')) {
@@ -308,16 +333,89 @@ export function leggiIfc(testo: string, nomeFile = 'modello.ifc', geometria?: Ma
     return refs(args(id)[0]).map((l) => ({ materiale: nomeMateriale(ref(args(l)[0]) ?? undefined) || testoDi(args(l)[3]) || 'Strato', spessore: metri(numeroDi(args(l)[1])) ?? 0 }))
   }
 
+  const punto = (v: Val | undefined): number[] | null => (Array.isArray(v) && v.length >= 3 && v.every((x) => typeof x === 'number') ? v as number[] : null)
+  /** La quota (metri) di un IfcLocalPlacement, sommando i genitori; null se un asse non è verticale. */
+  function quotaDi(pl: number | null, giri = 0): number | null {
+    if (pl === null) return 0
+    if (E.get(pl)?.tipo !== 'IFCLOCALPLACEMENT' || giri > 20) return null
+    const a = args(pl); const asse = ref(a[1])
+    if (asse === null || E.get(asse)?.tipo !== 'IFCAXIS2PLACEMENT3D') return null
+    const x = args(asse); const o = punto(args(ref(x[0]) ?? -1)[0]); const su = ref(x[1])
+    const z = su === null ? [0, 0, 1] : punto(args(su)[0])
+    if (!o || !z || Math.abs(z[0]!) > 1e-6 || Math.abs(z[1]!) > 1e-6 || z[2]! <= 0) return null
+    const sopra = quotaDi(ref(a[0]), giri + 1)
+    return sopra === null ? null : sopra + o[2]! * unita.LENGTHUNIT
+  }
+  /** Le facce del solido (ogni faccia: il contorno e gli eventuali fori), in metri; null se la forma non è fra queste. */
+  function facce(forma: number): number[][][][] | null {
+    const e = E.get(forma); if (!e) return null
+    const a = args(forma); const m = (p: number[]): number[] => p.map((x) => x * unita.LENGTHUNIT)
+    if (e.tipo === 'IFCPOLYGONALFACESET' || e.tipo === 'IFCTRIANGULATEDFACESET') {
+      const l = args(ref(a[0]) ?? -1)[0]; if (!Array.isArray(l)) return null
+      const p = l.map(punto); const rimando = a[e.tipo === 'IFCPOLYGONALFACESET' ? 3 : 4]
+      const anello = (v: Val | undefined): number[][] | null => {
+        if (!Array.isArray(v)) return null
+        const q = v.map((i) => p[(Array.isArray(rimando) ? Number(rimando[Number(i) - 1]) : Number(i)) - 1])
+        return q.length > 2 && q.every((x): x is number[] => !!x) ? q.map(m) : null
+      }
+      const out = e.tipo === 'IFCTRIANGULATEDFACESET' ? (Array.isArray(a[3]) ? a[3].map((t) => [anello(t)]) : [])
+        : refs(a[2]).map((f) => { const x = args(f); return [anello(x[0]), ...(Array.isArray(x[1]) ? x[1].map(anello) : [])] })
+      return out.length && out.every((f) => f.every(Boolean)) ? out as number[][][][] : null
+    }
+    if (e.tipo === 'IFCFACETEDBREP') {
+      const out = refs(args(ref(a[0]) ?? -1)[0]).map((f) => {
+        const bordi = refs(args(f)[0]); bordi.sort((x, y) => Number(E.get(y)?.tipo === 'IFCFACEOUTERBOUND') - Number(E.get(x)?.tipo === 'IFCFACEOUTERBOUND'))
+        return bordi.map((b) => refs(args(ref(args(b)[0]) ?? -1)[0]).map((c) => punto(args(c)[0])))
+      })
+      return out.length && out.every((f) => f.length && f.every((r) => r.length > 2 && r.every(Boolean))) ? out.map((f) => f.map((r) => (r as number[][]).map(m))) : null
+    }
+    return null
+  }
+  /** L'area in pianta di una faccia: il contorno meno i fori. */
+  const inPianta = (f: number[][][]): number => {
+    const area = (r: number[][]): number => Math.abs(r.reduce((t, p, i) => { const q = r[(i + 1) % r.length]!; return t + p[0]! * q[1]! - q[0]! * p[1]! }, 0)) / 2
+    return f.slice(1).reduce((t, r) => t - area(r), area(f[0]!))
+  }
+  const quotaPiani = di('IFCBUILDINGSTOREY').flatMap((s) => {
+    const z = quotaDi(ref(args(s)[5])); const n = nomePiano(s)
+    return z !== null && n && ref(args(s)[5]) !== null ? [{ n, z }] : []
+  }).sort((x, y) => x.z - y.z)
+  /**
+   * IL PIANO E IL PAVIMENTO DI UNA ZONA DALLA SUA FORMA, quando il file non li dice. Il
+   * piano è il più alto che sta sotto la base (con mezzo metro di margine, per i pavimenti
+   * ribassati). Il pavimento è il fondo del solido, solo se è tutto alla stessa quota e la
+   * parte di sopra ha la stessa pianta: con un fondo a gradini o parti a sbalzo non si
+   * ricava niente, e la zona resta senza.
+   */
+  function zonaDaGeometria(a: Val[]): { piano?: string; pavimento?: number } {
+    const corpo = refs(args(ref(a[6]) ?? -1)[2]).filter((r) => testoDi(args(r)[1]) === 'Body').flatMap((r) => refs(args(r)[3]))
+    const f = corpo.length === 1 ? facce(corpo[0]!) : null
+    if (!f) return {}
+    const zmin = Math.min(...f.flat(2).map((p) => p[2]!))
+    const base = ref(a[5]) === null ? null : quotaDi(ref(a[5]))
+    if (base === null) return {} // senza posto, o girata: né la quota né la pianta sono sicure
+    const p = quotaPiani.filter((x) => x.z <= base + zmin + 0.5).at(-1)?.n
+    const fondo = f.filter((x) => x.flat().every((q) => q[2]! - zmin < 1e-3)).reduce((t, x) => t + inPianta(x), 0)
+    const meta = f.reduce((t, x) => t + inPianta(x), 0) / 2
+    return { ...(p ? { piano: p } : {}), ...(fondo > 0 && Math.abs(meta - fondo) <= fondo * 0.002 ? { pavimento: fondo } : {}) }
+  }
+
   const arrotonda = (x: number): number => Math.round(x * 1e6) / 1e6
   const candidati = [...perTipo.keys()].filter((t) => categoriaDi(t))
-  const ids = candidati.flatMap((t) => di(t))
-  const insiemeIds = new Set(ids)
+  // una IfcSpatialZone che raggruppa altri locali, o altri elementi senza quantità sue, non è un locale: contarla raddoppierebbe
+  const raggruppa = (id: number): boolean => {
+    const l = E.get(id)?.tipo === 'IFCSPATIALZONE' ? dentro.get(id) ?? [] : []
+    return l.some((x) => eZona(E.get(x)?.tipo ?? '')) || (l.length > 0 && !quantita(id).size)
+  }
+  const ids = candidati.flatMap((t) => di(t)).filter((id) => !raggruppa(id))
+  // chi sta in una IfcSpatialZone resta un elemento a sé: la zona non è un assieme
+  const insiemeIds = new Set(ids.filter((id) => E.get(id)?.tipo !== 'IFCSPATIALZONE'))
   // figli di un elemento: le parti (strati) e i pezzi di un assieme, che non si contano a parte
   const figli = new Map<number, number[]>()
   for (const [x, g] of genitore) if (insiemeIds.has(g)) { const l = figli.get(g) ?? []; l.push(x); figli.set(g, l) }
 
   const elementi: ElementoBim[] = []
-  let senzaPiano = 0
+  let senzaPiano = 0, daForma = 0
   for (const id of ids) {
     const g = genitore.get(id)
     if (g !== undefined && insiemeIds.has(g)) continue // pezzo di un elemento: lo rappresenta il genitore
@@ -328,7 +426,7 @@ export function leggiIfc(testo: string, nomeFile = 'modello.ifc', geometria?: Ma
     const categoria: CategoriaBim = categoria0 === 'solaio' && predef && typeof predef === 'object' && 'e' in predef && predef.e === 'ROOF' ? 'copertura' : categoria0
     const globalId = testoDi(a[0])
     const nomeIfc = testoDi(a[2])
-    const tag = e.tipo === 'IFCSPACE' ? '' : testoDi(a[7])
+    const tag = eZona(e.tipo) ? '' : testoDi(a[7])
     const guidElemento = GUID_ARCHICAD.test(tag) ? tag.toUpperCase() : globalId
     geometria?.set(id, { guid: guidElemento })
     const pr = proprieta(id)
@@ -353,6 +451,11 @@ export function leggiIfc(testo: string, nomeFile = 'modello.ifc', geometria?: Ma
     if (categoria === 'zona') {
       if (q.pavimento === undefined && q.areaPianta !== undefined) q.pavimento = q.areaPianta
       delete q.areaPianta
+      if (e.tipo === 'IFCSPATIALZONE' && (q.pavimento === undefined || !piano.has(id))) {
+        const z = zonaDaGeometria(a)
+        if (z.piano && !piano.has(id)) piano.set(id, z.piano)
+        if (z.pavimento && q.pavimento === undefined) { q.pavimento = arrotonda(z.pavimento); daForma++ }
+      }
       const pn = perimetroNettoZona(q); if (pn !== undefined) q.perimetroNetto = pn
     } else { delete q.pavimento; delete q.porte }
     if (categoria !== 'muro') { delete q.facciaInterna; delete q.facciaEsterna }
@@ -389,7 +492,7 @@ export function leggiIfc(testo: string, nomeFile = 'modello.ifc', geometria?: Ma
       }
     }
 
-    const nome = pr.get('Struttura Composta') || pr.get('Profilo') || tipoOggetto.get(id) || testoDi(a[4]) || (e.tipo === 'IFCSPACE' ? testoDi(a[7]) : '') || nomeMateriale(materiale.get(id)) || e.tipo.replace(/^IFC/, '').toLowerCase()
+    const nome = pr.get('Struttura Composta') || pr.get('Profilo') || tipoOggetto.get(id) || testoDi(a[4]) || (eZona(e.tipo) ? testoDi(a[7]) : '') || nomeMateriale(materiale.get(id)) || e.tipo.replace(/^IFC/, '').toLowerCase()
     const p = piano.get(id) ?? (g !== undefined ? piano.get(g) : undefined) ?? ''
     if (!p) senzaPiano++
     // le voci assegnate, se il file le porta (Pset «Quadra»: da Archicad, o salvato da Quadra)
@@ -398,7 +501,7 @@ export function leggiIfc(testo: string, nomeFile = 'modello.ifc', geometria?: Ma
     const stato = STATO[stato0.toLowerCase()] ?? (stato0 || undefined)
     elementi.push({
       guid: guidElemento,
-      id: e.tipo === 'IFCSPACE' ? [nomeIfc, testoDi(a[7])].filter(Boolean).join(' ') : nomeIfc || globalId,
+      id: eZona(e.tipo) ? [nomeIfc, testoDi(a[7])].filter(Boolean).join(' ') : nomeIfc || globalId,
       categoria, tipo: e.tipo, nome, piano: p, ...(stato ? { stato } : {}), ...(classi.get(id)?.length ? { classificazione: classi.get(id)! } : {}), q, strati, ...(assegnazioni.length ? { assegnazioni } : {}),
     })
   }
@@ -413,6 +516,7 @@ export function leggiIfc(testo: string, nomeFile = 'modello.ifc', geometria?: Ma
     }
   }
   const avvisi: string[] = []
+  if (daForma) avvisi.push(`Il file non dà la superficie di ${daForma === 1 ? '1 zona' : `${daForma} zone`} (IfcSpatialZone): il pavimento è ricavato dalla forma, il perimetro e le pareti mancano. «⟳ Archicad» li legge tutti`)
   if (senzaPiano) avvisi.push(`${senzaPiano} elementi senza piano`)
   const senzaQuantita = elementi.filter((x) => !Object.keys(x.q).length && !x.strati.length).length
   if (senzaQuantita) avvisi.push(`${senzaQuantita} elementi senza quantità nel file (esportare con le quantità IFC attive)`)
@@ -453,7 +557,7 @@ export function scriviAssegnazioniIfc(testo: string, dati: Map<string, DatiIfcEl
   for (const [id, e] of E) {
     if (!categoriaDi(e.tipo)) continue
     const a = args(id)
-    const tag = e.tipo === 'IFCSPACE' ? '' : testoDi(a[7])
+    const tag = eZona(e.tipo) ? '' : testoDi(a[7])
     idDi.set(GUID_ARCHICAD.test(tag) ? tag.toUpperCase() : testoDi(a[0]), id)
   }
   // i Pset «Quadra» di prima, con le loro proprietà e relazioni: via

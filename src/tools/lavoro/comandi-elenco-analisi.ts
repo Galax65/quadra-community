@@ -12,7 +12,7 @@ import { analisiPrezziHTML, fascicoloAnalisiHTML } from '../computo/engine/anali
 import { stampaHtml } from './comandi-cantiere'
 import { lvPzApri } from './comandi-pannello'
 import { lvLibSalvaAnalisi } from './comandi-prezzi'
-import { finestraVoce, menuNativo } from './comandi-voci'
+import { finestraVoce, lvFerro, menuNativo } from './comandi-voci'
 import { type FiltroElenco, corrispondeRicerca, nuovoStatoElenco } from './elenco-prezzi-pagina'
 import { finestra } from './finestre'
 import { apri, revAperta } from './main'
@@ -38,6 +38,7 @@ export function lvElCerca(testo: string): void {
 }
 /** Un campo dell'articolo scritto sul posto: codice, descrizione, unità, prezzo, sicurezza. */
 export function lvElSet(revId: string, artId: string, campo: string, valore: string | boolean): void {
+  if (campo === 'ferro') { lvFerro(artId, valore === true); return }
   let patch: Partial<Articolo>
   if (campo === 'prezzo') {
     const t = String(valore).trim()

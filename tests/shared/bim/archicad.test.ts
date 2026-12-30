@@ -3,7 +3,8 @@
  * come quello vero (forme provate su Archicad 29). Dati inventati.
  */
 import { describe, it, expect } from 'vitest'
-import { leggiArchicad, proprietaPiano, scriviArchicad } from '../../../src/shared/bim/archicad'
+import { leggiArchicad, leggiAssegnazioniArchicad, proprietaPiano, scriviArchicad } from '../../../src/shared/bim/archicad'
+import { misuratoDa, vociSoloNelModello } from '../../../src/shared/bim/modello'
 
 const el = (guid: string) => ({ elementId: { guid } })
 const ELEMENTI = { a: 'aaaaaaaa-0000-0000-0000-000000000001', b: 'bbbbbbbb-0000-0000-0000-000000000002', c: 'cccccccc-0000-0000-0000-000000000003', d: 'dddddddd-0000-0000-0000-000000000004', e: 'eeeeeeee-0000-0000-0000-000000000005' }
@@ -133,5 +134,26 @@ describe('le assegnazioni nel progetto Archicad', () => {
     const g = finto()
     expect((await scriviArchicad(g.chiama, [{ guid: 'G1', inAssegnazione: true }])).senzaInAssegnazione).toBe(true)
     expect(g.scritte).toEqual([])
+  })
+})
+
+describe('le voci che stanno solo nel modello', () => {
+  const G = ELEMENTI.a.toUpperCase()
+  const muro = { guid: G, strati: [{ chiave: 'Intonaco#1' }] } as never
+  const nel = new Map([[G, [{ codice: 'A.01', metodo: 'strato-area', strato: 'Intonaco#1' }, { codice: 'B.02', metodo: 'faccia-interna' }, { codice: 'C.03', metodo: 'strato-area', strato: 'Sparito#1' }]]])
+  const mis = misuratoDa([{ articolo: 'x', misure: [{ bim: { guid: G, strato: 'Intonaco#1', metodo: 'strato-area' } } as never] }], () => 'A.01')
+  it('si rileggono da Archicad prima di riscriverle', async () => {
+    const m = await leggiAssegnazioniArchicad(finto().chiama, Object.values(ELEMENTI))
+    expect([...m]).toEqual([[G, [{ codice: 'A.01', metodo: 'strato-area', strato: 'Intonaco#1' }, { codice: 'B.02', metodo: 'faccia-interna' }]]])
+    expect((await leggiAssegnazioniArchicad(finto(true, false).chiama, Object.values(ELEMENTI))).size).toBe(0)
+  })
+  it('un computo nuovo non ne ha nessuna: si contano tutte, meno quelle di strati spariti', () => {
+    expect(vociSoloNelModello([muro], nel, new Map(), new Set()).get(G)!.map((a) => a.codice)).toEqual(['A.01', 'B.02'])
+  })
+  it('quelle che il computo ha non contano', () => {
+    expect(vociSoloNelModello([muro], nel, mis, new Set()).get(G)!.map((a) => a.codice)).toEqual(['B.02'])
+  })
+  it('quelle che il computo aveva, e che si sono tolte, si possono cancellare senza chiedere', () => {
+    expect(vociSoloNelModello([muro], nel, mis, new Set([`${G}||B.02`])).size).toBe(0)
   })
 })

@@ -90,6 +90,7 @@ export const NORME: readonly Norma[] = [
   daVedere('L.R. Veneto 6/2025', 'Modifica la L.R. 11/2004 (cambi d\'uso)'),
   daVedere('L.P. Trento 15/2015', 'Governo del territorio', { nota: 'normativa in arrivo: non si può ancora scegliere' }),
   daVedere('L.P. Bolzano 9/2018', 'Territorio e paesaggio', { nota: 'normativa in arrivo: non si può ancora scegliere' }),
+  daVedere('D.M. 17/01/2018', 'Norme tecniche per le costruzioni', { letti: [letto('§ 11.3.2.4', 'diametri delle barre per cemento armato e loro area equivalente', '28/12/2026'), letto('§§ 11.2.2–11.2.7, 11.3.2.12 e 11.3.4.11.3', 'prelievi, prove e controlli di accettazione di calcestruzzo e acciaio', '26/12/2026')], nota: 'letto nel testo della Gazzetta del 20/02/2018: da verificare se è stato modificato' }),
 ]
 
 const per = new Map(NORME.map((n) => [n.cita, n]))

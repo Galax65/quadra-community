@@ -144,10 +144,11 @@ contextBridge.exposeInMainWorld('ehubNative', {
   },
   /**
    * Un comando dell'interfaccia JSON di Archicad aperto (vedi
-   * main.js): lettura del modello e scrittura delle proprietà di Quadra. Ritorna { result } | { error, assente? }.
+   * main.js): lettura del modello e scrittura delle proprietà di Quadra. `porta` dice quale Archicad.
+   * Ritorna { result, porta } | { error, assente?, scegli?, persa? }; comando 'aperti' → l'elenco di quelli aperti.
    */
-  archicad(comando, parametri) {
-    return ipcRenderer.invoke('ehub:archicad', { comando, parametri })
+  archicad(comando, parametri, porta) {
+    return ipcRenderer.invoke('ehub:archicad', { comando, parametri, porta })
   },
   /**
    * L'assistente IA collegato (main.js, ia.js). azione: 'stato' → { attivo, disponibile,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type Albero, type NodoTab, type SezioneTab, componiTab, tabDi } from '../../src/hub/engine/tab'
-import { alberoLavoro, impostaParti, nuovoComputo, nuovoLavoro } from '../../src/shared/lavoro'
+import { alberoLavoro, descrivi, impostaParti, nuovoComputo, nuovoLavoro } from '../../src/shared/lavoro'
 
 /** Le tab per area (engine/tab.ts): da due alberi, una sola barra. */
 const pag = (id: string, etichetta = id): NodoTab => ({ apre: { cosa: 'pagina', id }, etichetta })
@@ -27,6 +27,19 @@ describe('le tab', () => {
     expect(voci(x, 'progetto')).toEqual(['esecutivo', '[2] Computi precedenti', 'Esecutivo', 'qe:r2', '[2] Prezzi e analisi', '[3] Misure, categorie e modello BIM'])
     expect(voci(x, 'contratto')).toEqual(['affidamento', 'Contratto'])
     expect(voci(x, 'riepilogo')).toEqual(['Che cosa manca e che cosa scade', 'dati-documenti', 'corrispettivi', 'scadenze', 'registro-atti'])
+  })
+  it('ogni computo sta sotto la riga della sua fase, anche chiuso; cambiata la fase, cambia posto', () => {
+    const c = (id: string, f: string, stato?: string): NodoTab => ({ ...tappa(id, id, stato), fase: f })
+    const barra = (...nodi: NodoTab[]) => componiTab({ sezioni: [{ id: 'computo', titolo: '', nodi: [...nodi, pag('qe:x')] }] }, { sezioni: [fase('pfte', 'p'), fase('esecutivo', 'e')] })
+    expect(voci(barra(c('a', 'pfte'), c('b', 'esecutivo', 'aperta')), 'progetto')).toEqual(['pfte', 'a', 'esecutivo', 'b', 'qe:x'])
+    expect(voci(barra(c('a', 'esecutivo'), c('b', 'esecutivo', 'aperta')), 'progetto')).toEqual(['pfte', 'esecutivo', 'a', 'b', 'qe:x'])
+    expect(voci(barra(c('a', 'pfte'), c('b', 'pfte'), c('d', 'pfte'), c('e', 'definitivo')), 'progetto')).toEqual(['pfte', '[2] Computi precedenti', 'd', 'esecutivo', 'e', 'qe:x'])
+  })
+  it('l\'albero dice la fase di ogni computo, e la segue quando si cambia a computo chiuso', () => {
+    const { lavoro, id } = nuovoComputo(nuovoLavoro(), { fase: 'esecutivo', data: '01/12/2026' })
+    const f = (l: typeof lavoro) => alberoLavoro(l).find((s) => s.id === 'computo')!.nodi[0]!.fase
+    expect(f(lavoro)).toBe('esecutivo')
+    expect(f(descrivi({ ...lavoro, revisioni: lavoro.revisioni.map((r) => ({ ...r, stato: 'chiusa' as const })) }, id, { fase: 'PFTE' }))).toBe('pfte')
   })
   it('in Cantiere gli ultimi SAL e perizie, gli altri dietro una riga; lo stato finale in Chiusura', () => {
     expect(voci(x, 'cantiere')).toEqual(['esecuzione', '[2] SAL e perizie precedenti', 'Perizia', 'SAL 3', 'giornale'])

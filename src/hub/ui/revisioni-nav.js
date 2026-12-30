@@ -20,7 +20,7 @@ import { TITOLO_RAMO, perCapitoliAlbero, siglaRevisione, unisciAlberi } from '..
 import { escHtml } from './shell.js';
 import { APP_REGISTRY } from '../data/registry';
 import { statoDocumenti } from './ia.js';
-import { conAperto, inCorso } from '../engine/barra';
+import { conAperto, inCorso, senzaAperto } from '../engine/barra';
 import { componiTab, eNodo, nodiDi, tabDi } from '../engine/tab';
 import { nonCominciato } from '../../shared/lavoro/parti';
 import { alberoDi } from '../indice-documenti';
@@ -62,7 +62,7 @@ export function azzeraAlbero() {
   paginaDiPrima = String(correnti.documenti || '').slice(1) || null;
   for (const k of Object.keys(perTool)) delete perTool[k];
   for (const k of Object.keys(sezioniPerTool)) delete sezioniPerTool[k];
-  ultimi = []; chiaveUltimi = null; ultimaPagina = {}; tabOra = 'riepilogo'; attesa = null;
+  ultimi = []; chiaveUltimi = null; tolto = null; ultimaPagina = {}; tabOra = 'riepilogo'; attesa = null;
   for (const k of Object.keys(correnti)) correnti[k] = null;
   albero = []; azioni = []; aperti.clear(); corrente = ''; primaVolta = true;
   renderRevisioni();
@@ -155,12 +155,14 @@ function renderDatiLavoro() {
 const STRUMENTI_ALBERO = ['lavoro', 'documenti'];
 let toolVisibile = 'lavoro';
 
-/* GLI ULTIMI DOCUMENTI APERTI, per «In corso»: su questo computer, per file (col percorso, o con
+/* GLI ULTIMI DOCUMENTI APERTI, per «Aperti di recente»: su questo computer, per file (col percorso, o con
    l'identità finché non è salvato). Non vanno nel .quadra: dicono che cosa stava facendo chi è qui. */
 const CHIAVE_ULTIMI = 'hub:documenti-aperti';
 let ultimi = [], chiaveUltimi = null;
 /* La pagina rimasta aperta del file di prima: ripubblicata col nuovo, non è un documento che qui si è aperto. */
 let paginaDiPrima = null;
+/* Il documento tolto con la ✕ mentre è a schermo: ripubblicato a ogni modifica, non deve tornare finché non lo si riapre. */
+let tolto = null;
 function leggiUltimi() {
   const k = percorsoCorrente() || hubState.id;
   if (!k || k === chiaveUltimi) return;
@@ -170,11 +172,20 @@ function leggiUltimi() {
   ultimi = [...new Set([...ultimi, ...(Array.isArray(m[k]) ? m[k] : [])])];
 }
 function segnaAperto(id) {
-  if (id === paginaDiPrima) return;
+  if (id === paginaDiPrima || id === tolto) return;
   paginaDiPrima = null;
   leggiUltimi();
   const nuovi = conAperto(ultimi, id, visti);
   if (nuovi.join() === ultimi.join()) return;
+  ricorda(nuovi);
+}
+/** La ✕ su una voce di «Aperti di recente»: la toglie da qui, il documento resta com'è. */
+export function togliAperto(id) {
+  if (correnti.documenti === `§${id}`) tolto = id;
+  ricorda(senzaAperto(ultimi, id));
+  renderRevisioni();
+}
+function ricorda(nuovi) {
   ultimi = nuovi;
   if (!chiaveUltimi) return;
   try {
@@ -231,6 +242,7 @@ export function setSezioniLavoro(nuove, azioni, corrente, tool = 'lavoro') {
   if (!attesa || attesa.tool !== tool || corrente !== attesa.prima || Date.now() > attesa.fino) {
     if (attesa?.tool === tool) attesa = null;
     correnti[tool] = corrente || null;
+    if (tool === 'documenti' && corrente !== `§${tolto}`) tolto = null;
     if (tool === 'documenti' && String(corrente).startsWith('§doc:')) segnaAperto(corrente.slice(1));
   }
   renderRevisioni();
@@ -244,6 +256,7 @@ function vaiA(tool, fase, corrente) {
   // uno strumento che si sta caricando dice prima la sua pagina di partenza: non è quella chiesta
   attesa = document.querySelector(`iframe[data-app="${tool}"]`) ? null : { tool, corrente, fino: Date.now() + 6000 };
   correnti[tool] = corrente;
+  if (tool === 'documenti') tolto = null;
   alTool(tool, { type: 'hub:vai-a', fase });
   renderRevisioni();
 }
@@ -297,9 +310,9 @@ function renderBarra(list, label, count) {
     const dentro = v.tipo === 'fase' ? faseHTML(v.sezione, !inCima && v.sezione.nodi.some(n => attivo(n, v.tool)))
       : v.tipo === 'gruppo' ? gruppoHTML(v, attivo)
       : nodoHTML(v.nodo, v.tool, attivo(v.nodo, v.tool));
-    return `<div class="lv-sez" data-sez="${escHtml(v.tipo === 'fase' ? v.sezione.id : v.sez)}">${dentro}</div>`;
+    return `<div class="lv-sez${v.sotto ? ' lv-sez--sotto' : ''}" data-sez="${escHtml(v.tipo === 'fase' ? v.sezione.id : v.sez)}">${dentro}</div>`;
   }).join('') + azioniHTML(t)
-    + (corso.length ? `<div class="lv-sez" data-sez="in-corso"><div class="nav-group-title">In corso</div>${corso.map(x => nodoHTML({ ...x.nodo, nota: x.fase }, 'documenti', attivo(x.nodo, 'documenti'))).join('')}</div>` : '');
+    + (corso.length ? `<div class="lv-sez" data-sez="in-corso"><div class="nav-group-title" title="Gli ultimi documenti aperti su questo computer e non ancora pronti">Aperti di recente</div>${corso.map(x => nodoHTML({ ...x.nodo, nota: x.fase }, 'documenti', attivo(x.nodo, 'documenti'), true)).join('')}</div>` : '');
   mostraAttivo(list);
 }
 
@@ -344,7 +357,7 @@ function mostraAttivo(list) {
   el.scrollIntoView({ block: 'nearest' });
 }
 
-function nodoHTML(n, tool, attivo) {
+function nodoHTML(n, tool, attivo, siToglie = false) {
   const id = n.apre.id || n.apre.cosa;
   const docs = Array.isArray(n.documenti) ? n.documenti : [];
   const apertiDoc = docAperti.has(id);
@@ -360,7 +373,8 @@ function nodoHTML(n, tool, attivo) {
         <span class="rev-name">${escHtml(n.etichetta)}${n.sigla ? ` <span class="rev-n">${escHtml(n.sigla)}</span>` : ''}</span>
         ${n.nota ? `<span class="rev-nota" title="${escHtml(n.nota)}">${escHtml(n.nota)}</span>` : ''}
       </span>
-      ${n.stato === 'chiusa' ? '<span class="lv-lucchetto" title="Chiusa: in sola lettura">🔒</span>' : n.stato === 'aperta' ? '<span class="nav-badge beta">aperta</span>' : ''}
+      ${n.stato === 'chiusa' ? '<span class="lv-lucchetto" title="Chiusa: in sola lettura">🔒</span>' : n.stato === 'aperta' ? '<span class="nav-badge beta">aperta</span>' : ''}${siToglie ? `<button type="button" class="ehb-icon-btn lv-togli" title="Togli da questo elenco: il documento resta com'è" aria-label="Togli dall'elenco: ${escHtml(n.etichetta)}"
+        onclick="event.stopPropagation();togliAperto('${escHtml(id)}')" onkeydown="event.stopPropagation()">✕</button>` : ''}
     </div>
     ${apertiDoc && docs.length ? `<div class="rev-atti">${docs.map(d => `
       <div class="rev-atto is-stampa" role="button" tabindex="0"

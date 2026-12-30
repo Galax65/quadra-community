@@ -252,7 +252,7 @@ function conChiave(t: Trovato): Controllo {
  */
 export function esaminaLavoro(l: Lavoro, o: OpzioniEsame = {}): { aperti: Controllo[]; chiusi: ControlloChiuso[] } {
   const out = [...controlliDati(l), ...controlliNormativa(l), ...controlliComputo(l, o.taratura), ...controlliRevisore(l, o), ...controlliRichiami(l), ...(o.prezzari ? controlliPrezzario(l, o.prezzari) : []), ...controlliAnalisi(l), ...controlliQE(l), ...controlliSpecifiche(l)]
-  out.push(...controlliParti(l, o.taratura), ...controlliSal(l))
+  out.push(...controlliParti(l, o.taratura), ...controlliSal(l, o.taratura))
   const n = contaProposte(l)
   if (n) out.push({ regola: 'proposte.da-rivedere', livello: 'nota', area: 'proposte', testo: `${n === 1 ? 'Una proposta' : `${n} proposte`} dell'assistente IA da rivedere: sopra il computo, sopra il SAL, in Contabilità, nel cronoprogramma o nei registri di cantiere.` })
   const accesi = out.filter((c) => accesa(REGISTRO_LAVORO.get(c.regola)!, o.taratura))

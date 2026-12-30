@@ -39,7 +39,7 @@ export function prossimoPasso(l: Lavoro, dove: { r?: Revisione | null; a?: Avanz
     if (avvisi.length) return { testo: `${avvisi.length === 1 ? 'Un avviso' : `${avvisi.length} avvisi`} da guardare prima ${r.tipo === 'perizia' ? 'di approvare' : 'della consegna'}`, comando: 'Guarda', fai: { cosa: 'controlli' } }
     if (!controlli) return null
     if (r.tipo === 'computo' && !l.contabilita?.privato && !r.qe) return { testo: 'Il computo è completo: manca il quadro economico', comando: 'Quadro economico', fai: { cosa: 'qe' } }
-    return { testo: r.tipo === 'perizia' ? 'Niente da segnalare: la perizia si può approvare' : 'Niente da segnalare: il progetto si può consegnare', comando: r.tipo === 'perizia' ? 'Approva…' : 'Consegna…', fai: { cosa: 'consegna' } }
+    return { testo: r.tipo === 'perizia' ? 'Niente da segnalare: la perizia si può approvare' : 'Niente da segnalare: la revisione si può chiudere', comando: r.tipo === 'perizia' ? 'Approva…' : 'Chiudi la revisione…', fai: { cosa: 'consegna' } }
   }
   // chiusa: si dice dove si lavora adesso, o che cosa viene dopo
   const aperta = [...l.revisioni].reverse().find((x) => x.stato === 'aperta' && x.tipo !== 'contratto' && x.id !== r.id)

@@ -46,7 +46,7 @@ describe('cambia articolo', () => {
     expect(y.articolo).toBe(x.articolo)
   })
 
-  it('non in una revisione consegnata, né con un articolo che non c\'è', () => {
+  it('non in una revisione chiusa, né con un articolo che non c\'è', () => {
     const { l, rev, v, a } = computo()
     expect(() => cambiaArticoloVoci(l, rev, [v[0]], 'art-inesistente')).toThrow()
     expect(() => cambiaArticoloVoci(chiudi(l, rev, D), rev, [v[0]], a[1])).toThrow()

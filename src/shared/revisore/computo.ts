@@ -11,6 +11,7 @@ import { unita } from '../lavoro/controllo-prezzario'
 import { numeriVoci } from '../lavoro/numero-voci'
 import { diSicurezza, prezzoVoce, quantitaVoce, sigla, type Articolo, type Revisione, type Voce } from '../lavoro/modello'
 import { distanza } from '../prezzari/cerca-simile'
+import { controlliFerri } from './ferri'
 import { type Taratura, accesa, parametro } from './regole'
 import { REGISTRO_LAVORO } from './regole-lavoro'
 import { DUE, TRE, contiene, frase, testoDi } from './testo'
@@ -86,10 +87,12 @@ function dimensioni(c: ContestoComputo, v: Voce, a: Articolo, out: Trovato[]): v
 
 /* ── valori fuori scala, detrazioni ──────────────────────────────────── */
 
-function fuoriScala(c: ContestoComputo, v: Voce, out: Trovato[]): void {
+function fuoriScala(c: ContestoComputo, v: Voce, ferro: boolean, out: Trovato[]): void {
   if (v.misure.length < 4) return
   const min = parametro(REGISTRO_LAVORO.get('computo.valore-fuori-scala')!, 'volte', c.t)
   for (const k of [...FATTORI, 'n'] as const) {
+    // il peso di un Ø 6 e quello di un Ø 20 sono lontani, e giusti: lo guardano le regole del ferro
+    if (ferro && k === 'h') continue
     const xx = v.misure.flatMap((m, i) => (pieno(m[k]) && m[k]! > 0 && m.quantita > 0 && !(k === 'l1' && giaCalcolato(m)) ? [{ i, x: m[k]! }] : []))
     if (xx.length < 4) continue
     const ord = [...xx].sort((p, q) => p.x - q.x)
@@ -282,7 +285,8 @@ export function controlliVoci(c: ContestoComputo, privato: boolean): Trovato[] {
   for (const v of c.r.voci) {
     const a = c.articoli.get(v.articolo); if (!a || !v.misure.length) continue
     if (dim) dimensioni(c, v, a, out)
-    if (scala) fuoriScala(c, v, out)
+    if (scala) fuoriScala(c, v, !!a.ferro, out)
+    if (a.ferro && !v.corpo) out.push(...controlliFerri(v.id, c.chi(v), v.misure, { dove: c.r.id, area: 'computo' }, c.t))
     const d = detr ? detrazioneMaggiore(v) : null
     if (d) out.push({ ...base(c, 'computo.detrazione-maggiore'), posti: v.misure.flatMap((m, riga) => (m.quantita < 0 ? [{ voce: v.id, riga }] : [])), che: v.id, dati: `${d.piu} ${d.meno}`,
       testo: `${c.chi(v)}: le detrazioni (${n2(d.meno)} ${a.um}) superano quello da cui si detraggono (${n2(d.piu)} ${a.um}).` })

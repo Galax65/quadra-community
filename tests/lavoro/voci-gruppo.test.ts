@@ -55,10 +55,10 @@ describe('voci in gruppo — struttura e posizione', () => {
     expect(revisione(eliminaVoci(x, rev, [v[0], v[2]]), rev).voci).toHaveLength(1)
   })
 
-  it('in una revisione consegnata non si cambia niente', () => {
+  it('in una revisione chiusa non si cambia niente', () => {
     const { l, rev, v } = computo()
     const c = chiudi(l, rev, D)
-    expect(() => assegnaStruttura(c, rev, [v[0]], { wbs: '01' })).toThrow(/consegnata/)
+    expect(() => assegnaStruttura(c, rev, [v[0]], { wbs: '01' })).toThrow(/chiusa/)
   })
 })
 
@@ -67,7 +67,7 @@ describe('voci in gruppo — copia e incolla con le misure', () => {
     let { l, rev, v } = computo()
     l = assegnaStruttura(l, rev, [v[0]], { categoria: 'Opere', wbs: '01.02' })
     l = cambiaStruttura(l, rev, (x) => { x.s.wbsNodi = { '01': 'Edificio', '01.02': 'Strutture' } })
-    // si copia anche da una revisione consegnata
+    // si copia anche da una revisione chiusa
     l = chiudi(l, rev, D)
     const app = copiaVoci(l, rev, [v[0], v[1]], 'rev.00')
     expect(app.voci.map((x) => x.articolo.codice)).toEqual(['A.01', 'B.01'])
