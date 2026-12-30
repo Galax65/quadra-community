@@ -1,6 +1,6 @@
 /**
  * I CONTROLLI IN BREVE: quanti sono, detti a parole, e il riepilogo che si vede prima di
- * consegnare o di emettere. Lo usano Lavoro e Documenti. Modulo PURO.
+ * chiudere una revisione o di emettere. Lo usano Lavoro e Documenti. Modulo PURO.
  */
 import type { Controllo, Trovato } from '../lavoro/controlli'
 import type { Lavoro } from '../lavoro/modello'

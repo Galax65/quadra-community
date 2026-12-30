@@ -36,7 +36,7 @@ export function nonGuardatoDalLavoro(l: Lavoro, conPrezzario: boolean): string[]
   const chiuse = l.revisioni.filter((r) => r.stato === 'chiusa').length, aperte = l.revisioni.length - chiuse
   return [
     ...(conPrezzario ? [] : ['I prezzi non sono stati confrontati col prezzario del lavoro: non è su questo computer, o il lavoro non dice quale usa.']),
-    ...(aperte && chiuse ? ['Le voci delle revisioni consegnate: si guardano quelle della revisione aperta.'] : []),
+    ...(aperte && chiuse ? ['Le voci delle revisioni chiuse: si guardano quelle della revisione aperta.'] : []),
     'Il contenuto dei disegni, i calcoli, la rispondenza alle norme e la scelta delle soluzioni: restano al tecnico.',
   ]
 }

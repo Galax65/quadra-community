@@ -81,7 +81,7 @@ export function paginaContabilita(l: Lavoro, oggi: string, revisioni: RigaRevisi
 
   const offerta = c && ic ? `<p class="lv-nota">Contratto ${esc(sigla(c.numero))} del ${esc(c.data)}: ${ic.ribassoPct != null ? `ribasso <b>${fmt(ic.ribassoPct, 4)}%</b>` : '<b>offerta a prezzi unitari</b>'} · importo contrattuale <b>${eur(ic.contrattuale)}</b> (sicurezza ${eur(ic.sicurezza)}).
       <button class="lv-pz-link" onclick="lvApri('${c.id}')">${offertaModificabile(l) ? "Apri il contratto: l'offerta si corregge finché nessun SAL è emesso" : 'Apri il contratto'}</button></p>`
-    : '<p class="lv-nota">Il contratto nasce da un computo consegnato («→ Contratto…»); qui si scrivono i suoi estremi.</p>'
+    : '<p class="lv-nota">Il contratto nasce da un computo chiuso («→ Contratto…»); qui si scrivono i suoi estremi.</p>'
 
   const sosp = t.sospensioni.map((s) => `<tr>
       <td><input value="${esc(s.dal)}" placeholder="gg/mm/aaaa" onchange="lvSosp(${q(s.id)},'dal',this.value)"></td>

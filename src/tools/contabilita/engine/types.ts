@@ -270,6 +270,8 @@ export interface Partita {
   wbs?: string
   /** Voce degli ONERI DELLA SICUREZZA: non soggetta a ribasso, sommata agli oneri. */
   sicurezza?: boolean
+  /** Voce del ferro: acciaio per armature, entra nel libretto dei ferri. */
+  ferro?: boolean
   /**
    * Lavoro NON soggetto al ribasso d'asta pur non essendo sicurezza: un nuovo
    * prezzo per analisi che il contratto non assoggetta (D.Lgs. 36/2023, parere

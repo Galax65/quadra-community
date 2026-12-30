@@ -25,7 +25,7 @@ import { loadJSZip, loadXLSX } from '../../shared/vendor'
 import { type VoceComputo, buildXpwe } from '../../shared/xpwe/xpwe'
 import { analisiPrezziAOA, fascicoloIndiceAOA, fascicoloSheetName } from '../computo/engine/analisi-prezzi-excel'
 import { computoMetricoAOA } from '../computo/engine/computo-excel'
-import { calcolaSal as calcolaSalMotore, certificatoHTML, confrontoProgettoEseguitoPdf, contoFinaleHTML, elencoNuoviPrezziHTML, frontespizioHTML, improntaTesto, librettoHTML, librettoPdf, pacchettoAperto, partiteVigenti, quadroComparativoPdf, registroAOA, registroHTML, registroPdf, salAOA, salHTML, salRevisionaleHTML, situazioneContabilePdf, sommarioAOA, sommarioHTML, sommarioPdf, statoFinalePdf } from '../contabilita/engine'
+import { librettoFerriPdf, calcolaSal as calcolaSalMotore, certificatoHTML, confrontoProgettoEseguitoPdf, contoFinaleHTML, elencoNuoviPrezziHTML, frontespizioHTML, improntaTesto, librettoHTML, librettoPdf, pacchettoAperto, partiteVigenti, quadroComparativoPdf, registroAOA, registroHTML, registroPdf, salAOA, salHTML, salRevisionaleHTML, situazioneContabilePdf, sommarioAOA, sommarioHTML, sommarioPdf, statoFinalePdf } from '../contabilita/engine'
 import { consuntivoHTML } from '../contabilita/engine/consuntivo'
 import { datiContrattoHTML } from '../contabilita/engine/dati-contratto'
 import { enteDi, footerFieldsDi, headMetaDi, kickerDi } from '../contabilita/engine/doc-common'
@@ -179,10 +179,10 @@ export const FILE_REVISIONE: Record<string, string> = { 'lista-excel': 'Lista de
 
 /** Le stampe di ogni tipo di tappa contabile (le stesse dell'albero). */
 export const DOC_CONTABILI: Record<string, [string, string][]> = {
-  sal: [['fascicolo', 'Atti del SAL — fascicolo unico'], ['libretto', 'Libretto delle misure'], ['registro', 'Registro di contabilità'], ['sommario', 'Sommario del registro'], ['sal', 'Stato di avanzamento lavori'], ['certificato', 'Certificato di pagamento'], ['sal-revisionale', 'SAL revisionale (revisione prezzi, art. 60)'],
+  sal: [['fascicolo', 'Atti del SAL — fascicolo unico'], ['libretto', 'Libretto delle misure'], ['libretto-ferri', 'Libretto dei ferri'], ['registro', 'Registro di contabilità'], ['sommario', 'Sommario del registro'], ['sal', 'Stato di avanzamento lavori'], ['certificato', 'Certificato di pagamento'], ['sal-revisionale', 'SAL revisionale (revisione prezzi, art. 60)'],
     ['consuntivo-pdf', 'Computo consuntivo'], ['sottocomputi', 'Libretto dei sotto-computi (lavori a corpo)'], ['situazione', 'Situazione contabile'], ['confronto', 'Confronto progetto / eseguito'], ['consuntivo', 'Computo consuntivo (atto della contabilità)'],
     ['sal-excel', 'SAL in Excel (file)'], ['registro-excel', 'Registro in Excel (file)'], ['sommario-excel', 'Sommario in Excel (file)'], ['contabilita-xpwe', 'Contabilità a tutto il SAL in XPWE (file)']],
-  salFinale: [['contabilita-xpwe', 'Contabilità a tutto il SAL in XPWE (file)'], ['libretto', 'Libretto delle misure'], ['registro', 'Registro di contabilità'], ['stato-finale', 'Stato finale dei lavori'], ['conto-finale', 'Conto finale'], ['sal-revisionale', 'SAL revisionale (revisione prezzi, art. 60)'],
+  salFinale: [['contabilita-xpwe', 'Contabilità a tutto il SAL in XPWE (file)'], ['libretto', 'Libretto delle misure'], ['libretto-ferri', 'Libretto dei ferri'], ['registro', 'Registro di contabilità'], ['stato-finale', 'Stato finale dei lavori'], ['conto-finale', 'Conto finale'], ['sal-revisionale', 'SAL revisionale (revisione prezzi, art. 60)'],
     ['consuntivo-pdf', 'Computo consuntivo'], ['confronto', 'Confronto progetto / eseguito'], ['consuntivo', 'Computo consuntivo (atto della contabilità)'], ['penale', 'Ritardo e penale'], ['situazione', 'Situazione contabile']],
   // il CRE e la relazione sul conto finale sono atti: si preparano in Documenti
   cre: [['consuntivo-pdf', 'Computo consuntivo'], ['svincolo', 'Svincolo della ritenuta di garanzia'], ['penale', 'Ritardo e penale']],
@@ -208,6 +208,7 @@ export async function documentoContabile(tipo: string, a: Avanzamento | null = a
     const titolo = `${nome} — ${titoloAvanzamento(a)}`
     const g: Record<string, () => Promise<Prodotto>> = {
       libretto: async () => pdf(await librettoPdf(await lib(), m.appalto, m.partite, sal!)),
+      'libretto-ferri': async () => pdf(await librettoFerriPdf(await lib(), m.appalto, m.partite, sal!)),
       registro: async () => pdf(await registroPdf(await lib(), m.appalto, m.partite, m.sals, n, m.liste)),
       sommario: async () => pdf(await sommarioPdf(await lib(), m.appalto, m.partite, m.sals, n, m.liste)),
       sal: async () => ({ html: salHTML(m.appalto, m.partite, m.sals, n, m.liste, m.verbali, a.data) }),
@@ -253,7 +254,7 @@ export async function documentoContabile(tipo: string, a: Avanzamento | null = a
         ]) }
       },
     }
-    if (!g[tipo] || ((tipo === 'libretto') && !sal)) return null
+    if (!g[tipo] || ((tipo === 'libretto' || tipo === 'libretto-ferri') && !sal)) return null
     return { titolo, genera: g[tipo], bozza }
   }
   const r = rev()
@@ -372,7 +373,7 @@ export async function mostraDocumento(d: { titolo: string; genera: () => Promise
     if (!d.bozza) void registraAtto(tipo, d.titolo, 'html' in out ? out.html : undefined)
     if ('pdf' in out) {
       anteprimaPdf(out.pdf, {
-        ...(tipo === 'consuntivo-pdf' ? { contenuto: 'computo' as const } : ['libretto', 'registro', 'sommario', 'stato-finale'].includes(tipo) ? { contenuto: 'atto' as const } : {}),
+        ...(tipo === 'consuntivo-pdf' ? { contenuto: 'computo' as const } : ['libretto', 'libretto-ferri', 'registro', 'sommario', 'stato-finale'].includes(tipo) ? { contenuto: 'atto' as const } : {}),
         titolo: d.titolo, nomeFile, nota: `${out.pagine} pagin${out.pagine === 1 ? 'a' : 'e'}${d.bozza ? ` · BOZZA: ${d.bozza}` : ''}`,
         rifai: async () => { const x = await d.genera(); return 'pdf' in x ? x.pdf : new Uint8Array() },
       })

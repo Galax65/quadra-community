@@ -42,12 +42,12 @@ describe('la stessa pagina per ogni tappa', () => {
     const h = paginaRevisione(l, revisione(l, id), v)
     expect(h).toContain('class="ehb-gr-campo')     // il prezzo si scrive
     expect(h).toContain('lvDuplica(')
-    expect(h).toContain('✓ Consegna il progetto…')
+    expect(h).toContain('✓ Chiudi la revisione…')
     expect(h).toContain('＋ misura')
     expect(h).not.toContain('sola lettura')
   })
 
-  it('consegnata si legge e basta: niente campi, niente comandi, e lo dice', () => {
+  it('chiusa si legge e basta: niente campi, niente comandi, e lo dice', () => {
     const { l: l0, id, voce } = unComputo()
     const l = chiudi(l0, id, D)
     const v = vista(); v.aperte.add(voce)
@@ -55,9 +55,9 @@ describe('la stessa pagina per ogni tappa', () => {
     expect(h).not.toContain('class="ehb-gr-campo')
     expect(h).not.toContain('lvDuplica(')
     expect(h).not.toContain('＋ misura')
-    expect(h).not.toContain('✓ Consegna il progetto…')
+    expect(h).not.toContain('✓ Chiudi la revisione…')
     expect(h).toContain('🔒 sola lettura')
-    expect(h).toContain('consegnata')
+    expect(h).toContain('chiusa')
     expect(h).toContain('＋ Nuova revisione…')
     expect(h).toContain('class="lv-page is-chiusa"')
   })
@@ -154,7 +154,7 @@ describe('contratto e SAL nella stessa pagina (tappa 4)', () => {
     expect(h).not.toContain('⇩ XPWE')
   })
 
-  it('il computo consegnato propone il contratto, finché non c\'è', async () => {
+  it('il computo chiuso propone il contratto, finché non c\'è', async () => {
     const { l: l0, id } = unComputo()
     const l = chiudi(l0, id, D)
     expect(paginaRevisione(l, revisione(l, id), vista())).toContain('→ Contratto…')

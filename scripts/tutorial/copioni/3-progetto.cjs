@@ -11,7 +11,7 @@ const menuAltro = (re) => `{ B(/Altro/).click(); await w(400); const v=[...LD.qu
 module.exports = {
   id: 'progetto', numero: '3', file: '3-Il-progetto-completo',
   titolo: 'Il progetto completo',
-  sottotitolo: 'Attorno al computo: la parcella dei corrispettivi, il quadro economico che la porta fra le somme a disposizione, il cronoprogramma, e la consegna degli elaborati.',
+  sottotitolo: 'Attorno al computo: la parcella dei corrispettivi, il quadro economico che la porta fra le somme a disposizione, il cronoprogramma, e la chiusura della revisione.',
   quando: [
     'Quando il computo di un progetto (PFTE o esecutivo) c\'è, e servono gli altri elaborati economici: quadro economico, calcolo dei corrispettivi, cronoprogramma.',
     'Tutto resta legato al computo: se cambia una voce, cambiano il quadro e il cronoprogramma.',
@@ -21,7 +21,7 @@ module.exports = {
     'Il **quadro economico** dal computo: righe tipiche, spese tecniche dalla parcella, IVA.',
     'Se il finanziamento è fisso, il **totale fisso**: la differenza va negli imprevisti.',
     'Il **cronoprogramma** dalle categorie e dalla manodopera del computo.',
-    'La **consegna** del progetto: da lì il computo non cambia più.',
+    'La **chiusura** della revisione: da lì il computo non cambia più.',
   ],
   prepara: `L.lvDato('oggetto','Riqualificazione del parco «Esempio»'); L.lvDato('comune','Borgo di Prova'); L.lvDato('committente','Comune di Borgo di Prova'); await w(300);
     L.lvNuovoComputo(undefined,{perXpwe:true,fase:'PFTE'}); await w(900); L.__file=new L.File([${JSON.stringify(xpwe)}],'Computo-dimostrativo.xpwe'); await premi(/^Crea$/); await w(2500);`,
@@ -84,13 +84,13 @@ module.exports = {
       ],
     },
     {
-      titolo: 'La consegna del progetto',
+      titolo: 'La chiusura della revisione',
       azione: `await nodo(/^Computo PFTE/); await w(600);`,
       zona: 'lavoro', alto: 230,
-      segna: [`B(/Consegna il progetto/)`],
+      segna: [`B(/Chiudi la revisione/)`],
       testo: [
-        'Quando gli elaborati sono pronti, **✓ Consegna il progetto…** nella barra del computo (o nel menu **⋯ Altro**): il computo si chiude con la data, e da lì si legge e si stampa. Quadro economico e cronoprogramma restano legati a quella revisione.',
-        'La fase successiva parte da una **revisione nuova** che copia questa (scheda 1, passo 2: «Parti da»); per l\'appalto, il computo esecutivo consegnato diventa contratto (scheda 4).',
+        'Quando il computo è finito, **✓ Chiudi la revisione…** nella barra del computo (o nel menu **⋯ Altro**): si chiude con la data, e da lì si legge e si stampa. Quadro economico e cronoprogramma restano legati a quella revisione.',
+        'La fase successiva parte da una **revisione nuova** che copia questa (scheda 1, passo 2: «Parti da»); per l\'appalto, il computo esecutivo chiuso diventa contratto (scheda 4).',
       ],
     },
   ],

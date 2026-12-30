@@ -129,7 +129,7 @@ module.exports = {
       testo: [
         '**⎙ Stampa…** in alto a destra: scegli il documento (computo metrico estimativo, stima sommaria, elenco prezzi, lista delle lavorazioni, incidenza della manodopera…) e premi **Continua**.',
         'L\'anteprima è il documento vero: **Opzioni** regola descrizioni, raggruppamenti, copertina e firme; il PDF o il Word si salvano dalla barra in alto.',
-        'Il computo resta **in lavorazione** finché non lo consegni (**✓ Consegna il progetto…**): da lì non cambia più, e si corregge in una revisione nuova.',
+        'Il computo resta **in lavorazione** finché non chiudi la revisione (**✓ Chiudi la revisione…**): da lì non cambia più, e si corregge in una revisione nuova.',
       ],
     },
   ],
@@ -137,11 +137,11 @@ module.exports = {
     'Scrivere direttamente la quantità invece delle righe di misura: il numero torna, ma nessuno (nemmeno tu, fra sei mesi) sa più da dove viene.',
     'Inserire le voci prima di creare le categorie: poi vanno riprese una per una.',
     'Mescolare prezzari di anni diversi senza accorgersene: l\'elenco prezzi del lavoro dice da dove viene ogni articolo.',
-    'Correggere un computo già consegnato invece di aprirne una revisione nuova.',
+    'Correggere un computo già chiuso invece di aprirne una revisione nuova.',
   ],
   dopo: [
     'Il **quadro economico**, i **corrispettivi** e il **cronoprogramma**: scheda 3, «Il progetto completo».',
     'Un computo che arriva da un altro programma, o che deve andarci: scheda 2 (XPWE).',
-    'Consegnato il progetto, il computo diventa il **contratto**: scheda 4, «Dal contratto al SAL».',
+    'Chiusa la revisione, il computo diventa il **contratto**: scheda 4, «Dal contratto al SAL».',
   ],
 }

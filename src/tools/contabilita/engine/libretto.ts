@@ -16,7 +16,9 @@
  * E non ci stanno le voci che non sono state misurate: un libretto elenca ciò
  * che è stato rilevato, non l'elenco prezzi del lavoro.
  */
+import { decimaliPeso } from '../../../shared/compositore/ferri'
 import { partiteDelLibretto } from '../../../shared/compositore/misurazioni'
+import { fmtNum } from '../../../shared/stampa/registro-pdf'
 import { renderDocPage, escHtml } from '../../../shared/doc/doc'
 import { num, pct } from '../../../shared/format'
 import type { Appalto, Partita, Sal, RigaSal, Consegna } from './types'
@@ -76,7 +78,7 @@ function righeMisuraHTML(p: Partita, riga: RigaSal | undefined, salNumero: numbe
     return `<tr class="${q < 0 ? 'nv' : ''}">
       ${testa(i)}
       <td>${i === 0 ? testo : ''}<span class="sub">${escHtml(r.descrizione || '')}</span></td>
-      <td class="num">${fatt(r.n)}</td><td class="num">${fatt(r.l1)}</td><td class="num">${fatt(r.l2)}</td><td class="num">${fatt(r.h)}</td>
+      <td class="num">${fatt(r.n)}</td><td class="num">${fatt(r.l1)}</td><td class="num">${fatt(r.l2)}</td><td class="num">${r.h == null ? '' : fmtNum(r.h, decimaliPeso(p.um))}</td>
       <td class="num">${q >= 0 ? num(q) : ''}</td>
       <td class="num">${q < 0 ? num(-q) : ''}</td>
     </tr>`

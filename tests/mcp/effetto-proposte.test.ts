@@ -67,7 +67,7 @@ describe('9 · gli importi di una proposta', () => {
     expect(l.proposte).toBeUndefined()
   })
 
-  it('ogni modifica ha il suo importo, e lo scarto dalla revisione consegnata', async () => {
+  it('ogni modifica ha il suo importo, e lo scarto dalla revisione chiusa', async () => {
     const x = lavoro(); apri(x.l)
     const r = (await chiama('proponi_cantiere', { modifiche: [{ voce: x.a, quantita: 20 }, { voce: x.b, togli: true }] })).dati
     expect(r.modifiche[0].importo).toMatchObject({ dopo: 666.6 })

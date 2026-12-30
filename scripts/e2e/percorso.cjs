@@ -398,8 +398,8 @@ async function esegui(win) {
     const ok=pscOk && pscStampa && !!nodo && righe>0 && avvisi>0 && barre>0 && dopo===righe+1 && /Fine presunta\\s*\\d\\d\\/\\d\\d\\/\\d{4}/.test(fine) && /Notifica preliminare/.test(t) && /Cronoprogramma/.test(t);
     return { ok, dettaglio: (nodo?'':'NIENTE VOCE NELLA SIDEBAR · ')+righe+' fasi ('+avvisi+' senza manodopera nel computo), '+barre+' barre nel Gantt · '+dopo+' righe dopo «＋ Fase» · stampa '+(/Notifica preliminare/.test(t)?'col riepilogo':'senza riepilogo')+' · PSC '+(pscOk?'pagina':'NIENTE PAGINA')+'/'+(pscStampa?'stampa':'NIENTE STAMPA')+' · '+((fine.match(/Fine presunta\\s*[^G]*/)||[''])[0].trim()) }`)
 
-  await passo('contratto e SAL: consegna, contratto al 10%, misure, emissione, certificato', `
-    W.lvConsegna(); await w(500); await premi(/^Consegna$/); await w(400); const dopo=[...D.querySelectorAll('.ehb-modal button')].find(b=>/^Più tardi$/.test(b.textContent.trim())); if(dopo){ dopo.click(); await w(300) }
+  await passo('contratto e SAL: chiusura del computo, contratto al 10%, misure, emissione, certificato', `
+    W.lvConsegna(); await w(500); await premi(/^Chiudi la revisione$/); await w(400); const dopo=[...D.querySelectorAll('.ehb-modal button')].find(b=>/^Più tardi$/.test(b.textContent.trim())); if(dopo){ dopo.click(); await w(300) }
     W.lvPromuovi(); await w(500); campo('ribasso','10'); await premi(/Crea il contratto/); await w(800);
     const inp=[...D.querySelectorAll('.ehb-gr td.ehb-gr-c--scrive input')][0];
     if(!inp) return { ok:false, dettaglio:'nessun campo da misurare nel SAL' };
@@ -1011,17 +1011,17 @@ async function esegui(win) {
       for (let i = 0; i < 60; i++) { scritto2 = fs.readFileSync(lavoro, 'utf8'); if (scritto2.includes(ri.cartella)) break; await new Promise((f) => setTimeout(f, 250)) }
       riporta({ passo: 'emissione riaperta: i file di prima in «Annullate», e il .quadra lo sa', ok: !fs.existsSync(path.join(base, em.cartella)) && fs.readdirSync(path.join(base, ri.cartella)).length === 2 && scritto2.includes(ri.cartella), dettaglio: ri.cartella })
       await foto('emissione-riaperta')
-      await passo('emissione: di nuovo, con lo stesso numero, già inviata', `
+      await passo('emissione: di nuovo, con lo stesso numero, già inviata; il computo riaperto si chiude insieme', `
         const DW=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcEmetti).contentWindow, DD=DW.document, n=window.__e2eEm.numero;
         B(/^Emetti — emissione/,DD).click(); let m=null; for(let i=0;i<40&&!m;i++){ await w(200); m=DD.querySelector('.ehb-modal [name=inviata]') }
-        const chiusi=DD.querySelector('.dc-invio__campi').offsetParent===null; m.click(); await w(200); const aperti=DD.querySelector('.dc-invio__campi').offsetParent!==null;
+        const spunta=!!DD.querySelector('.ehb-modal [name=chiudi-computo]')?.checked; const chiusi=DD.querySelector('.dc-invio__campi').offsetParent===null; m.click(); await w(200); const aperti=DD.querySelector('.dc-invio__campi').offsetParent!==null;
         DD.querySelector('[name=data-emissione]').value='05/02/2026'; DD.querySelector('[name=estremi-invio]').value='PEC e2e';
         const ok=()=>[...DD.querySelectorAll('.ehb-modal button')].filter(b=>/emetti$/i.test(b.textContent.trim())).at(-1).click();
         DD.querySelector('[name=data-invio]').value='01/02/2026'; ok(); await w(500); const prima=!!DD.querySelector('.ehb-modal [name=data-invio]');
         DD.querySelector('[name=data-invio]').value=''; ok();
         let e=null; for(let i=0;i<120&&!(e&&e.consegna);i++){ await w(250); e=(DW.dcStato().stato.emissioni||[]).find(x=>x.fase==='pfte'&&!x.bozza) }
-        await w(600); const sc=DW.dcStato().stato.schede['pfte.qe'];
-        return { ok: chiusi && aperti && prima && !!e && e.numero===n && e.data==='05/02/2026' && e.consegna.data==='05/02/2026' && e.consegna.estremi==='PEC e2e' && sc.stato==='consegnato', dettaglio: e?(DD.getElementById('dc-toast')||{}).textContent:'non emessa' }`)
+        await w(600); const sc=DW.dcStato().stato.schede['pfte.qe'], comp=W.lvStato().lavoro.revisioni.find(r=>r.id===e?.computo?.id);
+        return { ok: chiusi && aperti && prima && !!e && e.numero===n && e.data==='05/02/2026' && e.consegna.data==='05/02/2026' && e.consegna.estremi==='PEC e2e' && sc.stato==='consegnato' && spunta && comp && comp.stato==='chiusa' && comp.chiusaIl==='05/02/2026', dettaglio: (spunta?'':'NON propone di chiudere il computo · ')+(comp?comp.stato+' '+(comp.chiusaIl||''):'')+' · '+(e?(DD.getElementById('dc-toast')||{}).textContent:'non emessa') }`)
       await foto('emissione-gia-inviata')
       await win.webContents.executeJavaScript(`(async()=>{ const W=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.lvStato).contentWindow; W.postMessage({type:'hub:restore-state',state:JSON.parse(window.__e2eLavoro)},'*'); await new Promise(r=>setTimeout(r,800)) })()`)
       await win.webContents.executeJavaScript(`(async()=>{ const DW=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow&&x.contentWindow.dcEmetti).contentWindow; for(const x of document.querySelectorAll('iframe')) if(x.contentWindow&&x.contentWindow.lvDato) x.contentWindow.lvDato('cup',''); DW.postMessage({type:'hub:restore-state',state:JSON.parse(window.__e2eStato)},'*'); await new Promise(r=>setTimeout(r,800)); DW.dcVaiALavoro(); await new Promise(r=>setTimeout(r,400)) })()`)
@@ -1608,11 +1608,14 @@ async function parti(win, passo0, foto) {
       await apre(); qd().querySelector('[data-riquadro="manca"] > .ehb-btn').click(); const ctrl=await finche(()=>lav().lvStato().corrente==='§controlli');
       const largo=qd().documentElement.scrollWidth<=qd().documentElement.clientWidth+1; window.launchApp('documenti'); Dw().dcApri('fase:esecutivo'); await finche(()=>document.querySelector('[data-sez="esecutivo"] .lv-fase__n'));
       return { ok: riquadri.includes('fasi') && riquadri.includes('manca') && acceso.length===1 && /manca/.test(acceso[0]) && !!alla && tabFase==='Progetto' && !!ctrl && largo && /pronti su/.test(conta), dettaglio: riquadri.join()+' · '+nFasi+' fasi · esecutivo '+conta+' → tab '+tabFase+' · controlli '+!!ctrl }`)
-    await passo('«In corso»: il documento aperto c\'è, pronto se ne va e il conteggio sale', BARRA + `
+    await passo('«Aperti di recente»: il documento aperto c\'è, pronto se ne va e il conteggio sale; la ✕ lo toglie', BARRA + `
       Dw().dcApri('doc:esecutivo.manutenzione'); const c=await finche(()=>corso().some(x=>/manutenzione/i.test(x))), acceso=attivi(), prima=fatti();
       Dw().dcScheda('esecutivo.manutenzione','stato','pronto'); const via=await finche(()=>!corso().some(x=>/manutenzione/i.test(x))), dopo=fatti();
       Dw().dcScheda('esecutivo.manutenzione','stato',''); await finche(()=>corso().some(x=>/manutenzione/i.test(x)));
-      return { ok: !!c && !!via && dopo===prima+1 && acceso.length===1 && /manutenzione/i.test(acceso[0]) && document.querySelectorAll('#rev-list .rev-item').length<=12, dettaglio: prima+' → '+dopo+' · '+corso().join(' | ')+' · '+nodi().length+' voci' }`)
+      const croce=()=>[...document.querySelectorAll('[data-sez="in-corso"] .lv-nodo')].find(x=>/manutenzione/i.test(x.textContent))?.querySelector('.lv-togli'); croce()?.click(); await w(200);
+      Dw().dcScheda('esecutivo.manutenzione','codice','X.9'); await w(600); const tolto=!corso().some(x=>/manutenzione/i.test(x)); Dw().dcScheda('esecutivo.manutenzione','codice','');
+      Dw().dcApri('fase:esecutivo'); await w(400); Dw().dcApri('doc:esecutivo.manutenzione'); const torna=await finche(()=>corso().some(x=>/manutenzione/i.test(x)));
+      return { ok: !!c && !!via && tolto && !!torna && dopo===prima+1 && acceso.length===1 && /manutenzione/i.test(acceso[0]) && document.querySelectorAll('#rev-list .rev-item').length<=12, dettaglio: prima+' → '+dopo+' · '+corso().join(' | ')+' · '+nodi().length+' voci' }`)
     await foto('barra-corta')
     await nuovo()
     await passo('Documenti: un PSC da solo, senza computo', `
@@ -1771,10 +1774,27 @@ async function parti(win, passo0, foto) {
     W.lvNuovoComputo(); await finche(()=>modale()); await premi(/^Crea$/); apri(${JSON.stringify(computo)}, 'c.xpwe'); W.lvImportaXpwe(); await finche(()=>L().revisioni[0]?.voci.length>5); await w(500);
     for(let i=0;i<4&&modale();i++){ const b=[...modale().querySelectorAll('button')].filter(b=>b.className.includes('accent')).pop(); if(!b) break; b.click(); await w(800) }
     void W.lvModificaVoce(L().revisioni[0].voci[0].id); await finche(()=>modale()); modale().querySelector('[name="corpo"]').click(); await premi(/^Salva$/); await w(400);
-    void W.lvConsegna(); await finche(()=>modale()); await premi(/^Consegna$/); await w(400); const poi=[...D.querySelectorAll('.ehb-modal button')].find(b=>/^Più tardi$/.test(b.textContent.trim())); if(poi){ poi.click(); await w(300) }
+    void W.lvConsegna(); await finche(()=>modale()); await premi(/^Chiudi la revisione$/); await w(400); const poi=[...D.querySelectorAll('.ehb-modal button')].find(b=>/^Più tardi$/.test(b.textContent.trim())); if(poi){ poi.click(); await w(300) }
     void W.lvPromuovi(); await finche(()=>modale()); campo('ribasso','10'); await premi(/Crea il contratto/); await w(800);
     const casella=()=>D.querySelector('input.ehb-gr-campo--pct'), visti=[], tenuti=[];
     for(const v of ['12.5','33.333']){ const c=await finche(casella); cambia(c,v); await w(500); visti.push(casella().value); tenuti.push(JSON.stringify(L()).match(/"quotaPct":([0-9.]+)/)?.[1]) }
     return { ok: visti.join()==='12.5,33.333' && tenuti.join()==='12.5,33.333', dettaglio: 'si vede '+visti.join(' e ')+' · nel lavoro '+tenuti.join(' e ') }`)
+  await nuovo()
+  await passo('il ferro: la voce si conferma, il peso viene dal diametro, il libretto dei ferri esce dal SAL', `
+    W.lvNuovoComputo(); await finche(()=>modale()); await premi(/^Crea$/);
+    void W.lvVoceLibera(); await finche(()=>modale()); campo('codice','F.01'); campo('um','kg'); campo('prezzo','2'); campo('descrizione','Acciaio B450C in barre per cemento armato'); await premi(/^Salva$/); await w(500);
+    const id=L().revisioni[0].voci[0].id, casella=(k)=>D.querySelector('[data-mis-input="'+k+'"]');
+    const chiede=!!await finche(()=>B(/^ferro\\?$/)); B(/^ferro\\?$/).click(); await w(400);
+    if(!casella('0:descrizione')){ W.lvToggleMisure(id); await w(400) }
+    for(const [k,v] of [['0:descrizione','#16 staffe'],['0:n','10'],['0:l1','2']]){ cambia(await finche(()=>casella(k)),v); await w(400) }
+    const m=L().revisioni[0].voci[0].misure[0], peso=casella('0:h').value;
+    void W.lvConsegna(); await finche(()=>modale()); await premi(/^Chiudi la revisione$/); await w(400); const poi=[...D.querySelectorAll('.ehb-modal button')].find(b=>/^Più tardi$/.test(b.textContent.trim())); if(poi){ poi.click(); await w(300) }
+    void W.lvPromuovi(); await finche(()=>modale()); campo('ribasso','10'); await premi(/Crea il contratto/); await w(800);
+    W.lvMisAggiungi(id); await w(400); if(!casella('0:descrizione')){ W.lvToggleMisure(id); await w(400) }
+    for(const [k,v] of [['0:descrizione','Ø 8'],['0:n','100'],['0:l1','1,5']]){ cambia(await finche(()=>casella(k)),v); await w(400) }
+    await premi(/Stampa/); const sel=modale().querySelector('select[name="tipo"]'); sel.value='libretto-ferri'; sel.dispatchEvent(new W.Event('change',{bubbles:true})); await premi(/^Continua$/);
+    const t=await testoAnteprima(); D.querySelector('#ehb-anteprima [data-az="chiudi"]')?.click();
+    const stampa=/LIBRETTO DEI FERRI/.test(t) && /Totale ferro Ø 8/.test(t) && /0,395/.test(t) && /59,25/.test(t);
+    return { ok: chiede && peso==='1,578' && m.quantita===31.56 && m.descrizione==='Ø 16 staffe' && stampa, dettaglio: (chiede?'':'NON CHIEDE · ')+'Ø 16 → '+peso+' · '+m.quantita+' kg · stampa '+(stampa?'giusta':'SBAGLIATA: '+t.slice(0,300)) }`)
   app.exit(esiti.every((e) => e.ok) ? 0 : 1)
 }

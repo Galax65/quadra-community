@@ -63,6 +63,7 @@ function partitaDi(r: Revisione, c: Revisione, v: Voce, a: Articolo, introdottaS
     ...(v.categoria ? { categoria: v.categoria } : {}),
     ...(v.wbs ? { wbs: v.wbs } : {}),
     ...(sic ? { sicurezza: true } : {}),
+    ...(a.ferro ? { ferro: true } : {}),
     // col ribasso unico, la partita che il ribasso non tocca
     ...(!offerte && !sic && rib === 0 && (c.contratto?.ribassoPct ?? 0) > 0 ? { nonRibassata: true } : {}),
     ...(v.corpo

@@ -46,7 +46,7 @@ describe('il registro delle norme', () => {
   })
   it('le regole dei controlli prendono la fonte da qui; Note legali mostra tutto', () => {
     const conFonte = REGOLE_LAVORO.filter((r) => r.fonte)
-    expect(conFonte.map((r) => r.id)).toEqual(['prezzi.prezzario-scaduto', 'prezzi.prezzario-in-scadenza'])
+    expect(conFonte.map((r) => r.id)).toEqual(['computo.ferro-diametro', 'computo.ferro-peso', 'prezzi.prezzario-scaduto', 'prezzi.prezzario-in-scadenza'])
     const html = legalNoticeHTML()
     for (const n of NORME) expect(html).toContain(`<b>${n.cita}</b>`)
     expect(html).toContain('verificata il 24/12/2026')

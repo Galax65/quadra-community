@@ -270,7 +270,7 @@ describe('i prezzi', () => {
 })
 
 describe('per tutte', () => {
-  it('una revisione consegnata non si guarda più; una nota resta anche se le voci si spostano', () => {
+  it('una revisione chiusa non si guarda più; una nota resta anche se le voci si spostano', () => {
     const l = una('m³', { l1: 5, l2: 2 }), r = l.revisioni[0]!, R = 'computo.um-incompatibile'
     expect(trova(chiudi(l, r.id, D), R)).toEqual([])
     const due = computo([{ a: { um: 'm³' }, misure: [riga({ l1: 5, l2: 2 })] }, { a: 0, misure: [riga({ l1: 5, l2: 2, h: 1 })] }]), chiuso = chiudiControllo(due, trova(due, R)[0]!, 'altezza unitaria')

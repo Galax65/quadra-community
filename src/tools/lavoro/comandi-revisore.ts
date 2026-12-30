@@ -213,7 +213,7 @@ export async function lvRvUsa(k: string, i: number): Promise<void> {
     (l) => cambiaArticoloVoci(registraPrezzario(l, p), r.id, ids, articoloDaRiga(riga as PriceRow, p.id)).lavoro, `${x.codice} del prezzario al posto di ${a.codice}`)
 }
 
-/* ── Prima di consegnare o di emettere ────────────────────────────────── */
+/* ── Prima di chiudere o di emettere ──────────────────────────────────── */
 
 /** Il riepilogo per la finestra di una tappa, e che cosa fa «Guarda i controlli». */
 export function riepilogoPrima(id: string, azione: string): { html: string; guarda?: () => void } {

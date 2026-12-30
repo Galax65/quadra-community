@@ -24,7 +24,7 @@ Per chi sviluppa, il funzionamento interno è in [scripts/mcp/LEGGIMI.md](../scr
   useresti a mano: un articolo del prezzario non cambia prezzo, una perizia non tocca il prezzo di
   contratto, un SAL emesso non si modifica, nel privato non ci sono riserve. Prezzi e descrizioni
   vengono dal prezzario o dall'elenco del lavoro, mai dall'assistente.
-- **Non firma e non emette.** Emettere un SAL, consegnare una revisione, approvare una perizia,
+- **Non firma e non emette.** Emettere un SAL, chiudere una revisione, approvare una perizia,
   emettere i documenti restano tuoi.
 
 > **Dove vanno i dati.** Quello che l'assistente legge (il lavoro aperto, i file che gli dai) va

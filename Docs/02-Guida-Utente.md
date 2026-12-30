@@ -112,8 +112,7 @@ Come si usano, in pratica:
    **corrispettivi professionali** dell'All. I.13, o il compenso di un incarico privato o di una consulenza d'ufficio, in una o più parcelle;
    **cronoprogramma** dal computo (fasi, durate, Gantt) e riepilogo per il PSC. Il computo può
    nascere anche dal **modello BIM** (IFC o Archicad) o dalle **misure su una tavola PDF**.
-   «✓ Consegna il progetto…» chiude la revisione (è la consegna
-   degli elaborati, non dei lavori); per cambiarla, «＋ Nuova revisione…».
+   «✓ Chiudi la revisione…» congela il computo; per cambiarlo, «＋ Nuova revisione…».
 4. **Gara**: la lista delle lavorazioni da compilare (Excel senza prezzi), i preventivi da file e
    il confronto voce per voce.
 5. **Contratto**: «→ Contratto…» con il ribasso d'asta o a prezzi unitari: nasce già in vigore,

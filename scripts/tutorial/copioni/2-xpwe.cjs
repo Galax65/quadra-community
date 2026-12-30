@@ -59,7 +59,7 @@ module.exports = {
     },
     {
       titolo: 'Un lavoro già avviato: la contabilità nei SAL',
-      azione: `L.lvConsegna(); await w(700); await premi(/^Consegna$/); await w(600); if (modale()) await premi(/^Più tardi$/); await w(300); L.lvPromuovi(); await w(800); campo('ribasso','10'); campo('data','01/04/2026'); modale().querySelector('[name="sal"]').checked=false; await premi(/Crea il contratto/); await w(1500);
+      azione: `L.lvConsegna(); await w(700); await premi(/^Chiudi la revisione$/); await w(600); if (modale()) await premi(/^Più tardi$/); await w(300); L.lvPromuovi(); await w(800); campo('ribasso','10'); campo('data','01/04/2026'); modale().querySelector('[name="sal"]').checked=false; await premi(/Crea il contratto/); await w(1500);
         L.lvNuovoSal(); await w(700); campo('data','30/04/2026'); await premi(/Apri il SAL/); await w(1200);
         L.__file=new L.File([${JSON.stringify(cont)}],'Contabilita-impresa.xpwe'); L.lvImportaXpweSal(); await w(1500); ${sel('modo', '/dividere nei SAL/')} await w(300);`,
       zona: 'modale',
@@ -92,7 +92,7 @@ module.exports = {
   ],
   errori: [
     'Importare da Excel un computo da contabilizzare: senza righe di misura il libretto non ha da dove partire. Chiedi l\'XPWE.',
-    'Importare un computo nuovo sopra quello consegnato: l\'import va sempre in una revisione nuova (o in una perizia, dopo il contratto).',
+    'Importare un computo nuovo sopra quello chiuso: l\'import va sempre in una revisione nuova (o in una perizia, dopo il contratto).',
     'Importare due volte le stesse misure nei SAL: se un SAL è già emesso, scrivi «Solo le misure dal» con la data giusta.',
     'Cercare di importare misure di voci che il contratto non ha: prima la perizia con i nuovi prezzi.',
   ],

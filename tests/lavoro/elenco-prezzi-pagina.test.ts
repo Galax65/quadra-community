@@ -35,7 +35,7 @@ describe('elenco prezzi a tutta pagina', () => {
     expect(h.match(/lvElTogli\(/g)?.length).toBe(1)
   })
 
-  it('una revisione consegnata si consulta soltanto', () => {
+  it('una revisione chiusa si consulta soltanto', () => {
     const { l: l0, rev } = lavoro()
     const l = chiudi(l0, rev, D)
     const h = paginaElencoPrezzi(l, revisione(l, rev), nuovoStatoElenco())
