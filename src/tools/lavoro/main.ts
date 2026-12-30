@@ -169,6 +169,7 @@ function disegna(): void {
     : corrente === '§tavole' && revAperta() ? pannelloPrezziHtml(revAperta(), pz, { perPdf: inAssegnazionePdf() ? quanteScelte() : 0 })
     // le pagine di dati (dati, prezzari, elenco, contabilità…) occupano tutta la larghezza: niente colonna vuota
     : r ? pannelloPrezziHtml(r, pz) : ''))
+  host.classList.toggle('ha-foglio', !!host.querySelector('table.ehb-gr')) // il pannello lascia al foglio le sue colonne (lavoro.css)
   host.querySelectorAll<HTMLInputElement>('input[data-misto]').forEach((x) => { x.indeterminate = true })
   dopoRenderBim() // la tela 3D torna al suo posto
   dopoRenderTavole() // e il visore delle tavole al suo
