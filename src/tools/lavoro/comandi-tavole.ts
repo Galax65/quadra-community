@@ -246,22 +246,22 @@ async function apriDxf(f: File): Promise<void> {
     if (!/\bSECTION\b/.test(testo.slice(0, 4096))) throw new Error('Non è un file DXF in formato testo (il DXF binario non si legge: esportalo come DXF ASCII)')
     const impronta = await improntaFile(dati)
     const lett = misureDaDxf(testo)
-    if (!lett.gruppi.length) throw new Error('Nel DXF non ci sono linee, polilinee, cerchi o blocchi da misurare (solo il model space conta)')
+    const saltate = Object.entries(lett.saltate).filter(([, n]) => n > 0).map(([t, n]) => `${t} ${n}`).join(', ')
+    if (!lett.gruppi.length) throw new Error(`Nessuna figura misurabile nel model space del DXF.${saltate ? ` Entità non misurate: ${saltate}.` : ''}`)
     const gia = tavole().find((x) => x.impronta === impronta && x.formato === 'dxf')
     const presenti = new Set((gia?.misure ?? []).map((m) => m.origine))
     const upm0 = gia ? Math.round(1 / (gia.scale['1']?.mPerPt || 1)) : lett.unitaPerMetro ?? unitaProbabili(lett.bbox)
-    const saltate = Object.entries(lett.saltate).filter(([, n]) => n > 0).map(([t, n]) => `${t} ${n}`).join(', ')
     const righe = lett.gruppi.map((g, i) => {
       const origine = g.tipo === 'conteggio' ? `${g.layer} · ${g.blocco}` : g.layer
       const fatta = presenti.has(origine) && gia!.misure.some((m) => m.origine === origine && m.tipo === g.tipo)
       return `<label class="lv-f lv-f--spunta"><input type="checkbox" name="g${i}"${fatta ? ' disabled' : ''}><span><b>${esc(nomeGruppo(g))}</b> — ${esc(fmtTot(g, upm0))}${fatta ? ' · già misurato' : ''}</span></label>`
     }).join('')
     const v = await finestra(`Misure da ${f.name}`, `
-      <p class="lv-nota">Si sceglie che cosa misurare, layer per layer: le <b>aree</b> sono le polilinee chiuse e i cerchi, le <b>lunghezze</b> le linee, gli archi e le polilinee aperte, i <b>conteggi</b> i blocchi posati, per nome. I totali qui sotto sono calcolati con le unità scelte.</p>
+      <p class="lv-nota">Si sceglie che cosa misurare, layer per layer: le <b>aree</b> sono le polilinee chiuse, i cerchi e le ellissi intere, le <b>lunghezze</b> le linee, gli archi anche ellittici, le polilinee e le spline aperte, i <b>conteggi</b> i blocchi posati, per nome. Le curve sono approssimate con segmenti. I totali qui sotto sono calcolati con le unità scelte.</p>
       ${scelta('unita', `Unità del disegno${lett.unitaPerMetro ? ' (dichiarate nel file)' : ' (il file non le dice: stimate dall\'ingombro)'}`, UNITA_DXF.map((u) => [String(u.perMetro), u.etichetta]), String(upm0))}
       ${spunta('pezzo', 'Una misura per ogni figura o tratto (ogni stanza la sua riga), invece di una per layer', false)}
       <div class="lv-dxf-gruppi">${righe}</div>
-      ${saltate ? `<p class="lv-nota">Non si misurano (quote, retini, spline, testi…): ${esc(saltate)}.</p>` : ''}
+      ${saltate ? `<p class="lv-nota">Entità non misurate: ${esc(saltate)}.</p>` : ''}
       <p class="lv-nota">Il DXF non sta nel lavoro: restano le misure, con i loro punti. Si leggono il model space e i blocchi posati direttamente sul disegno.</p>`, 'Crea le misure')
     if (!v) { toast('Nessuna misura'); return }
     const scelti = lett.gruppi.filter((_, i) => v[`g${i}`] === '1')

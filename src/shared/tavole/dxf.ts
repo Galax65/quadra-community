@@ -2,8 +2,8 @@
  * LE MISURE DA DXF: un disegno CAD esportato in DXF si legge (shared/dxf, il
  * lettore di Open-E.Hub) e se ne ricavano, layer per layer, le quantità che un
  * computo chiede di solito:
- *  - le LUNGHEZZE: linee, archi, polilinee aperte (muri in asse, battiscopa, tubazioni);
- *  - le AREE: polilinee chiuse e cerchi (stanze, solai, aiuole);
+ *  - le LUNGHEZZE: linee, archi anche ellittici, polilinee e spline aperte;
+ *  - le AREE: polilinee chiuse, cerchi ed ellissi intere (stanze, solai, aiuole);
  *  - i CONTEGGI: i blocchi posati, per nome (porte, punti luce, sanitari).
  *
  * Chi computa sceglie i gruppi che gli servono; ognuno diventa una misura di una
@@ -13,12 +13,13 @@
  *
  * Il disegno non sta nel lavoro: restano le misure, con i loro punti. Si leggono
  * solo le entità del model space e i blocchi di primo livello (i blocchi dentro
- * altri blocchi non si contano); quote, retini e spline non si misurano.
+ * altri blocchi non si contano); quote, retini e spline chiuse non si misurano.
  *
  * Modulo PURO.
  */
 import { leggiDxf, type DxfEnt } from '../dxf/read'
 import { arcPoly, bulgePoly } from '../dxf/scene'
+import { curvaPoly } from '../dxf/curve'
 import type { DxfPt } from '../dxf/types'
 import type { MisuraPdf, PuntoPdf, ScalaPagina, Tavola, TipoMisuraPdf } from './tavole'
 
@@ -72,7 +73,7 @@ export function unitaProbabili(bbox: LetturaMisureDxf['bbox']): number {
 
 /* ── La lettura ────────────────────────────────────────────────────────── */
 
-const SI_MISURANO = new Set(['LINE', 'LWPOLYLINE', 'POLYLINE', 'ARC', 'CIRCLE', 'INSERT'])
+const SI_MISURANO = new Set(['LINE', 'LWPOLYLINE', 'POLYLINE', 'ARC', 'CIRCLE', 'ELLIPSE', 'SPLINE', 'INSERT'])
 const pt = (p: DxfPt): PuntoPdf => [p.x, -p.y]
 
 function polilinea(e: DxfEnt): { punti: DxfPt[]; chiusa: boolean } | null {
@@ -127,6 +128,11 @@ export function misureDaDxf(testo: string): LetturaMisureDxf {
       case 'LINE': metti(layer, 'lunghezza', [pt({ x: e.x, y: e.y }), pt({ x: e.x2, y: e.y2 })]); break
       case 'ARC': metti(layer, 'lunghezza', arcPoly(e.x, e.y, e.h, e.a1, e.a2).map(pt)); break
       case 'CIRCLE': if (e.h > 0) metti(layer, 'area', arcPoly(e.x, e.y, e.h, 0, 360).slice(0, -1).map(pt)); break
+      case 'ELLIPSE': case 'SPLINE': {
+        const { punti, chiusa } = curvaPoly(e)
+        metti(layer, chiusa ? 'area' : 'lunghezza', punti.map(pt))
+        break
+      }
       case 'LWPOLYLINE': case 'POLYLINE': {
         const p = polilinea(e); if (!p) break
         if (p.chiusa && p.punti.length >= 3) metti(layer, 'area', p.punti.map(pt))

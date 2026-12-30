@@ -1,6 +1,8 @@
 // Dal lettore DXF di Open-E.Hub (https://github.com/bbossolo/Open-E.Hub, src/shared/dxf-import/),
 // Copyright (c) 2026 Davide Bottura and contributors, licenza MIT (vendor/licenses/MIT-Open-E.Hub.txt).
-// In Quadra: arcPoly e bulgePoly esportati (scene.ts) per le misure da DXF; un commento senza il nome di un tool di Open-E.Hub (types.ts); il resto è com'era.
+// In Quadra: lettura delle ELLIPSE e delle SPLINE per la scena e le misure.
+
+import { campoCurva, curvaValida, type DatiSpline } from './curve'
 
 /**
  * Lettura DXF a PASSAGGIO SINGOLO e A CHUNK, pensata per file grandi.
@@ -22,7 +24,7 @@
 /** Tipi di entità che sappiamo disegnare: tutto il resto non viene nemmeno allocato. */
 const TIPI_UTILI = new Set([
   'LINE', 'LWPOLYLINE', 'POLYLINE', 'VERTEX', 'SEQEND', 'CIRCLE', 'ARC',
-  'TEXT', 'MTEXT', 'INSERT', 'ATTRIB',
+  'TEXT', 'MTEXT', 'INSERT', 'ATTRIB', 'ELLIPSE', 'SPLINE',
 ])
 
 /**
@@ -76,6 +78,10 @@ export interface DxfEnt {
   ps: number
   /** 230 — componente Z dell'estrusione: -1 = blocco specchiato (mirror X in OCS). */
   ez: number
+  /** Solo per le curve. Per ELLIPSE x2/y2 è il semiasse, h il rapporto,
+   * a1/a2 i parametri in radianti. Per SPLINE xs/ys sono i controlli e flag2 il grado. */
+  spline?: DatiSpline
+  inclinata?: boolean
 }
 
 function nuovaEnt(t: string, layer: string): DxfEnt {
@@ -226,6 +232,10 @@ export class LettoreDxf {
       return
     }
     if (e.t === 'SEQEND') return
+    if ((e.t === 'ELLIPSE' || e.t === 'SPLINE') && !curvaValida(e)) {
+      this.saltatePerTipo[e.t] = (this.saltatePerTipo[e.t] || 0) + 1
+      return
+    }
     this.dest.push(e)
   }
 
@@ -239,7 +249,12 @@ export class LettoreDxf {
     this.scarto = false
     this.dest = dest
     const e = nuovaEnt(tipo, '0')
-    if (tipo === 'LWPOLYLINE' || tipo === 'POLYLINE') { e.xs = []; e.ys = [] }
+    if (tipo === 'LWPOLYLINE' || tipo === 'POLYLINE' || tipo === 'SPLINE') { e.xs = []; e.ys = [] }
+    if (tipo === 'SPLINE') e.spline = { nodi: [], pesi: [] }
+    if (tipo === 'ELLIPSE') {
+      e.x = e.y = e.x2 = e.y2 = NaN
+      e.a2 = 2 * Math.PI
+    }
     this.ent = e
   }
 
@@ -325,6 +340,10 @@ export class LettoreDxf {
 
     const e = this.ent
     if (!e || this.scarto) return
+    if ((e.t === 'ELLIPSE' || e.t === 'SPLINE') && codice !== 8 && codice !== 67) {
+      campoCurva(e, codice, valore)
+      return
+    }
 
     switch (codice) {
       case 8: e.layer = valore; break
