@@ -1,6 +1,6 @@
 // Dal lettore DXF di Open-E.Hub (https://github.com/bbossolo/Open-E.Hub, src/shared/dxf-import/),
 // Copyright (c) 2026 Davide Bottura and contributors, licenza MIT (vendor/licenses/MIT-Open-E.Hub.txt).
-// In Quadra: arcPoly e bulgePoly esportati (scene.ts) per le misure da DXF; un commento senza il nome di un tool di Open-E.Hub (types.ts); il resto è com'era.
+// In Quadra: arcPoly e bulgePoly esportati per le misure da DXF; disegno di ellissi e spline.
 
 /**
  * Da lettura DXF grezza a SCENA disegnabile: geometria divisa per layer, testi col loro
@@ -14,6 +14,7 @@
  */
 import type { DxfEnt, DxfBlockDef, DxfLettura } from './read'
 import { leggiDxf } from './read'
+import { curvaPoly } from './curve'
 import { DXF_MAX_DEPTH, DXF_MAX_POLILINEE, DXF_MAX_PUNTI_POLILINEE, DXF_MAX_SEGMENTI } from './types'
 import type { DxfLayerGeom, DxfParseOptions, DxfPt, DxfScene, DxfSceneInsert, DxfSceneText } from './types'
 
@@ -295,6 +296,13 @@ function geomEntita(e: DxfEnt, M: Mat, layer: string, sb: SceneBuilder): void {
         else grezzi.push({ x: xs[0], y: ys[0] })
       }
       sb.pushPoly(layer, grezzi.map((p) => TX(p.x, p.y)))
+      break
+    }
+    case 'ELLIPSE':
+    case 'SPLINE': {
+      const { punti, chiusa } = curvaPoly(e)
+      if (chiusa) punti.push(punti[0]!)
+      sb.pushPoly(layer, punti.map(p => TX(p.x, p.y)))
       break
     }
     case 'CIRCLE':
