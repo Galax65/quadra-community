@@ -3,7 +3,7 @@
  * codici non trovati, cambio e rimozione di articoli, modifica di un'analisi, ritiro e
  * conteggio delle proposte. Dati di fantasia.
  */
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, utimesSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -86,6 +86,18 @@ describe('1 · i prezzari importati', () => {
     expect(ia.prezzariCopiati(dir)).toHaveLength(2)
     ia.svuotaPrezzari(dir)
     expect((await chiama('elenco_prezzari')).dati).toEqual([])
+  })
+
+  it('rilegge il prezzo se la nuova copia ha la stessa data di modifica', async () => {
+    const slug = importa()
+    const file = join(ia.cartellaPrezzari(dir), `${slug}.json.gz`)
+    const data = new Date('2026-01-01T00:00:00Z')
+    const prezzo = async () => (await chiama('voce_prezzario', { prezzario: slug, codice: 'Z.01.B' })).dati.prezzo
+    utimesSync(file, data, data)
+    expect(await prezzo()).toBe(42.5)
+    importa(undefined, [{ ...voci[0]!, prezzo: 50 }, voci[1]!], 2)
+    utimesSync(file, data, data)
+    expect(await prezzo()).toBe(50)
   })
 
   it('il piano della copia: solo quelli nuovi o cambiati, e via quelli tolti', () => {

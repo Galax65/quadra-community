@@ -82,13 +82,15 @@ function leggiPacked(slug: string, cfg: ConfigMcp): { file: string; packed: () =
 }
 
 // spacchettati una volta sola per sessione (finché il file non cambia)
-const cachePrezzari = new Map<string, { mtime: number; meta: PrezzarioMeta; rows: PriceRow[] }>()
+const cachePrezzari = new Map<string, { firma: string; meta: PrezzarioMeta; rows: PriceRow[] }>()
 export function prezzario(nome: string, cfg: ConfigMcp): { meta: PrezzarioMeta; rows: PriceRow[] } {
   const { file, packed } = leggiPacked(slugPrezzario(nome, cfg), cfg)
-  const mtime = statSync(file).mtimeMs
+  // La reimportazione sostituisce il file con una rinomina, anche a parità di data e dimensione.
+  const st = statSync(file, { bigint: true })
+  const firma = `${st.mtimeNs}|${st.ctimeNs}|${st.size}|${st.ino}`
   const c = cachePrezzari.get(file)
-  if (c && c.mtime === mtime) return c
-  const p = { mtime, ...unpackPrezzario(packed()) }
+  if (c && c.firma === firma) return c
+  const p = { firma, ...unpackPrezzario(packed()) }
   cachePrezzari.set(file, p)
   return p
 }
