@@ -249,12 +249,12 @@ async function esegui(win) {
   // più niente (stretta e bassa) la maniglia del pannello funziona lo stesso
   const primaPiccola = win.getSize()
   await js(`W.__pzW=D.documentElement.style.getPropertyValue('--pz-w'); D.documentElement.style.removeProperty('--pz-w'); W.lvPzAlterna(); await w(300)`)
-  const fuori = []
-  for (const [larga, alta] of [[1280, 720], [1100, 740], [1024, 740]]) {
+  const fuori = [] // alte 850: sotto i 640 px utili (su Windows menu e bordi ne tolgono di più) il pannello resta di lato
+  for (const [larga, alta] of [[1280, 720], [1100, 850], [1024, 850]]) {
     win.setSize(larga, alta); await attendi(400)
     fuori.push(await js(`
       const c=D.getElementById('lv-body'), max=c.getBoundingClientRect().left+c.clientWidth+1;
-      return { misura:${larga}+'x'+${alta}, colonne:[...c.querySelectorAll('.ehb-gr thead th')].filter(t=>t.getBoundingClientRect().right>max).map(t=>t.textContent.trim()), prezzi:!!D.getElementById('lv-prezzi') }`))
+      return { misura:${larga}+'x'+${alta}+' (utili '+W.innerWidth+'x'+W.innerHeight+')', colonne:[...c.querySelectorAll('.ehb-gr thead th')].filter(t=>t.getBoundingClientRect().right>max).map(t=>t.textContent.trim()), prezzi:!!D.getElementById('lv-prezzi') }`))
   }
   win.setSize(1024, 680); await attendi(400)
   await passo('finestra piccola: le colonne del computo restano a schermo, il pannello si allarga a mano', `
