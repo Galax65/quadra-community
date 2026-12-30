@@ -245,6 +245,31 @@ async function esegui(win) {
     const w3=D.querySelector('.ehb-gr th.ehb-gr-h--codice').getBoundingClientRect().width;
     return { ok: Math.abs(w1-w0-60)<3 && Math.abs(p1-p0-80)<3 && Math.abs(w2-w1)<1 && Math.abs(w3-w0)<1, dettaglio: 'codice '+Math.round(w0)+'→'+Math.round(w1)+' px (resta '+Math.round(w2)+', doppio clic '+Math.round(w3)+'); prezzi '+Math.round(p0)+'→'+Math.round(p1)+' px' }`)
 
+  // la finestra piccola: con l'elenco prezzi aperto il foglio tiene tutte le colonne, e dove non ci sta
+  // più niente (stretta e bassa) la maniglia del pannello funziona lo stesso
+  const primaPiccola = win.getSize()
+  await js(`W.__pzW=D.documentElement.style.getPropertyValue('--pz-w'); D.documentElement.style.removeProperty('--pz-w'); W.lvPzAlterna(); await w(300)`)
+  const fuori = [] // alte 850: sotto i 640 px utili (su Windows menu e bordi ne tolgono di più) il pannello resta di lato
+  for (const [larga, alta] of [[1280, 720], [1100, 850], [1024, 850]]) {
+    win.setSize(larga, alta); await attendi(400)
+    fuori.push(await js(`
+      const c=D.getElementById('lv-body'), max=c.getBoundingClientRect().left+c.clientWidth+1;
+      return { misura:${larga}+'x'+${alta}+' (utili '+W.innerWidth+'x'+W.innerHeight+')', colonne:[...c.querySelectorAll('.ehb-gr thead th')].filter(t=>t.getBoundingClientRect().right>max).map(t=>t.textContent.trim()), prezzi:!!D.getElementById('lv-prezzi') }`))
+  }
+  win.setSize(1024, 680); await attendi(400)
+  await passo('finestra piccola: le colonne del computo restano a schermo, il pannello si allarga a mano', `
+    const casi=${JSON.stringify(fuori)};
+    const pz=D.getElementById('lv-prezzi'), m=pz.querySelector('[data-ridimensiona]'), p0=pz.getBoundingClientRect().width;
+    const r=m.getBoundingClientRect(), o={bubbles:true,pointerId:1,isPrimary:true,pointerType:'mouse',clientY:r.top+r.height/2}, x=r.left+r.width/2;
+    m.dispatchEvent(new W.PointerEvent('pointerdown',{...o,button:0,clientX:x}));
+    D.dispatchEvent(new W.PointerEvent('pointermove',{...o,clientX:x-60}));
+    D.dispatchEvent(new W.PointerEvent('pointerup',{...o,clientX:x-60})); await w(150);
+    const p1=pz.getBoundingClientRect().width;
+    W.lvPzAlterna(); D.documentElement.style.setProperty('--pz-w', W.__pzW); await w(200);
+    return { ok: casi.every(c=>c.prezzi && !c.colonne.length) && Math.abs(p1-p0-60)<3,
+      dettaglio: casi.map(c=>c.misura+' '+(c.colonne.length?'FUORI: '+c.colonne.join(', '):'tutte')).join(' | ')+'; 1024x680 pannello '+Math.round(p0)+'→'+Math.round(p1)+' px' }`)
+  win.setSize(...primaPiccola); await attendi(300)
+
   // E2E_FOTO=cartella: un'immagine della schermata (vista per categorie, un ramo aperto, elenco prezzi aperto), da guardare
   if (process.env.E2E_FOTO) {
     await js(`W.lvGruppiTutti(false); await w(200); const b=D.querySelector('.ehb-gr tr.ehb-gr-gruppo [onclick^="lvGruppo"]'); b&&b.click(); await w(200); W.lvPzAlterna(); await w(500);`)
