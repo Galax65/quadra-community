@@ -48,7 +48,12 @@ export interface StratoBim {
   chiave: string
   materiale: string
   q: Partial<Record<QuantitaStrato, number>>
+  /** La superficie lorda dello strato (senza togliere le aperture), se la fonte la dà. */
+  lorda?: number
 }
+
+/** Un'apertura in un muro o in un solaio. Senza `area` la fonte non dice quanto è grande. */
+export interface AperturaBim { guid: string; nome: string; area?: number }
 
 export interface ElementoBim {
   /**
@@ -71,6 +76,10 @@ export interface ElementoBim {
   classificazione?: string[]
   q: Partial<Record<QuantitaElemento, number>>
   strati: StratoBim[]
+  /** La superficie lorda (muri, solai, coperture), se la fonte la dà: per il vuoto per pieno. */
+  lorda?: number
+  /** Le singole aperture; assente se la fonte non le elenca (diverso da nessuna apertura: []). */
+  aperture?: AperturaBim[]
   /**
    * Le voci assegnate, come le ha memorizzate il MODELLO (la proprietà
    * «Quadra / Assegnazioni» in Archicad, o il Pset «Quadra» dell'IFC): così il
@@ -84,10 +93,14 @@ export interface ElementoBim {
  * e l'eventuale CORRETTIVO: il coefficiente che porta la quantità del modello
  * all'unità della voce (100 kg di ferro per m³ di calcestruzzo), con la sua nota.
  */
-export interface AssegnazioneBim { codice: string; metodo: string; strato?: string; k?: number; nota?: string }
+export interface AssegnazioneBim { codice: string; metodo: string; strato?: string; k?: number; nota?: string; soglia?: number }
 
-/** Il correttivo di un'assegnazione: un numero finito e diverso da zero; 1 = nessuno. */
-export interface Correttivo { k?: number; nota?: string }
+/**
+ * Il correttivo di un'assegnazione: un numero finito e diverso da zero; 1 = nessuno.
+ * `soglia` è il VUOTO PER PIENO: superficie lorda, meno le sole aperture più grandi
+ * di tanti m² (una pari alla soglia non si deduce). Senza soglia, superficie netta.
+ */
+export interface Correttivo { k?: number; nota?: string; soglia?: number }
 
 export interface ModelloBim {
   fonte: FonteBim
@@ -124,6 +137,10 @@ export interface LegameBim {
   col?: Colonna[]
   /** La nota del correttivo («100 kg/m³»). */
   nota?: string
+  /** Vuoto per pieno: la soglia in m² oltre cui un'apertura si deduce. */
+  soglia?: number
+  /** La riga deduce questa apertura (GUID); senza, è la riga della superficie. */
+  vano?: string
 }
 
 /** Le colonne di una riga di misura: PAR.UG. (n), LUNG. (l1), LARG. (l2), H/PESO (h). */
@@ -455,6 +472,43 @@ export function gruppiElementi(m: ModelloBim, filtro?: string | FiltroBim, categ
   return [...g.values()].sort((a, b) => ordine.indexOf(a.categoria) - ordine.indexOf(b.categoria) || a.nome.localeCompare(b.nome, 'it'))
 }
 
+/* ── Vuoto per pieno ────────────────────────────────────────────────────── */
+
+/** La soglia valida: un numero finito, da zero in su; se no, nessuna soglia. */
+export const sogliaValida = (x: unknown): number | undefined => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : undefined)
+
+/** La posizione, fra i fattori di un metodo, della superficie che si può misurare vuoto per pieno; -1 se non c'è. */
+export function parteVuotoPerPieno(metodoId: string): number {
+  return metodo(metodoId)?.parti.findIndex((x) => x.id === 'superficie' || x.id === 'strato-area') ?? -1
+}
+const CON_APERTURE: CategoriaBim[] = ['muro', 'solaio', 'copertura']
+/** Per queste cose il vuoto per pieno ha senso (muri, solai, coperture e i loro strati). */
+export const conAperture = (m: ModelloBim, rifs: RifBim[]): boolean => rifs.some((r) => CON_APERTURE.includes(elementoDi(m, r.guid)?.categoria ?? 'altro'))
+
+/**
+ * LA SUPERFICIE LORDA E LE APERTURE DA DEDURRE, oltre la soglia. Solo con dati
+ * letti dal modello: se manca la lorda, o la superficie anche di una sola
+ * apertura, non si stima: torna il motivo.
+ */
+export function vuotoPerPieno(m: ModelloBim, rif: RifBim, soglia: number): { lorda: number; dedotte: AperturaBim[]; sotto: number } | { motivo: string } {
+  const e = elementoDi(m, rif.guid)
+  if (!e) return { motivo: 'non è più nel modello' }
+  if (!CON_APERTURE.includes(e.categoria)) return { motivo: 'non è un muro, un solaio o una copertura' }
+  const s = rif.strato ? e.strati.find((x) => x.chiave === rif.strato) : undefined
+  const lorda = rif.strato ? s?.lorda : e.lorda
+  const netta = rif.strato ? s?.q.area : e.q.superficie
+  if (lorda === undefined) return { motivo: m.fonte === 'archicad' ? 'il collegamento con Archicad non dà la superficie lorda e le singole aperture: serve il file IFC' : 'il file non dà la superficie lorda' }
+  const senzaVuoti = netta !== undefined && Math.abs(lorda - netta) <= Math.max(0.01, lorda * 0.001)
+  const ap = e.aperture ?? []
+  if (!ap.length && !senzaVuoti && (netta !== undefined || !e.aperture)) return { motivo: 'il file non elenca le singole aperture' }
+  const senza = ap.filter((x) => x.area === undefined)
+  if (senza.length) return { motivo: `il file non dà la superficie ${senza.length === 1 ? `dell'apertura ${senza[0]!.nome}` : `di ${senza.length} aperture`}` }
+  const dedotte = ap.filter((x) => x.area! > soglia + 1e-6)
+  return { lorda, dedotte, sotto: ap.length - dedotte.length }
+}
+
+const m2 = (x: number): string => `${x.toLocaleString('it-IT', { maximumFractionDigits: 2 })} m²`
+
 /* ── Dal modello alle righe di misura ───────────────────────────────────── */
 
 function descrizioneRiga(e: ElementoBim, s?: StratoBim): string {
@@ -466,13 +520,15 @@ function descrizioneRiga(e: ElementoBim, s?: StratoBim): string {
  * senza quantità non diventa una riga (niente stime): torna in `senzaValore`.
  * Per «pezzi» uno strato conta come il suo elemento, una volta sola.
  */
-export function righeDaModello(m: ModelloBim, rifs: RifBim[], metodoId: string, c: Correttivo = {}): { righe: MisurazioneRiga[]; senzaValore: RifBim[] } {
+export function righeDaModello(m: ModelloBim, rifs: RifBim[], metodoId: string, c: Correttivo = {}): { righe: MisurazioneRiga[]; senzaValore: RifBim[]; motivi: string[] } {
   const me = metodo(metodoId)
   const cc = colonneMetodo(metodoId)
   if (!me || !cc) throw new Error('Metodo di misura sconosciuto: ' + metodoId)
   const k = correttivo(c.k)
   const nota = c.nota?.trim() || undefined
-  const righe: MisurazioneRiga[] = []; const senzaValore: RifBim[] = []
+  const soglia = sogliaValida(c.soglia), pv = soglia === undefined ? -1 : parteVuotoPerPieno(metodoId)
+  if (soglia !== undefined && pv < 0) throw new Error('Il vuoto per pieno vale solo per le superfici')
+  const righe: MisurazioneRiga[] = []; const senzaValore: RifBim[] = []; const motivi: string[] = []
   const visti = new Set<string>()
   for (const r0 of rifs) {
     const r = me.ambito === 'elemento' ? { guid: r0.guid } : r0
@@ -481,16 +537,25 @@ export function righeDaModello(m: ModelloBim, rifs: RifBim[], metodoId: string, 
     visti.add(chiave)
     const f = fattoriDi(m, r, me.id)
     const e = elementoDi(m, r.guid)
+    const vp = soglia === undefined ? null : vuotoPerPieno(m, r, soglia)
+    if (vp && 'motivo' in vp) { senzaValore.push(r); motivi.push(`${e?.id || e?.nome || r.guid}: ${vp.motivo}`); continue }
     if (!f || !e) { senzaValore.push(r); continue }
     const s = r.strato ? e.strati.find((x) => x.chiave === r.strato) : undefined
     const bim: LegameBim = { guid: r.guid, metodo: me.id, ...(r.strato ? { strato: r.strato } : {}), col: cc.parti, ...(nota ? { nota } : {}) }
-    const descrizione = [descrizioneRiga(e, s), nota].filter(Boolean).join(' · ')
-    const riga: Pick<MisurazioneRiga, Colonna> = {}
-    cc.parti.forEach((col, i) => { riga[col] = me.parti[i]!.id === 'pezzi' ? 1 : misura(f[i]!) })
-    if (k !== 1) riga[cc.correttivo] = k
-    righe.push({ descrizione, ...riga, quantita: calcolaRigaMisurazione(riga), bim })
+    const aggiungi = (fattori: number[], descrizione: string, legame: LegameBim): void => {
+      const riga: Pick<MisurazioneRiga, Colonna> = {}
+      cc.parti.forEach((col, i) => { riga[col] = me.parti[i]!.id === 'pezzi' ? 1 : misura(fattori[i]!) })
+      if (k !== 1) riga[cc.correttivo] = k
+      righe.push({ descrizione, ...riga, quantita: calcolaRigaMisurazione(riga), bim: legame })
+    }
+    const base = descrizioneRiga(e, s)
+    if (!vp) { aggiungi(f, [base, nota].filter(Boolean).join(' · '), bim); continue }
+    // vuoto per pieno: la superficie lorda, poi una riga in meno per ogni apertura oltre la soglia
+    const con = (x: number): number[] => f.map((y, i) => (i === pv ? x : y))
+    aggiungi(con(vp.lorda), [base, `superficie lorda, si deducono le aperture oltre ${m2(soglia!)}`, nota].filter(Boolean).join(' · '), { ...bim, soglia: soglia! })
+    for (const a of vp.dedotte) aggiungi(con(-a.area!), `a dedurre: ${[a.nome, base].filter(Boolean).join(' · ')}`, { ...bim, soglia: soglia!, vano: a.guid })
   }
-  return { righe, senzaValore }
+  return { righe, senzaValore, motivi }
 }
 
 /** Le colonne che vengono dal modello in una riga legata (le righe della 1.1 non le dicono: L1, o N per i pezzi). */
@@ -518,14 +583,49 @@ export interface EsitoAggiornamento<T> { voci: T[]; righe: number; cambiate: num
  * Le righe senza legame non si toccano. Un elemento che non c'è più (o una
  * quantità che non si legge più) non cancella la riga: resta com'era, segnata
  * con «⚠» nella descrizione, e si conta in `mancanti`.
+ * Vuoto per pieno: le righe «a dedurre» seguono le aperture di adesso (quelle
+ * sparite, o scese sotto la soglia, si tolgono; quelle nuove si aggiungono).
  */
 export function aggiornaDaModello<T extends { misure: MisurazioneRiga[] }>(voci: T[], m: ModelloBim): EsitoAggiornamento<T> {
   let righe = 0, cambiate = 0, mancanti = 0
   const SEGNO = '⚠ non più nel modello · '
   const nuove = voci.map((v) => {
     if (!v.misure.some((r) => r.bim)) return v
-    const misure = v.misure.map((r) => {
+    const fattiVpp = new Set<string>()
+    const misure = v.misure.flatMap((r): MisurazioneRiga | MisurazioneRiga[] => {
       if (!r.bim) return r
+      if (r.bim.soglia !== undefined) {
+        const chiave = (x: MisurazioneRiga): string => (x.bim?.soglia === undefined ? '' : [x.bim.guid, x.bim.strato ?? '', x.bim.metodo, x.bim.soglia, correttivoRiga(x)].join('|'))
+        const k = chiave(r)
+        if (fattiVpp.has(k)) return [] // già rifatta con il suo gruppo
+        fattiVpp.add(k)
+        const gruppo = v.misure.filter((x) => chiave(x) === k)
+        righe += gruppo.length
+        const lette = righeDaModello(m, [{ guid: r.bim.guid, ...(r.bim.strato ? { strato: r.bim.strato } : {}) }], r.bim.metodo, { soglia: r.bim.soglia, k: correttivoRiga(r), ...(r.bim.nota ? { nota: r.bim.nota } : {}) }).righe
+        if (!lette.length) {
+          mancanti += gruppo.length
+          return gruppo.map((x) => ({ ...x, descrizione: SEGNO + (x.descrizione ?? '').replace(SEGNO, '') }))
+        }
+        const cols = colonneModello(r.bim)
+        const nuove = lette.map((n) => {
+          const p = gruppo.find((x) => x.bim!.vano === n.bim!.vano)
+          if (!p) { // un'apertura nuova: con i fattori scritti a mano del suo gruppo
+            const nr: MisurazioneRiga = { ...n }
+            for (const c of ['n', 'l1', 'l2', 'h'] as Colonna[]) if (!cols.includes(c)) { if (r[c] == null) delete nr[c]; else nr[c] = r[c]! }
+            nr.quantita = calcolaRigaMisurazione(nr); cambiate++
+            return nr
+          }
+          const nr: MisurazioneRiga = { ...p, descrizione: (p.descrizione ?? '').replace(SEGNO, '') }
+          for (const c of cols) nr[c] = n[c]!
+          const formule = Object.fromEntries(Object.entries(p.formule ?? {}).filter(([x]) => !cols.includes(x as Colonna)))
+          if (Object.keys(formule).length) nr.formule = formule; else delete nr.formule
+          nr.quantita = calcolaRigaMisurazione(nr)
+          if (Math.abs(nr.quantita - p.quantita) > 1e-9 || nr.descrizione !== p.descrizione) cambiate++
+          return nr
+        })
+        cambiate += gruppo.filter((x) => !lette.some((n) => n.bim!.vano === x.bim!.vano)).length
+        return nuove
+      }
       righe++
       const f = fattoriDi(m, { guid: r.bim.guid, ...(r.bim.strato ? { strato: r.bim.strato } : {}) }, r.bim.metodo)
       const descr = (r.descrizione ?? '').replace(SEGNO, '')
@@ -611,15 +711,16 @@ export type StatoComputo = 'computato' | 'parziale' | 'da computare'
 
 /**
  * Il testo della proprietà «Assegnazioni»: JSON compatto,
- * [[codice, metodo, strato?, correttivo?, nota?], …] — lo strato vuoto ('') se
+ * [[codice, metodo, strato?, correttivo?, nota?, soglia?], …] — lo strato vuoto ('') se
  * c'è un correttivo ma non uno strato; i campi in coda solo se servono.
  */
 export function codificaAssegnazioni(a: AssegnazioneBim[]): string {
   return a.length ? JSON.stringify(a.map((x) => {
     const k = correttivo(x.k)
     const v: (string | number)[] = [x.codice, x.metodo, x.strato ?? '']
-    if (k !== 1 || x.nota) v.push(k)
-    if (x.nota) v.push(x.nota)
+    if (k !== 1 || x.nota || x.soglia !== undefined) v.push(k)
+    if (x.nota || x.soglia !== undefined) v.push(x.nota ?? '')
+    if (x.soglia !== undefined) v.push(x.soglia)
     while (v.length > 2 && v.at(-1) === '') v.pop()
     return v
   })) : ''
@@ -637,6 +738,8 @@ export function leggiAssegnazioni(s: unknown): AssegnazioneBim[] {
         const k = correttivo(x[3] as unknown)
         if (k !== 1) a.k = k
         if (typeof x[4] === 'string' && x[4].trim()) a.nota = x[4].trim()
+        const so = sogliaValida(x[5] as unknown)
+        if (so !== undefined && parteVuotoPerPieno(a.metodo) >= 0) a.soglia = so
         return a
       })
   } catch { return [] }
@@ -650,13 +753,14 @@ export function assegnazioniDaComputo(voci: { articolo: string; misure: Misurazi
     for (const r of v.misure) {
       if (!r.bim) continue
       const c = codice(v.articolo)
+      if (r.bim.vano) continue // la deduzione segue la riga della sua superficie
       const kr = correttivoRiga(r)
-      const k = `${r.bim.guid}|${c}|${r.bim.metodo}|${r.bim.strato ?? ''}|${kr}`
+      const k = `${r.bim.guid}|${c}|${r.bim.metodo}|${r.bim.strato ?? ''}|${kr}|${r.bim.soglia ?? ''}`
       if (visti.has(k)) continue
       visti.add(k)
       const l = out.get(r.bim.guid) ?? []
       l.push({ codice: c, metodo: r.bim.metodo, ...(r.bim.strato ? { strato: r.bim.strato } : {}),
-        ...(kr !== 1 ? { k: kr } : {}), ...(r.bim.nota ? { nota: r.bim.nota } : {}) })
+        ...(kr !== 1 ? { k: kr } : {}), ...(r.bim.nota ? { nota: r.bim.nota } : {}), ...(r.bim.soglia !== undefined ? { soglia: r.bim.soglia } : {}) })
       out.set(r.bim.guid, l)
     }
   }
@@ -670,7 +774,7 @@ export function statoElemento(e: ElementoBim, mis: Map<string, Set<string>>): St
   return n === 0 ? 'da computare' : n === e.strati.length ? 'computato' : 'parziale'
 }
 
-export interface DaRiprendere { codice: string; metodo: string; k?: number; nota?: string; rifs: RifBim[] }
+export interface DaRiprendere { codice: string; metodo: string; k?: number; nota?: string; soglia?: number; rifs: RifBim[] }
 /**
  * RIPRENDERE IL LAVORO: le assegnazioni memorizzate nel modello che il computo
  * non ha ancora (per quell'elemento o strato, nessuna voce con quel codice).
@@ -682,8 +786,8 @@ export function daRiprendere(m: ModelloBim, mis: Map<string, Set<string>>): DaRi
     for (const a of e.assegnazioni ?? []) {
       if (a.strato && !e.strati.some((s) => s.chiave === a.strato)) continue // lo strato non c'è più
       if (mis.get(`${e.guid}|${a.strato ?? ''}`)?.has(a.codice)) continue
-      const k = [a.codice, a.metodo, a.k ?? 1, a.nota ?? ''].join('\u0000')
-      const x = g.get(k) ?? { codice: a.codice, metodo: a.metodo, ...(a.k ? { k: a.k } : {}), ...(a.nota ? { nota: a.nota } : {}), rifs: [] }
+      const k = [a.codice, a.metodo, a.k ?? 1, a.nota ?? '', a.soglia ?? ''].join('\u0000')
+      const x = g.get(k) ?? { codice: a.codice, metodo: a.metodo, ...(a.k ? { k: a.k } : {}), ...(a.nota ? { nota: a.nota } : {}), ...(a.soglia !== undefined ? { soglia: a.soglia } : {}), rifs: [] }
       x.rifs.push({ guid: e.guid, ...(a.strato ? { strato: a.strato } : {}) })
       g.set(k, x)
     }
@@ -764,7 +868,7 @@ export function propagaAiSimili<T extends { id: string; misure: MisurazioneRiga[
     const aggiunte: MisurazioneRiga[] = []
     const conta = new Map<string, EsitoPropagazione<T>['perVoce'][number]>()
     for (const r of v.misure) {
-      if (!r.bim || !(src.has(`${r.bim.guid}|`) || src.has(`${r.bim.guid}|${r.bim.strato ?? ''}`))) continue
+      if (!r.bim || r.bim.vano || !(src.has(`${r.bim.guid}|`) || src.has(`${r.bim.guid}|${r.bim.strato ?? ''}`))) continue
       const e = elementoDi(m, r.bim.guid); if (!e) continue
       const k = correttivoRiga(r)
       for (const t of simili(m, e, o)) {
@@ -773,7 +877,7 @@ export function propagaAiSimili<T extends { id: string; misure: MisurazioneRiga[
         if (fatte.has(chiave)) { saltati++; continue }
         if (o.soloNonComputati && computato(t, mis)) { saltati++; continue }
         if (r.bim.strato && !t.strati.some((s) => s.chiave === r.bim!.strato)) { senzaValore++; continue }
-        const nr = righeDaModello(m, [{ guid: t.guid, ...(r.bim.strato ? { strato: r.bim.strato } : {}) }], r.bim.metodo, { k, ...(r.bim.nota ? { nota: r.bim.nota } : {}) })
+        const nr = righeDaModello(m, [{ guid: t.guid, ...(r.bim.strato ? { strato: r.bim.strato } : {}) }], r.bim.metodo, { k, ...(r.bim.nota ? { nota: r.bim.nota } : {}), ...(r.bim.soglia !== undefined ? { soglia: r.bim.soglia } : {}) })
         if (!nr.righe.length) { senzaValore++; continue }
         fatte.add(chiave); toccati.add(t.guid)
         aggiunte.push(...nr.righe)

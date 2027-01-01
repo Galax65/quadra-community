@@ -272,7 +272,7 @@ pulsante **?** in cima alla pagina, o **F1**.
 - Si apre una **tavola di progetto in PDF** (meglio vettoriale, esportata dal CAD), si dà la
   **scala** a ogni pagina — il rapporto (1:100) se il PDF è in scala, o la **taratura** su una
   quota nota — e ci si disegnano sopra **lunghezze, aree e conteggi**, con l'aggancio ai vertici
-  vicini e Maiusc per i tratti orizzontali e verticali.
+  vicini e agli estremi delle linee del disegno, e Maiusc per i tratti orizzontali e verticali.
 - Le misure scelte diventano le **righe di misura di una voce**: la lunghezza in LUNG., l'area e
   i pezzi in PAR.UG., il correttivo in H/PESO (l'altezza di un muro misurato in pianta, lo
   spessore di un massetto). Una misura può essere una **detrazione**.
@@ -371,7 +371,7 @@ CDN, niente rete.
 Le release si costruiscono da sole su GitHub Actions a ogni tag `v*`.
 
 <!-- VERSIONS:START — auto-generato da versions.js (`npm run sync:readme`). NON editare a mano. -->
-**Quadra v2.9.0**
+**Quadra v2.10.0**
 <!-- VERSIONS:END -->
 
 ---

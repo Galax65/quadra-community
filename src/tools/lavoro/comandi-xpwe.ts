@@ -3,9 +3,9 @@
  * (Diviso da main.ts: vedi l'intestazione di main.ts.)
  */
 import { startTour } from '../../shared/ui/components/tour'
-import { PASSI_ESEMPIO } from './passi-esempio'
+import { PASSI_CANTIERE, PASSI_ESEMPIO } from './passi-esempio'
 import { CAMPI_DATI_GENERALI, normalizzaDatiGenerali } from '../../shared/dati-generali'
-import { type MisuraDatata, confrontaConXpwe, contratto, giornoDi, importaAnalisi, importaMisureSal, importaPerizia, impostaDati, modificabile, nuovoComputo, nuovoSal, numeroProposto, proponiGruppi, salDaXpwe, sigla, statoFinaleDaXpwe, vigente } from '../../shared/lavoro'
+import { type MisuraDatata, confrontaConXpwe, contratto, giornoDi, importaAnalisi, importaMisureSal, importaPerizia, impostaDati, modificabile, nuovoComputo, nuovoSal, numeroProposto, proponiGruppi, salDaXpwe, sigla, statoFinaleDaXpwe, vigente, chiudi, modificaRigaAvanzamento, promuoviAContratto, revisione } from '../../shared/lavoro'
 import { sendToHub } from '../../shared/bus'
 // il computo d'esempio della pagina iniziale: incorporato nel programma (anche nel browser)
 import ESEMPIO_XPWE from '../../../esempi/Computo-dimostrativo.xpwe?raw'
@@ -345,4 +345,25 @@ export function lvApriEsempio(guida = false): void {
   apri(id)
   importaComputoXpwe('Computo dimostrativo', ESEMPIO_XPWE)
   if (guida) window.setTimeout(() => startTour(PASSI_ESEMPIO), 400)
+}
+
+/** L'esempio fino al SAL n. 1, in un lavoro ancora vuoto: contratto al 10% di ribasso, metà delle voci eseguite. Poi i sei passi. */
+export function lvEsempioCantiere(): void {
+  if (L.revisioni.length || L.avanzamenti.length) { toast('L\'esempio si apre in un lavoro vuoto: «Nuovo» in alto a sinistra'); return }
+  lvApriEsempio()
+  const computo = L.revisioni[0]
+  if (!computo?.voci.length) return
+  let contr = '', sal = ''
+  const fatto = aggiorna((l) => {
+    const c = promuoviAContratto(chiudi(l, computo.id, oggi()), computo.id, { data: oggi(), ribassoPct: 10 })
+    const s = nuovoSal(c.lavoro, oggi())
+    contr = c.id; sal = s.id
+    const voci = revisione(s.lavoro, c.id).voci.filter((v) => v.misure.length)
+    return voci.slice(0, Math.ceil(voci.length / 2)).reduce((x, v) => modificaRigaAvanzamento(x, s.id, v.id, { misure: v.misure.map((m) => ({ ...m })) }), s.lavoro)
+  })
+  if (!fatto) return
+  vista.mostra = 'tutte'
+  apri(sal)
+  const pagine: Record<string, string> = { computo: computo.id, contratto: contr, sal }
+  window.setTimeout(() => startTour(PASSI_CANTIERE, { vai: (p) => { const id = pagine[p]; if (id) apri(id) } }), 400)
 }

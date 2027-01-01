@@ -1,5 +1,23 @@
 # Novità di Quadra
 
+## 2.10.0 — 1 gennaio 2027
+
+Dalla 3.19 di Quadra.
+
+- **Il codice sta su una riga**: nel computo e nel SAL la sua colonna si fa larga quanto il codice più lungo. Se l'hai già ridimensionata a mano resta com'è: doppio clic sul bordo per tornare alla larghezza automatica.
+- **Il ferro si riconosce da solo**: scrivi «d16», «#16» o «fi16» in una misura a kg e la voce diventa «ferro», con il peso compilato e il suo posto nel libretto dei ferri. Se non è chiaro che sia acciaio per armature, Quadra lo chiede.
+- **Reti elettrosaldate**: «＋ rete» elenca le più usate col peso al m²; oppure scrivi «#8/20x20». Nel libretto dei ferri hanno i m² e un totale per tipo.
+- **Trova e sostituisci nelle descrizioni** («⋯ Altro», o la barra delle voci selezionate): mentre scrivi vedi quali righe cambiano, e un solo ⌘/Ctrl+Z le riporta com'erano. Quantità e importi non cambiano; i testi presi da un prezzario restano quelli ufficiali.
+- **Computi con migliaia di voci**: nella pagina ci sono solo le righe vicine a quelle che guardi. Con 2.000 voci e 10.000 misure il computo si apre in 0,2 secondi invece di 3, e scrivere una misura non fa più aspettare.
+- **La pagina non salta più scrivendo una misura**: la riga «Adesso» spariva e tornava a ogni modifica, spostando le righe.
+- **Il computo da tastiera**: frecce fra le caselle, Alt+Invio per il menu della riga, e nomi letti dai lettori di schermo per caselle, menu e finestre.
+- **Misure da PDF agganciate al disegno**: se il PDF è vettoriale, il punto va da solo sugli estremi e sulle linee vicine.
+- **Vuoto per pieno dal modello IFC**: in «come si misura» scrivi la soglia in m². Quadra parte dalla superficie lorda e deduce, una per riga, solo le aperture più grandi. Se il file non dà le quantità che servono lo dice, e non le stima.
+- **IFC di altri programmi**: si leggono materiali, classificazioni e proprietà scritti sul tipo, gli elementi messi nei locali e le classi d'impianto dell'IFC4. Quello che Quadra non legge, o le quantità date solo lorde, è scritto fra gli avvisi.
+- **Righe più strette**: nel computo, nel contratto, nel SAL, nell'elenco prezzi e nella barra laterale c'è meno spazio vuoto fra una riga e l'altra. Nel contratto, a parità di finestra, si vede circa un terzo di righe in più; i caratteri restano grandi uguale.
+- **Finestre basse**: testata, barra e piede occupano meno. A 1024×720, con l'elenco prezzi aperto, alle righe del computo restano 233 px invece di 118.
+- **L'esempio fino al primo SAL**: dalla pagina iniziale, «Solo computo o parcella…», lo stesso computo d'esempio col contratto e il SAL n. 1, e sei passi che li mostrano.
+
 ## 2.9.0 — 30 dicembre 2026
 
 Dalla 3.18 di Quadra.

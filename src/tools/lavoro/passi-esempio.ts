@@ -11,3 +11,19 @@ export const PASSI_ESEMPIO: Tour = {
     { selector: '.ehb-testata__act', title: 'Controlla, stampa, consegna', text: 'I comandi della pagina stanno sempre qui, nello stesso ordine; quelli rari sono in «⋯ Altro». Per trovarne uno per nome scrivi in «Trova», nella barra a sinistra.' },
   ],
 }
+
+/**
+ * DAL COMPUTO AL PRIMO SAL, in sei passi: l'esempio si apre col contratto e il SAL n. 1 già fatti, e il
+ * tour passa da una pagina all'altra (`pagina`) senza cambiare niente. Si salta quando si vuole.
+ */
+export const PASSI_CANTIERE: Tour = {
+  id: 'cantiere',
+  steps: [
+    { pagina: 'computo', selector: '.ehb-testata__tit', title: 'Il computo chiuso', text: 'Finito il computo, «✓ Chiudi la revisione…»: da lì si legge e si stampa, non si modifica più. In questo esempio è già fatto.' },
+    { pagina: 'contratto', selector: '.ehb-testata__tit', title: 'Il contratto', text: 'Sul computo chiuso compare «→ Contratto…»: voci e prezzi del computo diventano quelli del contratto, che è subito in vigore.' },
+    { pagina: 'contratto', selector: '.ehb-barra__g--strumenti', title: 'Il ribasso', text: 'Con «% Ribasso…» si corregge il ribasso d’asta finché nessun SAL è emesso. Si toglie dai lavori, mai dalla sicurezza.' },
+    { pagina: 'sal', selector: '#lv-corpo tr.ehb-gr-voce', title: 'Il primo SAL', text: 'Dal contratto, «＋ SAL n. 1…» apre lo stato di avanzamento. Le voci sono quelle del contratto: si misura quanto è stato eseguito, con le righe del computo.' },
+    { pagina: 'sal', selector: '.ehb-piede', title: 'Quanto vale', text: 'In fondo c’è l’importo del SAL, che cambia mentre scrivi le misure.' },
+    { pagina: 'sal', selector: '.ehb-testata__act', title: 'Emetti e stampa', text: '«⎙ Stampa…» prepara libretto, registro, SAL e certificato. «✓ Emetti…» chiude il SAL; poi si apre il successivo, che riparte da queste misure.' },
+  ],
+}

@@ -166,7 +166,7 @@ guardia, ma l'ordine giusto è questo:
 - [ ] **[vite.config.ts](../vite.config.ts)** → `TOOL_INPUT`, per compilarlo.
 - [ ] **[scripts/place-builds.mjs](../scripts/place-builds.mjs)** → copia dell'artefatto a root.
 - [ ] **[scripts/build-web.mjs](../scripts/build-web.mjs)** → `TOOLS`, build web/desktop.
-- [ ] *(facoltativo)* **tour guidato** in `src/tools/<tool>/data/tour.ts`, registrato in `TOURS`
+- [ ] *(facoltativo)* **tour guidato**: un elenco di passi in `src/tools/<tool>/` (sul modello di `src/tools/lavoro/passi-esempio.ts`; `pagina` se passa da più pagine), registrato in `TOURS`
       dentro [scripts/sync-docs.ts](../scripts/sync-docs.ts) → compare da solo nella Guida Utente.
 - [ ] **`npm run sync:docs`** → README e Docs si riallineano da soli.
 - [ ] **`npm test`** → [tests/web/deploy-completo.test.ts](../tests/web/deploy-completo.test.ts)
@@ -182,7 +182,7 @@ Prima di scrivere un fatto in un documento, chiediti **dove vive davvero**:
 | Messaggi hub↔tool | [bus.ts](../src/shared/bus.ts) | `AUTO:bus:messages` |
 | Comandi disponibili | [package.json](../package.json) | `AUTO:scripts:npm` |
 | Moduli condivisi | commenti di testa in [src/shared/](../src/shared/) | `AUTO:shared:layer` |
-| Passi del tour | `data/tour.ts` | `AUTO:guide:<tool>`, `AUTO:tours:coverage` |
+| Passi del tour | `src/hub/data/tour.ts`, `src/tools/lavoro/passi-esempio.ts` | `AUTO:guide:<tool>`, `AUTO:tours:coverage` |
 | Elenco dei documenti | [scripts/docs-manifest.ts](../scripts/docs-manifest.ts) | `AUTO:docs:index` |
 
 Se un fatto non è in questa tabella e lo stai scrivendo a mano, è **destinato a divergere**: o lo

@@ -28,9 +28,9 @@ it('parziali per gruppo, totali per diametro coi vari, riepilogo di tutte le voc
   const t = righeLibrettoFerri(P, S).map((r) => [r.celle.desc ?? r.celle.tariffa, r.celle.d, r.celle.svil, r.celle.qta].filter(Boolean).join(' | '))
   expect(t.filter((x) => x.startsWith('Parziale'))).toEqual(['Parziale kg | 3.121,68', 'Parziale kg | 123,31'])
   expect(t.filter((x) => x.startsWith('Totale ferro'))).toEqual([
-    'Totale ferro Ø 8 | Ø 8 | 3.408,00 | 1.346,16', 'Totale ferro Ø 20 | Ø 20 | 746,00 | 1.839,63', 'Totale ferro vario (reti, profilati, righe senza diametro) | vari | 59,20',
-    'Totale ferro vario (reti, profilati, righe senza diametro) | vari | 250,00',
-    'Totale ferro Ø 8 | Ø 8 | 3.408,00 | 1.346,16', 'Totale ferro Ø 20 | Ø 20 | 746,00 | 1.839,63', 'Totale ferro vario (reti, profilati, righe senza diametro) | vari | 309,20',
+    'Totale ferro Ø 8 | Ø 8 | 3.408,00 | 1.346,16', 'Totale ferro Ø 20 | Ø 20 | 746,00 | 1.839,63', 'Totale ferro vario (profilati, righe senza diametro o maglia) | vari | 59,20',
+    'Totale ferro vario (profilati, righe senza diametro o maglia) | vari | 250,00',
+    'Totale ferro Ø 8 | Ø 8 | 3.408,00 | 1.346,16', 'Totale ferro Ø 20 | Ø 20 | 746,00 | 1.839,63', 'Totale ferro vario (profilati, righe senza diametro o maglia) | vari | 309,20',
   ])
   expect(t.at(-1)).toBe('TOTALE kg | 3.494,99')
 })
@@ -43,4 +43,10 @@ it('il PDF esce; senza voci del ferro dice che cosa fare', async () => {
   if (process.env.FERRI_PDF) writeFileSync(process.env.FERRI_PDF, x.bytes)
   expect(x.pagine).toBeGreaterThanOrEqual(1)
   await expect(librettoFerriPdf(lib, A, P.map(({ ferro: _f, ...p }) => p), S)).rejects.toThrow(/Voce del ferro/)
+})
+it('una rete con la maglia ha i m² e un totale suo', () => {
+  const s: Sal = { ...S, righe: [{ partitaId: 'a', misurazioni: [m({ descrizione: 'Ø 8', n: 10, l1: 2, h: 0.395 }), m({ descrizione: 'Rete Ø 8 20x20', l1: 100, l2: 12.5, h: 3.95 })] }] }
+  const t = righeLibrettoFerri(P, s).map((r) => [r.celle.desc, r.celle.d, r.celle.svil, r.celle.qta].filter(Boolean).join(' | '))
+  expect(t).toContain('Totale ferro Ø 8 | Ø 8 | 20,00 | 7,90')
+  expect(t).toContain('Totale rete Ø 8 20x20 | Ø 8 | 1.250,00 m² | 4.937,50')
 })

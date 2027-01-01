@@ -369,11 +369,22 @@ async function esegui(win) {
     await passo(`carico: computo da ${NVOCI.toLocaleString('it-IT')} voci, import e schermata`, `
       W.lvNuovoComputo(); await w(500); campo('da',''); await premi(/^Crea$/);
       const t0=performance.now(); apri(${JSON.stringify(grande)},'grande.xpwe'); W.lvImportaXpwe();
-      for(let i=0;i<120 && D.querySelectorAll('.ehb-gr tr.ehb-gr-voce').length<${NVOCI};i++) await w(250);
+      // un computo grande disegna solo le righe a schermo: quante voci ha lo dice la griglia
+      const quante=()=>Number(D.querySelector('.ehb-gr')?.dataset.blocchi)||D.querySelectorAll('.ehb-gr tr.ehb-gr-voce').length;
+      for(let i=0;i<120 && quante()<${NVOCI};i++) await w(250);
       const tImport=Math.round(performance.now()-t0);
       const t1=performance.now(); await premi(/^Categorie$/); const tVista=Math.round(performance.now()-t1-600);
-      const voci=D.querySelectorAll('.ehb-gr tr.ehb-gr-voce').length;
+      const voci=quante();
       return { ok: voci===${NVOCI} && tImport<20000, dettaglio: voci+' voci; import e schermata '+tImport+' ms; vista per categorie '+tVista+' ms' }`)
+    await passo('carico: in fondo al computo le righe ci sono, si scrive una misura e si resta lì', `
+      const lista=()=>D.querySelector('.lv-body'), voci=()=>W.lvStato().lavoro.revisioni.at(-1).voci, riga=(id)=>D.querySelector('tr.lv-voce[data-voce="'+id+'"]');
+      W.lvOrdine('manuale'); await w(300);
+      lista().scrollTop=lista().scrollHeight; await w(400); const ultima=!!riga(voci().at(-1).id), disegnate=D.querySelectorAll('.ehb-gr tr.ehb-gr-voce').length;
+      const el=[...D.querySelectorAll('[data-mis-input="0:l1"]')].at(-1), id=el.closest('[data-voce]').dataset.voce; el.focus(); await w(200); const y=el.getBoundingClientRect().top;
+      el.value='9'; el.dispatchEvent(new W.KeyboardEvent('keydown',{key:'Enter',bubbles:true})); await w(500);
+      const a=D.activeElement, fermo=Math.abs(a.getBoundingClientRect().top-y)<3, scritta=voci().find(v=>v.id===id).misure[0].l1===9;
+      const qui=a.dataset.misInput==='0:l2' && a.closest('[data-voce]').dataset.voce===id; a.blur(); D.dispatchEvent(new W.KeyboardEvent('keydown',{key:'z',ctrlKey:true,metaKey:true,bubbles:true})); await w(300);
+      return { ok: ultima && scritta && fermo && qui && (${NVOCI}<=150 || disegnate<300), dettaglio: disegnate+' voci disegnate'+(ultima?'':', ultima voce NON a schermo')+(scritta?'':', misura NON scritta')+(fermo?'':', la pagina si è spostata')+(qui?'':', fuoco perso') }`)
     await passo(`carico: stampa del computo da ${NVOCI.toLocaleString('it-IT')} voci`, `
       const t0=performance.now(); await premi(/Stampa/); await premi(/^Continua$/);
       for(let i=0;i<240 && !D.querySelector('.ehb-anteprima__pagina');i++) await w(250);
@@ -1805,14 +1816,23 @@ async function parti(win, passo0, foto) {
     for(const v of ['12.5','33.333']){ const c=await finche(casella); cambia(c,v); await w(500); visti.push(casella().value); tenuti.push(JSON.stringify(L()).match(/"quotaPct":([0-9.]+)/)?.[1]) }
     return { ok: visti.join()==='12.5,33.333' && tenuti.join()==='12.5,33.333', dettaglio: 'si vede '+visti.join(' e ')+' · nel lavoro '+tenuti.join(' e ') }`)
   await nuovo()
-  await passo('il ferro: la voce si conferma, il peso viene dal diametro, il libretto dei ferri esce dal SAL', `
+  await passo('il ferro: si riconosce dal diametro, il dubbio si chiede, le reti hanno il peso al m², il codice sta su una riga, il libretto dei ferri esce dal SAL', `
     W.lvNuovoComputo(); await finche(()=>modale()); await premi(/^Crea$/);
-    void W.lvVoceLibera(); await finche(()=>modale()); campo('codice','F.01'); campo('um','kg'); campo('prezzo','2'); campo('descrizione','Acciaio B450C in barre per cemento armato'); await premi(/^Salva$/); await w(500);
+    void W.lvVoceLibera(); await finche(()=>modale()); campo('codice','20.3.DH2.01.B'); campo('um','kg'); campo('prezzo','2'); campo('descrizione','Acciaio B450C in barre per cemento armato'); await premi(/^Salva$/); await w(500);
     const id=L().revisioni[0].voci[0].id, casella=(k)=>D.querySelector('[data-mis-input="'+k+'"]');
-    const chiede=!!await finche(()=>B(/^ferro\\?$/)); B(/^ferro\\?$/).click(); await w(400);
+    const chiede=!!await finche(()=>B(/^ferro\\?$/));
     if(!casella('0:descrizione')){ W.lvToggleMisure(id); await w(400) }
     for(const [k,v] of [['0:descrizione','#16 staffe'],['0:n','10'],['0:l1','2']]){ cambia(await finche(()=>casella(k)),v); await w(400) }
-    const m=L().revisioni[0].voci[0].misure[0], peso=casella('0:h').value;
+    const m=L().revisioni[0].voci[0].misure[0], peso=casella('0:h').value, daSolo=L().revisioni[0].articoli[0].ferro===true;
+    const cod=D.querySelector('tr.ehb-gr-voce .ehb-gr-cod'), unaRiga=cod.getBoundingClientRect().height<26;
+    B(/rete ▾/).click(); await w(300); const vr=[...D.querySelectorAll('#ehb-menu button, #ehb-menu [role="menuitem"]')].find(b=>/Ø 8 · 20x20 · 3,95/.test(b.textContent)); if(vr) vr.click(); await w(400);
+    for(const [k,v] of [['1:l1','10'],['1:l2','5']]){ cambia(await finche(()=>casella(k)),v); await w(400) }
+    const rete=L().revisioni[0].voci[0].misure[1], reteOk=rete&&rete.descrizione==='Rete Ø 8 20x20'&&rete.quantita===197.5;
+    void W.lvVoceLibera(); await finche(()=>modale()); campo('codice','B.01'); campo('um','kg'); campo('prezzo','3'); campo('descrizione','Bulloneria zincata'); await premi(/^Salva$/); await w(500);
+    const id2=L().revisioni[0].voci[1].id, cas2=()=>D.querySelector('[data-voce="'+id2+'"] [data-mis-input="0:descrizione"]'); if(!cas2()){ W.lvMisAggiungi(id2); await w(400) }
+    cambia(await finche(cas2),'d16'); const domanda=!!await finche(()=>modale()&&/voce del ferro/.test(modale().textContent)); await premi(/^No$/); await w(400);
+    const dubbio=domanda && L().revisioni[0].articoli[1].ferro===false && L().revisioni[0].voci[1].misure[0].descrizione==='d16';
+    W.lvElimina(id2); await w(400); if(modale()) { await premi(/Elimina|Conferma|Sì/); await w(300) }
     void W.lvConsegna(); await finche(()=>modale()); await premi(/^Chiudi la revisione$/); await w(400); const poi=[...D.querySelectorAll('.ehb-modal button')].find(b=>/^Più tardi$/.test(b.textContent.trim())); if(poi){ poi.click(); await w(300) }
     void W.lvPromuovi(); await finche(()=>modale()); campo('ribasso','10'); await premi(/Crea il contratto/); await w(800);
     W.lvMisAggiungi(id); await w(400); if(!casella('0:descrizione')){ W.lvToggleMisure(id); await w(400) }
@@ -1820,6 +1840,6 @@ async function parti(win, passo0, foto) {
     await premi(/Stampa/); const sel=modale().querySelector('select[name="tipo"]'); sel.value='libretto-ferri'; sel.dispatchEvent(new W.Event('change',{bubbles:true})); await premi(/^Continua$/);
     const t=await testoAnteprima(); D.querySelector('#ehb-anteprima [data-az="chiudi"]')?.click();
     const stampa=/LIBRETTO DEI FERRI/.test(t) && /Totale ferro Ø 8/.test(t) && /0,395/.test(t) && /59,25/.test(t);
-    return { ok: chiede && peso==='1,578' && m.quantita===31.56 && m.descrizione==='Ø 16 staffe' && stampa, dettaglio: (chiede?'':'NON CHIEDE · ')+'Ø 16 → '+peso+' · '+m.quantita+' kg · stampa '+(stampa?'giusta':'SBAGLIATA: '+t.slice(0,300)) }`)
+    return { ok: chiede && daSolo && unaRiga && reteOk && dubbio && peso==='1,578' && m.quantita===31.56 && m.descrizione==='Ø 16 staffe' && stampa, dettaglio: (chiede?'':'NON PROPONE · ')+(daSolo?'':'NON SI SEGNA DA SOLA · ')+(unaRiga?'':'CODICE A CAPO · ')+(reteOk?'':'RETE '+JSON.stringify(rete)+' · ')+(dubbio?'':'DUBBIO NON CHIESTO · ')+'Ø 16 → '+peso+' · '+m.quantita+' kg · stampa '+(stampa?'giusta':'SBAGLIATA: '+t.slice(0,300)) }`)
   app.exit(esiti.every((e) => e.ok) ? 0 : 1)
 }

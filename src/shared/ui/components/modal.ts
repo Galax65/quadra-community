@@ -27,11 +27,13 @@ export function openModal(opts: ModalOptions = {}): Promise<unknown> {
   return new Promise((resolve) => {
     const backdrop = document.createElement('div')
     backdrop.className = 'ehb-modal-backdrop'
+    const prima = document.activeElement
 
     const modal = document.createElement('div')
     modal.className = largo ? 'ehb-modal ehb-modal--largo' : 'ehb-modal'
     modal.setAttribute('role', 'dialog')
     modal.setAttribute('aria-modal', 'true')
+    if (title) modal.setAttribute('aria-label', title)
 
     if (title) {
       const h = document.createElement('h2')
@@ -58,6 +60,8 @@ export function openModal(opts: ModalOptions = {}): Promise<unknown> {
       settled = true
       document.removeEventListener('keydown', onKey)
       backdrop.remove()
+      // il fuoco torna a dov'era: chi usa la tastiera non riparte dalla cima della pagina
+      if (prima instanceof HTMLElement && prima.isConnected && (!document.activeElement || document.activeElement === document.body)) prima.focus({ preventScroll: true })
       resolve(value)
     }
     // l'azione principale (l'ultima in evidenza): Invio in un campo la sceglie

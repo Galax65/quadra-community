@@ -17,6 +17,7 @@ import { CHIAVE_REGOLE, opzioniStudio } from '../../shared/revisore/taratura-stu
 import { type Esame, indicatoreHtml, nuovaVistaRevisore, pannelloRevisoreHtml, revisioneDi, segni, segnoHtml, vociDi } from './revisore-pannello'
 import { eur, percorsoGruppo } from './schermata'
 import { $, L, aggiorna, apriMisure, av, corrente, revDiAv, esc, impostaFuocoDopo, oggi, pz, render, rev, toast, vista } from './stato'
+import { vaiAllaRiga } from '../../shared/griglia'
 
 const rv = nuovaVistaRevisore()
 /** L'elenco prezzi era aperto quando si sono aperti i controlli: chiudendoli torna. */
@@ -96,6 +97,8 @@ function indicatoreESegni(): void {
     if (meta) meta.insertAdjacentHTML('afterbegin', segnoHtml(id, cc)); else cella?.insertAdjacentHTML('beforeend', segnoHtml(id, cc))
   })
 }
+/** I segni sulle righe comparse scorrendo (griglia/a-blocchi.ts). */
+export const segnaRighe = (): void => indicatoreESegni()
 /** Aggiorna quello che dipende dall'esame, sul posto: la griglia e il campo che si scrive restano quelli. */
 function aggiornaRevisore(): void {
   indicatoreESegni()
@@ -165,6 +168,7 @@ function vaiAllaVoce(p: Posto, revId: string, prezzo: boolean): void {
   if (vista.ordine !== 'manuale') for (const g of percorsoGruppo(r, v, vista.ordine)) vista.gruppiChiusi?.delete(g.chiave)
   if (p.riga != null) { apriMisure(v.id); impostaFuocoDopo(`mis|${v.id}|${p.riga}:${p.cella ?? 'l1'}`) } else impostaFuocoDopo(`td|lv-${prezzo ? 'p' : 'q'}-${v.id}`)
   render()
+  vaiAllaRiga(v.id)
   const righe = [...document.querySelectorAll<HTMLElement>(`#lv-corpo tr[data-voce="${CSS.escape(v.id)}"]`)]
   const tr = p.riga != null ? righe.filter((x) => x.classList.contains('ehb-gr-mis'))[p.riga] : righe[0]
   if (!tr) { toast('Questa voce non si vede nel computo: il suo articolo non è più nell\'elenco prezzi', 5000); return }

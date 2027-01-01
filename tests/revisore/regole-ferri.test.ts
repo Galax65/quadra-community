@@ -56,6 +56,14 @@ describe('computo.ferro-peso', () => {
   })
 })
 
+it('una rete si controlla sul suo peso al m², e i fili arrivano a 16 mm', () => {
+  const l = lavoro([{ descrizione: 'Rete Ø 8 20x20', l1: 5, l2: 2, h: 3.95 }, { descrizione: 'Rete Ø 8 20x20', l1: 5, l2: 2, h: 0.395 }, { descrizione: 'Rete Ø 8 20x20', l1: 5, l2: 2 }, { descrizione: 'Rete Ø 20 20x20', l1: 5, l2: 2 }])
+  expect(trova(l, 'computo.ferro-peso')[0]!.testo).toBe('rev.00, F.1: riga 2, rete Ø 8 20x20 a 0,395 kg/m² invece di 3,95.')
+  expect(trova(l, 'computo.ferro-senza-peso')[0]!.testo).toBe('rev.00, F.1: riga 3 senza il peso al m². I m² contano come chili.')
+  expect(trova(l, 'computo.ferro-diametro')[0]!.testo).toBe('rev.00, F.1: riga 4, rete Ø 20 20x20. I fili delle reti vanno da 5 a 16 mm.')
+  expect(trova(lavoro([{ descrizione: 'Rete Ø 8 20x20', l1: 5, l2: 2, h: 3.95 }]), 'computo.misura-diversa-dalla-descrizione')).toEqual([])
+})
+
 it('pesi lontani fra loro non sono «fuori scala»', () => {
   expect(trova(lavoro([20, 20, 20, 20, 6].map((d) => ({ descrizione: `Ø ${d}`, n: 2, l1: 3, h: d === 20 ? 2.466 : 0.222 }))), 'computo.valore-fuori-scala')).toEqual([])
 })

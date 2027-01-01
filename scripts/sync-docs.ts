@@ -40,9 +40,10 @@ import { COMANDI } from './cli/registry'
 import { usage } from './cli/args'
 import type { Tour } from '../src/shared/ui/components/tour'
 import { HUB_TOUR } from '../src/hub/data/tour'
+import { PASSI_CANTIERE, PASSI_ESEMPIO } from '../src/tools/lavoro/passi-esempio'
 
 /** Tour disponibili per il blocco AUTO:guide:<id>. */
-const TOURS: Record<string, Tour> = { home: HUB_TOUR }
+const TOURS: Record<string, Tour> = { home: HUB_TOUR, lavoro: { id: 'lavoro', steps: [...PASSI_ESEMPIO.steps, ...PASSI_CANTIERE.steps] } }
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '..')
@@ -109,7 +110,7 @@ function renderGuide(toolId: string): string {
   const tour = TOURS[toolId]
   if (!tour) throw new Error(`sync-docs: nessun tour per "guide:${toolId}"`)
   const lines = tour.steps.map((s) => `- **${s.title}** — ${s.text}`)
-  return [noteFrom(toolId === 'home' ? 'src/hub/data/tour.ts' : `src/tools/${toolId}/data/tour.ts`), ...lines].join('\n')
+  return [noteFrom(toolId === 'home' ? 'src/hub/data/tour.ts' : 'src/tools/lavoro/passi-esempio.ts'), ...lines].join('\n')
 }
 
 /**
@@ -218,8 +219,8 @@ function renderTestAreas(up: string): string {
 function renderToursCoverage(): string {
   const withTour = flat().filter((a) => TOURS[a.srcDir])
   const without = flat().filter((a) => !TOURS[a.srcDir])
-  const out = [noteFrom('src/hub/data/tour.ts + src/tools/*/data/tour.ts')]
-  out.push(`Hanno un tour guidato (▶ nell'hub) e i "primi passi" qui sotto: ${withTour.map((a) => a.name).join(' · ')}.`)
+  const out = [noteFrom('TOURS in scripts/sync-docs.ts')]
+  out.push(`Hanno un tour guidato e i "primi passi" qui sotto: ${withTour.map((a) => a.name).join(' · ')}.`)
   if (without.length) out.push('', `Non ancora coperti da un tour: ${without.map((a) => a.name).join(' · ')}.`)
   return out.join('\n')
 }

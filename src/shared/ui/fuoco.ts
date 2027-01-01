@@ -12,6 +12,7 @@
  * Le chiavi, dalla più precisa:
  *   id|…   i campi di ricerca con un id fisso (prezzario, elenco, pannello prezzi)
  *   mis|…  una misura di una voce (riga e colonna)
+ *   voce|… il numero di una voce
  *   td|…   una cella con id della griglia
  *   k|…    un campo dei dati con la sua chiave (data-k)
  *   pos|…  qualunque altro campo della pagina, per posizione fra i campi
@@ -23,8 +24,12 @@
 const CAMPI = 'input:not([type=hidden]), select, textarea'
 
 function campiDi(host: ParentNode): HTMLElement[] {
-  return [...host.querySelectorAll<HTMLElement>(CAMPI)].filter((x) => !x.closest('[data-ridimensiona]'))
+  return [...host.querySelectorAll<HTMLElement>(CAMPI)].filter((x) => !x.closest('[data-ridimensiona], [data-voce], [inert]'))
 }
+
+/** I campi di una voce, nelle sue righe. */
+const campiVoce = (voce: string, host: ParentNode): HTMLElement[] =>
+  [...host.querySelectorAll<HTMLElement>(`[data-voce="${CSS.escape(voce)}"]`)].flatMap((tr) => [...tr.querySelectorAll<HTMLElement>(CAMPI)])
 
 /** La chiave del campo col fuoco (null se il fuoco non è su un campo della pagina). */
 export function chiaveFuoco(el: Element | null, host: ParentNode): string | null {
@@ -35,11 +40,14 @@ export function chiaveFuoco(el: Element | null, host: ParentNode): string | null
   const mis = el.getAttribute('data-mis-input')
   const voce = el.closest('[data-voce]')?.getAttribute('data-voce')
   if (mis && voce) return `mis|${voce}|${mis}`
+  if (voce && el.matches('.lv-n')) return `voce|${voce}`
   const td = el.closest('td[id]')
   if (td) return `td|${td.id}`
   if (!el.matches(CAMPI) || !(host as Node).contains(el)) return null
   const k = el.getAttribute('data-k')
   if (k) return `k|${k}`
+  // un campo dentro una voce (il sotto-computo): si conta nella voce, non nella pagina, che può avere solo le righe a schermo
+  if (voce) return `in|${voce}|${campiVoce(voce, host).indexOf(el)}`
   const i = campiDi(host).indexOf(el)
   return i >= 0 ? `pos|${i}` : null
 }
@@ -59,14 +67,26 @@ export function selezioneDi(el: Element | null): [number, number] | null {
   try { return el.selectionStart == null || el.selectionEnd == null ? null : [el.selectionStart, el.selectionEnd] } catch { return null }
 }
 
+/**
+ * La misura non c'è più (tolta la riga): la più vicina sopra, nella stessa colonna;
+ * senza altre righe, il numero della voce. Mai la cima della pagina.
+ */
+function misuraOVicina(voce: string, casella: string, host: ParentNode): Element | null {
+  const [i, campo] = casella.split(':'), v = `[data-voce="${CSS.escape(voce)}"]`
+  for (let j = Number(i); j >= 0; j--) { const el = host.querySelector(`${v} [data-mis-input="${j}:${campo}"]`); if (el) return el }
+  return host.querySelector(`${v} .lv-n`)
+}
+
 /** Rimette il fuoco sul campo della chiave, nella pagina appena ridisegnata (con il testo scelto di prima, se c'è). */
 export function ritrovaFuoco(k: string | null, host: ParentNode, sel: [number, number] | null = null): void {
   if (!k) return
   const [tipo, a, b] = k.split('|')
   const el = tipo === 'id' ? host.querySelector(`#${CSS.escape(a)}`)
-    : tipo === 'mis' ? host.querySelector(`[data-voce="${CSS.escape(a)}"] [data-mis-input="${CSS.escape(b)}"]`)
+    : tipo === 'mis' ? misuraOVicina(a, b, host)
+    : tipo === 'voce' ? host.querySelector(`[data-voce="${CSS.escape(a)}"] .lv-n`)
     : tipo === 'td' ? host.querySelector(`#${CSS.escape(a)} input`)
     : tipo === 'k' ? host.querySelector(`[data-k="${CSS.escape(a)}"]`)
+    : tipo === 'in' ? campiVoce(a, host)[Number(b)] ?? null
     : tipo === 'pos' ? campiDi(host)[Number(a)] ?? null
     : null
   if (!(el instanceof HTMLElement)) return

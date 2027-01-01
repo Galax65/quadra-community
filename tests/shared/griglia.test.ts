@@ -218,3 +218,27 @@ describe('il foglio: le misure dentro la griglia', () => {
   })
 })
 
+it('la colonna del codice si allarga sul codice più lungo', () => {
+  const h = (...cc: string[]) => grigliaHtml({ fase: FASE_PROGETTO, righe: cc.map((codice) => ({ celle: { codice: { tipo: 'codice' as const, codice } } })) })
+  const w = (x: string) => Number(/--gr-cod:(\d+)px/.exec(x)?.[1])
+  expect(w(h('A.1', '20.3.DH2.01.B'))).toBe(w(h('20.3.DH2.01.B')))
+  expect(w(h('20.3.DH2.01.B'))).toBeGreaterThan(98)
+  expect(h()).not.toContain('--gr-cod')
+})
+
+describe('la griglia per chi ascolta (lettore di schermo)', () => {
+  const az: AzioniMisure = { set: () => 's', tasti: () => 't', duplica: () => 'd', elimina: () => 'e', aggiungi: 'a' }
+  const foglio = righeFoglioHtml(FASE_PROGETTO, { righe: [{ descrizione: 'muro', n: 2, l1: 3, quantita: 6 }], fmt: String, azioni: az, sommano: {}, nomeVoce: 'voce 3, A.01' })
+  it('si presenta come tabella, con un nome e le intestazioni di colonna', () => {
+    const html = grigliaHtml({ fase: FASE_PROGETTO, righe: [], nome: 'Voci di Computo', selezione: {} })
+    expect(html).toMatch(/<table [^>]*role="table" aria-label="Voci di Computo"/)
+    expect(html.match(/<th /g)).toHaveLength(html.match(/<th scope="col"/g)!.length)
+  })
+  it('ogni casella dice colonna per esteso, riga e voce', () => {
+    for (const n of ['Descrizione', 'Parti uguali', 'Lunghezza', 'Larghezza', 'Altezza o peso']) expect(foglio).toContain(`aria-label="${n}, misura 1, voce 3, A.01"`)
+  })
+  it('i pulsanti della riga restano fuori dal giro del Tab', () => {
+    const cmd = /<span class="ehb-gr-mis-cmd">(.*?)<\/span>/.exec(foglio)![1]
+    expect(cmd.match(/<button/g)).toHaveLength(cmd.match(/tabindex="-1"/g)!.length)
+  })
+})

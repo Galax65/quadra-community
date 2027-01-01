@@ -25,6 +25,7 @@ import { apri, revAperta } from './main'
 import { L, aggiorna, corrente, pz, render, toast } from './stato'
 import { nuovaVistaTavole, paginaTavole, type DatiPaginaTavole } from './tavole-pagina'
 import * as visore from './visore-pdf'
+import { vaiAllaRiga } from '../../shared/griglia'
 
 export const vistaTav = nuovaVistaTavole()
 
@@ -441,7 +442,7 @@ export async function lvTavVoce(codice: string, misura: string): Promise<void> {
   if (scelta === 'vai') {
     const id = tocchi[0]!.id
     apri(r.id)
-    requestAnimationFrame(() => document.querySelector(`[data-voce="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center' }))
+    requestAnimationFrame(() => vaiAllaRiga(id))
   } else if (scelta === 'togli') {
     aggiorna((l) => tocchi.reduce((x, v) => {
       const resto = v.misure.filter((y) => y.pdf?.misura !== misura)

@@ -39,14 +39,14 @@ export function azioniTappa(L: Lavoro, id: string): AzioneTappa[] {
       ...(r.tipo !== 'contratto' ? [t('struttura', '⌸ Struttura: categorie e WBS…')] : []),
       ...(r.tipo === 'computo' ? [t('qe', '⌸ Quadro economico…'), t('offerte', '⌸ Offerte e gara…'), 'sep' as const] : r.tipo === 'perizia' ? [t('qe', '⌸ Quadro economico della perizia…')] : []),
       ...(r.tipo === 'computo' ? (aperta
-        ? [t('partenza', '☑ Partenza guidata…', 'Dal tipo di intervento: le categorie e le lavorazioni tipiche da spuntare, senza quantità né prezzi'), t('voce', '＋ Voce libera…'), t('xpwe', '⇩ Importa un computo XPWE…'), t('varia-prezzi', '％ Varia i prezzi…'), t('prezzi-prezzario', '⟳ Aggiorna i prezzi a un prezzario…', 'Per codice, al prezzario regionale nuovo: si vede prima che cosa cambia'), t('consegna', '✓ Chiudi la revisione…', 'Il computo è finito: da qui si legge e non si modifica più. Si può riaprire finché niente ci poggia sopra. Prima si chiamava «Consegna il progetto»')]
+        ? [t('partenza', '☑ Partenza guidata…', 'Dal tipo di intervento: le categorie e le lavorazioni tipiche da spuntare, senza quantità né prezzi'), t('voce', '＋ Voce libera…'), t('xpwe', '⇩ Importa un computo XPWE…'), t('sostituisci', '⇄ Trova e sostituisci…', 'Corregge una parola ripetuta nelle descrizioni: si vede prima quali righe cambiano'), t('varia-prezzi', '％ Varia i prezzi…'), t('prezzi-prezzario', '⟳ Aggiorna i prezzi a un prezzario…', 'Per codice, al prezzario regionale nuovo: si vede prima che cosa cambia'), t('consegna', '✓ Chiudi la revisione…', 'Il computo è finito: da qui si legge e non si modifica più. Si può riaprire finché niente ci poggia sopra. Prima si chiamava «Consegna il progetto»')]
         : [...(!c && haParte(L, 'contabilita') ? [t('promuovi', '→ Contratto…', 'Questo computo chiuso diventa contratto')] : []), ...(!c ? [t('nuova-da', '＋ Nuova revisione da questa…'), t('prezzi-prezzario', '⟳ Nuova revisione coi prezzi aggiornati…', 'Una revisione copiata da questa, coi prezzi portati al prezzario nuovo')] : [])]) : []),
       ...(r.tipo === 'contratto' ? [
         ...(offertaModificabile(L) ? [t('ribasso', '% Ribasso…'), ...(r.contratto?.prezziOfferti ? [] : [t('prezzi-unitari', '€ Prezzi unitari…')])] : []),
         ...(!L.avanzamenti.length ? [t('sal', '＋ SAL n. 1…')] : []),
       ] : []),
       ...(r.tipo === 'perizia' ? (aperta
-        ? [t('voce', '＋ Nuovo prezzo…'), t('xpwe', '⇩ Importa la perizia XPWE…'), t('ribasso-np', '% Ribasso NP…'), t('consegna', '✓ Approva…', 'La perizia approvata diventa il contratto vigente')]
+        ? [t('voce', '＋ Nuovo prezzo…'), t('xpwe', '⇩ Importa la perizia XPWE…'), t('sostituisci', '⇄ Trova e sostituisci…', 'Corregge una parola ripetuta nelle descrizioni: si vede prima quali righe cambiano'), t('ribasso-np', '% Ribasso NP…'), t('consegna', '✓ Approva…', 'La perizia approvata diventa il contratto vigente')]
         : []) : []),
       'sep',
       t('descrivi', r.tipo === 'contratto' ? '✎ Numero, nome e data…' : '✎ Numero, fase, nome e data…'),

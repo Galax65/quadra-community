@@ -23,6 +23,7 @@ import { apri } from './main'
 import { pannelloPrezziHtml } from './prezzi'
 import type { LavoriStudio } from './prezzi-studio'
 import { $, L, aggiorna, apriMisure, av, esc, impostaFuocoDopo, oggi, pz, render, rev, toast, vista } from './stato'
+import { vaiAllaRiga } from '../../shared/griglia'
 
 /* ── Il prezzario del lavoro ──────────────────────────────────────────── */
 
@@ -236,7 +237,16 @@ export function passoHtml(): string {
   return `<b>Adesso</b><span class="lv-passo__t">${esc(p.testo)}</span><button class="ehb-btn ehb-btn--sm ehb-btn--accent-soft" onclick="lvPassoVai()">${esc(p.comando)}</button><button class="ehb-icon-btn" onclick="lvPassoMostra(false)" aria-label="Nascondi il prossimo passo" title="Nascondi: si rimette da «⋯ Altro»">✕</button>`
 }
 // finito un esame, la riga si aggiorna da sola
-quandoEsaminato(() => { const el = $('lv-passo'); if (el) el.innerHTML = passoHtml() })
+quandoEsaminato(() => {
+  const el = $('lv-passo'); if (!el) return
+  const prima = el.offsetHeight
+  el.innerHTML = passoHtml()
+  // se la riga compare o sparisce, quello che si stava leggendo nella griglia non si sposta
+  const d = el.offsetHeight - prima, corpo = document.querySelector<HTMLElement>('#lv-app .lv-body')
+  if (d && corpo?.scrollTop) corpo.scrollTop += d
+})
+/** Appena dopo una modifica i controlli si rifanno: intanto resta la riga di prima, che se no sparirebbe e tornerebbe ogni volta. */
+export const passoInAttesa = (): string => (!passoNascosto() && !controlliAperti() ? $('lv-passo')?.innerHTML ?? '' : '')
 export function lvPassoVai(): void {
   const f = passo()?.fai; if (!f) return
   switch (f.cosa) {
@@ -260,7 +270,7 @@ function vaiAllaVoce(r: Revisione | null, id: string, per: 'articolo' | 'prezzo'
   if (per === 'articolo') lvPerVoce(id)
   else { if (per === 'quantita') { apriMisure(id); impostaFuocoDopo(`mis|${id}|0:descrizione`) } render() }
   requestAnimationFrame(() => {
-    document.querySelector(`#lv-corpo [data-voce="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center' })
+    vaiAllaRiga(id)
     if (per === 'quantita' && !document.activeElement?.closest('[data-voce]')) document.querySelector<HTMLElement>(`#lv-q-${CSS.escape(id)} input`)?.focus()
   })
   if (per === 'prezzo') void lvModificaVoce(id)

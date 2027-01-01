@@ -47,7 +47,7 @@ export interface MisurazioneRiga {
    * lo strato se misura uno strato, il metodo di misura. «Aggiorna dal
    * modello» rilegge da qui la quantità.
    */
-  bim?: { guid: string; strato?: string; metodo: string; col?: ('n' | 'l1' | 'l2' | 'h')[]; nota?: string }
+  bim?: { guid: string; strato?: string; metodo: string; col?: ('n' | 'l1' | 'l2' | 'h')[]; nota?: string; soglia?: number; vano?: string }
   /**
    * La riga viene da una MISURA SU UNA TAVOLA PDF (shared/tavole/tavole.ts): si
    * rilegge da sola quando la misura si ritocca o la scala della pagina cambia.

@@ -14,6 +14,7 @@ import { campo, finestra, scelta } from './finestre'
 import { vociVisibili } from './schermata'
 import { L, aggiorna, esc, render, rev, toast, vista } from './stato'
 import { scelteStruttura } from './struttura-pagina'
+import { vaiAllaRiga } from '../../shared/griglia'
 
 const CHIAVE_APPUNTI = 'quadra:appunti-voci'
 
@@ -163,7 +164,7 @@ export function incollaAppunti(r: Revisione, a: AppuntiVoci, dopo: string | null
   vista.sel = new Set(e.ids); vista.ancora = e.ids.at(-1)
   render()
   toast(`${e.ids.length} voc${e.ids.length === 1 ? 'e incollata' : 'i incollate'} da ${a.da}${e.articoliRiusati ? ` · ${e.articoliRiusati} con un articolo già in elenco (vale il suo prezzo)` : ''}${r.tipo === 'perizia' && e.articoliNuovi ? ` · ${e.articoliNuovi} articol${e.articoliNuovi === 1 ? 'o nuovo è un NP' : 'i nuovi sono NP'}` : ''}`, 6000)
-  requestAnimationFrame(() => document.querySelector(`[data-voce="${CSS.escape(e.ids[0] || '')}"]`)?.scrollIntoView({ block: 'center' }))
+  requestAnimationFrame(() => vaiAllaRiga(e.ids[0] || ''))
   return e.ids
 }
 
@@ -179,6 +180,7 @@ export function barraSelezioneHtml(r: Revisione): string {
     ${scrive ? b('⌸ Categoria e WBS…', 'lvSelStruttura()', 'Assegna categoria e WBS a tutte le voci selezionate') : ''}
     ${scrive ? b('⛑ Sicurezza', 'lvSelSicurezza(true)', 'Le voci selezionate sono oneri della sicurezza, non soggetti a ribasso') + b('Non sicurezza', 'lvSelSicurezza(false)', 'Le voci selezionate tornano lavori soggetti a ribasso', ' ehb-btn--ghost') : ''}
     ${scrive && manuale ? b('↑', 'lvSelSu()', 'Su di un posto (Alt+↑)') + b('↓', 'lvSelGiu()', 'Giù di un posto (Alt+↓)') + b('⇅ Sposta…', 'lvSelSposta()', 'Sposta le voci selezionate prima di un\'altra voce, in cima o in fondo') : ''}
+    ${scrive ? b('⇄ Sostituisci…', 'lvSostituisci()', 'Trova e sostituisci nelle descrizioni delle voci selezionate') : ''}
     ${b('⧉ Copia', 'lvSelCopia()', 'Copia le voci con le loro misure (⌘/Ctrl+C): si incollano qui, in un\'altra revisione o in un altro lavoro')}
     ${scrive && leggiAppunti() ? b('⎘ Incolla qui sotto', 'lvIncolla()', 'Incolla le voci copiate dopo l\'ultima selezionata (⌘/Ctrl+V)') : ''}
     ${scrive ? b('✕ Elimina', 'lvSelTogli()', 'Elimina le voci selezionate (Canc)', ' ehb-btn--ghost') : ''}

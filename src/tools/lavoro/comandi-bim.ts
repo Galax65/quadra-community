@@ -7,7 +7,7 @@
 import { leggiIfc, scriviAssegnazioniIfc, type DatiIfcElemento } from '../../shared/bim/ifc'
 import { leggiArchicad, leggiAssegnazioniArchicad, scriviArchicad, type EsitoScrittura } from '../../shared/bim/archicad'
 import {
-  METODI, NOME_CATEGORIA, aggiornaDaModello, assegnazioniDaComputo, correttivoRiga, daRiprendere, dimensioneUm, metodiFattore, metodiPer, metodo, misuratoDa, propagaAiSimili, righeDaModello, statoElemento, vociSoloNelModello,
+  METODI, NOME_CATEGORIA, aggiornaDaModello, assegnazioniDaComputo, conAperture, correttivoRiga, daRiprendere, dimensioneUm, metodiFattore, metodiPer, metodo, misuratoDa, parteVuotoPerPieno, propagaAiSimili, righeDaModello, sogliaValida, statoElemento, vociSoloNelModello,
   type AssegnazioneBim, type DaRiprendere, type MetodoMisura, type ModelloBim, type OpzioniSimili, type RifBim,
 } from '../../shared/bim/modello'
 import {
@@ -32,6 +32,7 @@ import { openModal } from '../../shared/ui/components/modal'
 import { campo, finestra, scelta as sceltaHtml } from './finestre'
 import { apri, revAperta } from './main'
 import { L, aggiorna, corrente, esc, pz, render, toast } from './stato'
+import { vaiAllaRiga } from '../../shared/griglia'
 
 export const vistaBim = nuovaVistaBim()
 
@@ -604,8 +605,8 @@ export async function assegnaArticoloBim(a: string | Omit<Articolo, 'id'>, prezz
   if (!sc) return
   const me = metodo(sc.metodo)!; const k = sc.k
   const val = { nota: sc.nota }
-  const { righe, senzaValore } = righeDaModello(m, rifs, me.id, { k, ...(val.nota ? { nota: val.nota } : {}) })
-  if (!righe.length) { toast('Nessuna quantità da leggere per la scelta', 6000); return }
+  const { righe, senzaValore, motivi } = righeDaModello(m, rifs, me.id, { k, ...(val.nota ? { nota: val.nota } : {}), ...(sc.soglia !== undefined ? { soglia: sc.soglia } : {}) })
+  if (!righe.length) { toast(motivi.length ? `Vuoto per pieno non calcolabile. ${perche(motivi)}` : 'Nessuna quantità da leggere per la scelta', 9000); return }
   const tot = righe.reduce((s, x) => s + x.quantita, 0)
   const ok = aggiorna((l) => {
     let x = prezzario ? registraPrezzario(l, prezzario) : l
@@ -617,13 +618,16 @@ export async function assegnaArticoloBim(a: string | Omit<Articolo, 'id'>, prezz
       x = v.lavoro; voceId = v.id
     }
     return modificaVoce(x, r.id, voceId, { misure: righe })
-  }, `${art.codice || 'Voce'} in ${sigla(r.numero)}: ${righe.length} righe, ${tot.toLocaleString('it-IT', { maximumFractionDigits: 2 })} ${k === 1 ? me.dim : art.um || ''}${senzaValore.length ? ` · ${senzaValore.length} senza quantità nel modello, non misurati` : ''}`)
+  }, `${art.codice || 'Voce'} in ${sigla(r.numero)}: ${righe.length} righe, ${tot.toLocaleString('it-IT', { maximumFractionDigits: 2 })} ${k === 1 ? me.dim : art.um || ''}${senzaValore.length ? ` · ${senzaValore.length} senza quantità nel modello, non misurati${motivi.length ? ` (${perche(motivi)})` : ''}` : ''}`)
   // le spunte si tolgono (se l'opzione è attiva): la voce dopo si dà a una scelta nuova, non a quella di prima
   if (ok && vistaBim.togliDopo) { vistaBim.sel.clear(); vistaBim.d3.isola = false; render() }
   scriviDopo()
 }
 
-export interface SceltaMisura { metodo: string; k: number; nota: string }
+/** I motivi per cui il vuoto per pieno non si è potuto fare: i primi tre, e quanti altri. */
+const perche = (motivi: string[]): string => motivi.slice(0, 3).join('; ') + (motivi.length > 3 ? `; e altri ${motivi.length - 3}` : '')
+
+export interface SceltaMisura { metodo: string; k: number; nota: string; soglia?: number }
 /**
  * COME SI MISURA: la quantità del modello (o il prodotto di due o tre,
  * «perimetro × altezza»), il correttivo e la sua nota. Prima le quantità
@@ -640,7 +644,8 @@ export async function chiediMisura(m: ModelloBim, rifs: RifBim[], art: { um: str
   const altre = tutti.filter((x) => !stessa.includes(x))
   const opz = (l: MetodoMisura[], sel: string): string => l.map((x) => `<option value="${esc(x.id)}"${x.id === sel ? ' selected' : ''}>${esc(x.etichetta)} (${x.dim})</option>`).join('')
   const [p1, p2 = '', p3 = ''] = (prima?.metodo ?? '').split('*')
-  let val = { m1: p1 || (stessa[0] ?? tutti[0])!.id, m2: p2, m3: p3, k: prima && prima.k !== 1 ? String(prima.k).replace('.', ',') : '1', nota: prima?.nota ?? '' }
+  let val = { m1: p1 || (stessa[0] ?? tutti[0])!.id, m2: p2, m3: p3, k: prima && prima.k !== 1 ? String(prima.k).replace('.', ',') : '1', nota: prima?.nota ?? '', soglia: prima?.soglia === undefined ? '' : String(prima.soglia).replace('.', ',') }
+  const vpp = conAperture(m, rifs)
   for (;;) {
     const per = (nome: string, et: string, sel: string): string => `<label class="lv-f"><span>${et}</span><select name="${nome}"><option value="">—</option>${opz(fattori, sel)}</select></label>`
     const v = await finestra(titolo,
@@ -652,19 +657,24 @@ export async function chiediMisura(m: ModelloBim, rifs: RifBim[], art: { um: str
       ${per('m2', '× per (facoltativo)', val.m2)}${per('m3', '× per (facoltativo)', val.m3)}
       ${campo('k', 'Correttivo (moltiplica; va nella colonna libera)', val.k, 'inputmode="decimal"')}
       ${campo('nota', 'Nota del correttivo (facoltativa)', val.nota, 'placeholder="es. 100 kg di ferro per m³"')}
+      ${vpp ? `${campo('soglia', 'Vuoto per pieno: deduci solo le aperture oltre (m²)', val.soglia, 'inputmode="decimal" placeholder="vuoto = superficie netta"')}
+      <p class="lv-nota">Con una soglia la superficie è quella lorda, e ogni apertura più grande della soglia ha la sua riga «a dedurre»; una pari alla soglia non si deduce.</p>` : ''}
       <p class="lv-nota">«Aggiorna dal modello» rilegge le quantità del modello; il correttivo resta, nella riga e nel modello.</p>`, conferma)
     if (!v) return null
-    val = { m1: v.m1 ?? val.m1, m2: v.m2 ?? '', m3: v.m3 ?? '', k: v.k ?? '1', nota: (v.nota ?? '').trim() }
+    val = { m1: v.m1 ?? val.m1, m2: v.m2 ?? '', m3: v.m3 ?? '', k: v.k ?? '1', nota: (v.nota ?? '').trim(), soglia: (v.soglia ?? '').trim() }
     const id = [val.m1, val.m2, val.m3].filter(Boolean).join('*')
     const me = metodo(id)
     if (!me) { toast('Questa moltiplicazione non si può fare: il numero di pezzi va da solo, una quantità non si ripete, e il prodotto arriva al più ai m³', 7000); continue }
-    const t = val.k.trim().replace(/\s/g, '')
-    const k = t === '' ? 1 : Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t)
+    const numero = (x: string): number => { const t = x.replace(/\s/g, ''); return Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t) }
+    const k = val.k.trim() === '' ? 1 : numero(val.k)
     if (!Number.isFinite(k) || k === 0) { toast('Il correttivo è un numero diverso da zero (es. 100 o 0,85)', 6000); continue }
     if (dimArt && me.dim !== dimArt && k === 1) {
       toast(`L'articolo è in ${art.um}, la misura scelta in ${me.dim}: serve un correttivo che passi dall'una all'altra`, 7000); continue
     }
-    return { metodo: me.id, k, nota: val.nota }
+    const soglia = val.soglia ? sogliaValida(numero(val.soglia)) : undefined
+    if (val.soglia && soglia === undefined) { toast('La soglia è un numero di m², da zero in su (es. 2 o 2,5)', 6000); continue }
+    if (soglia !== undefined && parteVuotoPerPieno(me.id) < 0) { toast('Il vuoto per pieno vale per «Superficie» e «Superficie dello strato»: scegli una di queste, o togli la soglia', 8000); continue }
+    return { metodo: me.id, k, nota: val.nota, ...(soglia !== undefined ? { soglia } : {}) }
   }
 }
 
@@ -711,7 +721,7 @@ export async function lvBimVoce(codice: string, chiavi: string): Promise<void> {
   if (scelta === 'vai') {
     const id = tocchi[0]!.v.id
     apri(r.id)
-    requestAnimationFrame(() => document.querySelector(`[data-voce="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center' }))
+    requestAnimationFrame(() => vaiAllaRiga(id))
     return
   }
   // le righe di una voce, tolte quelle toccate (e la voce, se resta vuota)
@@ -725,18 +735,20 @@ export async function lvBimVoce(codice: string, chiavi: string): Promise<void> {
     if (scelta === 'togli') {
       aggiorna((l) => tocchi.reduce((x, t) => togli(x, t.v.id), l), `${codice}: tolte ${righe.length} righe dal modello${tocchi.some((t) => t.righe.length === t.v.misure.length) ? ' (e le voci rimaste vuote)' : ''}`)
     } else if (scelta === 'misura') {
-      const prima: SceltaMisura = { metodo: metodi[0]!, k: k.length === 1 ? k[0]! : 1, nota: righe.find((x) => x.bim?.nota)?.bim?.nota ?? '' }
+      const prima: SceltaMisura = { metodo: metodi[0]!, k: k.length === 1 ? k[0]! : 1, nota: righe.find((x) => x.bim?.nota)?.bim?.nota ?? '', ...(righe[0]!.bim!.soglia !== undefined ? { soglia: righe[0]!.bim!.soglia } : {}) }
       const sc = await chiediMisura(m, rifsDi(righe), art, `${codice} — cambia la misura`, 'Rifai le righe', prima)
       if (!sc) return
       // le righe nuove si preparano prima: il messaggio dice quante sono
-      const piano = tocchi.map((t) => ({ t, nuove: righeDaModello(m, rifsDi(t.righe), sc.metodo, { k: sc.k, ...(sc.nota ? { nota: sc.nota } : {}) }) }))
+      const piano = tocchi.map((t) => ({ t, nuove: righeDaModello(m, rifsDi(t.righe), sc.metodo, { k: sc.k, ...(sc.nota ? { nota: sc.nota } : {}), ...(sc.soglia !== undefined ? { soglia: sc.soglia } : {}) }) }))
+      const motivi = piano.flatMap((p) => p.nuove.motivi)
+      if (motivi.length && !piano.some((p) => p.nuove.righe.length)) { toast(`Vuoto per pieno non calcolabile, le righe restano com'erano. ${perche(motivi)}`, 9000); return }
       const n = piano.reduce((x, p) => x + p.nuove.righe.length, 0), senza = piano.reduce((x, p) => x + p.nuove.senzaValore.length, 0)
       aggiorna((l) => piano.reduce((x, { t, nuove }) => {
         const v = revisione(x, r.id).voci.find((y) => y.id === t.v.id)!
         const i = v.misure.findIndex((y) => y.bim && ks.has(chiaveRiga(y)))
         const resto = v.misure.filter((y) => !(y.bim && ks.has(chiaveRiga(y))))
         return modificaVoce(x, r.id, v.id, { misure: [...resto.slice(0, i), ...nuove.righe, ...resto.slice(i)] })
-      }, l), `${codice}: ${n} righe rifatte${senza ? ` · ${senza} senza quantità nel modello, tolte` : ''}`)
+      }, l), `${codice}: ${n} righe rifatte${senza ? ` · ${senza} senza quantità nel modello, tolte${motivi.length ? ` (${perche(motivi)})` : ''}` : ''}`)
     } else if (scelta === 'sostituisci') {
       const arts = [...r.articoli].filter((a) => a.id !== art.id).sort((a, b) => a.codice.localeCompare(b.codice, 'it', { numeric: true }))
       if (!arts.length) { toast('L\'elenco prezzi non ha altri articoli: portali prima dal prezzario'); return }
@@ -1006,7 +1018,7 @@ async function portaNelComputo(gruppi: DaRiprendere[], titolo: string, intro: st
   }
   const si = gruppi.filter((g) => inElenco(g.codice)), daPrezzario = gruppi.filter((g) => !inElenco(g.codice) && trovati.has(g.codice))
   const no = gruppi.filter((g) => !inElenco(g.codice) && !trovati.has(g.codice))
-  const riga = (g: DaRiprendere): string => `<li><b>${esc(g.codice)}</b> · ${esc(metodo(g.metodo)?.etichetta ?? g.metodo)}${g.k ? ` × ${g.k.toLocaleString('it-IT')}` : ''}${g.nota ? ` (${esc(g.nota)})` : ''} · ${g.rifs.length} ${g.rifs.every((x) => x.strato) ? (g.rifs.length === 1 ? 'strato' : 'strati') : g.rifs.length === 1 ? 'elemento' : 'elementi'}</li>`
+  const riga = (g: DaRiprendere): string => `<li><b>${esc(g.codice)}</b> · ${esc(metodo(g.metodo)?.etichetta ?? g.metodo)}${g.k ? ` × ${g.k.toLocaleString('it-IT')}` : ''}${g.nota ? ` (${esc(g.nota)})` : ''}${g.soglia !== undefined ? ` · vuoto per pieno, aperture oltre ${g.soglia.toLocaleString('it-IT')} m²` : ''} · ${g.rifs.length} ${g.rifs.every((x) => x.strato) ? (g.rifs.length === 1 ? 'strato' : 'strati') : g.rifs.length === 1 ? 'elemento' : 'elementi'}</li>`
   const portati = [...new Set(daPrezzario.map((g) => g.codice))].map((c) => ({ c, t: trovati.get(c)! }))
   const prezzo = (x: number | null | undefined): string => (x == null || !Number.isFinite(x) ? '—' : `€ ${x.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
   const ok = await openModal({
@@ -1024,13 +1036,13 @@ async function portaNelComputo(gruppi: DaRiprendere[], titolo: string, intro: st
   if (ok !== true) return false
   const daFare = [...si, ...daPrezzario]
   // le righe si preparano prima: il messaggio dice quante sono
-  const piano = daFare.map((g) => ({ codice: g.codice, metodo: g.metodo, k: g.k ?? 1, rr: righeDaModello(m, g.rifs, g.metodo, { ...(g.k ? { k: g.k } : {}), ...(g.nota ? { nota: g.nota } : {}) }).righe })).filter((x) => x.rr.length)
+  const piano = daFare.map((g) => ({ codice: g.codice, metodo: g.metodo, k: g.k ?? 1, soglia: g.soglia, rr: righeDaModello(m, g.rifs, g.metodo, { ...(g.k ? { k: g.k } : {}), ...(g.nota ? { nota: g.nota } : {}), ...(g.soglia !== undefined ? { soglia: g.soglia } : {}) }).righe })).filter((x) => x.rr.length)
   const righe = piano.reduce((t, x) => t + x.rr.length, 0)
   // le voci nuove: per articolo, metodo e correttivo che il computo non misura ancora così
   const nuove = new Set(piano.filter((p) => {
     const a = r.articoli.find((y) => y.codice.trim() === p.codice.trim())
-    return !a || !r.voci.some((y) => y.articolo === a.id && y.misure.some((z) => z.bim?.metodo === p.metodo && correttivoRiga(z) === p.k))
-  }).map((p) => `${p.codice}|${p.metodo}|${p.k}`)).size
+    return !a || !r.voci.some((y) => y.articolo === a.id && y.misure.some((z) => z.bim?.metodo === p.metodo && correttivoRiga(z) === p.k && z.bim.soglia === p.soglia))
+  }).map((p) => `${p.codice}|${p.metodo}|${p.k}|${p.soglia ?? ''}`)).size
   aggiorna((l) => {
     let x = l
     // gli articoli dai prezzari entrano nell'elenco (e il prezzario fra quelli del lavoro)
@@ -1043,7 +1055,7 @@ async function portaNelComputo(gruppi: DaRiprendere[], titolo: string, intro: st
       const rv = x.revisioni.find((y) => y.id === r.id)!
       const a = rv.articoli.find((y) => y.codice.trim() === p.codice.trim())
       if (!a) continue
-      const v = rv.voci.find((y) => y.articolo === a.id && y.misure.some((z) => z.bim?.metodo === p.metodo && correttivoRiga(z) === p.k))
+      const v = rv.voci.find((y) => y.articolo === a.id && y.misure.some((z) => z.bim?.metodo === p.metodo && correttivoRiga(z) === p.k && z.bim.soglia === p.soglia))
       if (v) x = modificaVoce(x, r.id, v.id, { misure: [...v.misure, ...p.rr] })
       else { const n = aggiungiVoce(x, r.id, { articolo: a.id }); x = modificaVoce(n.lavoro, r.id, n.id, { misure: p.rr }) }
     }

@@ -82,7 +82,7 @@ toglie. Si scrivono anche formule: `2x3,5`, `12+250+65`.
 
 <!-- AUTO:tools:list:START -->
 <!-- ⚙️ generato da `npm run sync:docs` (fonte: src/hub/data/registry.ts) — NON editare a mano -->
-Strumenti: **2** (Quadra v2.9.0).
+Strumenti: **2** (Quadra v2.10.0).
 
 - **Lavoro** — Dal progetto alla contabilità, in una schermata sola _(beta)_
 - **Amministrazione** — Centro di controllo dell'hub _(stabile)_
@@ -166,10 +166,10 @@ Al primo accesso parte da solo un breve **tour guidato** (skippabile). Lo riapri
 bottone **Guida** (barra laterale nell'hub, o `? Guida` in alto in ogni tool) → **Rivedi il tour**.
 
 <!-- AUTO:tours:coverage:START -->
-<!-- ⚙️ generato da `npm run sync:docs` (fonte: src/hub/data/tour.ts + src/tools/*/data/tour.ts) — NON editare a mano -->
-Hanno un tour guidato (▶ nell'hub) e i "primi passi" qui sotto: .
+<!-- ⚙️ generato da `npm run sync:docs` (fonte: TOURS in scripts/sync-docs.ts) — NON editare a mano -->
+Hanno un tour guidato e i "primi passi" qui sotto: Lavoro.
 
-Non ancora coperti da un tour: Lavoro · Amministrazione.
+Non ancora coperti da un tour: Amministrazione.
 <!-- AUTO:tours:coverage:END -->
 
 I "primi passi" qui sotto **sono** gli step di quei tour: stessa fonte, nessuna doppia scrittura.
@@ -184,6 +184,24 @@ I "primi passi" qui sotto **sono** gli step di quei tour: stessa fonte, nessuna 
 - **Il file del lavoro** — Salva e apri il lavoro in un file .quadra; "Nuovo" riparte da zero. Sotto vedi se c’è qualcosa da salvare e dove sta il file. Mentre lavori, ogni minuto Quadra tiene una copia di recupero.
 - **La Guida resta sempre qui** — Da qui (o con F1) apri il manuale completo e rivedi questo tour quando vuoi. In cima a ogni computo, il pulsante ? apre la sua guida.
 <!-- AUTO:guide:home:END -->
+
+**Lavoro** — dalla pagina iniziale, «Solo computo o parcella…»: *Il computo d'esempio* mostra i primi
+cinque passi, *L'esempio fino al primo SAL* gli altri sei, dal computo chiuso al SAL. Partono solo da lì.
+
+<!-- AUTO:guide:lavoro:START -->
+<!-- ⚙️ generato da `npm run sync:docs` (fonte: src/tools/lavoro/passi-esempio.ts) — NON editare a mano -->
+- **La voce** — Codice e descrizione vengono dall’elenco prezzi. Sotto la descrizione trovi categoria e comandi della voce; col tasto destro ci sono tutti gli altri.
+- **Le misure** — Si scrivono come in un foglio di calcolo: Invio passa alla casella accanto, le frecce alla riga sotto. SOMMANO fa la quantità e l’importo; in fondo alla pagina c’è il totale.
+- **I prezzi** — Da qui apri a destra il prezzario e l’elenco del lavoro, e con «＋» porti una voce nel computo.
+- **Il prossimo passo** — Questa riga dice la cosa più utile da fare adesso, guardando lo stato del lavoro. Si può nascondere.
+- **Controlla, stampa, consegna** — I comandi della pagina stanno sempre qui, nello stesso ordine; quelli rari sono in «⋯ Altro». Per trovarne uno per nome scrivi in «Trova», nella barra a sinistra.
+- **Il computo chiuso** — Finito il computo, «✓ Chiudi la revisione…»: da lì si legge e si stampa, non si modifica più. In questo esempio è già fatto.
+- **Il contratto** — Sul computo chiuso compare «→ Contratto…»: voci e prezzi del computo diventano quelli del contratto, che è subito in vigore.
+- **Il ribasso** — Con «% Ribasso…» si corregge il ribasso d’asta finché nessun SAL è emesso. Si toglie dai lavori, mai dalla sicurezza.
+- **Il primo SAL** — Dal contratto, «＋ SAL n. 1…» apre lo stato di avanzamento. Le voci sono quelle del contratto: si misura quanto è stato eseguito, con le righe del computo.
+- **Quanto vale** — In fondo c’è l’importo del SAL, che cambia mentre scrivi le misure.
+- **Emetti e stampa** — «⎙ Stampa…» prepara libretto, registro, SAL e certificato. «✓ Emetti…» chiude il SAL; poi si apre il successivo, che riparte da queste misure.
+<!-- AUTO:guide:lavoro:END -->
 
 ## 6. Da dove entrano i dati (il flusso)
 

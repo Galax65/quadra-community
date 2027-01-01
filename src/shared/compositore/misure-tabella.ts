@@ -21,7 +21,7 @@ import type { MisurazioneRiga } from './misurazioni'
 export type CampoMisura = 'descrizione' | 'n' | 'l1' | 'l2' | 'h'
 
 /** Promemoria dei tasti: uno solo, mostrato identico nei due tool. */
-export const TASTI_MISURE = 'Invio o Tab = campo accanto (dall\'ultimo, la riga sotto; dall\'ultima riga, una riga nuova) · ⇧Invio = indietro · ↑↓ = stessa colonna sopra/sotto · Esc = annulla · Formule: 12+250+65, 2x3,5 · Detrazione: parti uguali col meno (-2) · Alt+↑↓ sposta la riga · Ctrl+D duplica · Ctrl+Canc elimina · incolla righe da Excel'
+export const TASTI_MISURE = 'Invio o Tab = campo accanto (dall\'ultimo, la riga sotto; dall\'ultima riga, una riga nuova) · ⇧Invio = indietro · ↑↓ = stessa colonna sopra/sotto · Esc = annulla · Formule: 12+250+65, 2x3,5 · Detrazione: parti uguali col meno (-2) · Alt+↑↓ sposta la riga · Ctrl+D duplica · Ctrl+Canc elimina · Alt+Invio apre il menu della riga · incolla righe da Excel'
 
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
 
@@ -60,7 +60,14 @@ export interface OpzioniCampiMisura {
   /** SAL firmato / voce bloccata: si legge, non si scrive. */
   soloLettura?: boolean
   azioni: AzioniMisure
+  /** Di che voce sono le righe («voce 3, A.01.002»): lo sente chi usa un lettore di schermo. */
+  nomeVoce?: string
 }
+
+/** Le colonne per esteso: «Par.ug.» e «H/peso» lette ad alta voce non si capiscono. */
+const NOME_CAMPO: Record<CampoMisura, string> = { descrizione: 'Descrizione', n: 'Parti uguali', l1: 'Lunghezza', l2: 'Larghezza', h: 'Altezza o peso' }
+/** Il nome di una casella per chi la ascolta: prima la colonna, poi la riga e la voce. */
+export const nomeCasella = (campo: CampoMisura, i: number, voce?: string): string => `${NOME_CAMPO[campo]}, misura ${i + 1}${voce ? `, ${voce}` : ''}`
 
 /** Il campo di una riga di misura (descrizione o fattore): lo stesso in ogni foglio. */
 export function campoMisuraHtml(o: OpzioniCampiMisura, i: number, campo: CampoMisura): string { return campoHtml(o, i, campo) }
@@ -70,11 +77,12 @@ function campoHtml(o: OpzioniCampiMisura, i: number, campo: CampoMisura): string
   const a = o.azioni
   const f = campo === 'descrizione' ? undefined : m?.formule?.[campo]
   const ro = o.soloLettura ? ' readonly' : ''
+  const nome = ` aria-label="${esc(nomeCasella(campo, i, o.nomeVoce))}"`
   if (campo !== 'l1' || !m?.vediVoce) {
     const cls = `ehb-mis-in${campo === 'descrizione' ? ' ehb-mis-in--desc' : ''}${f ? ' is-formula' : ''}`
     const titolo = campo === 'descrizione' ? 'Designazione della misura' : f ? 'Formula: ' + formulaPerSchermo(f) : 'Numero o formula (es. 12+250+65, 2x3,5)'
     return `<input type="text" class="${cls}"${campo === 'descrizione' ? '' : ' inputmode="decimal"'} value="${esc(valoreMostrato(m, campo))}"
-      data-mis-input="${i}:${campo}"${f ? ' data-formula="1"' : ''}${ro}
+      data-mis-input="${i}:${campo}"${f ? ' data-formula="1"' : ''}${ro}${nome}
       ${campo === 'descrizione' && !o.soloLettura ? `placeholder="${m?.vediVoce ? 'nota…' : 'descrizione (es. piano terra)'}"` : 'placeholder=""'}
       onclick="event.stopPropagation()" onchange="${esc(a.set(i, campo))}" onkeydown="${esc(a.tasti(i, campo))}"
       ${a.fuoco ? `onfocus="${esc(a.fuoco(i, campo))}"` : ''} ${a.sfuoco ? `onblur="${esc(a.sfuoco(i, campo))}"` : ''}
@@ -82,5 +90,5 @@ function campoHtml(o: OpzioniCampiMisura, i: number, campo: CampoMisura): string
       title="${esc(titolo)}">`
   }
   // riga «vedi voce»: L1 è la quantità richiamata, non si scrive
-  return `<input type="text" class="ehb-mis-in is-richiamo" value="${esc(valoreMostrato(m, campo))}" readonly tabindex="-1" title="Quantità della voce richiamata">`
+  return `<input type="text" class="ehb-mis-in is-richiamo" value="${esc(valoreMostrato(m, campo))}" readonly tabindex="-1"${nome} title="Quantità della voce richiamata">`
 }

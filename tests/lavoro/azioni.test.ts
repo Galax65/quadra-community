@@ -28,7 +28,7 @@ function computo(): { l: Lavoro; id: string; voce: string } {
 describe('le azioni di ogni tappa, per il suo stato', () => {
   it('computo aperto: voce, import, consegna; consegnato: contratto, nuova revisione, riapri', () => {
     const { l, id } = computo()
-    expect(azioni(l, id)).toEqual(['apri', 'stampa', 'elenco', 'struttura', 'qe', 'offerte', 'partenza', 'voce', 'xpwe', 'varia-prezzi', 'prezzi-prezzario', 'consegna', 'descrivi', 'elimina'])
+    expect(azioni(l, id)).toEqual(['apri', 'stampa', 'elenco', 'struttura', 'qe', 'offerte', 'partenza', 'voce', 'xpwe', 'sostituisci', 'varia-prezzi', 'prezzi-prezzario', 'consegna', 'descrivi', 'elimina'])
     const c = chiudi(l, id, D)
     expect(azioni(c, id)).toEqual(['apri', 'stampa', 'elenco', 'struttura', 'qe', 'offerte', 'promuovi', 'nuova-da', 'prezzi-prezzario', 'descrivi', 'riapri'])
   })
@@ -44,7 +44,7 @@ describe('le azioni di ogni tappa, per il suo stato', () => {
     expect(azioni(l, s.id)).toEqual(['apri', 'stampa', 'confronta', 'sal', 'sal-finale', 'riapri'])
     expect(azioni(l, c.id)).not.toContain('ribasso')    // c'è un SAL emesso: l'offerta non si cambia più
     const p = nuovaPerizia(l, { data: D })
-    expect(azioni(p.lavoro, p.id)).toEqual(['apri', 'stampa', 'elenco', 'confronta-rev', 'struttura', 'qe', 'voce', 'xpwe', 'ribasso-np', 'consegna', 'descrivi'])
+    expect(azioni(p.lavoro, p.id)).toEqual(['apri', 'stampa', 'elenco', 'confronta-rev', 'struttura', 'qe', 'voce', 'xpwe', 'sostituisci', 'ribasso-np', 'consegna', 'descrivi'])
   })
 
   it('i nodi dei dati e dei prezzari: aprire', () => {

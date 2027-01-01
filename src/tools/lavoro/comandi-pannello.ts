@@ -29,6 +29,7 @@ import { BLOCCO, nuovoStatoPrezzario } from './prezzario-pagina'
 import { type SchedaPrezzi, chiaveEstesa, filtraPrezzario } from './prezzi'
 import { fmt } from './schermata'
 import { $, L, aggiorna, apriMisure, av, corrente, esc, oggi, impostaCorrente, impostaFuocoDopo, pubblica, pz, render, rev, revDiAv, toast, vista } from './stato'
+import { vaiAllaRiga } from '../../shared/griglia'
 
 /* ── Il pannello prezzi ───────────────────────────────────────────────── */
 
@@ -159,7 +160,7 @@ export function prendi(a: Omit<Articolo, 'id'>, prezzario?: { id: string; nome: 
   if (ok) {
     apriMisure(voceId); impostaFuocoDopo(`mis|${voceId}|0:descrizione`); render()
     toast(`${a.codice || 'Voce'} ${r.tipo === 'perizia' ? 'nella perizia' : 'nel computo'}: scrivi le misure`)
-    requestAnimationFrame(() => document.querySelector(`[data-voce="${CSS.escape(voceId)}"]`)?.scrollIntoView({ block: 'center' }))
+    requestAnimationFrame(() => vaiAllaRiga(voceId))
     if (a.prezzo == null && a.origine === 'prezzario') void lvSenzaPrezzo(r.id, art)
   }
 }
@@ -210,7 +211,7 @@ export function lvPzVoceDaArticolo(artId: string, primaDi?: string | null): void
     const riga = rigaDi(a, v.id)
     if (a.stato === 'bozza' && !riga.misure.length && !v.corpo) { impostaFuocoDopo(`mis|${v.id}|0:descrizione`); aggiorna((l) => modificaRigaAvanzamento(l, a.id, v.id, { misure: [{ descrizione: '', quantita: 0 }] })) }
     else render()
-    requestAnimationFrame(() => document.querySelector(`[data-voce="${CSS.escape(v.id)}"]`)?.scrollIntoView({ block: 'center' }))
+    requestAnimationFrame(() => vaiAllaRiga(v.id))
     return
   }
   if (vociDaSostituire().length) { void sostituisciCon(artId); return }

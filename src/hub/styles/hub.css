@@ -789,3 +789,12 @@ body.is-ridimensiona #sidebar{transition:none;}
 
 /* la barra senza voci (un file appena aperto) non ha titolo */
 .nav-label[hidden] { display: none; }
+
+/* ── Righe strette nella barra ──────────────────────────────────────────
+   Sta in fondo perché vale sulle misure scritte sopra: 24 px restano da cliccare, il resto è testo. */
+#rev-list .rev-item { min-height: 24px; box-sizing: border-box; padding-top: 2px; padding-bottom: 2px; }
+#rev-list .rev-meta, #rev-list .rev-name, #rev-list .rev-atto__n { line-height: 1.2; }
+#rev-list .rev-atto { min-height: 24px; box-sizing: border-box; align-content: center; padding-top: 1px; padding-bottom: 1px; }
+#rev-list .rev-atti { margin: 0; }
+#rev-list .rev-azione { padding-top: 2px; padding-bottom: 2px; margin-bottom: 0; }
+#rev-list .rev-stato { line-height: 1.3; }

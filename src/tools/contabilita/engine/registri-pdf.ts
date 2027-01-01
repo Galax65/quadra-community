@@ -5,7 +5,7 @@
  * Le versioni HTML (libretto.ts, registro.ts) restano per l'anteprima a schermo.
  */
 import { partiteDelLibretto, type MisurazioneRiga } from '../../../shared/compositore/misurazioni'
-import { decimaliPeso, diametri, pesoDellaRiga, sommaTotali, sviluppoFerro, totaliFerri, type TotaleFerro } from '../../../shared/compositore/ferri'
+import { decimaliPeso, ferriDelleRighe, nomeFerro, pesoDellaRiga, sommaTotali, sviluppoFerro, totaliFerri, type TotaleFerro } from '../../../shared/compositore/ferri'
 import { creaRegistroPdf,  fmtEuro, fmtNum, type RigaTabella, type OpzioniRegistro } from '../../../shared/stampa/registro-pdf'
 import type { Appalto, Partita, Perizia, Sal, RigaSal, ListaEconomia } from './types'
 import { calcolaSals, round2, eseguitoPartita, importoContrattualePartita, voceSoppressaInSal, voceVisibileInSal } from './contabilita'
@@ -143,8 +143,10 @@ export function vociDelFerro(partite: Partita[], sal: Sal): { p: Partita; r: Rig
 }
 
 const nomeDiametro = (d: number | null): string => (d == null ? 'vari' : `Ø ${String(d).replace('.', ',')}`)
+/** I metri di una barra, i m² di una rete. */
+const sviluppo = (n: number, rete: boolean): string => `${fmtNum(n)}${rete ? ' m²' : ''}`
 const righeTotali = (tt: TotaleFerro[]): RigaTabella[] => tt.map((t, i) => ({
-  celle: { desc: t.diametro == null ? 'Totale ferro vario (reti, profilati, righe senza diametro)' : `Totale ferro ${nomeDiametro(t.diametro)}`, d: nomeDiametro(t.diametro), svil: t.diametro == null ? '' : fmtNum(t.lunghezza), qta: fmtNum(t.peso) },
+  celle: { desc: t.diametro == null ? 'Totale ferro vario (profilati, righe senza diametro o maglia)' : t.maglia ? `Totale ${nomeFerro({ d: t.diametro, maglia: t.maglia })}` : `Totale ferro ${nomeDiametro(t.diametro)}`, d: nomeDiametro(t.diametro), svil: t.diametro == null ? '' : sviluppo(t.lunghezza, !!t.maglia), qta: fmtNum(t.peso) },
   legaASeguente: true, ...(i === 0 ? { lineaSopra: true } : {}),
 }))
 
@@ -159,16 +161,16 @@ export function righeLibrettoFerri(partite: Partita[], sal: Sal): RigaTabella[] 
     out.push(...righeVoce(k + 1, p))
     const dataMis = r.dataMisura || sal.data
     if (dataMis) out.push({ celle: { tariffa: dataMis }, legaASeguente: true })
-    const dd = diametri(misure)
+    const ff = ferriDelleRighe(misure)
     const titolo = (m: MisurazioneRiga): boolean => !m.quantita && m.n == null && m.l1 == null && m.l2 == null
     const gruppi: { da: number; mm: MisurazioneRiga[] }[] = []
     misure.forEach((m, i) => { if (!gruppi.length || (titolo(m) && !!m.descrizione && !gruppi.at(-1)!.mm.every(titolo))) gruppi.push({ da: i, mm: [] }); gruppi.at(-1)!.mm.push(m) })
     for (const g of gruppi) {
       g.mm.forEach((m, j) => {
         if (titolo(m)) { if (m.descrizione) out.push({ celle: { desc: m.descrizione }, grassetto: true, legaASeguente: true }); return }
-        const d = dd[g.da + j]!, { peso, inLarghezza } = pesoDellaRiga(m, d)
+        const f = ff[g.da + j] ?? null, { peso, inLarghezza } = pesoDellaRiga(m, f)
         out.push({
-          celle: { desc: descMisura(m), d: nomeDiametro(d), pu: fatt(m.n), lun: fatt(m.l1), lar: inLarghezza ? '' : fatt(m.l2), h: peso == null ? '' : fmtNum(peso, 3), svil: d == null ? '' : fmtNum(sviluppoFerro(m, d)), qta: fmtNum(m.quantita) },
+          celle: { desc: descMisura(m), d: nomeDiametro(f?.d ?? null), pu: fatt(m.n), lun: fatt(m.l1), lar: inLarghezza ? '' : fatt(m.l2), h: peso == null ? '' : fmtNum(peso, 3), svil: f ? sviluppo(sviluppoFerro(m, f), !!f.maglia) : '', qta: fmtNum(m.quantita) },
           corsivo: (m.quantita || 0) < 0, legaASeguente: true,
         })
       })
@@ -197,13 +199,13 @@ export async function librettoFerriPdf(lib: unknown, appalto: Appalto, partite: 
     colonne: [
       { chiave: 'n', etichetta: 'N.', larghezza: 8, allinea: 'centro' },
       { chiave: 'tariffa', etichetta: 'TARIFFA / DATA', larghezza: 22 },
-      { chiave: 'desc', etichetta: 'DESIGNAZIONE DEI LAVORI', larghezza: 55 },
+      { chiave: 'desc', etichetta: 'DESIGNAZIONE DEI LAVORI', larghezza: 50 },
       { chiave: 'd', etichetta: 'Ø mm', larghezza: 12, allinea: 'centro' },
       { chiave: 'pu', etichetta: 'par.ug.', larghezza: 14, allinea: 'destra', gruppo: 'DIMENSIONI' },
       { chiave: 'lun', etichetta: 'lung.', larghezza: 14, allinea: 'destra', gruppo: 'DIMENSIONI' },
       { chiave: 'lar', etichetta: 'larg.', larghezza: 11, allinea: 'destra', gruppo: 'DIMENSIONI' },
-      { chiave: 'h', etichetta: 'kg/m', larghezza: 12, allinea: 'destra', gruppo: 'DIMENSIONI' },
-      { chiave: 'svil', etichetta: 'Metri', larghezza: 16, allinea: 'destra' },
+      { chiave: 'h', etichetta: 'kg/m(²)', larghezza: 12, allinea: 'destra', gruppo: 'DIMENSIONI' },
+      { chiave: 'svil', etichetta: 'Metri', larghezza: 21, allinea: 'destra' },
       { chiave: 'qta', etichetta: 'Peso kg', larghezza: 18, allinea: 'destra' },
     ],
     colonnaRiporto: 'qta',

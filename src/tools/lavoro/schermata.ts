@@ -12,7 +12,7 @@
  */
 import {
   FASE_PROGETTO, FASE_CONTRATTO, FASE_SAL, FASE_PERIZIA, OPZ_ORDINE, type StrutturaFase, grigliaHtml, nascosteDi, senzaNascoste, rigaDettaglioHtml, righeFoglioHtml, piedeFaseHtml, piedeHtml, testataHtml, barraVoci,
-  type RigaGriglia, type RigaVoce, type Cella, type AzioniMisure,
+  type RigaGriglia, type RigaVoce, type Cella, type AzioniMisure, consegnaBlocchi,
 } from '../../shared/griglia'
 import { haParte, nomeSolo,
   datiContabilita, importiRevisione, importiContratto, importiAvanzamento, diSicurezza, prezzoVoce, quantitaVoce, quantitaEseguita, rigaDi, misurata, contratto,
@@ -20,7 +20,7 @@ import { haParte, nomeSolo,
 import type { LavoroRecente } from '../../shared/bus'
 import { elencoStudioHtml, quando, type ElencoStudio } from './elenco-studio'
 import { importoQta } from '../../shared/importo'
-import { sembraFerro } from '../../shared/compositore/ferri'
+import { puoEssereFerro, sembraFerro } from '../../shared/compositore/ferri'
 import { CAT_SEP } from '../../shared/xpwe/xpwe'
 import { CON_DOCUMENTI } from './ponte-documenti'
 
@@ -85,6 +85,10 @@ export function percorsoGruppo(r: Revisione, v: Voce, ordine: Vista['ordine']): 
 export function misureAVista(vista: Vista, id: string, vuota = false): boolean {
   return vista.soloVoci || vuota ? vista.aperte.has(id) : !vista.chiuse?.has(id)
 }
+
+/** Accanto a «＋ misura», sulle voci del ferro (o che lo sembrano): la tendina delle reti. */
+const comandoReti = (v: Voce, a: Articolo): string => (puoEssereFerro(a) && !v.corpo && (a.ferro ?? sembraFerro(a))
+  ? `<button class="ehb-gr-som-b" onclick="lvMisReti(event,${q(v.id)})" aria-haspopup="menu" title="Le reti elettrosaldate più usate, col peso al m². Si può anche scrivere «#8/20x20» nella descrizione">＋ rete ▾</button>` : '')
 
 /** I comandi delle righe di misura di una voce: gli stessi nel computo e nel libretto. */
 function azioniMisure(id: string, extra: Partial<AzioniMisure> = {}): AzioniMisure {
@@ -153,24 +157,28 @@ function sottoComputoHtml(r: Revisione, v: Voce, a: Articolo, scrive: boolean): 
 /** La fase com'è a schermo: senza le colonne che l'utente ha nascosto. */
 const aSchermo = <T extends StrutturaFase>(f: T): T => senzaNascoste(f, nascosteDi(f))
 
+/** Una voce per chi la ascolta: «voce 3, A.01.002». */
+const nomeDi = (n: number, a: Articolo): string => `voce ${n}${a.codice ? `, ${a.codice}` : ''}`
+
 function rigaVoce(r: Revisione, v: Voce, a: Articolo, vista: Vista, n: number, cfr?: ImportiPerizia, offerta?: boolean, c: Revisione | null = null): RigaVoce {
   const scrive = r.stato === 'aperta'
   const qty = quantitaVoce(v)
   const misure = v.misure.length
   const aperta = misureAVista(vista, v.id)
+  const nomeVoce = nomeDi(n, a)
   const quantita: Cella = misure
     ? { tipo: 'misurata', valore: fmt(qty), um: a.um, misure, id: `lv-q-${v.id}` }
     : scrive
-      ? { tipo: 'campo', valore: numIn(v.quantita), um: a.um, segnaposto: '—', isola: true, comando: `lvSetQta(${q(v.id)},this.value)`, titolo: 'Quantità (virgola decimale, anche formule). Per il dettaglio scrivi le misure: «＋ misura»', id: `lv-q-${v.id}` }
+      ? { tipo: 'campo', valore: numIn(v.quantita), um: a.um, segnaposto: '—', isola: true, nome: `Quantità, ${nomeVoce}`, comando: `lvSetQta(${q(v.id)},this.value)`, titolo: 'Quantità (virgola decimale, anche formule). Per il dettaglio scrivi le misure: «＋ misura»', id: `lv-q-${v.id}` }
       : { tipo: 'numero', testo: `${fmt(qty)} ${a.um}`.trim(), muto: !qty }
   // in perizia il prezzo di contratto è fisso: si scrive solo quello dei nuovi prezzi
   // nel contratto a prezzi unitari si scrive il prezzo OFFERTO (finché nessun SAL è emesso)
   const sic = diSicurezza(v, a)
   const offerto = r.tipo === 'contratto' && !!r.contratto?.prezziOfferti && !sic
   const prezzo: Cella = offerto && offerta
-    ? { tipo: 'campo', valore: r.contratto!.prezziOfferti![a.id] != null ? fmt(r.contratto!.prezziOfferti![a.id]) : '', segnaposto: a.prezzo ? fmt(a.prezzo) : '—', isola: true, comando: `lvSetOfferto(${q(a.id)},this.value)`, titolo: "Prezzo unitario offerto dall'impresa: vuoto = vale il prezzo di progetto", id: `lv-p-${v.id}` }
+    ? { tipo: 'campo', valore: r.contratto!.prezziOfferti![a.id] != null ? fmt(r.contratto!.prezziOfferti![a.id]) : '', segnaposto: a.prezzo ? fmt(a.prezzo) : '—', isola: true, nome: `Prezzo offerto, ${nomeVoce}`, comando: `lvSetOfferto(${q(a.id)},this.value)`, titolo: "Prezzo unitario offerto dall'impresa: vuoto = vale il prezzo di progetto", id: `lv-p-${v.id}` }
     : scrive && (r.tipo !== 'perizia' || a.origine === 'np')
-    ? { tipo: 'campo', valore: a.prezzo ? fmt(a.prezzo) : '', segnaposto: '—', isola: true, comando: `lvSetPrezzo(${q(a.id)},this.value)`, titolo: "Prezzo dell'articolo: vale per tutte le voci che lo usano", id: `lv-p-${v.id}` }
+    ? { tipo: 'campo', valore: a.prezzo ? fmt(a.prezzo) : '', segnaposto: '—', isola: true, nome: `Prezzo unitario, ${nomeVoce}`, comando: `lvSetPrezzo(${q(a.id)},this.value)`, titolo: "Prezzo dell'articolo: vale per tutte le voci che lo usano", id: `lv-p-${v.id}` }
     : { tipo: 'numero', testo: a.prezzo ? fmt(prezzoVoce(r, v, a)) : '—' }
   const meta: string[] = []
   if (sic) meta.push(`<span class="lv-chip is-sic" title="Oneri della sicurezza: non soggetti a ribasso${v.sicurezza != null && v.sicurezza !== !!a.sicurezza ? ' (scelto per questa voce)' : ''}">sicurezza</span>`)
@@ -178,7 +186,7 @@ function rigaVoce(r: Revisione, v: Voce, a: Articolo, vista: Vista, n: number, c
     ? `<button class="lv-chip is-oltre" onclick="lvSenzaPrezzo(${q(r.id)},${q(a.id)})" title="Il prezzario non ne pubblica il prezzo: scrivine uno con la sua fonte, fanne un'analisi, o scegli un'altra voce">prezzo non pubblicato</button>`
     : '<span class="lv-chip is-oltre">prezzo non pubblicato</span>')
   if (a.ferro) meta.push('<span class="lv-chip" title="Voce del ferro: il peso delle barre si compila dal diametro (Ø 16) scritto nella misura">ferro</span>')
-  else if (a.ferro == null && !v.corpo && sembraFerro(a)) meta.push(`<button class="lv-chip" onclick="lvFerro(${q(a.id)},true)" title="Sembra acciaio per armature. Clic per confermare: il peso si compila dal diametro e la voce entra nel libretto dei ferri. Se non lo è: tasto destro, «✎ Modifica la voce…»">ferro?</button>`)
+  else if (a.ferro == null && !v.corpo && sembraFerro(a)) meta.push(`<button class="lv-chip" onclick="lvFerro(${q(a.id)},true)" title="Sembra acciaio per armature. Clic per confermare, o scrivi un diametro («#16») in una misura e si conferma da sola: il peso si compila dal diametro e la voce entra nel libretto dei ferri. Se non lo è: tasto destro, «✎ Modifica la voce…»">ferro?</button>`)
   if (v.corpo) meta.push('<span class="lv-chip" title="Lavoro a corpo">a corpo</span>')
   // categoria e WBS non stanno sulla riga della voce: le dice l'intestazione del
   // gruppo, nelle viste per categoria e per WBS; nell'ordine manuale la riga resta libera
@@ -201,7 +209,7 @@ function rigaVoce(r: Revisione, v: Voce, a: Articolo, vista: Vista, n: number, c
       tipo: 'designazione', testo: a.descrizione, vuoto: 'voce libera — scrivi la descrizione con ✎',
       meta,
       // i comandi della voce, accanto ai suoi dati: modifica, ripeti, togli
-      azioni: scrive ? `<span class="lv-voce-az"><button class="ehb-icon-btn" onclick="lvModificaVoce(${q(v.id)})" title="Codice, descrizione, unità, prezzo, categoria, WBS" aria-label="Codice, descrizione, unità, prezzo, categoria, WBS">✎</button><button class="ehb-icon-btn" onclick="lvDuplica(${q(v.id)})" title="Ripeti la voce: lo stesso articolo, con misure proprie" aria-label="Ripeti la voce">⧉</button><button class="ehb-icon-btn is-pericolo" onclick="lvElimina(${q(v.id)})" title="Elimina la voce dal${r.tipo === 'perizia' ? 'la perizia' : ' computo'} (l'articolo resta nell'elenco prezzi)">✕</button></span>` : '',
+      azioni: scrive ? `<span class="lv-voce-az"><button class="ehb-icon-btn" onclick="lvModificaVoce(${q(v.id)})" title="Codice, descrizione, unità, prezzo, categoria, WBS" aria-label="Codice, descrizione, unità, prezzo, categoria, WBS">✎</button><button class="ehb-icon-btn" onclick="lvDuplica(${q(v.id)})" title="Ripeti la voce: lo stesso articolo, con misure proprie" aria-label="Ripeti la voce">⧉</button><button class="ehb-icon-btn is-pericolo" onclick="lvElimina(${q(v.id)})" title="Elimina la voce dal${r.tipo === 'perizia' ? 'la perizia' : ' computo'} (l'articolo resta nell'elenco prezzi)" aria-label="Elimina la voce">✕</button></span>` : '',
     },
   }
   // nel foglio la quantità sta sulla riga SOMMANO, sotto le sue misure
@@ -210,15 +218,18 @@ function rigaVoce(r: Revisione, v: Voce, a: Articolo, vista: Vista, n: number, c
   return {
     classe: `${aperta ? 'lv-voce is-foglio' : 'lv-voce'}${vista.sel?.has(v.id) ? ' is-sel' : ''}`,
     attributi: `data-voce="${esc(v.id)}" oncontextmenu="lvMenuVoce(event,${q(v.id)})" onclick="lvSeleziona(event,${q(v.id)})" ondblclick="lvVoceDoppioClic(event,${q(v.id)})"${trascina}`,
-    sel: `<span class="lv-n" role="checkbox" tabindex="0" aria-label="Seleziona la voce ${n}" onkeydown="if(event.key===' '){event.preventDefault();lvSeleziona(event,${q(v.id)},true)}" aria-checked="${!!vista.sel?.has(v.id)}" onclick="lvSeleziona(event,${q(v.id)},true)" title="Clic: seleziona la voce · ⇧ un tratto · ⌘/Ctrl una per una · trascina ${sposta ? 'per spostarla, o ' : ''}in un'altra finestra per copiarla con le misure" style="cursor:grab">${n}</span><button class="lv-piega" onclick="lvToggleMisure(${q(v.id)})" title="${aperta ? 'Nascondi' : 'Mostra'} le misure" aria-expanded="${aperta}">${aperta ? '▾' : '▸'}</button>`,
+    sel: `<span class="lv-n" role="checkbox" tabindex="0" aria-label="Seleziona la ${esc(nomeVoce)}: ${esc(a.descrizione.slice(0, 120))}" onkeydown="if(event.key===' '){event.preventDefault();lvSeleziona(event,${q(v.id)},true)}" aria-checked="${!!vista.sel?.has(v.id)}" onclick="lvSeleziona(event,${q(v.id)},true)" title="Clic: seleziona la voce · ⇧ un tratto · ⌘/Ctrl una per una · trascina ${sposta ? 'per spostarla, o ' : ''}in un'altra finestra per copiarla con le misure" style="cursor:grab">${n}</span><button class="lv-piega" onclick="lvToggleMisure(${q(v.id)})" title="${aperta ? 'Nascondi' : 'Mostra'} le misure" aria-label="Misure della ${esc(nomeVoce)}" aria-expanded="${aperta}">${aperta ? '▾' : '▸'}</button>`,
     celle: aperta ? testa : { ...testa, quantita, prezzo, importo },
-    dopo: aperta
+    id: v.id, numeri: { quantita: qSommano, prezzo, importo },
+    nDopo: aperta ? misure + 1 : 0,
+    dopo: () => aperta
       ? righeFoglioHtml(aSchermo(FASE_PROGETTO), {
-          righe: v.misure, um: a.um, fmt: (x) => fmt(x), soloLettura: !scrive, conSelezione: true,
+          nomeVoce, righe: v.misure, um: a.um, fmt: (x) => fmt(x), soloLettura: !scrive, conSelezione: true,
           attributi: `data-voce="${esc(v.id)}" oncontextmenu="lvMenuVoce(event,${q(v.id)})"`,
           etichettaVediVoce,
           azioni: azioniMisure(v.id, { vediVoce: (i) => `lvMisVediVoce(${q(v.id)},${i})` }),
           sommano: { quantita: qSommano, prezzo, importo },
+          comandi: comandoReti(v, a),
         }) + (v.corpo ? rigaDettaglioHtml(aSchermo(FASE_PROGETTO), { conSelezione: true, attributi: `data-voce="${esc(v.id)}"`, contenuto: sottoComputoHtml(r, v, a, scrive) }) : '')
       : '',
   }
@@ -279,7 +290,7 @@ export function grigliaRevisione(r: Revisione, vista: Vista, cfr?: ImportiPerizi
     }
   }
   return grigliaHtml({
-    fase: aSchermo(FASE_PROGETTO), colonne: { nascoste: nascosteDi(FASE_PROGETTO).length, onclick: 'lvColonne(event)' }, righe, selezione: { tutte: 'lvSelTutte(this.checked)', piena: r.voci.some((v) => vista.sel?.has(v.id)) }, idCorpo: 'lv-corpo',
+    nome: `Voci di ${titoloRevisione(r)}`, fase: aSchermo(FASE_PROGETTO), colonne: { nascoste: nascosteDi(FASE_PROGETTO).length, onclick: 'lvColonne(event)' }, righe, selezione: { tutte: 'lvSelTutte(this.checked)', piena: r.voci.some((v) => vista.sel?.has(v.id)) }, idCorpo: 'lv-corpo', blocchi: consegnaBlocchi,
     vuoto: vista.q ? 'Nessuna voce corrisponde alla ricerca.'
       : soloVariate ? 'Nessuna voce variata: cambia le quantità in «Tutto il contratto», o porta un nuovo prezzo con «＋» dall\'elenco a destra.'
       : r.stato === 'aperta' ? 'Computo vuoto. Si può cominciare dalle categorie e dalle lavorazioni tipiche («Partenza guidata…» qui sopra, o in «⋯ Altro»). Le voci si prendono dal prezzario («≡ Prezzi», scheda Prezzario), si scrivono («＋ Voce libera»), si importano («⇩ XPWE») o si copiano con le misure da un altro computo («≡ Prezzi», scheda Altro progetto → Voci con misure; oppure ⌘/Ctrl+V di voci copiate).' : 'Questa revisione non ha voci.',
@@ -449,6 +460,7 @@ function rigaSal(a: Avanzamento, r: Revisione, v: Voce, ar: Articolo, vista: Vis
   const scrive = a.stato === 'bozza' && a.tipo !== 'cre'
   const riga = rigaDi(a, v.id)
   const aperta = misureAVista(vista, v.id, !v.corpo && !riga.misure.length)
+  const nomeVoce = nomeDi(n, ar)
   const qtyContratto = quantitaVoce(v)
   const eseguito = quantitaEseguita(riga)
   const qSotto = v.corpo ? quotaDaSotto(v, riga) : null
@@ -456,12 +468,12 @@ function rigaSal(a: Avanzamento, r: Revisione, v: Voce, ar: Articolo, vista: Vis
     ? { tipo: 'numero', testo: `${fmt(riga.quotaPct ?? qSotto)} %`, muto: false }
     : v.corpo
     ? (scrive
-      ? { tipo: 'campo', percento: true, valore: riga.quotaPct != null ? String(riga.quotaPct) : '', segnaposto: '%', isola: true, comando: `lvSalQuota(${q(v.id)},this.value)`, titolo: 'Lavoro a corpo: quota eseguita a tutto il SAL, in %', id: `lv-q-${v.id}` }
+      ? { tipo: 'campo', percento: true, valore: riga.quotaPct != null ? String(riga.quotaPct) : '', segnaposto: '%', isola: true, nome: `Quota eseguita in percento, ${nomeVoce}`, comando: `lvSalQuota(${q(v.id)},this.value)`, titolo: 'Lavoro a corpo: quota eseguita a tutto il SAL, in %', id: `lv-q-${v.id}` }
       : { tipo: 'numero', testo: `${fmt(riga.quotaPct ?? 0)} %` })
     : riga.misure.length
       ? { tipo: 'misurata', valore: fmt(eseguito), um: ar.um, misure: riga.misure.length, id: `lv-q-${v.id}` }
       : scrive
-        ? { tipo: 'campo', valore: numIn(riga.quantita), um: ar.um, segnaposto: '—', isola: true, comando: `lvSalQta(${q(v.id)},this.value)`, titolo: "Eseguito a tutto il SAL. Per il dettaglio scrivi le misure: «＋ misura»", id: `lv-q-${v.id}` }
+        ? { tipo: 'campo', valore: numIn(riga.quantita), um: ar.um, segnaposto: '—', isola: true, nome: `Eseguito a tutto il SAL, ${nomeVoce}`, comando: `lvSalQta(${q(v.id)},this.value)`, titolo: "Eseguito a tutto il SAL. Per il dettaglio scrivi le misure: «＋ misura»", id: `lv-q-${v.id}` }
         : { tipo: 'numero', testo: `${fmt(eseguito)} ${ar.um}`.trim(), muto: !eseguito }
   const prezzo = prezzoVoce(r, v, ar)
   const importo = v.corpo ? importoQta(qtyContratto, prezzo, ar.um) * (riga.quotaPct ?? 0) / 100 : importoEseguito(riga, prezzo, ar.um)
@@ -487,9 +499,11 @@ function rigaSal(a: Avanzamento, r: Revisione, v: Voce, ar: Articolo, vista: Vis
   return {
     classe: (eccede ? 'lv-voce is-eccede lv-voce--sal' : 'lv-voce lv-voce--sal') + (foglio ? ' is-foglio' : ''),
     attributi: `data-voce="${esc(v.id)}" oncontextmenu="lvMenuVoce(event,${q(v.id)})"`,
-    sel: `<span class="lv-n">${n}</span>${(v.corpo ? !v.sottoComputo?.length : !scrive && !riga.misure.length) ? '' : `<button class="lv-piega" onclick="lvToggleMisure(${q(v.id)})" title="${aperta ? 'Chiudi' : 'Apri'} ${v.corpo ? 'il sotto-computo' : 'le misure'}" aria-expanded="${aperta}">${aperta ? '▾' : '▸'}</button>`}`,
+    sel: `<span class="lv-n" tabindex="0" role="button" aria-haspopup="menu" aria-label="${esc(nomeVoce)}: ${esc(ar.descrizione.slice(0, 120))}">${n}</span>${(v.corpo ? !v.sottoComputo?.length : !scrive && !riga.misure.length) ? '' : `<button class="lv-piega" onclick="lvToggleMisure(${q(v.id)})" title="${aperta ? 'Chiudi' : 'Apri'} ${v.corpo ? 'il sotto-computo' : 'le misure'}" aria-expanded="${aperta}">${aperta ? '▾' : '▸'}</button>`}`,
     celle: foglio ? testa : { ...testa, ...numeri },
-    dopo: aperta && v.corpo && v.sottoComputo?.length ? rigaDettaglioHtml(aSchermo(FASE_SAL), {
+    id: v.id, numeri,
+    nDopo: aperta ? riga.misure.length + 1 : 0,
+    dopo: () => aperta && v.corpo && v.sottoComputo?.length ? rigaDettaglioHtml(aSchermo(FASE_SAL), {
       conSelezione: true, attributi: `data-voce="${esc(v.id)}"`,
       contenuto: `<div class="lv-sc"><div class="ehb-mis-titolo">Sotto-computo: eseguito a tutto il SAL di ogni lavorazione — quota ${fmt(qSotto ?? 0)} %</div>
         <table class="lv-ct-tab"><thead><tr><th>Lavorazione</th><th>Previsto</th><th>Eseguito</th><th>Importo eseguito</th></tr></thead><tbody>
@@ -497,10 +511,11 @@ function rigaSal(a: Avanzamento, r: Revisione, v: Voce, ar: Articolo, vista: Vis
           return `<tr><td>${esc(x.codice ? x.codice + ' ' : '')}${esc(x.descrizione)}</td><td class="lv-ct-n">${fmt(x.qty || 0)} ${esc(x.um || '')}</td><td>${scrive ? `<input value="${qe ? String(qe).replace('.', ',') : ''}" inputmode="decimal" style="width:90px" onchange="lvScEseg(${q(v.id)},${q(x.id)},this.value)">` : `${fmt(qe)}`}</td><td class="lv-ct-n">${eur(qe * (x.prezzo || 0))}</td></tr>` }).join('')}
         </tbody></table></div>`,
     }) : foglio ? righeFoglioHtml(aSchermo(FASE_SAL), {
-      righe: riga.misure, um: ar.um, fmt: (x) => fmt(x), soloLettura: !scrive, conSelezione: true,
+      nomeVoce, righe: riga.misure, um: ar.um, fmt: (x) => fmt(x), soloLettura: !scrive, conSelezione: true,
       attributi: `data-voce="${esc(v.id)}" oncontextmenu="lvMenuVoce(event,${q(v.id)})"`,
       etichetta: `A TUTTO IL SAL${ar.um ? ' ' + ar.um : ''}`,
       azioni: azioniMisure(v.id),
+      comandi: comandoReti(v, ar),
       sommano: { ...numeri, quantita: riga.misure.length ? { tipo: 'numero', testo: fmt(eseguito), id: `lv-q-${v.id}` } : quantita },
     }) : '',
   }
@@ -568,7 +583,7 @@ export function paginaAvanzamento(l: Lavoro, a: Avanzamento, vista: Vista, propo
   })
   const righe: RigaGriglia[] = vis.map((x) => rigaSal(a, r, x.v, x.ar, vista, x.n, contratto(l)))
   const griglia = grigliaHtml({
-    fase: aSchermo(FASE_SAL), colonne: { nascoste: nascosteDi(FASE_SAL).length, onclick: 'lvColonne(event)' }, righe, selezione: {}, idCorpo: 'lv-corpo',
+    nome: `Voci di ${titoloAvanzamento(a)}`, fase: aSchermo(FASE_SAL), colonne: { nascoste: nascosteDi(FASE_SAL).length, onclick: 'lvColonne(event)' }, righe, selezione: {}, idCorpo: 'lv-corpo', blocchi: consegnaBlocchi,
     vuoto: s ? 'Nessuna voce corrisponde alla ricerca.'
       : libero && !r.voci.length ? 'Contabilità senza computo: si misura quello che si fa. «＋» dal prezzario o da un altro progetto a destra, o «＋ Voce libera»: l\'articolo entra nel contratto.'
       : mostra === 'misurate' ? 'Ancora nessuna voce misurata in questo SAL: «Tutto il contratto» in MOSTRA, oppure «＋» dall\'elenco prezzi a destra.' : 'Il contratto non ha voci.',

@@ -31,7 +31,7 @@ const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;',
 export function chiudiMenuContestuale(): void { _chiudi?.() }
 
 /** Apre il menu alle coordinate della finestra (clientX/clientY). Senza voci non apre niente. */
-export function apriMenuContestuale(x: number, y: number, righe: RigaMenu[], o: { titolo?: string } = {}): void {
+export function apriMenuContestuale(x: number, y: number, righe: RigaMenu[], o: { titolo?: string; /** Aperto da tastiera: scelta una voce, il fuoco torna prima a dov'era. */ daTastiera?: boolean } = {}): void {
   chiudiMenuContestuale()
   // niente separatori in testa, in coda o doppi
   const pulite = righe.filter((r, i, a) => r !== 'sep' || (i > 0 && i < a.length - 1 && a[i - 1] !== 'sep'))
@@ -53,7 +53,7 @@ export function apriMenuContestuale(x: number, y: number, righe: RigaMenu[], o: 
   bottoni.forEach((b, i) => b.addEventListener('click', (e) => {
     e.preventDefault(); e.stopPropagation()
     if (voci[i].disabilitato) return
-    chiudi(false)
+    chiudi(!!o.daTastiera)
     voci[i].azione()
   }))
 

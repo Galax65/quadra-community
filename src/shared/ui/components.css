@@ -653,6 +653,9 @@
 .ehb-gr > tbody > tr.ehb-gr-sezione--sicurezza > td { color: var(--warn, var(--accent)); }
 .ehb-gr > tbody > tr.ehb-gr-totale > td { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
 .ehb-gr > tbody > tr.ehb-gr-dett > td { height: auto; padding: 0 10px 8px 24px; background: color-mix(in srgb, var(--accent) 5%, transparent); }
+/* un computo grande: il posto delle righe fuori schermo, e la riga che tiene larghe le colonne (griglia/a-blocchi.ts) */
+.ehb-gr > tbody > tr.ehb-gr-fuori > td { padding: 0; border: 0; }
+.ehb-gr > tbody.ehb-gr-ampie > tr { visibility: collapse; }
 .ehb-gr > tbody > tr.ehb-gr-vuoto > td { color: var(--muted); padding: 14px 8px; }
 
 /* ── La testata di fase ─────────────────────────────────────────────────
@@ -701,6 +704,28 @@
 .ehb-piede__n { font: 700 var(--fs-lg)/1.1 var(--mono); color: var(--accent-text); font-variant-numeric: tabular-nums; }
 .ehb-piede__n.is-allarme { color: var(--bad); }
 .ehb-piede__sub { font-size: var(--fs-xs); color: var(--muted); }
+
+/* ── Finestre basse ──────────────────────────────────────────────────────
+   Su un portatile piccolo testata, barra e piede prendevano più posto del computo: qui
+   stanno su una riga ciascuno e con meno margine. I comandi ci sono tutti, alti uguale;
+   se manca il posto si accorcia il sottotitolo. Con una finestra alta non cambia niente. */
+@media (max-height: 720px) {
+  .ehb-testata { padding: 5px 16px; }
+  .ehb-testata:has(> .ehb-testata__act) { align-items: center; }
+  .ehb-testata:has(> .ehb-testata__act) > .ehb-testata__tit { flex: 1 1 260px; flex-wrap: nowrap; }
+  .ehb-testata:has(> .ehb-testata__act) .ehb-testata__t { flex: 0 1 auto; font-size: 16px; white-space: nowrap; }
+  .ehb-testata__n, .ehb-testata__tit > .ehb-pastiglia { flex: none; }
+  .ehb-testata__s { flex: 0 20 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ehb-barra { gap: 4px; }
+  .ehb-gr > thead > tr > th.ehb-gr-h { padding-top: 3px; padding-bottom: 3px; }
+  .ehb-piede { padding: 4px 16px; }
+  .ehb-piede__dx { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 0 10px; }
+  .ehb-piede__sub { order: -1; }
+}
+/* bassa e stretta: il nome del computo vale più del sottotitolo e della pastiglia della fase, che si leggono già nell'albero */
+@media (max-height: 720px) and (max-width: 820px) {
+  .ehb-testata:has(> .ehb-testata__act) .ehb-testata__tit > :is(.ehb-pastiglia.is-fase, .ehb-testata__s) { display: none; }
+}
 
 /* ── Anteprima di stampa (PDF) ────────────────────────────────────────────
    Stesso percorso degli atti della contabilità: prima si guarda, poi si
@@ -818,7 +843,9 @@
 .ehb-gr { min-width: 700px; }
 .ehb-gr > thead th, .ehb-gr > tbody > tr > td { padding-left: 4px; padding-right: 4px; }
 .ehb-gr > thead th.ehb-gr-h--sel { width: 56px; }
-.ehb-gr > thead th.ehb-gr-h--codice { width: var(--gr-w-codice, var(--gr-d-codice, 104px)); }
+/* la colonna del codice è larga quanto il codice più lungo (--gr-cod, dalla griglia), fino a un tetto; trascinata a mano, resta come la si è messa */
+.ehb-gr { --gr-l-codice: var(--gr-w-codice, max(var(--gr-d-codice, 104px), min(var(--gr-cod, 0px), var(--gr-cod-max, 210px)))); }
+.ehb-gr > thead th.ehb-gr-h--codice { width: var(--gr-l-codice); }
 .ehb-gr > thead th.ehb-gr-h--designazione { width: auto; }
 .ehb-gr > thead th.ehb-gr-h--confronto { width: var(--gr-w-confronto, 84px); }
 .ehb-gr > thead th.ehb-gr-h--quantita { width: var(--gr-w-quantita, var(--gr-d-quantita, 80px)); }
@@ -841,7 +868,7 @@ body.is-ridimensiona, body.is-ridimensiona * { cursor: col-resize !important; us
 body.is-ridimensiona iframe { pointer-events: none; }
 .ehb-gr td.ehb-gr-c--prezzo .ehb-gr-campo { width: 100%; box-sizing: border-box; max-width: none; text-align: right; }
 .ehb-gr td.ehb-gr-c--quantita .ehb-gr-campo { width: calc(100% - 4px); box-sizing: border-box; }
-/* il codice si legge sempre intero: se è più lungo della colonna va a capo (dopo un punto, di solito), non si taglia */
+/* il codice si legge sempre intero: se è più lungo anche della colonna allargata va a capo (dopo un punto, di solito), non si taglia */
 .ehb-gr td.ehb-gr-c--codice { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 .ehb-gr td.ehb-gr-c--designazione { min-width: 0; }
 .ehb-gr .ehb-gr-meta { min-width: 0; }
@@ -898,14 +925,9 @@ body.is-ridimensiona iframe { pointer-events: none; }
 .ehb-gr .ehb-gr-som-lab { font-size: 11px; color: var(--text); }
 .ehb-gr .ehb-gr-som-b { font-size: 12px; min-height: 24px; }
 
-/* la densità compatta: più righe nello schermo, com'era prima */
+/* la densità compatta: caratteri da 12 px e righe ancora più basse */
 [data-density="compact"] .ehb-gr, [data-density="compact"] .ehb-gr td.ehb-gr-num, [data-density="compact"] .ehb-gr td.ehb-gr-c--codice,
 [data-density="compact"] .ehb-gr td input:not([type="checkbox"]), [data-density="compact"] .ehb-gr tr.ehb-gr-mis input.ehb-mis-in { font-size: 12px; }
-[data-density="compact"] .ehb-gr > tbody > tr > td { height: 26px; padding-top: 3px; padding-bottom: 3px; }
-[data-density="compact"] .ehb-gr > tbody > tr.ehb-gr-mis > td { height: 22px; padding-top: 0; padding-bottom: 0; }
-[data-density="compact"] .ehb-gr tr.ehb-gr-mis input.ehb-mis-in { height: 20px; }
-[data-density="compact"] .ehb-gr > tbody > tr.ehb-gr-sommano > td { height: 24px; }
-[data-density="compact"] .ehb-gr .ehb-gr-som-b { min-height: 20px; }
 
 /* ── I dati generali del lavoro (src/shared/dati-generali-pagina.ts) ──────
    La stessa pagina in Lavoro e in Documenti: riquadri a colonne, campi che si
@@ -963,8 +985,27 @@ body.is-ridimensiona iframe { pointer-events: none; }
 .ehb-gr .ehb-gr-dm > .ehb-gr-meta { margin-top: 0; }
 .ehb-gr > tbody > tr.ehb-gr-sommano > td { vertical-align: middle; }
 /* righe di misura: la cella vuota del codice va alla designazione; il rientro la tiene sotto la sua colonna */
-.ehb-gr > tbody > tr > td.is-larga { padding-left: calc(var(--gr-w-codice, var(--gr-d-codice, 112px)) + 4px); }
+.ehb-gr > tbody > tr > td.is-larga { padding-left: calc(var(--gr-l-codice) + 4px); }
 .ehb-gr > tbody > tr.ehb-gr-sommano > td.is-larga { line-height: 24px; }
 .ehb-gr .ehb-gr-som-lab { margin-top: 2px; }
 /* un'unità lunga («a corpo») va sotto il campo: accanto finiva sopra il prezzo */
 .ehb-gr .ehb-gr-um.is-sotto { display: block; padding-right: 6px; }
+
+/* ── Righe strette ─────────────────────────────────────────────────────────
+   Sta in fondo perché vale sulle altezze scritte sopra. La riga è alta quanto il suo testo:
+   lo spazio sotto il titolo della voce e attorno a SOMMANO toglieva righe allo schermo.
+   --gr-riga è l'altezza di una riga di misura; le altre si regolano su quella. */
+.ehb-gr { --gr-riga: 20px; }
+[data-density="compact"] .ehb-gr { --gr-riga: 18px; }
+.ehb-gr > tbody > tr > td { height: calc(var(--gr-riga) + 2px); padding-top: 1px; padding-bottom: 1px; }
+.ehb-gr > tbody > tr.ehb-gr-mis > td { height: var(--gr-riga); padding-top: 0; padding-bottom: 0; }
+.ehb-gr tr.ehb-gr-mis input.ehb-mis-in { height: calc(var(--gr-riga) - 1px); }
+.ehb-gr > tbody > tr.ehb-gr-sommano > td { height: var(--gr-riga); padding-top: 0; padding-bottom: 0; }
+.ehb-gr > tbody > tr.ehb-gr-sommano > td.is-larga, .ehb-gr .ehb-gr-som-lab { line-height: var(--gr-riga); }
+.ehb-gr .ehb-gr-som-lab { margin-top: 0; }
+/* i comandi restano alti 24 px da cliccare: sporgono dalla riga invece di alzarla */
+.ehb-gr .ehb-gr-som-b, .ehb-gr .ehb-gr-som-tasti { box-sizing: border-box; min-height: 24px; margin-top: -3px; margin-bottom: -3px; padding-top: 0; padding-bottom: 0; }
+.ehb-gr .ehb-gr-des { line-height: 1.3; }
+.ehb-gr .ehb-gr-meta { margin-top: 1px; }
+.ehb-gr td input:not([type="checkbox"]):not(.ehb-mis-in), .ehb-gr td select { padding-top: 0; padding-bottom: 0; }
+.ehb-gr .ehb-gr-mis-cmd { top: -2px; }

@@ -29,6 +29,7 @@ export let _toastT: number | undefined
 export function toast(msg: string, ms = 3200): void {
   const el = $('lv-toast'); if (!el) return
   el.textContent = msg; el.hidden = false
+  const voce = $('lv-annuncio'); if (voce) voce.textContent = msg // lo stesso messaggio, per un lettore di schermo
   clearTimeout(_toastT); _toastT = window.setTimeout(() => { el.hidden = true }, ms)
 }
 

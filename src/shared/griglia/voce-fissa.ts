@@ -4,6 +4,8 @@
  * riga col codice e la designazione (un clic riporta alla voce). E quando la griglia scorre di lato, la
  * colonna del codice resta ferma (`is-scorsa`).
  */
+import { vaiAllaRiga } from './a-blocchi'
+
 const TESTA = 'tr.ehb-gr-voce', SUE = 'tr.ehb-gr-mis, tr.ehb-gr-sommano, tr.ehb-gr-dett'
 
 function aggiorna(corpo: HTMLElement): void {
@@ -17,8 +19,8 @@ function aggiorna(corpo: HTMLElement): void {
   let voce: Element | null = null
   if (testa.height) {
     const y = testa.bottom + 2
-    const righe = tab.tBodies[0]!.rows
-    let a = 0, b = righe.length - 1
+    const righe = tab.rows // la prima è l'intestazione; a blocchi i <tbody> sono tanti (a-blocchi.ts)
+    let a = 1, b = righe.length - 1
     while (a < b) { const m = (a + b) >> 1; if (righe[m]!.getBoundingClientRect().bottom > y) b = m; else a = m + 1 }
     let r: Element | null = righe[a] ?? null
     if (r?.matches(SUE) && r.getBoundingClientRect().top < y) {
@@ -31,7 +33,7 @@ function aggiorna(corpo: HTMLElement): void {
     riga = document.createElement('div')
     riga.className = 'ehb-gr-fissa'
     riga.setAttribute('aria-hidden', 'true') // un richiamo per l'occhio: chi legge con la voce ha la voce nella tabella
-    riga.addEventListener('click', () => { corpo.querySelector(`[data-voce="${CSS.escape(riga!.dataset.di || '')}"]`)?.scrollIntoView({ block: 'center' }) })
+    riga.addEventListener('click', () => { vaiAllaRiga(riga!.dataset.di || '') })
     th.append(riga)
   }
   const id = voce.getAttribute('data-voce') || ''

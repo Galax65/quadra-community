@@ -79,6 +79,8 @@ export interface CellaCampo extends Aggancio {
   /** HTML dopo il campo (▸ dettaglia, scostamento dal prezzo di contratto). */
   dopo?: string
   disabilitato?: boolean
+  /** Il nome della casella per un lettore di schermo: «Quantità, voce 3, A.01.002». */
+  nome?: string
 }
 
 /** Una quantità che non si scrive perché la fanno le misure di dettaglio. */
@@ -127,6 +129,7 @@ function campoHtml(c: CellaCampo): string {
   const tipo = c.percento ? 'type="number" min="0" max="100" step="0.1"' : 'type="text" inputmode="decimal"'
   const input = `<input ${tipo} class="ehb-gr-campo${c.percento ? ' ehb-gr-campo--pct' : ''}" value="${esc(c.valore)}"`
     + (c.segnaposto ? ` placeholder="${esc(c.segnaposto)}"` : '')
+    + (c.nome ? ` aria-label="${esc(c.nome)}"` : '')
     + (c.titolo ? ` title="${esc(c.titolo)}"` : '')
     + (c.isola ? ' onclick="event.stopPropagation()"' : '')
     + (c.disabilitato ? ' disabled' : '')

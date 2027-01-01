@@ -12,7 +12,8 @@
  * Il disegno: clic per i punti; un secondo clic sull'ultimo punto, doppio
  * clic, Invio o tasto destro per finire; un'area si chiude anche cliccando sul
  * primo punto. Maiusc: orizzontale o verticale. I punti si agganciano ai
- * vertici delle misure vicine (Alt: senza aggancio). Esc annulla, ⌫ toglie
+ * vertici delle misure vicine e, in un PDF vettoriale, agli estremi delle linee del
+ * disegno (shared/tavole/aggancio.ts); un segno dice a che cosa. Alt: senza aggancio. Esc annulla, ⌫ toglie
  * l'ultimo punto. Con «Scegli» il clic sceglie una misura, si trascinano i
  * suoi vertici, Canc la toglie. Rotella o due dita spostano, pizzico o
  * Ctrl/⌘ + rotella ingrandiscono; spazio + trascina, o il tasto centrale, spostano.
@@ -20,18 +21,20 @@
  * I conti (lunghezze, aree, scala) sono nel modulo puro shared/tavole/tavole.ts.
  */
 import { centro, distanza, misuraSotto, ortogonale, testoValore, lunghezzaPt, areaPt, type MisuraPdf, type PuntoPdf, type Tavola, type TipoMisuraPdf, fmtNum, scalaDi } from '../../shared/tavole/tavole'
+import { estremiDellaPagina, estremoVicino, indicePunti, type Codici, type IndicePunti, type Istruzioni, type Matrice } from '../../shared/tavole/aggancio'
 
 export type Strumento = 'scegli' | TipoMisuraPdf | 'taratura'
 
 /* ── pdf.js (vendor/pdf.min.js), quanto basta ───────────────────────────── */
 
-interface Viewport { width: number; height: number }
+interface Viewport { width: number; height: number; transform: Matrice }
 interface Compito { promise: Promise<void>; cancel(): void }
 interface PdfPagina {
   getViewport(o: { scale: number; offsetX?: number; offsetY?: number }): Viewport
+  getOperatorList(): Promise<Istruzioni>
   render(o: { canvasContext: CanvasRenderingContext2D; viewport: Viewport; background?: string }): Compito
 }
-export interface PdfDoc { numPages: number; getPage(n: number): Promise<PdfPagina>; destroy(): Promise<void> }
+export interface PdfDoc { numPages: number; getOptionalContentConfig?(): Promise<{ isVisible(gruppo: unknown): boolean }>; getPage(n: number): Promise<PdfPagina>; destroy(): Promise<void> }
 
 /** Quello che serve al visore dalla pagina, a ogni ridisegno. */
 export interface DatiVisorePdf {
@@ -63,7 +66,9 @@ let svg: SVGSVGElement
 let info: HTMLDivElement
 let dati: DatiVisorePdf | null = null
 let doc: PdfDoc | null = null
-let pg: { chiave: string; pagina: PdfPagina; w: number; h: number } | null = null
+let pg: { chiave: string; pagina: PdfPagina; w: number; h: number; linee?: IndicePunti | null } | null = null
+/** A che cosa si aggancia il punto sotto il mouse: si vede il segno. */
+let agganciato: 'misura' | 'disegno' | null = null
 let caricando = ''
 const viste = new Map<string, Vista>()
 let v: Vista = { z: 1, ox: 0, oy: 0 }
@@ -97,7 +102,7 @@ function crea(): HTMLDivElement {
   r.addEventListener('pointermove', muovi)
   r.addEventListener('pointerup', su)
   r.addEventListener('pointercancel', () => { presa = null })
-  r.addEventListener('pointerleave', () => { cursore = null; disegnaSvg() })
+  r.addEventListener('pointerleave', () => { cursore = null; agganciato = null; disegnaSvg() })
   r.addEventListener('wheel', rotella, { passive: false })
   r.addEventListener('keydown', tasto)
   r.addEventListener('keyup', (e) => { if (e.code === 'Space') { spazio = false; r.classList.remove('is-sposta') } })
@@ -145,7 +150,24 @@ async function caricaPagina(d: DatiVisorePdf): Promise<void> {
     tela.width = 0; tela.height = 0
     trasforma(); disegnaSvg(); pianifica(0)
     if (daCentrare) centraSu(daCentrare)
+    void leggiLinee(pg)
   } catch { /* documento chiuso nel frattempo */ } finally { if (caricando === k) caricando = '' }
+}
+
+/**
+ * Gli estremi delle linee della pagina, per l'aggancio: si leggono dopo averla mostrata,
+ * e finché non ci sono (o se è una scansione) ci si aggancia solo alle misure.
+ */
+async function leggiLinee(p: NonNullable<typeof pg>): Promise<void> {
+  const OPS = (globalThis as unknown as { pdfjsLib?: { OPS?: Codici } }).pdfjsLib?.OPS
+  const d = doc
+  if (!OPS || !d) return
+  try {
+    const [ist, livelli] = await Promise.all([p.pagina.getOperatorList(), d.getOptionalContentConfig?.().catch(() => null)])
+    if (pg !== p) return // intanto si è cambiata pagina
+    const acceso = (g: unknown): boolean => { try { return livelli?.isVisible(g) ?? true } catch { return true } }
+    p.linee = indicePunti(estremiDellaPagina(ist, OPS, p.pagina.getViewport({ scale: 1 }).transform, p, acceso), p)
+  } catch { /* documento chiuso, o pagina che pdf.js non legge: si misura senza aggancio al disegno */ }
 }
 
 /* ── La vista: ingrandimento e posizione ─────────────────────────────── */
@@ -283,6 +305,13 @@ function disegnaSvg(): void {
       if (tipo !== 'taratura' && inCorso.length) testo += ' — doppio clic o Invio per finire, Esc annulla'
     }
   }
+  if (cursore && agganciato && dati.strumento !== 'scegli') {
+    const [x, y] = aSchermo(cursore)
+    out += agganciato === 'disegno'
+      ? `<rect class="lv-tav-aggancio" x="${(x - 6).toFixed(1)}" y="${(y - 6).toFixed(1)}" width="12" height="12"/>`
+      : `<circle class="lv-tav-aggancio" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7"/>`
+    if (testo) testo += agganciato === 'disegno' ? ' · sull\'estremo di una linea' : ' · sul vertice di una misura'
+  }
   svg.innerHTML = out
   info.textContent = testo
   info.hidden = !testo
@@ -298,17 +327,22 @@ function locale(e: { clientX: number; clientY: number }): [number, number] {
   return [e.clientX - r.left, e.clientY - r.top]
 }
 
-/** Il punto del mouse, ortogonale con Maiusc, agganciato ai vertici vicini (Alt: libero). */
+/** Il punto del mouse, ortogonale con Maiusc, agganciato ai vertici vicini e agli estremi delle linee del disegno (Alt: libero). */
 function puntoDa(e: PointerEvent | MouseEvent): PuntoPdf {
   const [x, y] = locale(e)
   let p = daSchermo(x, y)
+  const mouse = p
   const ultimo = inCorso.at(-1)
+  agganciato = null
   if (e.shiftKey && ultimo) p = ortogonale(ultimo, p)
   if (!e.altKey) {
     const tol = 7 / v.z
     let meglio = tol
     const vicini: PuntoPdf[] = [...misurePagina().flatMap((m) => m.punti), ...(inCorso.length > 2 ? [inCorso[0]!] : [])]
-    for (const q of vicini) { const d = distanza(q, p); if (d < meglio) { meglio = d; p = [q[0], q[1]] } }
+    for (const q of vicini) { const d = distanza(q, p); if (d < meglio) { meglio = d; p = [q[0], q[1]]; agganciato = 'misura' } }
+    // contando i pezzi il segno resta dove si clicca. Con Maiusc il tratto resta dritto: si ferma all'altezza dell'estremo
+    const linea = agganciato || dati?.strumento === 'conteggio' ? null : estremoVicino(pg?.linee ?? null, mouse, tol)
+    if (linea) { p = e.shiftKey && ultimo ? ortogonale(ultimo, linea) : linea; agganciato = 'disegno' }
   }
   return p
 }

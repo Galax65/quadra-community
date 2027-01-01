@@ -7,6 +7,8 @@ export interface TourStep {
   selector: string
   title: string
   text: string
+  /** La pagina su cui sta l'elemento, se il tour ne attraversa più d'una: ci porta `vai` di startTour. */
+  pagina?: string
 }
 
 /** Elemento presente E visibile (dimensioni reali) — un match dietro `display:none` non conta. */
@@ -40,7 +42,7 @@ export function resetToursForUser(userKey: string): void {
   writeAllSeen(all)
 }
 
-export function startTour(tour: Tour, opts: { onDone?: (skipped: boolean) => void } = {}): void {
+export function startTour(tour: Tour, opts: { onDone?: (skipped: boolean) => void; vai?: (pagina: string) => void } = {}): void {
   const steps = tour.steps
   let i = 0
 
@@ -65,10 +67,15 @@ export function startTour(tour: Tour, opts: { onDone?: (skipped: boolean) => voi
     opts.onDone?.(skipped)
   }
 
+  // Un tour su più pagine: degli elementi di un'altra pagina non si sa se ci sono finché non ci si va,
+  // quindi lì un passo vale per buono, e se l'elemento manca lo salta goTo.
+  let qui = steps[0]?.pagina
+  const valido = (idx: number): boolean => (steps[idx].pagina !== undefined && steps[idx].pagina !== qui) || !!visibleTarget(steps[idx].selector)
+
   const nextValidIndex = (from: number, dir: 1 | -1): number => {
     let idx = from
     while (idx >= 0 && idx < steps.length) {
-      if (visibleTarget(steps[idx].selector)) return idx
+      if (valido(idx)) return idx
       idx += dir
     }
     return dir > 0 ? steps.length : -1
@@ -99,7 +106,7 @@ export function startTour(tour: Tour, opts: { onDone?: (skipped: boolean) => voi
     // Numerazione sui soli step ATTUALMENTE visibili (non sull'indice grezzo): se
     // uno step è nascosto (es. richiede un computo non ancora caricato) sparisce
     // anche dal conteggio, invece di far apparire un salto tipo "2/5 → 5/5".
-    const visibleIdxs = steps.map((_, idx) => idx).filter(idx => visibleTarget(steps[idx].selector))
+    const visibleIdxs = steps.map((_, idx) => idx).filter(valido)
     const stepLabel = document.createElement('span')
     stepLabel.className = 'ehb-tour-card__step'
     stepLabel.textContent = `${visibleIdxs.indexOf(i) + 1} / ${visibleIdxs.length}`
@@ -145,7 +152,14 @@ export function startTour(tour: Tour, opts: { onDone?: (skipped: boolean) => voi
 
   const goTo = (idx: number) => {
     if (idx >= steps.length || idx < 0) { finish(idx >= steps.length ? false : true); return }
+    const pagina = steps[idx].pagina, dir = idx < i ? -1 : 1
+    if (pagina !== undefined && pagina !== qui) {
+      qui = pagina
+      opts.vai?.(pagina)
+      if (!visibleTarget(steps[idx].selector)) { goTo(nextValidIndex(idx + dir, dir)); return }
+    }
     i = idx
+    visibleTarget(steps[i].selector)?.scrollIntoView?.({ block: 'nearest' })
     render()
   }
 
@@ -160,5 +174,6 @@ export function startTour(tour: Tour, opts: { onDone?: (skipped: boolean) => voi
   window.addEventListener('resize', reposition)
   window.addEventListener('scroll', reposition, true)
 
+  if (qui !== undefined) opts.vai?.(qui)
   goTo(nextValidIndex(0, 1))
 }

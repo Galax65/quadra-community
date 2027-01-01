@@ -127,7 +127,7 @@ export function paginaTavole(l: Lavoro, d: DatiPaginaTavole): string {
       ${vista}
       ${elencoMisure(t, d, scelte)}
     </div>
-    <p class="lv-nota lv-tav-aiuto">Clic per i punti · doppio clic, Invio o tasto destro per finire · Maiusc: in orizzontale o in verticale · i punti si agganciano ai vertici vicini (Alt: senza) · Esc annulla · ⌫ toglie l'ultimo punto · rotella o due dita: sposta · pizzico o ⌘ + rotella: ingrandisce · spazio + trascina: sposta.</p>`, comandiTavole(tavole, t))
+    <p class="lv-nota lv-tav-aiuto">Clic per i punti · doppio clic, Invio o tasto destro per finire · Maiusc: in orizzontale o in verticale · i punti si agganciano ai vertici vicini e, nei PDF usciti dal CAD, agli estremi delle linee (Alt: senza) · Esc annulla · ⌫ toglie l'ultimo punto · rotella o due dita: sposta · pizzico o ⌘ + rotella: ingrandisce · spazio + trascina: sposta.</p>`, comandiTavole(tavole, t))
 }
 
 /* ── La tavola DXF: le misure lette dal disegno, disegnate in SVG ────────── */

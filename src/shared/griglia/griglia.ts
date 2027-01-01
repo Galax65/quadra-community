@@ -24,6 +24,7 @@ import { COLONNE_MISURA, COLONNE_NUMERICHE, type IdColonna, type StrutturaFase }
 import { campoMisuraHtml, TASTI_MISURE, type AzioniMisure } from '../compositore/misure-tabella'
 import { sommaMisurazioni, type MisurazioneRiga } from '../compositore/misurazioni'
 import { cellaVoceHtml, classiCella, type CellaVoce } from './celle'
+import type { BloccoRighe } from './a-blocchi'
 
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
 
@@ -46,7 +47,13 @@ export interface RigaVoce {
   /** Contenuto della cella di selezione (casella, apri/chiudi misure). */
   sel?: string
   /** Righe che seguono la voce (dettaglio delle misure, sotto-computo): HTML già pronto. */
-  dopo?: string
+  dopo?: string | (() => string)
+  /** Quante righe sono (se più della testa): per stimarne l'altezza senza comporle. */
+  nDopo?: number
+  /** L'identità della voce (data-voce), per ritrovarla quando la griglia disegna solo le righe a schermo. */
+  id?: string
+  /** I numeri che la voce mostra più sotto (riga SOMMANO): contano per la larghezza delle colonne. */
+  numeri?: Partial<Record<IdColonna, Cella>>
 }
 
 export interface RigaGruppo {
@@ -89,13 +96,22 @@ export interface OpzioniGriglia {
   selezione?: { tutte?: string; piena?: boolean }
   /** Messaggio quando non c'è nessuna riga. */
   vuoto?: string
+  /** Il nome della tabella, per un lettore di schermo («Computo · PFTE»). */
+  nome?: string
   /** id del <tbody> (per gli aggiornamenti mirati del tool). */
   idCorpo?: string
   /** Classi in più sulla tabella. */
   classe?: string
   /** Le colonne nascoste (colonne.ts): quante sono e il JS che apre la scelta (anche col tasto destro sull'intestazione). */
   colonne?: { nascoste: number; onclick: string }
+  /** Con molte voci riceve le righe divise in blocchi (a-blocchi.ts), e la tabella esce vuota: la riempie chi la monta. */
+  blocchi?: (b: BloccoRighe[]) => void
 }
+
+/** Oltre tante voci la griglia disegna solo le righe a schermo. */
+export const SOGLIA_BLOCCHI = 150
+/** Le voci di un blocco. */
+const VOCI_BLOCCO = 10
 
 type Fase = StrutturaFase
 
@@ -123,7 +139,7 @@ export function rigaVoceHtml(fase: Fase, r: RigaVoce, conSelezione = false): str
   let span = 1
   if (iDes >= 0 && r.celle.designazione !== undefined) while (iDes + span < ids.length && r.celle[ids[iDes + span]!] === undefined) span++
   const celle = ids.map((id, k) => (k > iDes && k < iDes + span ? '' : cellaHtml(fase, id, r.celle[id], k === iDes ? span : 1))).join('')
-  return `<tr class="ehb-gr-voce${r.compatta ? ' is-compatta' : ''}${r.classe ? ' ' + r.classe : ''}"${r.attributi ? ' ' + r.attributi : ''}>${sel}${celle}</tr>${r.dopo || ''}`
+  return `<tr class="ehb-gr-voce${r.compatta ? ' is-compatta' : ''}${r.classe ? ' ' + r.classe : ''}"${r.attributi ? ' ' + r.attributi : ''}>${sel}${celle}</tr>${(typeof r.dopo === 'function' ? r.dopo() : r.dopo) || ''}`
 }
 
 /** Titolo di un gruppo (categoria, WBS, capitolo): occupa tutta la riga. */
@@ -167,6 +183,8 @@ export interface OpzioniFoglio {
   azioni: AzioniMisure
   /** Etichetta del richiamo «vedi voce» di una riga. */
   etichettaVediVoce?: (chiave: string) => string
+  /** Di che voce sono le righe («voce 3, A.01.002»), per un lettore di schermo. */
+  nomeVoce?: string
   /** Attributi su ogni <tr> (data-voce…), per ritrovare le righe della voce. */
   attributi?: string
   conSelezione?: boolean
@@ -222,7 +240,7 @@ export function righeFoglioHtml(f: Fase, o: OpzioniFoglio): string {
       <button class="ehb-gr-som-b" onclick="${esc(a.aggiungi)}" title="Una riga di misura in fondo (Invio sull'ultima riga fa lo stesso)">＋ misura</button>
       ${a.detrazione ? `<button class="ehb-gr-som-b" onclick="${esc(a.detrazione)}" title="Una riga in detrazione (parti uguali negative)">− detrazione</button>` : ''}
       ${o.comandi || ''}
-      <span class="ehb-gr-som-tasti" tabindex="-1" title="${esc(TASTI_MISURE)}">⌨</span>
+      <span class="ehb-gr-som-tasti" aria-hidden="true" title="${esc(TASTI_MISURE)}">⌨</span>
     </span>`
   const etichetta = o.etichetta ?? `SOMMANO${o.um ? ' ' + o.um : ''}`
   const unita = colCodice(f)
@@ -257,6 +275,61 @@ function rigaHtml(o: OpzioniGriglia, r: RigaGriglia): string {
   }
 }
 
+/** Quanto è largo un codice, in px a 13 px di corpo in grassetto: stima per eccesso, buona anche per un carattere a passo fisso. */
+export function larghezzaCodice(codice: string): number {
+  let em = 0
+  for (const c of codice) em += /[.,:;|il/ -]/.test(c) ? 0.32 : /[MW]/.test(c) ? 0.98 : /[A-Z]/.test(c) ? 0.76 : 0.66
+  return Math.ceil(13 * Math.max(em, codice.length * 0.6)) + 2
+}
+
+/** Il codice più lungo fra le righe: la sua colonna si fa larga abbastanza, e il codice non ruba una riga andando a capo. */
+function larghezzaCodici(righe: readonly RigaGriglia[]): number {
+  let w = 0
+  for (const r of righe) {
+    const c = (r.tipo ?? 'voce') === 'voce' ? (r as RigaVoce).celle.codice : undefined
+    if (c && typeof c === 'object' && 'tipo' in c && c.tipo === 'codice') w = Math.max(w, larghezzaCodice(c.codice || c.senza || ''))
+  }
+  return w
+}
+
+/** Le righe divise in blocchi: un titolo di gruppo resta con la sua prima voce. */
+function dividi(o: OpzioniGriglia): BloccoRighe[] {
+  const out: BloccoRighe[] = []
+  const nuovo = (): BloccoRighe & { righeDati: RigaGriglia[] } => { const righeDati: RigaGriglia[] = []; return { righeDati, html: () => righeDati.map((r) => rigaHtml(o, r)).join(''), voci: [], righe: 0 } }
+  let b = nuovo(), sciolto = true
+  for (const r of o.righe) {
+    if (b.voci.length >= VOCI_BLOCCO && sciolto) { out.push(b); b = nuovo() }
+    b.righeDati.push(r)
+    const voce = (r.tipo ?? 'voce') === 'voce'
+    b.righe += 1 + (voce ? (r as RigaVoce).nDopo ?? 0 : 0)
+    if (voce) b.voci.push((r as RigaVoce).id ?? '')
+    sciolto = voce
+  }
+  out.push(b)
+  return out
+}
+
+/** Quanto è lungo il testo di una cella numerica. */
+function testoCella(c: Cella | undefined): string {
+  if (!c || typeof c !== 'object' || !('tipo' in c)) return ''
+  return c.tipo === 'numero' ? c.testo : c.tipo === 'misurata' ? `${c.valore} ${c.um ?? ''}` : c.tipo === 'campo' ? `${c.valore} ${c.um ?? ''}` : ''
+}
+/**
+ * Con le righe fuori schermo assenti, le colonne cambierebbero larghezza scorrendo: una riga
+ * invisibile tiene in ogni colonna il numero più lungo di tutta la griglia.
+ */
+function rigaLarghezze(o: OpzioniGriglia): string {
+  const max: Partial<Record<IdColonna, Cella>> = {}
+  for (const r of o.righe) {
+    if ((r.tipo ?? 'voce') !== 'voce') continue
+    for (const celle of [(r as RigaVoce).celle, (r as RigaVoce).numeri ?? {}]) for (const id of Object.keys(celle) as IdColonna[]) {
+      if (COLONNE_NUMERICHE.has(id) && testoCella(celle[id]).length > testoCella(max[id]).length) max[id] = celle[id]
+    }
+  }
+  const celle = o.fase.colonne.map(({ id }) => { const c = max[id]; return cellaHtml(o.fase, id, c && typeof c === 'object' && 'tipo' in c ? { ...c, id: undefined } : '') }).join('')
+  return `<tbody class="ehb-gr-ampie" aria-hidden="true" inert><tr>${o.selezione ? '<td class="ehb-gr-c ehb-gr-c--sel"></td>' : ''}${celle}</tr></tbody>`
+}
+
 /** La griglia intera: intestazione dalla fase, righe dal tool. */
 export function grigliaHtml(o: OpzioniGriglia): string {
   const f = o.fase
@@ -265,11 +338,17 @@ export function grigliaHtml(o: OpzioniGriglia): string {
   const nascoste = n ? ` <button type="button" class="ehb-gr-nascoste" onclick="${esc(o.colonne!.onclick)}" title="Scegli quali colonne vedere: i dati e i conti ci sono tutti">${n === 1 ? '1 colonna nascosta' : `${n} colonne nascoste`}</button>` : ''
   // ogni colonna si allarga trascinandone il bordo destro, tranne la designazione, che prende il resto
   const th = (id: IdColonna, titolo: string, aiuto?: string): string =>
-    `<th class="ehb-gr-h ehb-gr-h--${id}${COLONNE_NUMERICHE.has(id) ? ' ehb-gr-num' : ''}${f.scrive === id ? ' ehb-gr-h--scrive' : ''}"${aiuto ? ` title="${esc(aiuto)}"` : ''}>${esc(titolo)}${id === 'designazione' ? nascoste : manigliaHtml(`--gr-w-${id}`, { min: 40, max: 360 })}</th>`
-  const testa = (s ? `<th class="ehb-gr-h ehb-gr-h--sel">${o.selezione?.tutte ? `<input type="checkbox" class="ehb-gr-selbox"${o.selezione.piena ? ' checked' : ''} onchange="${esc(o.selezione.tutte)}" title="${o.selezione.piena ? 'Deseleziona tutte le voci' : 'Seleziona tutte le voci a schermo'}">` : ''}</th>` : '')
+    `<th scope="col" class="ehb-gr-h ehb-gr-h--${id}${COLONNE_NUMERICHE.has(id) ? ' ehb-gr-num' : ''}${f.scrive === id ? ' ehb-gr-h--scrive' : ''}"${aiuto ? ` title="${esc(aiuto)}"` : ''}>${esc(titolo)}${id === 'designazione' ? nascoste : manigliaHtml(`--gr-w-${id}`, { min: 40, max: 360 })}</th>`
+  const testa = (s ? `<th scope="col" class="ehb-gr-h ehb-gr-h--sel">${o.selezione?.tutte ? `<input type="checkbox" class="ehb-gr-selbox"${o.selezione.piena ? ' checked' : ''} onchange="${esc(o.selezione.tutte)}" title="${o.selezione.piena ? 'Deseleziona tutte le voci' : 'Seleziona tutte le voci a schermo'}" aria-label="Seleziona tutte le voci">` : ''}</th>` : '')
     + f.colonne.map((c) => th(c.id, c.titolo, c.aiuto)).join('')
-  const corpo = o.righe.length
+  const nVoci = o.blocchi ? o.righe.reduce((t, r) => t + ((r.tipo ?? 'voce') === 'voce' ? 1 : 0), 0) : 0
+  const blocchi = nVoci > SOGLIA_BLOCCHI ? dividi(o) : null
+  if (blocchi) o.blocchi!(blocchi)
+  const id = o.idCorpo ? ` id="${esc(o.idCorpo)}"` : ''
+  const corpo = blocchi ? '' : o.righe.length
     ? o.righe.map((r) => rigaHtml(o, r)).join('')
     : `<tr class="ehb-gr-vuoto"><td colspan="${colonneGriglia(f, s)}">${esc(o.vuoto || 'Nessuna voce.')}</td></tr>`
-  return `<table class="ehb-gr${o.classe ? ' ' + o.classe : ''}" data-fase="${esc(f.fase)}"><thead><tr${o.colonne ? ` oncontextmenu="${esc(o.colonne.onclick)}"` : ''}>${testa}</tr></thead><tbody${o.idCorpo ? ` id="${esc(o.idCorpo)}"` : ''}>${corpo}</tbody></table>`
+  const wCod = larghezzaCodici(o.righe)
+  // a blocchi i <tbody> sono tanti: l'id del corpo sta sulla tabella, e chi cerca «#corpo tr» trova lo stesso
+  return `<table${blocchi ? `${id} data-blocchi="${nVoci}"` : ''} class="ehb-gr${o.classe ? ' ' + o.classe : ''}" data-fase="${esc(f.fase)}" role="table"${o.nome ? ` aria-label="${esc(o.nome)}"` : ''}${wCod ? ` style="--gr-cod:${wCod}px"` : ''}><thead><tr${o.colonne ? ` oncontextmenu="${esc(o.colonne.onclick)}"` : ''}>${testa}</tr></thead>${blocchi ? '<tbody></tbody>'.repeat(blocchi.length) + rigaLarghezze(o) : `<tbody${id}>${corpo}</tbody>`}</table>`
 }

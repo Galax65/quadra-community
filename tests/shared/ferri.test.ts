@@ -1,6 +1,6 @@
 /** I ferri: diametro letto dal testo, peso teorico, totali per diametro. Dati di fantasia. */
 import { describe, expect, it } from 'vitest'
-import { diametri, diametroNelTesto, pesoAutomatico, pesoFerro, pesoIncollate, scriviDiametro, sembraFerro, sommaTotali, totaliFerri } from '../../src/shared/compositore/ferri'
+import { RETI, diametroNelTesto, ferriDelleRighe, ferroDaScritto, pesoRete, reteNelTesto, pesoAutomatico, pesoFerro, pesoIncollate, scriviDiametro, sembraFerro, sommaTotali, totaliFerri } from '../../src/shared/compositore/ferri'
 import { calcolaRigaMisurazione, sommaMisurazioni, type MisurazioneRiga } from '../../src/shared/compositore/misurazioni'
 import { impostaCampo, testoAMisure } from '../../src/shared/compositore/misure-edit'
 
@@ -25,7 +25,7 @@ describe('diametro e peso', () => {
     expect(diametroNelTesto('# 15x15')).toBeNull(); expect(diametroNelTesto('Ø 8 # 15')).toBe(8)
   })
   it('una riga senza descrizione continua il diametro di sopra; una con un altro testo no', () => {
-    expect(diametri([{ descrizione: 'Ø 20 correnti' }, {}, { descrizione: ' ' }, { descrizione: 'sfridi' }, {}])).toEqual([20, 20, 20, null, null])
+    expect(ferriDelleRighe([{ descrizione: 'Ø 20 correnti' }, {}, { descrizione: ' ' }, { descrizione: 'sfridi' }, {}]).map((f) => f?.d ?? null)).toEqual([20, 20, 20, null, null])
   })
 })
 
@@ -37,7 +37,7 @@ describe('peso automatico', () => {
     expect(m!.quantita).toBe(31.56)
   })
   it('cambiato il diametro cambia il peso, ma quello scritto a mano o con una formula resta', () => {
-    const con = (h: number, x: Partial<MisurazioneRiga> = {}) => pesoAutomatico([riga({ descrizione: 'Ø 20', l1: 10, h, ...x })], 0, 16)[0]!.h
+    const con = (h: number, x: Partial<MisurazioneRiga> = {}) => pesoAutomatico([riga({ descrizione: 'Ø 20', l1: 10, h, ...x })], 0, { d: 16 })[0]!.h
     expect(con(1.578)).toBe(2.466)
     expect(con(1.6)).toBe(1.6)
     expect(con(1.578, { formule: { h: '0.789*2' } })).toBe(1.578)
@@ -73,4 +73,46 @@ it('sembraFerro: acciaio per armature a kg, non la carpenteria né il ferro a co
   const si = [['kg', 'Acciaio per armature in barre B450C'], ['Kg', 'Fornitura di acciaio per cemento armato'], ['kg', 'Rete elettrosaldata'], ['kg', 'Tondino Fe B 44 k']], no = [['kg', 'Acciaio in profilati per carpenteria metallica S275'], ['m³', 'Calcestruzzo armato con acciaio B450C'], ['kg', 'Ringhiera in ferro'], ['kg', 'Materiale bentonitico']]
   for (const [um, descrizione] of si) expect(sembraFerro({ um, descrizione }), descrizione).toBe(true)
   for (const [um, descrizione] of no) expect(sembraFerro({ um, descrizione }), descrizione).toBe(false)
+})
+
+describe('reti elettrosaldate', () => {
+  it('i pesi al m² sono quelli delle tabelle', () => {
+    for (const [d, p, kg] of [[5, 15, 2.053], [5, 20, 1.54], [6, 10, 4.44], [6, 15, 2.96], [6, 20, 2.22], [8, 15, 5.267], [8, 20, 3.95], [10, 15, 8.227], [10, 20, 6.17], [12, 20, 8.88]] as const) expect(pesoRete(d, [p, p]), `Ø ${d} ${p}x${p}`).toBe(kg)
+    expect(pesoRete(8, [15, 20])).toBe(4.608)
+    for (const [d, p] of RETI) expect(reteNelTesto(`Rete Ø ${d} ${p}x${p}`)).toEqual({ d, maglia: [p, p] })
+  })
+  it('si legge nei modi in cui si scrive, maglia in cm o in mm', () => {
+    for (const t of ['#8/20x20', '#8/20x20 platea', 'd8/20x20', 'fi 8/20x20', 'rete Ø 8 20x20', 'rete 20x20 Ø 8', 'rete Ø8/20x20', 'rete d8/20', 'rete 8/20x20', 'rete Ø 8 # 20x20', 'Rete elettrosaldata diam. 8 maglia 200x200', 'reti #8 20×20 pannelli 2x3']) {
+      expect(reteNelTesto(t), t).toEqual({ d: 8, maglia: [20, 20] }); expect(diametroNelTesto(t), t).toBeNull()
+    }
+  })
+  it('non si inventa: staffe, reti senza maglia o senza diametro, due maglie', () => {
+    for (const t of ['staffe Ø 8 20x20', 'staffe #8/20x20', 'staffe d8/20', '#8 20x20', 'rete #8', 'rete 20x20', 'rete Ø 8 15x15 e 20x20', 'rete Ø 8 e Ø 6 20x20', 'pilastro 30x30', '']) expect(reteNelTesto(t), t).toBeNull()
+    expect(diametroNelTesto('staffe #8/20x20')).toBe(8)
+  })
+  it('il codice breve si scrive per esteso', () => {
+    for (const [a, b] of [['#8/20x20 platea', 'Rete Ø 8 20x20 platea'], ['platea d8/20 x 20', 'platea rete Ø 8 20x20'], ['rete #8 20x20', 'rete Ø 8 20x20'], ['rete #8/20', 'rete Ø 8/20'], ['rete Ø 8 20x20', 'rete Ø 8 20x20']]) {
+      expect(scriviDiametro(a!)).toBe(b); expect(reteNelTesto(b), b).toEqual({ d: 8, maglia: [20, 20] })
+    }
+  })
+  it('il peso al m² entra da solo, e nei totali la rete ha i suoi m²', () => {
+    const [m] = pesoAutomatico([riga({ descrizione: 'Rete Ø 8 20x20' })], 0)
+    impostaCampo(m!, 'l1', '10'); impostaCampo(m!, 'l2', '5')
+    expect([m!.h, m!.quantita]).toEqual([3.95, 197.5])
+    expect(totaliFerri([m!, riga({ descrizione: 'Ø 16', l1: 10, h: 1.578 })])).toEqual([{ diametro: 16, lunghezza: 10, peso: 15.78 }, { diametro: 8, maglia: [20, 20], lunghezza: 50, peso: 197.5 }])
+    // da barra a rete il peso automatico cambia
+    expect(pesoAutomatico([riga({ descrizione: 'Rete Ø 8 20x20', l1: 2, h: 0.395 })], 0, { d: 8 })[0]!.h).toBe(3.95)
+  })
+  it('incollata: la larghezza è una misura, se non è proprio il peso', () => {
+    const mm = testoAMisure('Rete Ø 8 20x20\t1\t10\t5\nRete Ø 8 20x20\t1\t50\t3,95')
+    expect(pesoIncollate(mm, 0, 2).map((m) => [m.h ?? null, m.quantita])).toEqual([[3.95, 197.5], [null, 197.5]])
+  })
+})
+
+it('ferroDaScritto: l\'acciaio per armature si segna da solo, il dubbio si chiede, il già deciso resta', () => {
+  const barre = { um: 'kg', descrizione: 'Acciaio B450C in barre' }, altro = { um: 'kg', descrizione: 'Bulloneria zincata' }
+  for (const t of ['d16', '#16', 'fi16', 'Ø 16 staffe', '#8/20x20']) { expect(ferroDaScritto(barre, [t]), t).toBe('si'); expect(ferroDaScritto(altro, [t]), t).toBe('chiedi') }
+  expect(ferroDaScritto(barre, ['piano terra', undefined])).toBeNull()
+  expect(ferroDaScritto({ ...barre, um: 'm³' }, ['d16'])).toBeNull()
+  for (const ferro of [true, false]) expect(ferroDaScritto({ ...barre, ferro }, ['d16'])).toBeNull()
 })

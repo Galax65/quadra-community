@@ -7,7 +7,7 @@ import { openModal } from '../../shared/ui/components/modal'
 import { sendToHub } from '../../shared'
 import { lvContabilitaLibera } from './comandi-contabilita'
 import { lvIniziaSicurezza, lvNuovoComputo } from './comandi-revisioni'
-import { lvApriEsempio } from './comandi-xpwe'
+import { lvApriEsempio, lvEsempioCantiere } from './comandi-xpwe'
 import { finestra, opzione, spunta } from './finestre'
 import { apri } from './main'
 import { CON_DOCUMENTI } from './ponte-documenti'
@@ -27,12 +27,13 @@ const SOLO: { id: string; titolo: string; nota: string; parti?: Parte[]; fai: ()
   { id: 'contabilita', titolo: 'La contabilità senza computo', nota: 'un contratto a misura in vigore da subito: l\'elenco prezzi cresce dal SAL', fai: () => lvContabilitaLibera() },
   { id: 'sicurezza', titolo: 'I costi della sicurezza', nota: 'per il CSP di un\'opera progettata da altri', fai: () => lvIniziaSicurezza() },
   { id: 'esempio', titolo: 'Il computo d\'esempio', nota: '10 voci dimostrative, per provare', fai: () => lvApriEsempio(true) },
+  { id: 'esempio-sal', titolo: 'L\'esempio fino al primo SAL', nota: 'lo stesso computo col contratto e il SAL n. 1, e sei passi che li mostrano', fai: () => lvEsempioCantiere() },
 ]
 
 /** «Solo computo o parcella…»: si sceglie, e il file tiene accese solo le parti che servono. */
 export async function lvSoloComputo(): Promise<void> {
   // in un lavoro già cominciato si aggiunge, e le parti accese restano quelle
-  const nuovo = nonCominciato(L), quali = nuovo ? SOLO : SOLO.filter((x) => x.id !== 'esempio')
+  const nuovo = nonCominciato(L), quali = nuovo ? SOLO : SOLO.filter((x) => !x.id.startsWith('esempio'))
   const v = await finestra(nuovo ? 'Solo computo o parcella' : 'Aggiungi al lavoro', quali.map((x, i) => opzione('cosa', x.id, x.titolo, x.nota, i === 0)).join(''), 'Continua')
   const x = SOLO.find((s) => s.id === v?.cosa)
   if (!x) return

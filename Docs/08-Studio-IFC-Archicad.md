@@ -120,7 +120,8 @@ BIM», sotto Computo.
 
 - Niente proprietà «escludi» e «voci in più» lette da Archicad; i pacchetti della stima
   preliminare di Dedalo non si importano.
-- **Vuoto per pieno** con soglia (§ 3.4).
+- **Vuoto per pieno** dal collegamento diretto con Archicad: dà l'area dei vani, ma
+  non dice in quale muro stanno. Dall'IFC è fatto (§ 3.4).
 - **BCF** con gli elementi non computati (§ 5).
 
 ## 1. L'obiettivo
@@ -262,6 +263,11 @@ Un insieme di regole per tipo è un **gruppo di voci**: si salva nella
 - **Vuoto per pieno** con soglia impostabile per voce (es. si deducono solo i
   vani oltre 2 m²): Archicad dà sia le superfici nette sia l'area di porte,
   finestre e fori, quindi la regola è calcolabile.
+  **Fatto dall'IFC**: la superficie lorda viene da `GrossSideArea`/`GrossArea`, le
+  aperture da `IfcRelVoidsElement` (con la loro superficie, o quella del serramento
+  che le riempie). Nel computo: una riga lorda e una riga «a dedurre» per ogni
+  apertura oltre la soglia; pari alla soglia non si deduce. Se manca un dato, niente
+  riga e il motivo.
 - Ogni riga di misura generata porta nella descrizione l'**ID dell'elemento
   Archicad** e il piano (leggibili in stampa) e, nascosti, il GUID, lo strato e
   la regola.
