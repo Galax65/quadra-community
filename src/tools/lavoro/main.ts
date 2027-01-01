@@ -43,7 +43,7 @@ import { abilitaRidimensionamento } from '../../shared/ui/ridimensiona'
 import { chiudiAnteprimaPdf } from '../../shared/ui/anteprima-pdf'
 import { registerGuide } from '../../shared/ui/guide'
 import { legaScorciatoie, rispondiComandi } from '../../shared/ui/comandi-pagina'
-import { ancoraVoce, impostaGuida, montaBlocchi, rigaVoce, seguiVoce } from '../../shared/griglia'
+import { ancoraVoce, impostaGuida, montaBlocchi, rigaVoce, seguiVoce, tieniPunto } from '../../shared/griglia'
 import { LAVORO_GUIDE } from '../../shared/guida/lavoro'
 
 import { paginaAnalisi } from './analisi-pagina'
@@ -186,6 +186,7 @@ function disegna(): void {
   const voceFuoco = /^(?:mis|voce|td|in)\|(?:lv-[a-z]+-)?([^|]+)/.exec(fuoco ?? '')?.[1]
   if (voceFuoco) rigaVoce(voceFuoco)
   dopoRenderRevisore()
+  tieniPunto(body, scroll, ancora) // prima del fuoco: lui può scorrere apposta
   ritrovaFuoco(fuoco, host, sel)
 }
 

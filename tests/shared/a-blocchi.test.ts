@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** LA GRIGLIA A BLOCCHI: oltre la soglia solo le righe a schermo; nessuna voce persa. */
 import { afterEach, describe, expect, it } from 'vitest'
-import { FASE_PROGETTO, SOGLIA_BLOCCHI, ancoraVoce, consegnaBlocchi, grigliaHtml, montaBlocchi, ordineVoci, rigaVoce, type BloccoRighe, type RigaGriglia } from '../../src/shared/griglia'
+import { FASE_PROGETTO, SOGLIA_BLOCCHI, ancoraVoce, consegnaBlocchi, grigliaHtml, montaBlocchi, ordineVoci, rigaVoce, tieniPunto, type BloccoRighe, type RigaGriglia } from '../../src/shared/griglia'
 
 const voce = (i: number, composte?: number[]): RigaGriglia => ({
   id: `v${i}`, attributi: `data-voce="v${i}"`, celle: { codice: { tipo: 'codice', codice: `A.${i}` }, importo: { tipo: 'numero', testo: i === 7 ? '1.234.567,89' : '1,00', id: `i${i}` } },
@@ -52,5 +52,21 @@ describe('griglia a blocchi', () => {
     monta(voci(300))
     expect(document.querySelector('.ehb-gr-ampie')!.textContent).toContain('1.234.567,89')
     expect(document.querySelectorAll('#i7')).toHaveLength(1)
+  })
+  it('se la pagina si accorcia dopo il disegno, la voce torna dov\'era (il piede che cresce)', () => {
+    const corpo = monta(voci(1000)), tr = rigaVoce('v990')!
+    corpo.scrollTop = 500
+    tr.getBoundingClientRect = () => ({ top: 306 - (corpo.scrollTop - 500) }) as DOMRect
+    tieniPunto(corpo, 500, { voce: 'v990', dy: 296 })
+    expect(corpo.scrollTop).toBe(510)
+    tieniPunto(corpo, 510, { voce: 'tolta', dy: 0 })
+    expect(corpo.scrollTop).toBe(510)
+  })
+  it('con una griglia piccola si rimette lo scorrimento di prima, e da cima pagina non si tocca niente', () => {
+    const corpo = monta(voci(10))
+    corpo.scrollTop = 80; tieniPunto(corpo, 91, null)
+    expect(corpo.scrollTop).toBe(91)
+    tieniPunto(corpo, 0, null)
+    expect(corpo.scrollTop).toBe(91)
   })
 })

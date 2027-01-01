@@ -118,6 +118,20 @@ export function montaBlocchi(corpo: HTMLElement | null, scroll: number, dopo: ()
   corpo.addEventListener('scroll', () => { if (st === s) aggiorna(s) }, { passive: true })
 }
 
+/**
+ * Da richiamare quando il resto della pagina è al suo posto: se il piede è cresciuto dopo `montaBlocchi`
+ * (il conteggio dei controlli arriva per ultimo), in fondo al computo lo scorrimento era stato
+ * accorciato e la riga che si scrive si spostava.
+ */
+export function tieniPunto(corpo: HTMLElement | null, scroll: number, ancora: Ancora | null): void {
+  if (!corpo || !scroll) return
+  const s = st
+  if (!s?.tab.isConnected) { if (corpo.scrollTop !== scroll) corpo.scrollTop = scroll; return }
+  if (!ancora || !s.blocchi.some((x) => x.voci.includes(ancora.voce))) return
+  const d = rigaVoce(ancora.voce)!.getBoundingClientRect().top - ancora.dy
+  if (Math.abs(d) >= 1) { corpo.scrollTop += d; aggiorna(s) }
+}
+
 /** Le voci della griglia, nell'ordine a schermo, anche quelle dei blocchi vuoti. */
 export function ordineVoci(): string[] {
   if (st?.tab.isConnected) return st.blocchi.flatMap((b) => b.voci)
